@@ -327,7 +327,7 @@ test('the stylesheet: beside the card on a wide page, a folded pile on a narrow 
   for (const line of cards.split('\n').filter((l) => /^html/.test(l))) {
     const reader = 'html:root .gc-tab-body:has(> .gc-spec-side-panel-open) .dev-request:has(.dev-request-rail:not(:empty)) .dev-request-sheet';
     assert.ok(line.startsWith(scope) || line.startsWith(panel) || line.startsWith(reader) || line.startsWith('html.in-side-panel.side-panel-beside-ai .dev-thread-kicker')
-      || line.startsWith('html:root #ai-screen .dev-private-thread'),
+      || line.startsWith('html:root :is(#ai-screen, #dev-ws-chat) .dev-private-thread'),
       `scoped as the wide layout is, or to a side panel: ${line.slice(0, 80)}`);
   }
   assert.match(cards, /--thread-card: var\(--thread-card-look, var\(--dc-sheet-fill\)\);/);

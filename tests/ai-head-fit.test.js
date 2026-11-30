@@ -37,13 +37,14 @@ function rule(selector) {
 }
 
 test('the head card is one column that can be narrower than its contents', () => {
-  const head = rule('html:root #ai-screen [data-ai-sheet="head"]');
+  // 30 Nov 2026: the same head card leads a project's All items list (#dev-board-list).
+  const head = rule('html:root :is(#ai-screen, #dev-board-list) [data-ai-sheet="head"]');
   assert.match(head, /display: grid;/);
   assert.match(head, /grid-template-columns: minmax\(0, 1fr\);/,
     'an implicit auto track is as wide as the search field\'s min-content, which is past the card at the 280px floor');
   assert.match(head, /padding: 12px;/, 'the card keeps its own padding');
 
-  const lines = rule('html:root #ai-screen [data-ai-sheet="head"] > :is([data-ai-hero], [data-ai-tools])');
+  const lines = rule('html:root :is(#ai-screen, #dev-board-list) [data-ai-sheet="head"] > :is([data-ai-hero], [data-ai-tools])');
   assert.match(lines, /padding: 0;/);
   assert.match(lines, /min-width: 0;/, 'the hero and the tools line may be narrower than their contents');
 });

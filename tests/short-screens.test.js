@@ -74,12 +74,12 @@ test('B25: on the Duo held sideways a thread in the bot tab\'s column stops at t
 });
 
 test('B13: the bot list\'s heading keeps its line where the list is narrow', () => {
-  assert.match(rule('#ai-screen [data-ai-hero]'), /container-type: inline-size;/);
+  assert.match(rule(':is(#ai-screen, #dev-board-list) [data-ai-hero]'), /container-type: inline-size;/);
   // 24 Nov 2026 (the three bands): the line is the mark, the counts and New
   // chat's round plus, so the mark keeps its place at the 352px list beside
   // a thread and steps aside only at the 280px floor.
-  assert.match(APP_CSS, /@container \(max-width: 299\.98px\) \{\n  #ai-screen \[data-ai-hero\] > img \{ display: none; \}\n\}/);
-  assert.match(APP_CSS, /@container \(max-width: 260px\) \{\n  #ai-screen \[data-ai-hero\] h1 \{ font-size: 1\.25rem; \}\n\}/);
+  assert.match(APP_CSS, /@container \(max-width: 299\.98px\) \{\n  :is\(#ai-screen, #dev-board-list\) \[data-ai-hero\] > img \{ display: none; \}\n\}/);
+  assert.match(APP_CSS, /@container \(max-width: 260px\) \{\n  :is\(#ai-screen, #dev-board-list\) \[data-ai-hero\] h1 \{ font-size: 1\.25rem; \}\n\}/);
   // The hero is still marked so for the rule to find it (the list's head card draws it).
   assert.match(read('frontend/src/features/ai/lists.tsx'), /<section className="flex items-center gap-3 px-4 pt-3" data-ai-hero="">\n\s+<img src=\{BOT_AVATAR\}/);
 });

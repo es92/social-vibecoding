@@ -77,7 +77,7 @@ test('New chat is the Homeroom bot tab\'s labelled button, at the end of its hea
   // Where the list is narrow (under 520px of it), the disc alone, and the
   // words stay its name (app.css, by the list's own width).
   const css = read('public/css/app.css');
-  assert.match(css, /#ai-screen \[data-ai-hero\] \[data-ai-new-chat\] \{ padding-inline: 14px 16px; \}\n@container ai-list \(max-width: 519\.98px\) \{\n  #ai-screen \[data-ai-hero\] \[data-ai-new-chat\] \{ padding-inline: 0; \}\n  #ai-screen \[data-ai-hero\] \[data-ai-new-chat\] > span \{\n    position: absolute; width: 1px; height: 1px;/);
+  assert.match(css, /:is\(#ai-screen, #dev-board-list\) \[data-ai-hero\] \[data-ai-new-chat\] \{ padding-inline: 14px 16px; \}\n@container ai-list \(max-width: 519\.98px\) \{\n  :is\(#ai-screen, #dev-board-list\) \[data-ai-hero\] \[data-ai-new-chat\] \{ padding-inline: 0; \}\n  :is\(#ai-screen, #dev-board-list\) \[data-ai-hero\] \[data-ai-new-chat\] > span \{\n    position: absolute; width: 1px; height: 1px;/);
 });
 
 test('New chat opens set to a project: the one chip picked, else the project last left, else Any project; a page in the column is carried', () => {
@@ -155,8 +155,8 @@ test('docked beside the bot tab\'s lists, New chat is the column\'s resting stat
   // The look: no sheet round it, a title card, and one card under it for the
   // starts, the choosers and the box, laid in the pane's grid (no offset).
   const css = read('public/css/app.css');
-  const pane = 'html:root #ai-screen \\.ai-main-pane \\.messages-layout > \\[data-bot-new-thread-docked\\]';
-  assert.match(css, /#ai-screen\[data-ai-docked\] \.ai-main-pane:has\(\[data-bot-new-thread-docked\]\) \{\s+background: none;\s+border: 0;\s+border-radius: 0;\s+\}/);
+  const pane = 'html:root :is\\(#ai-screen, #dev-ws-chat\\) \\.ai-main-pane \\.messages-layout > \\[data-bot-new-thread-docked\\]';
+  assert.match(css, /:is\(#ai-screen\[data-ai-docked\], #dev-ws-chat\) \.ai-main-pane:has\(\[data-bot-new-thread-docked\]\) \{\s+background: none;\s+border: 0;\s+border-radius: 0;\s+\}/);
   assert.match(css, new RegExp(`${pane} \\{[^}]*display: grid;[^}]*grid-template-rows: auto minmax\\(0, 1fr\\) auto;`));
   assert.match(css, new RegExp(`${pane}::before \\{[^}]*grid-row: 2 / -1;[^}]*margin: 12px var\\(--thread-gutter\\) 8px;[^}]*border-radius: var\\(--thread-card-r\\);[^}]*background: var\\(--thread-card\\);[^}]*box-shadow: var\\(--thread-card-edge\\);`));
   assert.match(css, new RegExp(`${pane} > \\.messages-thread-header \\{[^}]*margin-inline: var\\(--thread-gutter\\);[^}]*border-radius: var\\(--thread-card-r\\);[^}]*background: var\\(--thread-card-solid\\);[^}]*box-shadow: var\\(--thread-card-edge\\);`));
@@ -475,7 +475,7 @@ test('New chat is a title card and then one card at every width; on a phone the 
   assert.match(css, new RegExp(`${phone} > \\.messages-composer \\{ grid-row: 3; margin: 0 var\\(--thread-gutter\\); padding: 0 6px 8px !important; \\}`));
   assert.match(css, /html:root body:has\(#ai-screen:not\(\.hidden\)\) #platform-header \.nav-drawer-title:has\(> \.nav-drawer-title-page:empty\) \{ margin-top: -10px; \}/, 'the tab\'s name alone on the bar\'s line');
   // From 768px the head is its own card again, 10px over the card under it.
-  const docked = 'html:root #ai-screen \\.ai-main-pane \\.messages-layout > \\[data-bot-new-thread-docked\\]';
+  const docked = 'html:root :is\\(#ai-screen, #dev-ws-chat\\) \\.ai-main-pane \\.messages-layout > \\[data-bot-new-thread-docked\\]';
   assert.doesNotMatch(css, /\[data-bot-new-thread-docked\]::before \{ grid-row: 1 \/ -1; margin-top: 0; \}/);
   assert.doesNotMatch(css, /border-radius: var\(--thread-card-r\) var\(--thread-card-r\) 0 0; background: none; box-shadow: inset 0 -1px 0 var\(--one-hair\);/);
   assert.match(css, new RegExp(`${docked}::before \\{ margin-top: 10px; \\}`));
