@@ -186,6 +186,39 @@ test('#3494: Messages takes the store back by routing, and release gives back on
   }
 });
 
+test('two pages embed one chat: the page that names itself holds it, and gives back only what it holds (30 Nov 2026)', async () => {
+  // The Homeroom bot tab's column ('ai') and a project's All items list
+  // ('workshop') both draw the chat with the bot. Their screens swap in
+  // either order, so a page leaving must not close the room the other has.
+  install();
+  try {
+    const store = loadTsx('frontend/src/features/messages/store.ts');
+    store.embed(GENERAL, null, { threadsOnly: true, host: 'workshop' });
+    await settle();
+    assert.equal(snapshotOf(store).route.host, 'workshop');
+    // The bot tab comes up before the list's page has gone: it takes the room, thread and all.
+    store.openThread(41);
+    store.embed(GENERAL, null, { threadsOnly: true, host: 'ai' });
+    let snap = snapshotOf(store);
+    assert.equal(snap.route.host, 'ai', 'the page on screen holds it now');
+    assert.equal(snap.route.threadRootId, 41, 'with the thread open in it');
+    // The list's page goes a moment later: it gives back nothing it no longer holds.
+    store.release(GENERAL, 'workshop');
+    snap = snapshotOf(store);
+    assert.ok(snap.route.embedded && snap.route.threadRootId === 41, 'the late release leaves the bot tab\'s thread open');
+    // The holder's own release closes it.
+    store.release(GENERAL, 'ai');
+    assert.ok(!snapshotOf(store).route.embedded, 'the page that holds it gives it back');
+    // A room nobody named is anyone's to give back, as before.
+    store.embed(GENERAL);
+    await settle();
+    store.release(GENERAL, 'workshop');
+    assert.ok(!snapshotOf(store).route.embedded);
+  } finally {
+    uninstall();
+  }
+});
+
 test('#3494: exactly one copy of the thread is drawn, and the page\'s has no header of Messages\' own', () => {
   const thread = SCREEN.slice(SCREEN.indexOf('function ConversationThread('), SCREEN.indexOf('function ThreadActivityRow('));
   assert.match(thread, /function ConversationThread\(\{ embedded = false \}: \{ embedded\?: boolean \} = \{\}\)/);
@@ -200,7 +233,10 @@ test('#3494: exactly one copy of the thread is drawn, and the page\'s has no hea
   // The page's copy holds the store only while it is on screen, and gives it back.
   const embedded = SCREEN.slice(SCREEN.indexOf('export function EmbeddedConversation('), SCREEN.indexOf('export function MessagesScreen('));
   // #3653: with the place a door named in the room, taken once (`take`).
-  assert.match(embedded, /if \(!active \|\| messagesOpen\) return undefined;\s*embed\(conversationId, take\(\), \{ threadsOnly \}\);\s*return \(\) => release\(conversationId\);/);
+  // 30 Nov 2026: by its page's name (`host`), so it gives back only what it holds.
+  assert.match(embedded, /if \(!active \|\| messagesOpen\) return undefined;\s*embed\(conversationId, take\(\), \{ threadsOnly, host \}\);\s*return \(\) => release\(conversationId, host\);/);
+  assert.match(embedded, /const here = !!snap\.route\.embedded && snap\.route\.conversationId === conversationId\s*&& \(!host \|\| !snap\.route\.host \|\| snap\.route\.host === host\);/,
+    'a copy draws the room only while its page holds it');
   // Polish board #19: until the room is in place, the room's own loading row.
   assert.match(embedded, /\{here \? <ConversationThread embedded \/> : <ChannelLoading \/>\}/);
   // The room's own reply thread opens beside it.

@@ -22374,15 +22374,15 @@ body:has(#ai-screen[data-ai-docked][data-ai-open][data-ai-list-closed]:not(.hidd
    120px: "Homeroom / bot" on two lines and the counts under it a word or two
    a line. Under 340px of heading the mark steps aside, as a phone's
    conversation drops its avatar, and the name has the room. */
-#ai-screen [data-ai-hero] { container-type: inline-size; }
+:is(#ai-screen, #dev-board-list) [data-ai-hero] { container-type: inline-size; }
 /* 24 Nov 2026 (the three bands): the head's line is the mark, the counts
    and New chat's round plus, so the mark keeps its place at the 352px list
    beside a thread (a 320px line) and steps aside only at the 280px floor. */
 @container (max-width: 299.98px) {
-  #ai-screen [data-ai-hero] > img { display: none; }
+  :is(#ai-screen, #dev-board-list) [data-ai-hero] > img { display: none; }
 }
 @container (max-width: 260px) {
-  #ai-screen [data-ai-hero] h1 { font-size: 1.25rem; }
+  :is(#ai-screen, #dev-board-list) [data-ai-hero] h1 { font-size: 1.25rem; }
 }
 /* NEW CHAT KEEPS ITS WORDS WHERE THE LIST HAS ROOM FOR THEM (14 Nov 2026;
    24 Nov 2026, the three bands: by the list's own width). It is the page's
@@ -22390,10 +22390,10 @@ body:has(#ai-screen[data-ai-docked][data-ai-open][data-ai-list-closed]:not(.hidd
    ROW BY THE LIST'S OWN WIDTH, below: the 352px beside a thread, a phone),
    the button is the round plus alone, and the words stay its name for a
    screen reader; a phone's Ask bar says them. */
-#ai-screen [data-ai-hero] [data-ai-new-chat] { padding-inline: 14px 16px; }
+:is(#ai-screen, #dev-board-list) [data-ai-hero] [data-ai-new-chat] { padding-inline: 14px 16px; }
 @container ai-list (max-width: 519.98px) {
-  #ai-screen [data-ai-hero] [data-ai-new-chat] { padding-inline: 0; }
-  #ai-screen [data-ai-hero] [data-ai-new-chat] > span {
+  :is(#ai-screen, #dev-board-list) [data-ai-hero] [data-ai-new-chat] { padding-inline: 0; }
+  :is(#ai-screen, #dev-board-list) [data-ai-hero] [data-ai-new-chat] > span {
     position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
     overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
   }
@@ -22457,7 +22457,7 @@ body:has(#ai-screen[data-ai-docked][data-ai-open][data-ai-list-closed]:not(.hidd
   }
 }
 /* The chat fills the column (as a project page's chat does). */
-#ai-screen .ai-main-pane > .messages-layout { flex: 1 1 auto; height: auto; min-height: 0; }
+:is(#ai-screen, #dev-ws-chat) .ai-main-pane > .messages-layout { flex: 1 1 auto; height: auto; min-height: 0; }
 /* A THREAD FILLS THE COLUMN (31 Oct 2026; 14 Nov 2026: threads only). The
    column is 400 to 720px, and the chat is drawn there as its threads alone
    (EmbeddedConversation `threadsOnly`, `[data-bot-threads]`): one thread, or
@@ -22477,10 +22477,10 @@ body:has(#ai-screen[data-ai-docked][data-ai-open][data-ai-list-closed]:not(.hidd
 /* Its head is the column's head, so it pads its contents by iPhone Duo's
    column of system chrome (`--ai-edge`, 0 everywhere else): unpadded, a
    thread's long title ran under the clock and the Wi-Fi ring (1 Nov 2026). */
-#ai-screen .ai-main-pane .messages-thread-header[data-reply-head="alone"],
+:is(#ai-screen, #dev-ws-chat) .ai-main-pane .messages-thread-header[data-reply-head="alone"],
 /* New chat's head is the column's head too (phone review #70, 23 Nov 2026):
    unpadded, its ✕ sat under the Duo's Wi-Fi ring held sideways. */
-#ai-screen .ai-main-pane [data-bot-new-thread-pane] > .messages-thread-header {
+:is(#ai-screen, #dev-ws-chat) .ai-main-pane [data-bot-new-thread-pane] > .messages-thread-header {
   padding-inline-end: calc(16px + var(--ai-edge, 0px));
 }
 /* A WIDER COLUMN KEEPS A READABLE LINE (3 Nov 2026). With the 720px cap
@@ -22490,13 +22490,13 @@ body:has(#ai-screen[data-ai-docked][data-ai-open][data-ai-list-closed]:not(.hidd
    by an inline gutter: below that width the gutter is 0 and their own 12px
    or 16px stands, so a narrower column is drawn exactly as it was. The Duo's
    rule below still takes the end side to its column. */
-#ai-screen .ai-main-pane .messages-layout[data-bot-threads] :is(.chat-transcript, .chat-status, .chat-composer-bar):not(.dev-request *) {
+:is(#ai-screen, #dev-ws-chat) .ai-main-pane .messages-layout[data-bot-threads] :is(.chat-transcript, .chat-status, .chat-composer-bar):not(.dev-request *) {
   padding-inline: max(0px, calc((100% - 720px) / 2));
 }
-#ai-screen .ai-main-pane .messages-layout[data-bot-threads] .chat-status:not(.dev-request *) {
+:is(#ai-screen, #dev-ws-chat) .ai-main-pane .messages-layout[data-bot-threads] .chat-status:not(.dev-request *) {
   padding-inline: max(16px, calc((100% - 720px) / 2));
 }
-#ai-screen .ai-main-pane .messages-layout[data-bot-threads] .chat-composer-bar:not(.dev-request *) {
+:is(#ai-screen, #dev-ws-chat) .ai-main-pane .messages-layout[data-bot-threads] .chat-composer-bar:not(.dev-request *) {
   padding-inline: max(12px, calc((100% - 720px) / 2));
 }
 /* A private thread drawn on a public thread's page (20 Nov 2026, "A PRIVATE
@@ -22523,7 +22523,7 @@ html[data-side-strip] #ai-screen .ai-main-pane .messages-layout[data-bot-threads
    opening message as the first card, its foot saying where the thread went;
    the replies as the second; the reply box at the foot, as wide as the
    cards. One set of rules draws both: "ONE THREAD, ONE HEADER" and the
-   blocks after it name `:is(#dev-topic-thread, #ai-screen)`, and the panel's
+   blocks after it name `:is(#dev-topic-thread, #ai-screen, #dev-ws-chat)`, and the panel's
    rules ("THE PAGE ITSELF REACHES THE COLUMN'S EDGES", "IN A PANEL TOO")
    name `#ai-screen .dev-private-thread` beside the panels they already name.
 
@@ -22536,20 +22536,20 @@ html[data-side-strip] #ai-screen .ai-main-pane .messages-layout[data-bot-threads
 /* The pane is the column's own, with no sheet or ground of its own: the bot
    page's shows through, as it does behind a request's page in the column
    (`.side-panel[data-thread-pill]`). */
-html:root #ai-screen .messages-layout[data-bot-threads] > .messages-reply-pane[data-thread-page-host] {
+html:root :is(#ai-screen, #dev-ws-chat) .messages-layout[data-bot-threads] > .messages-reply-pane[data-thread-page-host] {
   background: transparent;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
 /* The head's tile is the other member's round face. */
-html:root #ai-screen .dev-private-thread:has(.dev-thread-card) .dev-request-bar .dev-thread-bar-tile.dev-thread-bar-face { border-radius: 999px; }
-html:root #ai-screen .dev-private-thread .dev-thread-bar-tile.dev-thread-bar-face > * { width: 100%; height: 100%; border-radius: inherit; }
-html:root #ai-screen .dev-private-thread .dev-thread-bar-lock { display: inline-block; width: 12px; height: 12px; margin-inline-end: 4px; vertical-align: -1px; }
+html:root :is(#ai-screen, #dev-ws-chat) .dev-private-thread:has(.dev-thread-card) .dev-request-bar .dev-thread-bar-tile.dev-thread-bar-face { border-radius: 999px; }
+html:root :is(#ai-screen, #dev-ws-chat) .dev-private-thread .dev-thread-bar-tile.dev-thread-bar-face > * { width: 100%; height: 100%; border-radius: inherit; }
+html:root :is(#ai-screen, #dev-ws-chat) .dev-private-thread .dev-thread-bar-lock { display: inline-block; width: 12px; height: 12px; margin-inline-end: 4px; vertical-align: -1px; }
 /* The opening card holds the message itself: its words and pictures, as a
    request's card holds the request's, with neither face nor name (its
    author row gives way, as the card's does: `.dev-thread-card
    .messages-message-head`). */
-html:root #ai-screen .dev-private-thread [data-thread-page-post] .messages-message { padding: 0; }
+html:root :is(#ai-screen, #dev-ws-chat) .dev-private-thread [data-thread-page-post] .messages-message { padding: 0; }
 /* THE OPENING CARD HOLDS ONLY WHERE THE THREAD STANDS when there is no
    opening line to show (a thread begun from New chat: its first line is the
    bot's "New thread.", which is not drawn). The card's foot is then the
@@ -22557,26 +22557,26 @@ html:root #ai-screen .dev-private-thread [data-thread-page-post] .messages-messa
    preview. With nothing to hold, the card is not drawn, and the replies'
    card is the first on the page; the page is still drawn as cards, which
    the rules read off the card being there. */
-html:root #ai-screen .dev-private-thread [data-thread-page-post]:has(> .dev-thread-card:empty) { display: none; }
-html:root #ai-screen .dev-private-thread [data-thread-page-post]:has(> .dev-thread-card:empty) + [data-thread-page-replies] { margin-top: 0; }
-html:root #ai-screen .dev-private-thread [data-thread-page-post]:has(> .dev-thread-card > :first-child:not(.min-w-0)) { padding-top: 0; }
-html:root #ai-screen .dev-private-thread .dev-request-root.dev-thread-card:has(> :first-child:not(.min-w-0)) { padding-top: 0; }
-html:root #ai-screen .dev-private-thread .dev-thread-card > .dev-thread-foot:first-child { display: flex; }
-html:root #ai-screen .dev-private-thread .dev-thread-card > [data-live-draft-foot]:first-child { display: block; }
-html:root #ai-screen .dev-private-thread .dev-thread-card > .dev-thread-foot:first-child,
-html:root #ai-screen .dev-private-thread .dev-thread-card > [data-live-draft-foot]:first-child > .dev-thread-foot {
+html:root :is(#ai-screen, #dev-ws-chat) .dev-private-thread [data-thread-page-post]:has(> .dev-thread-card:empty) { display: none; }
+html:root :is(#ai-screen, #dev-ws-chat) .dev-private-thread [data-thread-page-post]:has(> .dev-thread-card:empty) + [data-thread-page-replies] { margin-top: 0; }
+html:root :is(#ai-screen, #dev-ws-chat) .dev-private-thread [data-thread-page-post]:has(> .dev-thread-card > :first-child:not(.min-w-0)) { padding-top: 0; }
+html:root :is(#ai-screen, #dev-ws-chat) .dev-private-thread .dev-request-root.dev-thread-card:has(> :first-child:not(.min-w-0)) { padding-top: 0; }
+html:root :is(#ai-screen, #dev-ws-chat) .dev-private-thread .dev-thread-card > .dev-thread-foot:first-child { display: flex; }
+html:root :is(#ai-screen, #dev-ws-chat) .dev-private-thread .dev-thread-card > [data-live-draft-foot]:first-child { display: block; }
+html:root :is(#ai-screen, #dev-ws-chat) .dev-private-thread .dev-thread-card > .dev-thread-foot:first-child,
+html:root :is(#ai-screen, #dev-ws-chat) .dev-private-thread .dev-thread-card > [data-live-draft-foot]:first-child > .dev-thread-foot {
   margin-top: 0;
   border-top: 0;
   border-start-start-radius: var(--thread-card-r);
   border-start-end-radius: var(--thread-card-r);
 }
-html:root #ai-screen .dev-private-thread [data-thread-page-post] .messages-message > :first-child:not(.min-w-0) { display: none; }
-html:root #ai-screen .dev-private-thread [data-thread-page-post] .messages-message-image { max-width: min(240px, 100%); }
+html:root :is(#ai-screen, #dev-ws-chat) .dev-private-thread [data-thread-page-post] .messages-message > :first-child:not(.min-w-0) { display: none; }
+html:root :is(#ai-screen, #dev-ws-chat) .dev-private-thread [data-thread-page-post] .messages-message-image { max-width: min(240px, 100%); }
 /* The replies card's rows are a public thread's: face, name and time on the
    left whoever said it, the words beneath, pictures as thumbnails. */
-html:root #ai-screen .dev-private-thread [data-thread-page-replies] .messages-message { padding: 8px 16px; gap: 12px; }
-html:root #ai-screen .dev-private-thread [data-thread-page-replies] .messages-message-self .messages-message-head { justify-content: flex-start; }
-html:root #ai-screen .dev-private-thread [data-thread-page-replies] .messages-message-image { max-width: min(240px, 100%); }
+html:root :is(#ai-screen, #dev-ws-chat) .dev-private-thread [data-thread-page-replies] .messages-message { padding: 8px 16px; gap: 12px; }
+html:root :is(#ai-screen, #dev-ws-chat) .dev-private-thread [data-thread-page-replies] .messages-message-self .messages-message-head { justify-content: flex-start; }
+html:root :is(#ai-screen, #dev-ws-chat) .dev-private-thread [data-thread-page-replies] .messages-message-image { max-width: min(240px, 100%); }
 /* Beside iPhone Duo's column of system chrome (`--ai-edge`) the page stops
    short of it, as the chat it replaced did (B25 below): its ground is the
    column's, so nothing is left there but that ground. Only the docked column
@@ -22670,7 +22670,7 @@ html.in-side-panel.side-panel-beside-ai .dev-request-bar { display: none; }
    corner) drew a faint box round a private thread that the public one has
    not, so it paints nothing either while it holds the thread's page. Beside
    the lists only: on a phone the column is the drawer, and covers them. */
-#ai-screen[data-ai-docked] .ai-main-pane:has(.dev-private-thread) {
+:is(#ai-screen[data-ai-docked], #dev-ws-chat) .ai-main-pane:has(.dev-private-thread) {
   background: none;
   border: 0;
   border-radius: 0;
@@ -22692,12 +22692,12 @@ html.in-side-panel.side-panel-beside-ai .dev-request-bar { display: none; }
    (`data-bot-new-thread-docked`, from 768px, in the column beside a preview
    too) and in the standard and brand looks; a phone's drawer and Messages
    keep the sheet and the ✕. */
-#ai-screen[data-ai-docked] .ai-main-pane:has([data-bot-new-thread-docked]) {
+:is(#ai-screen[data-ai-docked], #dev-ws-chat) .ai-main-pane:has([data-bot-new-thread-docked]) {
   background: none;
   border: 0;
   border-radius: 0;
 }
-html:root #ai-screen .ai-main-pane .messages-layout > [data-bot-new-thread-docked] {
+html:root :is(#ai-screen, #dev-ws-chat) .ai-main-pane .messages-layout > [data-bot-new-thread-docked] {
   --thread-gutter: 12px;
   --thread-card: var(--thread-card-look, var(--dc-sheet-fill));
   --thread-card-solid: var(--thread-card-solid-look, var(--dc-sheet-solid));
@@ -22712,7 +22712,7 @@ html:root #ai-screen .ai-main-pane .messages-layout > [data-bot-new-thread-docke
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
-html:root #ai-screen .ai-main-pane .messages-layout > [data-bot-new-thread-docked]::before {
+html:root :is(#ai-screen, #dev-ws-chat) .ai-main-pane .messages-layout > [data-bot-new-thread-docked]::before {
   content: "";
   grid-row: 2 / -1;
   grid-column: 1;
@@ -22724,8 +22724,8 @@ html:root #ai-screen .ai-main-pane .messages-layout > [data-bot-new-thread-docke
 }
 /* Each part names its row: the card already holds rows 2 and 3, and an
    item left to auto-placement would go past it into a row of its own. */
-html:root #ai-screen .ai-main-pane .messages-layout > [data-bot-new-thread-docked] > * { grid-column: 1; }
-html:root #ai-screen .ai-main-pane .messages-layout > [data-bot-new-thread-docked] > .messages-thread-header {
+html:root :is(#ai-screen, #dev-ws-chat) .ai-main-pane .messages-layout > [data-bot-new-thread-docked] > * { grid-column: 1; }
+html:root :is(#ai-screen, #dev-ws-chat) .ai-main-pane .messages-layout > [data-bot-new-thread-docked] > .messages-thread-header {
   grid-row: 1;
   margin-inline: var(--thread-gutter);
   padding-block: 14px;
@@ -22734,25 +22734,25 @@ html:root #ai-screen .ai-main-pane .messages-layout > [data-bot-new-thread-docke
   background: var(--thread-card-solid);
   box-shadow: var(--thread-card-edge);
 }
-html:root #ai-screen .ai-main-pane .messages-layout > [data-bot-new-thread-docked] > :is(.messages-thread-scroll, .messages-builder-setup) {
+html:root :is(#ai-screen, #dev-ws-chat) .ai-main-pane .messages-layout > [data-bot-new-thread-docked] > :is(.messages-thread-scroll, .messages-builder-setup) {
   grid-row: 2;
   margin: 12px var(--thread-gutter) 0;
 }
 /* The 720px measure ("A WIDER COLUMN KEEPS A READABLE LINE") inside the
    card: an item's padding is a share of its grid area, the whole column,
    so the card's gutters come off it. */
-html:root #ai-screen .ai-main-pane .messages-layout > [data-bot-new-thread-docked] > .messages-thread-scroll {
+html:root :is(#ai-screen, #dev-ws-chat) .ai-main-pane .messages-layout > [data-bot-new-thread-docked] > .messages-thread-scroll {
   padding-inline: max(0px, calc((100% - 720px) / 2 - var(--thread-gutter)));
 }
 /* The box's own bar pads its foot for the tab bar and the home indicator
    (`.platform-safe-bar`, important), so the card's foot is a margin under
    it, and the box stands a little further in from the card's foot. */
-html:root #ai-screen .ai-main-pane .messages-layout > [data-bot-new-thread-docked] > .messages-composer {
+html:root :is(#ai-screen, #dev-ws-chat) .ai-main-pane .messages-layout > [data-bot-new-thread-docked] > .messages-composer {
   grid-row: 3;
   margin: 0 var(--thread-gutter) 8px;
   padding-inline: max(12px, calc((100% - 720px) / 2 - var(--thread-gutter)));
 }
-html:root #ai-screen .ai-main-pane .messages-layout > [data-bot-new-thread-docked] .messages-composer-card {
+html:root :is(#ai-screen, #dev-ws-chat) .ai-main-pane .messages-layout > [data-bot-new-thread-docked] .messages-composer-card {
   margin-bottom: 8px;
 }
 /* In the brand look the cards are the look's thread cards, opaque with its
@@ -22765,7 +22765,7 @@ html:root #ai-screen .ai-main-pane .messages-layout > [data-bot-new-thread-docke
    alone and they vanished, so here they take the look's edge for a raised
    thing. The box has the look's field edge already. */
 :is(html.in-side-panel.side-panel-beside-ai, .dev-ws-side) .dev-request,
-#ai-screen .dev-private-thread {
+:is(#ai-screen, #dev-ws-chat) .dev-private-thread {
   /* The page's gutter, which its head, its cards and its reply box keep. */
   --thread-gutter: 12px;
   max-width: none;
@@ -22773,7 +22773,7 @@ html:root #ai-screen .ai-main-pane .messages-layout > [data-bot-new-thread-docke
   padding-inline: 0;
 }
 :is(html.in-side-panel.side-panel-beside-ai, .dev-ws-side) .dev-request-sheet,
-#ai-screen .dev-private-thread > .dev-request-sheet {
+:is(#ai-screen, #dev-ws-chat) .dev-private-thread > .dev-request-sheet {
   background: transparent;
   border: 0;
   border-start-start-radius: 0;
@@ -22783,7 +22783,7 @@ html:root #ai-screen .ai-main-pane .messages-layout > [data-bot-new-thread-docke
   -webkit-backdrop-filter: none;
 }
 :is(html.in-side-panel.side-panel-beside-ai, .dev-ws-side) :is(.dev-request-bar, .dev-request-scroll),
-#ai-screen .dev-private-thread > .dev-request-sheet > :is(.dev-request-bar, .dev-request-scroll) {
+:is(#ai-screen, #dev-ws-chat) .dev-private-thread > .dev-request-sheet > :is(.dev-request-bar, .dev-request-scroll) {
   padding-inline: var(--thread-gutter);
 }
 /* THE COLUMN HAS MAIN CHAT'S SURFACE, #6432. The 30 Oct rules above took the
@@ -31339,9 +31339,9 @@ html:root .dev-request[data-thread-head-tight]:has(.dev-thread-card) { --head-mi
    first card of the list beside it (Homeroom bot's own head card, the
    Workshop's list). */
 html:root :is(.dev-ws-side, .in-side-panel body) .dev-request:has(.dev-thread-card),
-html:root #ai-screen .dev-private-thread:has(.dev-thread-card) { --pill-top: 0px; }
+html:root :is(#ai-screen, #dev-ws-chat) .dev-private-thread:has(.dev-thread-card) { --pill-top: 0px; }
 html:root .dev-request:has(.dev-thread-card) > .dev-request-sheet { position: relative; }
-html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) .dev-request-bar {
+html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) .dev-request-bar {
   display: block !important;
   position: absolute;
   top: 0;
@@ -31365,7 +31365,7 @@ html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) 
    (`data-thread-head-tight`, thread-head-fit.ts), and the cards go up
    behind it. A private thread with the bot draws the same head (the
    "PRIVATE THREAD" block's head card). */
-html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) .dev-request-bar .messages-thread-header {
+html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) .dev-request-bar .messages-thread-header {
   pointer-events: auto;
   display: flex;
   align-items: flex-start;
@@ -31380,25 +31380,25 @@ html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) 
 /* The small line, then the title: one grid, so the nodes keep their order
    (the project and topic after the title, which the checks select on) and
    the kicker and its status pill are cells of the line, not a row. */
-html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text {
+html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text {
   display: grid;
   grid-template-columns: minmax(0, max-content) max-content max-content minmax(0, 1fr);
   align-items: center;
   row-gap: 4px;
   padding-top: 2px;
 }
-html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text > div:has(> .messages-thread-kicker) { display: contents; }
-html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text > .messages-thread-sub { grid-row: 1; grid-column: 1; }
-html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text .messages-thread-kicker { grid-row: 1; grid-column: 2; }
-html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text :is([data-change-status], [data-request-status]) {
+html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text > div:has(> .messages-thread-kicker) { display: contents; }
+html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text > .messages-thread-sub { grid-row: 1; grid-column: 1; }
+html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text .messages-thread-kicker { grid-row: 1; grid-column: 2; }
+html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text :is([data-change-status], [data-request-status]) {
   display: inline-flex;
   grid-row: 1;
   grid-column: 3;
   margin-inline-start: 8px;
 }
-html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text > .messages-thread-name { grid-row: 2; grid-column: 1 / -1; }
+html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text > .messages-thread-name { grid-row: 2; grid-column: 1 / -1; }
 /* The small line's words: the project and the topic, then the number. */
-html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text :is(.messages-thread-kicker, .messages-thread-sub) {
+html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text :is(.messages-thread-kicker, .messages-thread-sub) {
   display: block;
   position: static;
   width: auto;
@@ -31416,13 +31416,13 @@ html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) 
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text:has(> .messages-thread-sub) .messages-thread-kicker::before {
+html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text:has(> .messages-thread-sub) .messages-thread-kicker::before {
   content: "·";
   margin-inline: 6px;
 }
 /* The title. A request's is the node itself; a change's is the run inside
    its Details button, with the author's pencil beside it. */
-html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text > .messages-thread-name {
+html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text > .messages-thread-name {
   min-width: 0;
   margin: 0;
   font-size: 20px;
@@ -31433,19 +31433,19 @@ html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) 
   white-space: normal;
   text-overflow: clip;
 }
-html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) :is(.messages-thread-name.dev-request-bar-title, .dev-thread-bar-title) {
+html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) :is(.messages-thread-name.dev-request-bar-title, .dev-thread-bar-title) {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
-html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text > .messages-thread-name:not(.dev-request-bar-title) {
+html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text > .messages-thread-name:not(.dev-request-bar-title) {
   display: flex;
   align-items: flex-start;
   gap: 6px;
   overflow: visible;
 }
-html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .messages-thread-name-link {
+html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .messages-thread-name-link {
   display: block;
   min-width: 0;
   max-width: 100%;
@@ -31453,10 +31453,10 @@ html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) 
   white-space: normal;
   text-align: start;
 }
-html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .messages-thread-name > :is(.messages-thread-name-link, .dev-thread-bar-title) + button { flex: none; margin-top: 3px; }
+html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .messages-thread-name > :is(.messages-thread-name-link, .dev-thread-bar-title) + button { flex: none; margin-top: 3px; }
 /* ⋯ is the head's one disc, level with the tile's middle; in a panel ↗
    and × follow it as plain icons, after a thin line. */
-html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) .dev-request-bar .messages-thread-action {
+html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) .dev-request-bar .messages-thread-action {
   flex: none;
   width: 36px;
   height: 36px;
@@ -31466,11 +31466,11 @@ html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) 
   background: transparent;
   box-shadow: none;
 }
-html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) .dev-request-bar :is(.messages-thread-action[data-card-menu], [data-private-thread-menu] > .messages-thread-action, .messages-thread-action.dev-thread-head-text) { box-shadow: inset 0 0 0 1px var(--app-sheet-line); }
+html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) .dev-request-bar :is(.messages-thread-action[data-card-menu], [data-private-thread-menu] > .messages-thread-action, .messages-thread-action.dev-thread-head-text) { box-shadow: inset 0 0 0 1px var(--app-sheet-line); }
 /* A word in the head (a design thread's Preview) is a pill sized to it,
    ringed as ⋯ is: the round button's 36px would put its ring through the
    word (20 Nov 2026). */
-html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) .dev-request-bar .messages-thread-action.dev-thread-head-text {
+html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) .dev-request-bar .messages-thread-action.dev-thread-head-text {
   width: auto;
   padding-inline: 14px;
   font-size: 13px;
@@ -31479,7 +31479,7 @@ html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) 
   color: var(--text-primary);
   white-space: nowrap;
 }
-html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) .dev-request-bar .messages-thread-header > [data-private-thread-menu] { flex: none; }
+html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) .dev-request-bar .messages-thread-header > [data-private-thread-menu] { flex: none; }
 /* 20 Nov 2026 (live-draft review, H): a private thread's head, narrow (the
    Artifacts column open beside it), squeezed its title to a few letters
    between Preview, ⋯ and ×. Its title now keeps room to read at least its
@@ -31495,7 +31495,7 @@ html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) 
    matches it, and comes after it. */
 @container bot-thread-head (max-width: 460px) {
   .messages-thread-action.messages-thread-preview,
-  html :is(#dev-topic-thread, #ai-screen) .dev-request .dev-request-bar .messages-thread-header[data-reply-head] .messages-thread-action.messages-thread-preview {
+  html :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request .dev-request-bar .messages-thread-header[data-reply-head] .messages-thread-action.messages-thread-preview {
     width: 36px;
     padding-inline: 0;
     justify-content: center;
@@ -31519,17 +31519,17 @@ html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) 
    fills: a container cannot query itself, and the gap is the head's own, and
    the bar's content box is the head's whole width, where `bot-thread-head`
    measures inside its padding (which tightens on scroll). */
-html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) .dev-request-bar:has(> .messages-thread-header[data-reply-head]) { container: bot-thread-bar / inline-size; }
+html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) .dev-request-bar:has(> .messages-thread-header[data-reply-head]) { container: bot-thread-bar / inline-size; }
 @media (min-width: 768px) {
   @container bot-thread-bar (max-width: 364px) {
-    html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) .dev-request-bar > .messages-thread-header[data-reply-head] { gap: 6px; }
+    html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) .dev-request-bar > .messages-thread-header[data-reply-head] { gap: 6px; }
     .dev-request-bar > .messages-thread-header[data-reply-head] .dev-thread-bar-text { min-width: 0; }
     .dev-request-bar > .messages-thread-header[data-reply-head] .dev-thread-exits::before { display: none; }
   }
 }
 
-html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) .dev-request-bar .messages-thread-action:hover { background: var(--messages-surface-2, var(--state-neutral-bg)); }
-html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) .dev-request-bar .messages-thread-header > :is(.messages-thread-action, .dev-thread-exits, [data-private-thread-menu]) { margin-top: 6px; }
+html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) .dev-request-bar .messages-thread-action:hover { background: var(--messages-surface-2, var(--state-neutral-bg)); }
+html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) .dev-request-bar .messages-thread-header > :is(.messages-thread-action, .dev-thread-exits, [data-private-thread-menu]) { margin-top: 6px; }
 .dev-thread-exits { display: none; align-items: center; gap: 2px; flex: none; }
 /* #6973: the way back to the thread list beside a request, change or decision
    page. The page is drawn in the panel's frame, whose <html> is marked while
@@ -31540,7 +31540,7 @@ html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) 
 html.in-side-panel.side-panel-beside-ai.side-panel-list-hidden .dev-thread-show-list { display: inline-flex; }
 .dev-thread-exit svg { width: 18px; height: 18px; }
 :is(.dev-ws-side, html.in-side-panel.side-panel-beside-ai) .dev-thread-exits,
-#ai-screen .dev-private-thread .dev-thread-exits { display: inline-flex; }
+:is(#ai-screen, #dev-ws-chat) .dev-private-thread .dev-thread-exits { display: inline-flex; }
 .messages-thread-header > :is([data-card-menu], [data-private-thread-menu]) + .dev-thread-exits::before {
   content: "";
   width: 1px;
@@ -31550,24 +31550,24 @@ html.in-side-panel.side-panel-beside-ai.side-panel-list-hidden .dev-thread-show-
 }
 /* SCROLLED, the head tightens: a smaller tile, the title on one line over
    the small line, and a shadow under it now that the cards go up behind. */
-html:root :is(#dev-topic-thread, #ai-screen) .dev-request[data-thread-head-tight]:has(.dev-thread-card) .dev-request-bar .messages-thread-header {
+html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request[data-thread-head-tight]:has(.dev-thread-card) .dev-request-bar .messages-thread-header {
   align-items: center;
   padding: 10px 12px 10px 14px;
   box-shadow: var(--thread-card-edge, inset 0 0 0 1px var(--app-sheet-line)), 0 10px 24px -14px rgba(17, 24, 39, 0.22);
 }
-html:root :is(#dev-topic-thread, #ai-screen) .dev-request[data-thread-head-tight]:has(.dev-thread-card) .dev-thread-bar-tile { width: 36px; height: 36px; border-radius: 11px; font-size: 16px; }
-html:root :is(#dev-topic-thread, #ai-screen) .dev-request[data-thread-head-tight]:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text { row-gap: 0; padding-top: 0; }
-html:root :is(#dev-topic-thread, #ai-screen) .dev-request[data-thread-head-tight]:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text > .messages-thread-name {
+html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request[data-thread-head-tight]:has(.dev-thread-card) .dev-thread-bar-tile { width: 36px; height: 36px; border-radius: 11px; font-size: 16px; }
+html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request[data-thread-head-tight]:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text { row-gap: 0; padding-top: 0; }
+html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request[data-thread-head-tight]:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text > .messages-thread-name {
   grid-row: 1;
   font-size: 15px;
   line-height: 20px;
   font-weight: 650;
   letter-spacing: 0;
 }
-html:root :is(#dev-topic-thread, #ai-screen) .dev-request[data-thread-head-tight]:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text :is(.messages-thread-sub, .messages-thread-kicker, [data-change-status], [data-request-status]) { grid-row: 2; }
-html:root :is(#dev-topic-thread, #ai-screen) .dev-request[data-thread-head-tight]:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) :is(.messages-thread-name.dev-request-bar-title, .dev-thread-bar-title) { -webkit-line-clamp: 1; }
-html:root :is(#dev-topic-thread, #ai-screen) .dev-request[data-thread-head-tight]:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .messages-thread-name > :is(.messages-thread-name-link, .dev-thread-bar-title) + button { margin-top: 1px; }
-html:root :is(#dev-topic-thread, #ai-screen) .dev-request[data-thread-head-tight]:has(.dev-thread-card) .dev-request-bar .messages-thread-header > :is(.messages-thread-action, .dev-thread-exits, [data-private-thread-menu]) { margin-top: 0; }
+html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request[data-thread-head-tight]:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text :is(.messages-thread-sub, .messages-thread-kicker, [data-change-status], [data-request-status]) { grid-row: 2; }
+html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request[data-thread-head-tight]:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) :is(.messages-thread-name.dev-request-bar-title, .dev-thread-bar-title) { -webkit-line-clamp: 1; }
+html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request[data-thread-head-tight]:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .messages-thread-name > :is(.messages-thread-name-link, .dev-thread-bar-title) + button { margin-top: 1px; }
+html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request[data-thread-head-tight]:has(.dev-thread-card) .dev-request-bar .messages-thread-header > :is(.messages-thread-action, .dev-thread-exits, [data-private-thread-menu]) { margin-top: 0; }
 /* IN THE STANDARD LOOK THE HEAD KEEPS ITS ORDER WHEN IT TIGHTENS (asked 20 Nov 2026): the small line stays over the
    title, as it is at the top of the page; only the sizes change, so nothing swaps places while the page scrolls. */
 html:root #dev-topic-thread .dev-request[data-thread-head-tight]:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text > .messages-thread-name { grid-row: 2; }
@@ -31578,21 +31578,21 @@ html:root #dev-topic-thread .dev-request[data-thread-head-tight]:has(.dev-thread
    leaving their "·" at the start of the line. Under 340px of text a head with a pill makes its line the number and the
    pill alone, and the pill drops under the number when the two do not fit; a pill wider than the line on its own (a
    320px phone) ends in "…" there, never under ⋯. A head with no pill (a private thread's lock line) is left as it is. */
-html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text:has(> div > :is([data-change-status], [data-request-status])) { container: thread-head-text / inline-size; }
+html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text:has(> div > :is([data-change-status], [data-request-status])) { container: thread-head-text / inline-size; }
 @container thread-head-text (max-width: 340px) {
-  html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text:has(> div > :is([data-change-status], [data-request-status])) > div:has(> .messages-thread-kicker) { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; grid-row: 1; grid-column: 1 / -1; min-width: 0; }
-  html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text:has(> div > :is([data-change-status], [data-request-status])) > .messages-thread-sub { display: none; }
-  html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text:has(> div > :is([data-change-status], [data-request-status])) .messages-thread-kicker::before { content: none; }
-  html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text:has(> div > :is([data-change-status], [data-request-status])) :is([data-change-status], [data-request-status]) { margin-inline-start: 0; max-width: 100%; }
-  html:root :is(#dev-topic-thread, #ai-screen) .dev-request[data-thread-head-tight]:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text:has(> div > :is([data-change-status], [data-request-status])) > div:has(> .messages-thread-kicker) { grid-row: 2; }
+  html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text:has(> div > :is([data-change-status], [data-request-status])) > div:has(> .messages-thread-kicker) { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; grid-row: 1; grid-column: 1 / -1; min-width: 0; }
+  html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text:has(> div > :is([data-change-status], [data-request-status])) > .messages-thread-sub { display: none; }
+  html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text:has(> div > :is([data-change-status], [data-request-status])) .messages-thread-kicker::before { content: none; }
+  html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text:has(> div > :is([data-change-status], [data-request-status])) :is([data-change-status], [data-request-status]) { margin-inline-start: 0; max-width: 100%; }
+  html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request[data-thread-head-tight]:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text:has(> div > :is([data-change-status], [data-request-status])) > div:has(> .messages-thread-kicker) { grid-row: 2; }
   html:root #dev-topic-thread .dev-request[data-thread-head-tight]:has(.dev-thread-card) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text:has(> div > :is([data-change-status], [data-request-status])) > div:has(> .messages-thread-kicker) { grid-row: 1; }
 }
 /* A phone's head: the same card, a size down. */
 @media (max-width: 767px) {
-  html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) .dev-request-bar .messages-thread-header { gap: 10px; padding: 12px 10px 12px 12px; }
-  html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card):not([data-thread-head-tight]) .dev-thread-bar-tile { width: 40px; height: 40px; border-radius: 12px; font-size: 18px; }
-  html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card):not([data-thread-head-tight]) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text > .messages-thread-name { font-size: 18px; line-height: 24px; }
-  html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card):not([data-thread-head-tight]) .dev-request-bar .messages-thread-header > :is(.messages-thread-action, .dev-thread-exits, [data-private-thread-menu]) { margin-top: 2px; }
+  html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) .dev-request-bar .messages-thread-header { gap: 10px; padding: 12px 10px 12px 12px; }
+  html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card):not([data-thread-head-tight]) .dev-thread-bar-tile { width: 40px; height: 40px; border-radius: 12px; font-size: 18px; }
+  html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card):not([data-thread-head-tight]) :is(#gc-thread-bar, .dev-request-bar) .dev-thread-bar-text > .messages-thread-name { font-size: 18px; line-height: 24px; }
+  html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card):not([data-thread-head-tight]) .dev-request-bar .messages-thread-header > :is(.messages-thread-action, .dev-thread-exits, [data-private-thread-menu]) { margin-top: 2px; }
   html:root .dev-request:has(.dev-thread-card):not([data-thread-head-tight]) { --head-mid: 32px; }
 }
 /* THE HEAD EASES (20 Nov 2026). It changed size in one frame: the card
@@ -31602,17 +31602,17 @@ html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) 
    now ease between the two sizes over 180ms, as the vote's row does when it
    folds in; the words come up into their new place (thread-head-fit.ts),
    since two layouts have nothing in between to ease through. */
-:is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) .dev-thread-bar-tile { transition: width 180ms ease, height 180ms ease, border-radius 180ms ease, font-size 180ms ease; }
-:is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) .dev-request-bar .messages-thread-header > :is(.messages-thread-action, .dev-thread-exits, [data-private-thread-menu]) { transition: margin-top 180ms ease; }
+:is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) .dev-thread-bar-tile { transition: width 180ms ease, height 180ms ease, border-radius 180ms ease, font-size 180ms ease; }
+:is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) .dev-request-bar .messages-thread-header > :is(.messages-thread-action, .dev-thread-exits, [data-private-thread-menu]) { transition: margin-top 180ms ease; }
 .dev-request:has(.dev-thread-card) > .dev-request-back { transition: top 180ms ease; }
 @media (prefers-reduced-motion: reduce) {
-  :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) .dev-thread-bar-tile,
-  :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) .dev-request-bar .messages-thread-header > :is(.messages-thread-action, .dev-thread-exits, [data-private-thread-menu]),
+  :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) .dev-thread-bar-tile,
+  :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) .dev-request-bar .messages-thread-header > :is(.messages-thread-action, .dev-thread-exits, [data-private-thread-menu]),
   .dev-request:has(.dev-thread-card) > .dev-request-back { transition: none; }
 }
 /* Reduce motion setting (#6510): the same, when Settings asks for it. */
-:where(html[data-motion="reduce"]) :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) .dev-thread-bar-tile,
-:where(html[data-motion="reduce"]) :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) .dev-request-bar .messages-thread-header > :is(.messages-thread-action, .dev-thread-exits, [data-private-thread-menu]),
+:where(html[data-motion="reduce"]) :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) .dev-thread-bar-tile,
+:where(html[data-motion="reduce"]) :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) .dev-request-bar .messages-thread-header > :is(.messages-thread-action, .dev-thread-exits, [data-private-thread-menu]),
 :where(html[data-motion="reduce"]) .dev-request:has(.dev-thread-card) > .dev-request-back { transition: none; }
 /* The card under the head starts at the request's own words: the head says
    its title. The title is drawn only while it is being edited, since the
@@ -31624,7 +31624,7 @@ html:root .dev-request:has(.dev-thread-card) .dev-thread-card > div > .dev-reque
 
 /* The scroller starts under the pill, and everything in it that stays put
    (the timeline beside the card on a wide page) stays put under it too. */
-html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) .dev-request-scroll {
+html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) .dev-request-scroll {
   padding-top: var(--pill-under) !important;
   scroll-padding-top: var(--pill-under);
 }
@@ -31646,13 +31646,13 @@ html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) 
    its shadow while the row is there, so no shadow falls across the card;
    the row's shadow is the card's. 19 Nov 2026: at the cards' 20px corners,
    the head's own, where they were the capsule's round ends. */
-html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) .dev-request-bar .messages-thread-header {
+html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) .dev-request-bar .messages-thread-header {
   position: relative;
   z-index: 1;
   /* The head's corners, as a length they can ease from. */
   border-radius: 20px;
 }
-html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) .dev-request-bar:has(> .dev-thread-float) .messages-thread-header {
+html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) .dev-request-bar:has(> .dev-thread-float) .messages-thread-header {
   border-end-start-radius: 0;
   border-end-end-radius: 0;
   box-shadow: inset 0 0 0 1px var(--app-sheet-line);
@@ -31734,7 +31734,7 @@ html:root .dev-request:has(.dev-thread-card) > .dev-request-back .dev-topic-back
 }
 html:root .dev-request:has(.dev-thread-card) > .dev-request-back .dev-topic-back .dev-topic-back-icon { width: 18px; height: 18px; margin: 0; }
 html:root .dev-request:has(.dev-thread-card) > .dev-request-back .dev-topic-backs > .dev-topic-back ~ .dev-topic-back { display: none; }
-html:root:not(.side-panel-beside-ai) :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card):has(> .dev-request-back:not(:empty)) .dev-request-bar .messages-thread-header {
+html:root:not(.side-panel-beside-ai) :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card):has(> .dev-request-back:not(:empty)) .dev-request-bar .messages-thread-header {
   padding-inline-start: 56px;
 }
 
@@ -31923,8 +31923,8 @@ body:has(.dev-ws-side) :is(#dev-main-pause-notice, #dev-release-stall-notice, #d
    width, so the bar does too, as it already does in the frame's looks.
    In a panel the page keeps a 12px gutter (`--thread-gutter`, "THE PAGE
    ITSELF REACHES THE COLUMN'S EDGES"), and the bar keeps the same. */
-html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) .dev-request-sheet > .messages-composer { padding-inline: var(--thread-gutter, 0px); }
-html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) :is(#gc-thread-scroll, .dev-request-scroll) {
+html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) .dev-request-sheet > .messages-composer { padding-inline: var(--thread-gutter, 0px); }
+html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) :is(#gc-thread-scroll, .dev-request-scroll) {
   --pill-cut: calc(var(--pill-top) + 24px);
   /* Where the card column starts, from the scroller's left edge: the
      timeline's column is at its end, which is the left in a right-to-left
@@ -31944,7 +31944,7 @@ html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) 
    attachment or an error over a public thread's box, a private thread's
    saved drafts or its ask to be told); the card is opaque in both looks, so
    what runs under it is hidden. */
-html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) .dev-request-sheet:has(> .chat-status:empty + .messages-composer > .messages-composer-card):not(:has(> .messages-composer > :not(.hidden, :empty) ~ .messages-composer-card)) > :is(#gc-thread-scroll, .dev-request-scroll) {
+html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) .dev-request-sheet:has(> .chat-status:empty + .messages-composer > .messages-composer-card):not(:has(> .messages-composer > :not(.hidden, :empty) ~ .messages-composer-card)) > :is(#gc-thread-scroll, .dev-request-scroll) {
   --composer-tuck: 22px;
   margin-bottom: calc(-1 * var(--composer-tuck));
 }
@@ -31957,8 +31957,8 @@ html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) 
    line of the newest reply stayed under the box however far you scrolled.
    An empty last item is counted by every engine. In the grid it takes a
    row of its own under both columns. */
-html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) :is(#gc-thread-scroll, .dev-request-scroll) { padding-bottom: 0 !important; }
-html:root :is(#dev-topic-thread, #ai-screen) .dev-request:has(.dev-thread-card) :is(#gc-thread-scroll, .dev-request-scroll)::after {
+html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) :is(#gc-thread-scroll, .dev-request-scroll) { padding-bottom: 0 !important; }
+html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) :is(#gc-thread-scroll, .dev-request-scroll)::after {
   content: "";
   display: block;
   grid-column: 1 / -1;
@@ -32404,7 +32404,7 @@ html:root:not(.in-side-panel) .gc-tab-body:not(:has(> .gc-spec-side-panel-open))
    of its own and no look names one. `#dev-topic-thread`
    is in the scope so the replies' card outranks the thread's own rules. */
 html:root :is(.dev-ws-side, .in-side-panel body, .gc-tab-body:has(> .gc-spec-side-panel-open)) #dev-topic-thread .dev-request:has(.dev-request-rail:not(:empty)),
-html:root #ai-screen .dev-private-thread {
+html:root :is(#ai-screen, #dev-ws-chat) .dev-private-thread {
   --thread-card: var(--thread-card-look, var(--dc-sheet-fill));
   --thread-card-solid: var(--thread-card-solid-look, var(--dc-sheet-solid));
   --thread-card-edge: var(--thread-card-edge-look, inset 0 0 0 1px var(--app-sheet-line), 0 1px 2px rgba(0, 0, 0, 0.05));
@@ -32413,16 +32413,16 @@ html:root #ai-screen .dev-private-thread {
 html:root :is(.dev-ws-side, .in-side-panel body, .gc-tab-body:has(> .gc-spec-side-panel-open)) #dev-topic-thread .dev-request:has(.dev-request-rail:not(:empty)) .dev-request-sheet { background: transparent; }
 html:root .gc-tab-body:has(> .gc-spec-side-panel-open) .dev-request:has(.dev-request-rail:not(:empty)) .dev-request-sheet { border-top-color: transparent; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
 html:root :is(.dev-ws-side, .in-side-panel body, .gc-tab-body:has(> .gc-spec-side-panel-open)) #dev-topic-thread .dev-request:has(.dev-request-rail:not(:empty)) :is(#gc-thread-head, #gc-thread-messages, .dev-request-rail),
-html:root #ai-screen .dev-private-thread :is([data-thread-page-post], [data-thread-page-replies]) {
+html:root :is(#ai-screen, #dev-ws-chat) .dev-private-thread :is([data-thread-page-post], [data-thread-page-replies]) {
   min-width: 0;
   border-radius: var(--thread-card-r);
   background: var(--thread-card);
   box-shadow: var(--thread-card-edge);
 }
 html:root :is(.dev-ws-side, .in-side-panel body, .gc-tab-body:has(> .gc-spec-side-panel-open)) #dev-topic-thread .dev-request:has(.dev-request-rail:not(:empty)) #gc-thread-head,
-html:root #ai-screen .dev-private-thread [data-thread-page-post] { padding: 8px 0 0; }
+html:root :is(#ai-screen, #dev-ws-chat) .dev-private-thread [data-thread-page-post] { padding: 8px 0 0; }
 html:root :is(.dev-ws-side, .in-side-panel body, .gc-tab-body:has(> .gc-spec-side-panel-open)) #dev-topic-thread .dev-request:has(.dev-request-rail:not(:empty)) #gc-thread-messages,
-html:root #ai-screen .dev-private-thread [data-thread-page-replies] { margin-top: 14px; padding: 6px 4px 8px; }
+html:root :is(#ai-screen, #dev-ws-chat) .dev-private-thread [data-thread-page-replies] { margin-top: 14px; padding: 6px 4px 8px; }
 html:root :is(.dev-ws-side, .in-side-panel body, .gc-tab-body:has(> .gc-spec-side-panel-open)) #dev-topic-thread .dev-request:has(.dev-request-rail:not(:empty)) #gc-thread-messages:empty { display: none; }
 html:root :is(.dev-ws-side, .in-side-panel body, .gc-tab-body:has(> .gc-spec-side-panel-open)) #dev-topic-thread .dev-request:has(.dev-request-rail:not(:empty)) .dev-request-rail { margin-top: 14px; }
 html:root :is(.dev-ws-side, .in-side-panel body, .gc-tab-body:has(> .gc-spec-side-panel-open)) #dev-topic-thread .dev-request:has(.dev-request-rail:not(:empty)) .dev-request-scroll { padding-top: 12px; padding-bottom: 12px; }
@@ -32540,14 +32540,14 @@ html.in-side-panel.side-panel-beside-ai .dev-thread-kicker { display: none; }
    squeezed. Wherever the page is drawn: beside the lists, beside a
    preview, and in a phone's drawer. Request and change pages keep the box
    under their replies (the rule above). */
-#ai-screen .dev-private-thread .dev-request-scroll {
+:is(#ai-screen, #dev-ws-chat) .dev-private-thread .dev-request-scroll {
   flex-grow: 1;
   display: flex;
   flex-direction: column;
 }
-#ai-screen .dev-private-thread .dev-request-scroll > *,
-#ai-screen .dev-private-thread .dev-request-scroll::after { flex-shrink: 0; }
-#ai-screen .dev-private-thread .dev-request-scroll > [data-thread-page-replies] { flex-grow: 1; }
+:is(#ai-screen, #dev-ws-chat) .dev-private-thread .dev-request-scroll > *,
+:is(#ai-screen, #dev-ws-chat) .dev-private-thread .dev-request-scroll::after { flex-shrink: 0; }
+:is(#ai-screen, #dev-ws-chat) .dev-private-thread .dev-request-scroll > [data-thread-page-replies] { flex-grow: 1; }
 /* The author row gives way to the kicker; the timeline says who and when. */
 .dev-thread-card { position: relative; --foot-x: 16px; --foot-b: 16px; }
 /* The card's own gutters, so the foot's band can reach its edges exactly. */
@@ -33190,31 +33190,31 @@ html:root :is(#ai-screen, #dev-board-list) .ai-lists > :is([data-ai-search-empty
    own width, which put the + and All projects past the card at the 280px
    list floor. minmax(0, 1fr) lets the track be the card, and the two lines'
    own min-width: 0 lets them wrap instead of overflowing. */
-html:root #ai-screen [data-ai-sheet="head"] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px; }
-html:root #ai-screen [data-ai-sheet="head"] > :is([data-ai-hero], [data-ai-tools]) { padding: 0; min-width: 0; }
-html:root #ai-screen [data-ai-hero] { gap: 10px; }
-html:root #ai-screen [data-ai-hero] > img { width: 40px; height: 40px; border-radius: 10px; }
+html:root :is(#ai-screen, #dev-board-list) [data-ai-sheet="head"] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px; }
+html:root :is(#ai-screen, #dev-board-list) [data-ai-sheet="head"] > :is([data-ai-hero], [data-ai-tools]) { padding: 0; min-width: 0; }
+html:root :is(#ai-screen, #dev-board-list) [data-ai-hero] { gap: 10px; }
+html:root :is(#ai-screen, #dev-board-list) [data-ai-hero] > img { width: 40px; height: 40px; border-radius: 10px; }
 /* The mark keeps its place down to a 250px line (the 320px card beside a thread), as the design review drew it. */
 @container (max-width: 299.98px) {
-  html:root #ai-screen [data-ai-hero] > img { display: block; }
+  html:root :is(#ai-screen, #dev-board-list) [data-ai-hero] > img { display: block; }
 }
 @container (max-width: 249.98px) {
-  html:root #ai-screen [data-ai-hero] > img { display: none; }
+  html:root :is(#ai-screen, #dev-board-list) [data-ai-hero] > img { display: none; }
 }
-html:root #ai-screen [data-ai-hero-sub] { font-size: 14px; line-height: 20px; color: var(--one-ink-2); }
+html:root :is(#ai-screen, #dev-board-list) [data-ai-hero-sub] { font-size: 14px; line-height: 20px; color: var(--one-ink-2); }
 /* "Needs you: 25": what asks for you, in the ink, as a text action (underlined in the blue). */
-html:root #ai-screen [data-ai-hero-sub] > :is(button, strong) {
+html:root :is(#ai-screen, #dev-board-list) [data-ai-hero-sub] > :is(button, strong) {
   font-size: 16px; font-weight: 650; color: var(--one-ink);
 }
-html:root #ai-screen [data-ai-hero-sub] > button {
+html:root :is(#ai-screen, #dev-board-list) [data-ai-hero-sub] > button {
   text-decoration: underline; text-decoration-color: #3090e1; text-decoration-thickness: 1.5px; text-underline-offset: 4px;
 }
-html:root #ai-screen [data-ai-hero-sub] > button:hover { color: var(--one-ink); text-decoration-thickness: 2px; }
+html:root :is(#ai-screen, #dev-board-list) [data-ai-hero-sub] > button:hover { color: var(--one-ink); text-decoration-thickness: 2px; }
 /* The + is the page's main action: the shared fab, at its size whatever the button's own variant says. */
-html:root #ai-screen [data-ai-hero] [data-ai-new-chat].one-fab { min-width: 40px; color: #121a0e; }
-html:root #ai-screen [data-ai-hero] [data-ai-new-chat].one-fab:hover { background: var(--one-sun); filter: brightness(.97); }
-html:root #ai-screen [data-ai-hero] [data-ai-new-chat].one-fab > svg { width: 21px; height: 21px; stroke-width: 2.1; }
-html:root #ai-screen [data-ai-hero] [data-ai-new-chat].one-fab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+html:root :is(#ai-screen, #dev-board-list) [data-ai-hero] [data-ai-new-chat].one-fab { min-width: 40px; color: #121a0e; }
+html:root :is(#ai-screen, #dev-board-list) [data-ai-hero] [data-ai-new-chat].one-fab:hover { background: var(--one-sun); filter: brightness(.97); }
+html:root :is(#ai-screen, #dev-board-list) [data-ai-hero] [data-ai-new-chat].one-fab > svg { width: 21px; height: 21px; stroke-width: 2.1; }
+html:root :is(#ai-screen, #dev-board-list) [data-ai-hero] [data-ai-new-chat].one-fab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 html:root #ai-screen [data-ai-tools] { gap: 10px; }
 /* The search field: a white pill with the field's hairline. */
 html:root #ai-screen [data-ai-search-box] {
@@ -33289,10 +33289,10 @@ html:root :is(#ai-screen, #dev-board-list) .ai-lists :is([data-ai-group-more], [
 html:root :is(#ai-screen, #dev-board-list) .ai-lists :is([data-ai-group-more], [data-ai-history-more]):hover { background: transparent; color: var(--one-ink); text-decoration-thickness: 2px; }
 html:root :is(#ai-screen, #dev-board-list) .ai-lists :is([data-ai-group-more], [data-ai-history-more]) > svg { color: var(--one-ink-2); }
 @media (min-width: 768px) {
-  html:root #ai-screen [data-ai-sheet="head"] { padding: 12px 14px; }
-  html:root #ai-screen [data-ai-hero-sub] { font-size: 13px; }
-  html:root #ai-screen [data-ai-hero-sub] > :is(button, strong) { font-size: 15px; }
-  html:root #ai-screen [data-ai-hero] [data-ai-new-chat].one-fab { width: 36px; height: 36px; min-width: 36px; }
+  html:root :is(#ai-screen, #dev-board-list) [data-ai-sheet="head"] { padding: 12px 14px; }
+  html:root :is(#ai-screen, #dev-board-list) [data-ai-hero-sub] { font-size: 13px; }
+  html:root :is(#ai-screen, #dev-board-list) [data-ai-hero-sub] > :is(button, strong) { font-size: 15px; }
+  html:root :is(#ai-screen, #dev-board-list) [data-ai-hero] [data-ai-new-chat].one-fab { width: 36px; height: 36px; min-width: 36px; }
   html:root #ai-screen [data-ai-search-box] { height: 36px; }
   html:root #ai-screen [data-ai-search-box] > input { font-size: 15px; }
   html:root #ai-screen [data-ai-search-box] > svg:first-child { width: 17px; height: 17px; }
@@ -33304,7 +33304,7 @@ html:root :is(#ai-screen, #dev-board-list) .ai-lists :is([data-ai-group-more], [
 }
 /* With the room for its words (the list dragged past 520px) the + is a sun pill with them, as New chat was. */
 @container ai-list (min-width: 520px) {
-  html:root #ai-screen [data-ai-hero] [data-ai-new-chat].one-fab { display: inline-flex; gap: 6px; width: auto; padding-inline: 14px 16px; }
+  html:root :is(#ai-screen, #dev-board-list) [data-ai-hero] [data-ai-new-chat].one-fab { display: inline-flex; gap: 6px; width: auto; padding-inline: 14px 16px; }
 }
 /* The wide row's project column (the list dragged past 520px) on the same ramp. */
 @container ai-list (min-width: 520px) {
@@ -33456,22 +33456,22 @@ html:root #ai-screen .ai-drawer [data-bot-new-thread-pane] .messages-starts-hell
 html:root body:has(#ai-screen:not(.hidden)) #platform-header .nav-drawer-title:has(> .nav-drawer-title-page:empty) { margin-top: -10px; }
 
 /* From 768px, docked beside the list: the title card and the card under it are white with the one hairline. */
-html:root #ai-screen .ai-main-pane .messages-layout > [data-bot-new-thread-docked] {
+html:root :is(#ai-screen, #dev-ws-chat) .ai-main-pane .messages-layout > [data-bot-new-thread-docked] {
   --thread-card: var(--one-surface);
   --thread-card-solid: var(--one-surface);
   --thread-card-edge: inset 0 0 0 1px var(--one-hair);
 }
-html:root #ai-screen .ai-main-pane .messages-layout > [data-bot-new-thread-docked]::before { margin-top: 10px; }
-html:root #ai-screen .ai-main-pane .messages-layout > [data-bot-new-thread-docked] > .messages-thread-header {
+html:root :is(#ai-screen, #dev-ws-chat) .ai-main-pane .messages-layout > [data-bot-new-thread-docked]::before { margin-top: 10px; }
+html:root :is(#ai-screen, #dev-ws-chat) .ai-main-pane .messages-layout > [data-bot-new-thread-docked] > .messages-thread-header {
   gap: 12px; margin-inline: var(--thread-gutter); padding-block: 12px; padding-inline: 14px calc(14px + var(--ai-edge, 0px));
 }
-html:root #ai-screen .ai-main-pane .messages-layout > [data-bot-new-thread-docked] > .messages-thread-header .messages-thread-name { font-size: 17px; font-weight: 600; line-height: 1.2; color: var(--one-ink); }
-html:root #ai-screen .ai-main-pane .messages-layout > [data-bot-new-thread-docked] > .messages-thread-header .messages-thread-sub { font-size: 12px; font-weight: 500; line-height: 1.3; color: var(--one-ink-2); }
-html:root #ai-screen .ai-main-pane .messages-layout > [data-bot-new-thread-docked] > :is(.messages-thread-scroll, .messages-builder-setup) { margin-top: 10px; }
-html:root #ai-screen .ai-main-pane .messages-layout > [data-bot-new-thread-docked] .messages-starts { gap: 14px; }
-html:root #ai-screen .ai-main-pane .messages-layout > [data-bot-new-thread-docked] .messages-starts-hello { margin-bottom: 0; }
-html:root #ai-screen .ai-main-pane .messages-layout > [data-bot-new-thread-docked] > .messages-composer { margin-bottom: 8px; padding-inline: max(14px, calc((100% - 720px) / 2 - var(--thread-gutter))); }
-html:root #ai-screen .ai-main-pane .messages-layout > [data-bot-new-thread-docked] .messages-composer-card { margin-bottom: 14px; }
+html:root :is(#ai-screen, #dev-ws-chat) .ai-main-pane .messages-layout > [data-bot-new-thread-docked] > .messages-thread-header .messages-thread-name { font-size: 17px; font-weight: 600; line-height: 1.2; color: var(--one-ink); }
+html:root :is(#ai-screen, #dev-ws-chat) .ai-main-pane .messages-layout > [data-bot-new-thread-docked] > .messages-thread-header .messages-thread-sub { font-size: 12px; font-weight: 500; line-height: 1.3; color: var(--one-ink-2); }
+html:root :is(#ai-screen, #dev-ws-chat) .ai-main-pane .messages-layout > [data-bot-new-thread-docked] > :is(.messages-thread-scroll, .messages-builder-setup) { margin-top: 10px; }
+html:root :is(#ai-screen, #dev-ws-chat) .ai-main-pane .messages-layout > [data-bot-new-thread-docked] .messages-starts { gap: 14px; }
+html:root :is(#ai-screen, #dev-ws-chat) .ai-main-pane .messages-layout > [data-bot-new-thread-docked] .messages-starts-hello { margin-bottom: 0; }
+html:root :is(#ai-screen, #dev-ws-chat) .ai-main-pane .messages-layout > [data-bot-new-thread-docked] > .messages-composer { margin-bottom: 8px; padding-inline: max(14px, calc((100% - 720px) / 2 - var(--thread-gutter))); }
+html:root :is(#ai-screen, #dev-ws-chat) .ai-main-pane .messages-layout > [data-bot-new-thread-docked] .messages-composer-card { margin-bottom: 14px; }
 
 /* ── Start live preview (26 Nov 2026; features/messages/new-thread.tsx START LIVE PREVIEW). ── */
 /* In New chat's title card, once About is a project whose app can be changed live: a secondary action, flat in the
@@ -35726,6 +35726,13 @@ html:root body:has(.dev-ws[data-ws-view="list"]) > .dev-ws-side:not(.dev-ws-side
   inset-inline-end: 0; bottom: 0;
   border-radius: 0; background: transparent; background-color: transparent; box-shadow: none;
 }
+/* THE LIST'S CHAT, BESIDE IT (30 Nov 2026, features/dev-board/list/
+   beside-chat.tsx): with nothing opened, the place beside the list holds the
+   Homeroom bot tab's chat, a new chat set to this project at rest. It stands
+   where an item's page does (the rule above: no box, to the window's edge),
+   and what is inside it is drawn by the tab's column rules, which name
+   `#dev-ws-chat` beside `#ai-screen`. Its pane is a column the chat fills. */
+#dev-ws-chat > .ai-main-pane { position: relative; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: hidden; }
 html:root body > .dev-ws-side.dev-ws-side-empty {
   inset-inline-end: 12px; bottom: 12px; margin-inline-start: 12px;
   top: calc(var(--browser-banner-h, 0px) + var(--platform-header-h, 3.25rem) + var(--platform-safe-top, 0px) + 10px);

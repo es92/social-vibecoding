@@ -513,6 +513,27 @@ export function Band({ sheet, list, head, top = null, children = null, flush = f
   );
 }
 
+/**
+ * NOTHING NEEDS YOU (exported 30 Nov 2026): Needs you's line when it is
+ * empty, with a check: you are finished, and the platform is doing the rest,
+ * which it counts. This tab's band and a project's All items list say it the
+ * same way.
+ */
+export function NothingNeedsYou({ progressCount }: { progressCount: number }): ReactNode {
+  return (
+    <p className="m-0 flex items-start gap-2.5 px-3 py-3 text-[13px] leading-5 text-zinc-500 dark:text-zinc-400" data-ai-empty="">
+      <CheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-[color:var(--state-ok)]" aria-hidden="true" strokeWidth="2.25" />
+      <span>
+        <RichMessage
+          id={progressCount ? 'messages:ai.band.clear' : 'messages:ai.band.clearAlone'}
+          values={{ count: progressCount }}
+          components={[<strong className="font-semibold text-zinc-900 dark:text-zinc-100" />]}
+        />
+      </span>
+    </p>
+  );
+}
+
 /** A band's one line in place of its rows: nothing in it, or nothing that matched. */
 export function BandNote({ children, ...props }: { children: ReactNode } & React.HTMLAttributes<HTMLParagraphElement>): ReactNode {
   return <p className="m-0 px-3 py-3 text-[13px] text-zinc-500 dark:text-zinc-400" {...props}>{children}</p>;
@@ -678,6 +699,86 @@ function headWords(needs: number, next: number): { id: string; values: Record<st
   return next > 0 ? { id: 'messages:ai.head.clear', values: { next } } : { id: 'messages:ai.head.clearAlone', values: {} };
 }
 
+/**
+ * THE HEAD'S LINE (30 Nov 2026, exported): the Homeroom mark, the counts the
+ * bands below carry, and New chat, on this tab's head card and over a
+ * project's All items list (../dev-board/list/board-list.tsx), where the
+ * same counts and the same New chat lead the same bands. The counts open
+ * Waiting on you and In progress where the page passes the way in (this
+ * tab); a zero is not a link.
+ */
+export function BotHero({ ready, needCount, progressCount, onOpenWaiting, onOpenProgress, newChat = null, heading = true }: {
+  /** The lists have been read: until then the line says no counts. */
+  ready: boolean;
+  needCount: number;
+  progressCount: number;
+  onOpenWaiting?: () => void;
+  onOpenProgress?: () => void;
+  /** The New chat button, at the end of the line. */
+  newChat?: ReactNode;
+  /** The page's heading for a screen reader (this tab); a page with its own heading leaves it out. */
+  heading?: boolean;
+}): ReactNode {
+  const t = useMessages('messages');
+  const counts = ready ? headWords(needCount, progressCount) : null;
+  // #7103: the Needs you count is the way into Waiting on you. A zero has
+  // nothing to open, and says Nothing needs you in the plain weight.
+  const needsLink = needCount > 0 && !!onOpenWaiting;
+  // #7157: and the In progress count is the way into its own list, drawn
+  // the same way, in the counts and in the Nothing needs you wording. A zero
+  // is not a link, and the wordings without one draw no <1> at all.
+  const progressLink = progressCount > 0 && !!onOpenProgress;
+  return (
+    // THE HEAD'S LINE: the Homeroom mark, the counts the bands below carry,
+    // and New chat. The page is named once on screen, by the bar above
+    // (phone review, 23 Nov 2026, S14): the heading stays for a screen
+    // reader, by role and not as an <h1>, because this screen is in the
+    // served document while hidden (request #7166).
+    <section className="flex items-center gap-3 px-4 pt-3" data-ai-hero="">
+      <img src={BOT_AVATAR} alt="" className="h-10 w-10 shrink-0 rounded-[13px] object-cover" />
+      <span className="flex min-w-0 flex-1 flex-col">
+        {heading ? <div role="heading" aria-level={1} className="sr-only">{t('messages:ai.hero.name')}</div> : null}
+        {counts ? (
+          <span className="truncate text-[13px] text-zinc-500 dark:text-zinc-400" data-ai-hero-sub="">
+            <RichMessage
+              id={counts.id}
+              values={counts.values}
+              components={[needsLink
+                ? (
+                  <button
+                    type="button"
+                    className={HEAD_LINK}
+                    onClick={onOpenWaiting}
+                    aria-label={t('messages:ai.waiting.open', { count: needCount })}
+                    data-ai-waiting-open=""
+                  />
+                )
+                : <strong className="text-sm font-semibold text-zinc-900 dark:text-zinc-100" />,
+              progressLink
+                ? (
+                  <button
+                    type="button"
+                    className={HEAD_LINK}
+                    onClick={onOpenProgress}
+                    aria-label={t('messages:ai.progress.open', { count: progressCount })}
+                    data-ai-progress-open=""
+                  />
+                )
+                : <span />]}
+            />
+          </span>
+        ) : null}
+      </span>
+      {newChat}
+    </section>
+  );
+}
+
+/** A head card: the plane, holding the head's line and whatever rides under it (this tab's search and project filter). */
+export function HeadCard({ flush = false, children }: { flush?: boolean; children: ReactNode }): ReactNode {
+  return <div className={`${flush ? PLANE_FLUSH : PLANE} pb-3`} data-ai-sheet="head">{children}</div>;
+}
+
 export function AiLists({
   newChat = null, search = null, query = '', onQueryClear, found, onFoundRetry, lit = null, ready, failed = null, onRetry, rows, owed, progress, waiting, live,
   openRow, openThread, onDone, onDismiss, picked: pickedIn = [], onPick, appFor, history = null, historyKind = null, onHistoryKind, openHistory, historyRef, doneOpen = 0,
@@ -780,14 +881,6 @@ export function AiLists({
   const [more, setMore] = useState<DOMRect | null>(null);
   const phone = usePhone();
 
-  const counts = ready ? headWords(needCount, progressCount) : null;
-  // #7103: the Needs you count is the way into Waiting on you. A zero has
-  // nothing to open, and says Nothing needs you in the plain weight.
-  const needsLink = needCount > 0 && !!onOpenWaiting;
-  // #7157: and the In progress count is the way into its own list, drawn
-  // the same way, in the counts and in the Nothing needs you wording. A zero
-  // is not a link, and the wordings without one draw no <1> at all.
-  const progressLink = progressCount > 0 && !!onOpenProgress;
   // The filter at rest says what it shows: All projects, the one picked, or how many.
   const onlyPicked = picked.length === 1 ? ranked.find((p) => p.app.slug === picked[0])?.app || null : null;
   const filterWords = !picked.length
@@ -795,49 +888,16 @@ export function AiLists({
     : onlyPicked ? onlyPicked.name || onlyPicked.slug : t('messages:ai.filter.someProjects', { count: picked.length });
   return (
     <div className="ai-lists flex flex-col gap-3 pt-4" data-ai-lists="">
-      <div className={`${PLANE} pb-3`} data-ai-sheet="head">
-        {/* THE HEAD'S LINE: the Homeroom mark, the counts the bands below
-            carry, and New chat. The page is named once on screen, by the bar
-            above (phone review, 23 Nov 2026, S14): the heading stays for a
-            screen reader, by role and not as an <h1>, because this screen
-            is in the served document while hidden (request #7166). */}
-        <section className="flex items-center gap-3 px-4 pt-3" data-ai-hero="">
-          <img src={BOT_AVATAR} alt="" className="h-10 w-10 shrink-0 rounded-[13px] object-cover" />
-          <span className="flex min-w-0 flex-1 flex-col">
-            <div role="heading" aria-level={1} className="sr-only">{t('messages:ai.hero.name')}</div>
-            {counts ? (
-              <span className="truncate text-[13px] text-zinc-500 dark:text-zinc-400" data-ai-hero-sub="">
-                <RichMessage
-                  id={counts.id}
-                  values={counts.values}
-                  components={[needsLink
-                    ? (
-                      <button
-                        type="button"
-                        className={HEAD_LINK}
-                        onClick={onOpenWaiting}
-                        aria-label={t('messages:ai.waiting.open', { count: needCount })}
-                        data-ai-waiting-open=""
-                      />
-                    )
-                    : <strong className="text-sm font-semibold text-zinc-900 dark:text-zinc-100" />,
-                  progressLink
-                    ? (
-                      <button
-                        type="button"
-                        className={HEAD_LINK}
-                        onClick={onOpenProgress}
-                        aria-label={t('messages:ai.progress.open', { count: progressCount })}
-                        data-ai-progress-open=""
-                      />
-                    )
-                    : <span />]}
-                />
-              </span>
-            ) : null}
-          </span>
-          {newChat}
-        </section>
+      <HeadCard>
+        {/* THE HEAD'S LINE (BotHero): the Homeroom mark, the counts the bands below carry, and New chat. */}
+        <BotHero
+          ready={ready}
+          needCount={needCount}
+          progressCount={progressCount}
+          onOpenWaiting={onOpenWaiting}
+          onOpenProgress={onOpenProgress}
+          newChat={newChat}
+        />
         {/* THE TOOLS LINE: the search, always there, and one project filter
             that opens the picker (./project-picker.tsx). No sort and no
             status filter: the bands are the status. */}
@@ -860,7 +920,7 @@ export function AiLists({
             <ChevronDownIcon className="h-4 w-4 shrink-0 text-zinc-500 dark:text-zinc-400" aria-hidden="true" />
           </button>
         </div>
-      </div>
+      </HeadCard>
       {more ? (
         <ProjectPicker
           sheet={phone}
@@ -1072,16 +1132,7 @@ export function AiBands({
           ) : failed ? null : (
             // NOTHING NEEDS YOU: you are finished; the platform is doing
             // the rest, and says how much of it.
-            <p className="m-0 flex items-start gap-2.5 px-3 py-3 text-[13px] leading-5 text-zinc-500 dark:text-zinc-400" data-ai-empty="">
-              <CheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-[color:var(--state-ok)]" aria-hidden="true" strokeWidth="2.25" />
-              <span>
-                <RichMessage
-                  id={progressCount ? 'messages:ai.band.clear' : 'messages:ai.band.clearAlone'}
-                  values={{ count: progressCount }}
-                  components={[<strong className="font-semibold text-zinc-900 dark:text-zinc-100" />]}
-                />
-              </span>
-            </p>
+            <NothingNeedsYou progressCount={progressCount} />
           )}
         </Band>
       ) : null}

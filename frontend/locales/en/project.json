@@ -7331,21 +7331,9 @@
     "text": "Live",
     "description": "Spoken name of the green tick at the end of a row under Done in the List view of a project's All items page: the change has gone live. Read by screen readers only."
   },
-  "boardList.empty.needs": {
-    "text": "Nothing needs you right now.",
-    "description": "Note in place of the rows of the Needs you group in the List view of a project's All items page, when nothing waits on the reader."
-  },
-  "boardList.empty.progress": {
-    "text": "Nothing is in progress.",
-    "description": "Note in place of the rows of the In progress group in the List view of a project's All items page, when the project has no open requests or changes."
-  },
   "boardList.empty.filtered": {
     "text": "Nothing in progress matches.",
     "description": "Note in place of the rows of the In progress group in the List view of a project's All items page, when a search or a filter is on and no open request or change matches it."
-  },
-  "boardList.empty.done": {
-    "text": "Nothing is done yet.",
-    "description": "Note in place of the rows of the Done group in the List view of a project's All items page, when no change has gone live."
   },
   "boardList.beside.title": {
     "text": "Click an item to see more",

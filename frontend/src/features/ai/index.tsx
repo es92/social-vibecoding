@@ -1532,7 +1532,7 @@ export function AiScreen(): ReactNode {
               {/* With the preview's column beside it, Start is there, not in the head. */}
               <LiveStartBeside.Provider value={waitingNew}>
                 <LiveStartReopen.Provider value={liveNew && liveClosed ? showLiveColumn : null}>
-                  <EmbeddedConversation conversationId={botId!} active={visible && columnOpen} at={at} threadsOnly />
+                  <EmbeddedConversation conversationId={botId!} active={visible && columnOpen} at={at} threadsOnly host="ai" />
                 </LiveStartReopen.Provider>
               </LiveStartBeside.Provider>
             </NewThreadDocked.Provider>

@@ -2581,9 +2581,16 @@ export function ChannelLoading(): ReactNode {
   );
 }
 
-export function EmbeddedConversation({ conversationId, active, at = null, threadsOnly = false, onBack = null }: {
+export function EmbeddedConversation({ conversationId, active, at = null, threadsOnly = false, onBack = null, host = null }: {
   conversationId: number;
   active: boolean;
+  /**
+   * 30 Nov 2026: which page this copy is, where two pages embed the same
+   * conversation (the Homeroom bot tab's column and a project's All items
+   * list). It draws the room only while it holds the route, and gives back
+   * only what it holds (store.ts `embed`, `release`). Null: as before.
+   */
+  host?: string | null;
   /**
    * 14 Nov 2026: this copy is the chat with Homeroom bot on its tab
    * (features/ai/), a column of 400 to 720px (or a phone's drawer), where
@@ -2604,7 +2611,8 @@ export function EmbeddedConversation({ conversationId, active, at = null, thread
   at?: { threadRootId: number | null; focusMessageId: number | null } | null;
 }) {
   const snap = useMessagesSnapshot();
-  const here = !!snap.route.embedded && snap.route.conversationId === conversationId;
+  const here = !!snap.route.embedded && snap.route.conversationId === conversationId
+    && (!host || !snap.route.host || snap.route.host === host);
   const messagesOpen = snap.route.open;
   const atRef = useRef(at);
   atRef.current = at;
@@ -2616,13 +2624,13 @@ export function EmbeddedConversation({ conversationId, active, at = null, thread
   };
   useEffect(() => {
     if (!active || messagesOpen) return undefined;
-    embed(conversationId, take(), { threadsOnly });
-    return () => release(conversationId);
-  }, [active, messagesOpen, conversationId, threadsOnly]); // eslint-disable-line react-hooks/exhaustive-deps
+    embed(conversationId, take(), { threadsOnly, host });
+    return () => release(conversationId, host);
+  }, [active, messagesOpen, conversationId, threadsOnly, host]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!active || messagesOpen) return;
     const next = take();
-    if (next) embed(conversationId, next, { threadsOnly });
+    if (next) embed(conversationId, next, { threadsOnly, host });
   }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
   // #6071 follow-up: a new chat with Homeroom bot, in the thread's place.
   const blank = useNewThread(conversationId) && here && !snap.route.threadRootId;

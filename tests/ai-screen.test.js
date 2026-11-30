@@ -1251,7 +1251,7 @@ test('the first render is the prerender: hidden, the bot\'s name, no rows; lists
   assert.match(src, /const conversationUp = columnOpen \|\| !!at\?\.threadRootId;/);
   // 14 Nov 2026: threads only. Nothing of the conversation's own stream is
   // read, drawn or marked read (messages/store.ts loadThreadsOnly).
-  assert.match(src, /<EmbeddedConversation conversationId=\{botId!\} active=\{visible && columnOpen\} at=\{at\} threadsOnly \/>/);
+  assert.match(src, /<EmbeddedConversation conversationId=\{botId!\} active=\{visible && columnOpen\} at=\{at\} threadsOnly host="ai" \/>/);
   assert.match(src, /void loadConversations\(\);/, 'and the list of conversations is read, for the tab\'s badge');
   // Ask Homeroom bot opens a new chat; a private thread opens in the column,
   // and before the page knows its width, by its address.

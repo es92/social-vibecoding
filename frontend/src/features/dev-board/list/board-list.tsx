@@ -24,9 +24,17 @@
  * Unticked, the same Needs you leads, each thread drawn as its board row
  * where it has one, and every other open row of the project follows.
  *
+ * THE HEAD AND THE CHAT (30 Nov 2026), as on the tab: over the bands, the
+ * tab's head line (BotHero: the Homeroom mark, the counts the bands carry,
+ * New chat), and beside the list on a wide window, the tab's own chat
+ * (./beside-chat.tsx), whose resting state is a new chat set to this project.
+ *
  * A row opens its item beside the list on a wide window (the Workshop's
  * panel, `openRef`) and as its page anywhere else. A private thread of the
- * viewer's opens in the Homeroom bot tab, where it lives.
+ * viewer's opens in the chat beside the list (`openThread`), and in the
+ * Homeroom bot tab, where it lives, where there is no room for it. New chat
+ * opens beside the list the same way (`onNewChat`), else the tab's New chat
+ * set to this project.
  *
  * React owns everything under `#dev-board-list`.
  */
@@ -38,11 +46,13 @@ import { CheckIcon, ClockIcon, LightBulbIcon, UserGroupIcon, UserIcon } from '@/
 import { useMessages } from '../../../lib/i18n/react';
 import { useStoreState } from '../../../lib/use-store-state';
 import { forgetDesk, readDesk, type DeskFailure } from '../../ai/desk';
-import { botTabAddress } from '../../ai/door';
+import { botNewAddress, botTabAddress } from '../../ai/door';
 import type { HistoryKind } from '../../ai/filter-address';
 import { useHistory, type HistoryRow } from '../../ai/history';
 import { BAND_FIRST, useAiLines, verbOf, type Line, type LineEnd } from '../../ai/lines';
-import { AiBands, Band, BandHead, BandNote, BandRows, LoadingLines } from '../../ai/lists';
+import { AiBands, Band, BandHead, BandNote, BandRows, BotHero, HeadCard, LoadingLines, NothingNeedsYou } from '../../ai/lists';
+import { NewChatButton } from '../../ai/new-chat-button';
+import { useMessagesSnapshot } from '../../messages/store';
 import { postMentionDismiss } from '../../ai/mention-dismiss';
 import {
   NEED_PILLS, inProgress, liveThisWeek, needsYou, owedCount, upNext, withoutDismissed,
@@ -59,6 +69,7 @@ import {
   entriesOf, groupAll, restOf, threadOfHref,
   type Entry, type Item, type YourNeed,
 } from './model';
+import { WORKSHOP_CHAT_HOST } from './beside-chat';
 import { usePrefs } from './prefs';
 
 interface Desk {
@@ -145,9 +156,13 @@ export interface BoardListProps {
   openKey?: string | null;
   /** Open a row's item beside the list. False when there is no room: then its address is followed. */
   openRef?: (ref: TopicRef) => boolean;
+  /** Open one of the viewer's private threads in the chat beside the list. False when there is no room: then the tab opens it. */
+  openThread?: (rootId: number) => boolean;
+  /** Open a new chat set to this project beside the list. False when there is no room: then the tab's New chat opens. */
+  onNewChat?: () => boolean;
 }
 
-export function BoardList({ slug, openKey = null, openRef }: BoardListProps): ReactNode {
+export function BoardList({ slug, openKey = null, openRef, openThread, onNewChat }: BoardListProps): ReactNode {
   const t = useMessages('project');
   const tm = useMessages('messages');
   const v = useStoreState(devKanbanStore);
@@ -234,12 +249,20 @@ export function BoardList({ slug, openKey = null, openRef }: BoardListProps): Re
   // as its own address otherwise; a private thread is the tab's to show.
   const follow = (href: string | null | undefined, rootId: number | null | undefined) => {
     if (typeof window === 'undefined') return;
-    if (rootId) { window.location.hash = botTabAddress({ threadRootId: rootId }); return; }
+    if (rootId) {
+      if (openThread && openThread(rootId)) return;
+      window.location.hash = botTabAddress({ threadRootId: rootId });
+      return;
+    }
     const ref = refOfHref(href, slug, entries);
     if (ref && openRef && openRef(ref)) return;
     if (href) window.location.hash = href;
   };
-  const lit = litKey(openKey, slug, entries);
+  // The row lit is what is open beside the list: an item's page, or a
+  // private thread in the chat there (the tab's own key for it).
+  const chat = useMessagesSnapshot().route;
+  const chatRoot = chat.embedded && chat.host === WORKSHOP_CHAT_HOST ? chat.threadRootId : null;
+  const lit = chatRoot ? `private:${chatRoot}` : litKey(openKey, slug, entries);
   const lines = useAiLines({
     query: prefs.yours ? filters.q : '',
     lit,
@@ -364,22 +387,39 @@ export function BoardList({ slug, openKey = null, openRef }: BoardListProps): Re
   const band = (key: string, list: string, head: ReactNode, body: ReactNode) => (
     <Band flush sheet={key} list={list} sectionProps={{ 'data-board-list-group': key }} head={head}>{body}</Band>
   );
-  const strip = (name: string, icon: ReactNode, count: number, owe = false) => (
+  // `empty`: the words beside the name, and its whole spoken name, when a band says it is done (Needs you's "all done").
+  const strip = (name: string, icon: ReactNode, count: number, owe = false, empty: { aside: string; spoken: string } | null = null) => (
     <BandHead
       owe={owe}
       icon={icon}
       name={name}
       count={count || null}
-      spoken={count ? t('project:boardList.heading.count', { count, group: name }) : name}
+      aside={empty ? empty.aside : null}
+      spoken={count ? t('project:boardList.heading.count', { count, group: name }) : empty ? empty.spoken : name}
     />
   );
   const loadingRows = (name: string) => <LoadingLines label={t('project:kanban.column.loading', { column: name })} />;
+
+  // ── The head: the tab's own line, over either view ────────────────────
+  // New chat opens beside the list where the chat is (the Workshop's
+  // `onNewChat`), else the tab's New chat set to this project. A guest has
+  // nothing of their own to count and no chat, so no head.
+  const openNewChat = () => {
+    if (onNewChat && onNewChat()) return;
+    if (typeof window !== 'undefined') window.location.hash = botNewAddress({ project: slug });
+  };
+  const headCard = (ready: boolean, needCount: number, progressCount: number) => (signedIn ? (
+    <HeadCard flush>
+      <BotHero heading={false} ready={ready} needCount={needCount} progressCount={progressCount} newChat={<NewChatButton onOpen={openNewChat} />} />
+    </HeadCard>
+  ) : null);
 
   // ── Your work: the tab's three bands for this project, drawn by the tab ─
   if (prefs.yours) {
     return (
       <div id="dev-board-list" className="board-list" data-board-list="yours">
         <div className="ai-lists flex min-w-0 flex-col gap-3">
+          {headCard(read, lines.needCount, lines.progressCount)}
           <AiBands
             flush
             lines={lines}
@@ -413,10 +453,13 @@ export function BoardList({ slug, openKey = null, openRef }: BoardListProps): Re
   return (
     <div id="dev-board-list" className="board-list" data-board-list="all">
       <div className="ai-lists flex min-w-0 flex-col gap-3">
-        {band('needs', 'work', strip(names.needs, <UserIcon />, waitingNeeds ? 0 : needLines.length, true),
+        {headCard(!loading && desk.settled, needLines.length, progressLines.length)}
+        {/* Empty, each band says so in the tab's own words (../../ai/lists.tsx). */}
+        {band('needs', 'work', strip(names.needs, <UserIcon />, waitingNeeds ? 0 : needLines.length, true,
+          !waitingNeeds && !needLines.length ? { aside: tm('messages:ai.band.allDone'), spoken: tm('messages:ai.band.allDoneSpoken') } : null),
           waitingNeeds ? loadingRows(names.needs)
             : needLines.length ? <BandRows lines={needLines} first={first(BAND_FIRST.needs)} />
-              : <BandNote>{t('project:boardList.empty.needs')}</BandNote>)}
+              : <NothingNeedsYou progressCount={progressLines.length} />)}
 
         {!loading && othersLines.length ? band('others', 'others', strip(names.others, <UserGroupIcon />, othersLines.length),
           <BandRows lines={othersLines} first={first(BAND_FIRST.busy)} />) : null}
@@ -425,7 +468,7 @@ export function BoardList({ slug, openKey = null, openRef }: BoardListProps): Re
           loading ? loadingRows(names.progress) : (
             <>
               {progressLines.length ? <BandRows lines={progressLines} first={first(BAND_FIRST.busy)} />
-                : <BandNote>{filtering ? t('project:boardList.empty.filtered') : t('project:boardList.empty.progress')}</BandNote>}
+                : <BandNote>{filtering ? t('project:boardList.empty.filtered') : tm('messages:ai.band.progressEmpty')}</BandNote>}
               {extras.map((row) => <div key={row.key} className="board-list-extra"><ListRowView row={row} /></div>)}
             </>
           ))}
@@ -441,7 +484,7 @@ export function BoardList({ slug, openKey = null, openRef }: BoardListProps): Re
             <>
               {doneCol && doneCol.status ? <p className="board-list-status" title={doneCol.status.title}>{doneCol.status.text}</p> : null}
               {doneLines.length ? <BandRows lines={doneLines} first={first(BAND_FIRST.done)} />
-                : <BandNote>{doneCol?.empty || t('project:boardList.empty.done')}</BandNote>}
+                : <BandNote>{tm('messages:ai.history.empty')}</BandNote>}
               {doneCol && doneCol.footer ? <div className="board-list-foot"><FooterView f={doneCol.footer} /></div> : null}
             </>
           ))}

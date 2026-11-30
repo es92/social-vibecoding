@@ -163,7 +163,7 @@ test('one renderer: ticked or not, the list is drawn by the Homeroom bot tab\'s 
   // 30 Nov 2026: everyone's work is drawn with the tab's own parts too, so
   // ticking Only your work changes what is listed, never how it looks.
   const list = read(LIST);
-  assert.match(list, /import \{ AiBands, Band, BandHead, BandNote, BandRows, LoadingLines \} from '\.\.\/\.\.\/ai\/lists';/);
+  assert.match(list, /import \{ AiBands, Band, BandHead, BandNote, BandRows, BotHero, HeadCard, LoadingLines, NothingNeedsYou \} from '\.\.\/\.\.\/ai\/lists';/);
   const all = list.slice(list.indexOf('// ── Everyone\'s'), list.indexOf('/** The item a page address names'));
   assert.match(all, /<div className="ai-lists flex min-w-0 flex-col gap-3">/, 'in the tab\'s column, where its look applies');
   for (const key of ['needs', 'others', 'progress', 'backlog', 'done']) {
@@ -208,7 +208,7 @@ test('Your work is the Homeroom bot tab\'s own lists, and the page offers both v
   // bands (AiBands): its rows, Show more, Done into History, its notes. No
   // row of Your work goes through this file's own row, and nothing folds.
   assert.match(list, /import \{ AiBands, [^}]*\} from '\.\.\/\.\.\/ai\/lists';/);
-  assert.match(list, /<div className="ai-lists flex min-w-0 flex-col gap-3">\n\s+<AiBands\n\s+flush\n\s+lines=\{lines\}\n\s+ready=\{read\}\n\s+failed=\{desk\.settled \? desk\.failed : null\}\n\s+onRetry=\{desk\.retry\}/);
+  assert.match(list, /<div className="ai-lists flex min-w-0 flex-col gap-3">\n\s+\{headCard\(read, lines\.needCount, lines\.progressCount\)\}\n\s+<AiBands\n\s+flush\n\s+lines=\{lines\}\n\s+ready=\{read\}\n\s+failed=\{desk\.settled \? desk\.failed : null\}\n\s+onRetry=\{desk\.retry\}/);
   for (const band of ['needLines', 'progressLines', 'doneLines']) {
     assert.doesNotMatch(list, new RegExp(`lines\\.${band}\\.map\\(lineRow\\)`), `${band} is drawn by the tab's bands`);
   }
@@ -229,7 +229,7 @@ test('Your work is the Homeroom bot tab\'s own lists, and the page offers both v
   }
 
   const workshop = read(WORKSHOP);
-  assert.match(workshop, /<BoardList slug=\{slug \|\| ''\} openKey=\{sideKey\} openRef=\{openRefBeside\} \/>/);
+  assert.match(workshop, /<BoardList slug=\{slug \|\| ''\} openKey=\{sideKey\} openRef=\{openRefBeside\} openThread=\{openThreadBeside\} onNewChat=\{newChatBeside\} \/>/);
   assert.match(workshop, /data-board-view-option="board"/);
   assert.match(workshop, /data-board-view-option="list"/);
   // The columns' strip belongs to the columns.
@@ -257,8 +257,8 @@ test('the empty box beside the list draws the same resize handle an open item ha
   // project page as the panel does (#6145), and is not left over the next
   // screen (it stood in the Homeroom bot tab's column with a request open).
   const workshopSrc = read(WORKSHOP);
-  assert.match(workshopSrc, /\{listView && sideWide && pageShown && !\(sideOpen && sideItem\) \? <BesideEmpty \/> : null\}/,
-    'the empty box is drawn only while the project page is shown');
+  assert.match(workshopSrc, /\{listView && sideWide && pageShown && !\(sideOpen && sideItem\)\n\s+\? \(botId && slug \? <BesideChat botId=\{botId\} slug=\{slug\} at=\{chatAt\} \/> : signedInViewer\(\) \? null : <BesideEmpty \/>\)\n\s+: null\}/,
+    'the place beside the list is drawn only while the project page is shown: the chat, or a guest\'s empty box');
   assert.match(workshopSrc, /const pageShown = useVisibility\('app-view', true\);/, 'the same flag the panel goes with');
 
   const panel = read('frontend/src/features/dev-board/workshop/side-panel.tsx');
@@ -287,4 +287,44 @@ test('a read of the tab\'s lists that leaves one out says why, in the tab\'s wor
   assert.equal(deskFailure([{ data: null, reached: true }, { data: null, reached: false }]), 'unreachable');
   // A read that left a list out is not kept, so Try again reads afresh.
   assert.match(read('frontend/src/features/ai/desk.ts'), /void read\.then\(\(\{ failed \}\) => \{ if \(failed && kept && kept\.read === read\) kept = null; \}\);/);
+});
+
+test('the list leads with the Homeroom bot tab\'s head, and New chat and a private thread open beside it (30 Nov 2026)', () => {
+  const list = read(LIST);
+  // The tab's own head line over either view, for somebody signed in.
+  assert.match(list, /import \{ AiBands, Band, BandHead, BandNote, BandRows, BotHero, HeadCard, LoadingLines, NothingNeedsYou \} from '\.\.\/\.\.\/ai\/lists';/);
+  assert.match(list, /<HeadCard flush>\s*<BotHero heading=\{false\} ready=\{ready\} needCount=\{needCount\} progressCount=\{progressCount\} newChat=\{<NewChatButton onOpen=\{openNewChat\} \/>\} \/>\s*<\/HeadCard>/);
+  assert.match(list, /\{headCard\(read, lines\.needCount, lines\.progressCount\)\}/, 'ticked: the tab\'s own counts');
+  assert.match(list, /\{headCard\(!loading && desk\.settled, needLines\.length, progressLines\.length\)\}/, 'unticked: the bands\' counts');
+  // New chat beside the list, else the tab's New chat set to this project.
+  assert.match(list, /if \(onNewChat && onNewChat\(\)\) return;\s*if \(typeof window !== 'undefined'\) window\.location\.hash = botNewAddress\(\{ project: slug \}\);/);
+  // A private thread beside the list, else on the tab; its row is lit while it is open there.
+  assert.match(list, /if \(openThread && openThread\(rootId\)\) return;\s*window\.location\.hash = botTabAddress\(\{ threadRootId: rootId \}\);/);
+  assert.match(list, /const chatRoot = chat\.embedded && chat\.host === WORKSHOP_CHAT_HOST \? chat\.threadRootId : null;\s*const lit = chatRoot \? `private:\$\{chatRoot\}` : litKey\(openKey, slug, entries\);/);
+  // Empty, everyone's bands say so in the tab's words.
+  assert.match(list, /: <NothingNeedsYou progressCount=\{progressLines\.length\} \/>/);
+  assert.match(list, /tm\('messages:ai\.band\.progressEmpty'\)/);
+  assert.match(list, /<BandNote>\{tm\('messages:ai\.history\.empty'\)\}<\/BandNote>/);
+  const catalog = JSON.parse(read('frontend/locales/en/project.json'));
+  for (const id of ['boardList.empty.needs', 'boardList.empty.progress', 'boardList.empty.done']) assert.equal(catalog[id], undefined, id);
+
+  // The chat beside the list is the tab's own, a second page that embeds it.
+  const chat = read('frontend/src/features/dev-board/list/beside-chat.tsx');
+  assert.match(chat, /export const WORKSHOP_CHAT_HOST = 'workshop';/);
+  assert.match(chat, /<NewThreadDocked\.Provider value>\s*<EmbeddedConversation conversationId=\{botId\} active at=\{at\} threadsOnly host=\{WORKSHOP_CHAT_HOST\} \/>\s*<\/NewThreadDocked\.Provider>/);
+  assert.match(chat, /<aside id="dev-ws-chat" className="dev-ws-side dev-ws-side-chat" data-ws-side-chat="">\s*<SideDivider \/>/);
+  // Never empty: a new chat set to this project whenever nothing else is open in it.
+  assert.match(chat, /if \(blank \|\| threadOpen \|\| asked\.current\) return;\s*startNewThread\(botId, \{ project: slug, builder: 'homeroom' \}\);/);
+  // The tab's own copy is named too, so the two take turns.
+  assert.match(read('frontend/src/features/ai/index.tsx'), /<EmbeddedConversation conversationId=\{botId!\} active=\{visible && columnOpen\} at=\{at\} threadsOnly host="ai" \/>/);
+  // The Workshop's openers.
+  const workshop = read(WORKSHOP);
+  assert.match(workshop, /const chatWanted = listView && sideWide && pageShown && signedInViewer\(\);\s*const botId = useBotChatId\(chatWanted\);/);
+  assert.match(workshop, /<BoardList slug=\{slug \|\| ''\} openKey=\{sideKey\} openRef=\{openRefBeside\} openThread=\{openThreadBeside\} onNewChat=\{newChatBeside\} \/>/);
+  // And app.css draws what is inside it by the tab's column rules.
+  const css = read('public/css/app.css');
+  assert.match(css, /^#dev-ws-chat > \.ai-main-pane \{ position: relative; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; overflow: hidden; \}$/m);
+  assert.match(css, /^html:root :is\(#ai-screen, #dev-ws-chat\) \.ai-main-pane \.messages-layout > \[data-bot-new-thread-docked\] \{$/m);
+  assert.match(css, /^html:root :is\(#ai-screen, #dev-board-list\) \[data-ai-sheet="head"\] \{/m);
+  assert.doesNotMatch(css, /:is\(#dev-topic-thread, #ai-screen\)(?!, #dev-ws-chat)/, 'a private thread\'s page is drawn as it is on the tab');
 });

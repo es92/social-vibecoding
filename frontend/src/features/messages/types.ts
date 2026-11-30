@@ -966,6 +966,16 @@ export interface MessagesRoute {
    * a fixture without it reads as false.
    */
   threadsOnly?: boolean;
+  /**
+   * 30 Nov 2026: which page's copy of the embedded conversation holds the
+   * route (EmbeddedConversation `host`), when two pages can embed the same
+   * one: the Homeroom bot tab's column ('ai') and a project's All items list
+   * ('workshop', features/dev-board/list/beside-chat.tsx) both draw the chat
+   * with the bot. Only the owner draws it, and a page leaving gives back only
+   * what it holds (`release`), so one page's late release cannot close the
+   * other's thread. Absent: any copy draws it, as before.
+   */
+  host?: string | null;
 }
 
 /** The app whose discussion is open, once its metadata has landed. */

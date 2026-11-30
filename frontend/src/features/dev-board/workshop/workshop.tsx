@@ -105,6 +105,8 @@ import { PlanPage } from './plan-page';
 import { DiscussionCard } from './hub-discussion';
 import { takeWorkshopPanelItem, WORKSHOP_SIDE_QUERY } from './panel-target';
 import { BesideEmpty } from '../list/beside';
+import { BesideChat, useBotChatId, type ChatAt } from '../list/beside-chat';
+import { closeNewThread, startNewThread } from '../../messages/new-thread';
 import { BoardList } from '../list/board-list';
 import { setPrefs, usePrefs, type BoardView } from '../list/prefs';
 import { PageBack } from './page-back';
@@ -1800,6 +1802,30 @@ export function DevWorkshop(): ReactNode {
   useEffect(() => {
     if (!pageShown) setSideItem(null);
   }, [pageShown]);
+  // 30 Nov 2026: THE LIST'S CHAT, BESIDE IT (../list/beside-chat.tsx). With
+  // nothing opened, the place beside the list holds the Homeroom bot tab's
+  // chat, as the tab's column does: a new chat set to this project, or a
+  // private thread of the viewer's opened from its row. A guest keeps the
+  // empty box; a viewer whose chat is not known yet sees nothing there for
+  // that moment rather than a box that is about to go.
+  const chatWanted = listView && sideWide && pageShown && signedInViewer();
+  const botId = useBotChatId(chatWanted);
+  const [chatAt, setChatAt] = useState<ChatAt | null>(null);
+  useEffect(() => { setChatAt(null); }, [v.slug]);
+  const openThreadBeside = (rootId: number): boolean => {
+    if (!sideWide || !botId) return false;
+    setSideItem(null);
+    closeNewThread();
+    setChatAt({ threadRootId: rootId, focusMessageId: null });
+    return true;
+  };
+  const newChatBeside = (): boolean => {
+    if (!sideWide || !botId || !v.slug) return false;
+    setSideItem(null);
+    setChatAt(null);
+    startNewThread(botId, { project: v.slug, builder: 'homeroom' });
+    return true;
+  };
   // #4486: ON ALL ITEMS THE BOARD KEEPS ITS PLACE beside the panel. With the
   // panel open its columns are 316px and it scrolls sideways (app.css), so
   // the column the row was tapped in is brought beside the panel, by the
@@ -2516,7 +2542,9 @@ export function DevWorkshop(): ReactNode {
           page will stand, so opening one moves nothing. Portalled to <body>
           as the panel is, so it goes with the project page as the panel does
           (#6145): it stayed over the Homeroom bot tab's column otherwise. */}
-      {listView && sideWide && pageShown && !(sideOpen && sideItem) ? <BesideEmpty /> : null}
+      {listView && sideWide && pageShown && !(sideOpen && sideItem)
+        ? (botId && slug ? <BesideChat botId={botId} slug={slug} at={chatAt} /> : signedInViewer() ? null : <BesideEmpty />)
+        : null}
 
       {tab === 'needs' && slug ? (
         // A project's Needs you drawn by the review flow, the same one the
@@ -2653,7 +2681,7 @@ export function DevWorkshop(): ReactNode {
                 {/* 28 Nov 2026: the same items, as the board's columns or as
                     one list (../list/board-list.tsx): the viewer's choice. */}
                 {listView
-                  ? <BoardList slug={slug || ''} openKey={sideKey} openRef={openRefBeside} />
+                  ? <BoardList slug={slug || ''} openKey={sideKey} openRef={openRefBeside} openThread={openThreadBeside} onNewChat={newChatBeside} />
                   : <DevKanban openKey={sideKey} onOpen={openItem} />}
               </div>
             </>
