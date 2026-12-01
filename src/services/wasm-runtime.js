@@ -27,6 +27,10 @@ const MAX_SOURCE_BYTES = 20 * 1024 * 1024;
 // The Node preview's compiled stylesheet, sent beside the source (never
 // written into the checkout, whose files the proposal controls).
 const MAX_STYLESHEET_BYTES = 2 * 1024 * 1024;
+// Right after its deploy the Node preview may not answer yet (seen on the
+// pilot, 1 Dec 2026: "fetch failed", then 200 a moment later): the stylesheet
+// is asked for again after these waits, inside the twin's deadline.
+const STYLESHEET_RETRIES_MS = Object.freeze([1000, 2000]);
 // How long the twin may hold up the Node preview's publication, all steps
 // together (WASM_TWIN_DEADLINE_MS): past it the preview serves without one.
 const TWIN_DEADLINE_MS = Math.max(10000, parseInt(process.env.WASM_TWIN_DEADLINE_MS || '90000', 10) || 90000);
@@ -141,20 +145,42 @@ async function removeTwin(config, { appId, sessionId }) {
 /**
  * The project's compiled stylesheet, from the Node preview just made from
  * the same commit: its image built it from the project's own Tailwind
- * config, which the platform never runs. Written into the checkout so the
- * twin's module carries it. Best effort: a twin without it still works.
+ * config, which the platform never runs. Sent to the runner beside the
+ * source (buildModule), never written into the checkout, so the twin's
+ * module carries it. Best effort: a twin without it still works.
  */
-async function nodeStylesheet(config, nodeRef, { signal = null } = {}) {
+async function nodeStylesheet(config, nodeRef, { signal = null, retriesMs = STYLESHEET_RETRIES_MS } = {}) {
   const origin = require('./application-runtime').appOrigin(config, nodeRef);
   if (!origin) return null;
+  for (let attempt = 0; ; attempt += 1) {
+    const got = await stylesheetOnce(origin, signal);
+    if (got.css || !got.retry || attempt >= retriesMs.length || signal?.aborted) {
+      if (got.err) log.warn('wasm-runtime', 'No stylesheet from the Node preview', { err: got.err, attempts: attempt + 1 });
+      return got.css;
+    }
+    await new Promise((resolve) => {
+      const t = setTimeout(resolve, retriesMs[attempt]);
+      signal?.addEventListener('abort', () => { clearTimeout(t); resolve(); }, { once: true });
+    });
+  }
+}
+
+// One try: { css } when it came, else { css: null, retry, err }. Worth
+// another try: no connection, or a 5xx; any other answer is the preview's.
+async function stylesheetOnce(origin, signal) {
+  let res;
   try {
-    const res = await fetch(`${origin}/tailwind.css`, {
+    res = await fetch(`${origin}/tailwind.css`, {
       signal: anySignal([AbortSignal.timeout(5000), signal]), redirect: 'error',
     });
-    if (!res.ok || !/text\/css/.test(String(res.headers.get('content-type') || ''))) {
-      await res.body?.cancel();
-      return null;
-    }
+  } catch (err) {
+    return { css: null, retry: !signal?.aborted, err: err.message };
+  }
+  if (!res.ok || !/text\/css/.test(String(res.headers.get('content-type') || ''))) {
+    await res.body?.cancel();
+    return { css: null, retry: res.status >= 500, err: res.status >= 500 ? `HTTP ${res.status}` : null };
+  }
+  try {
     // Read at most MAX_STYLESHEET_BYTES: a larger answer is no stylesheet of ours.
     const chunks = [];
     let size = 0;
@@ -163,10 +189,9 @@ async function nodeStylesheet(config, nodeRef, { signal = null } = {}) {
       if (size > MAX_STYLESHEET_BYTES) throw new Error('the stylesheet is larger than 2 MB');
       chunks.push(Buffer.from(chunk));
     }
-    return Buffer.concat(chunks);
+    return { css: Buffer.concat(chunks) };
   } catch (err) {
-    log.warn('wasm-runtime', 'No stylesheet from the Node preview', { err: err.message });
-    return null;
+    return { css: null, retry: false, err: err.message };
   }
 }
 

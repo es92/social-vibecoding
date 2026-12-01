@@ -5707,6 +5707,22 @@
     "text": "Done",
     "description": "The Homeroom bot tab's thread list, drawn as three bands: Needs you (what asks something of the person), In progress (being built, checked or waiting on somebody else) and Done (everything finished). Heading of the third band: everything in the past that needs nothing, what went live and what closed, this week and before."
   },
+  "ai.weeks.back": {
+    "text": "Homeroom bot",
+    "description": "Label of the back button at the top of a week's page (and of the list of earlier weeks) on the Homeroom bot tab, opened from a week's row in its Done card: it names where the button goes, the tab itself. A noun, the bot's name as the tab is called."
+  },
+  "ai.weeks.rows": {
+    "text": "What finished this week",
+    "description": "Name, read by screen readers, of the list on a week's page on the Homeroom bot tab: everything of the person's that finished in that week (went live, closed, decided), across all their projects."
+  },
+  "ai.weeks.partial_one": {
+    "text": "Showing the first {{count}} of this week.",
+    "description": "Note under the list on a week's page on the Homeroom bot tab when the week held more finished things than the page reads at once. {{count}} is how many are listed."
+  },
+  "ai.weeks.partial_other": {
+    "text": "Showing the first {{count}} of this week.",
+    "description": "Note under the list on a week's page on the Homeroom bot tab when the week held more finished things than the page reads at once. {{count}} is how many are listed."
+  },
   "ai.band.thisWeek_one": {
     "text": "{{count}} this week",
     "description": "The Homeroom bot tab's thread list, drawn as three bands: Needs you (what asks something of the person), In progress (being built, checked or waiting on somebody else) and Done (everything finished). Beside the Done band's heading, in the lighter weight: how many threads finished in the last seven days ({{count}}). Not a count of everything the band can show."
@@ -6445,11 +6461,11 @@
   },
   "ai.why.quiet_one": {
     "text": "Quiet for {{count}} day",
-    "description": "The AI tab's main view: the person's work with Homeroom bot across every project, and their private threads with it. A row's second line: nobody has started on the request, and nothing happened on it for this many days. {{count}} is a number."
+    "description": "The AI tab's main view: the person's work with Homeroom bot across every project, and their private threads with it. A row's second line: nobody has started on the request, or a change somebody began is not moving, and nothing happened on it for this many days. {{count}} is a number."
   },
   "ai.why.quiet_other": {
     "text": "Quiet for {{count}} days",
-    "description": "The AI tab's main view: the person's work with Homeroom bot across every project, and their private threads with it. A row's second line: nobody has started on the request, and nothing happened on it for this many days. {{count}} is a number."
+    "description": "The AI tab's main view: the person's work with Homeroom bot across every project, and their private threads with it. A row's second line: nobody has started on the request, or a change somebody began is not moving, and nothing happened on it for this many days. {{count}} is a number."
   },
   "ai.why.botBuilding": {
     "text": "Homeroom bot is building it",

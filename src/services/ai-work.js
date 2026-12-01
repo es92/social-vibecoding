@@ -635,6 +635,16 @@ function standing(row, viewerId, now = new Date(), botId = null, work = null, vi
     const quiet = Math.floor((now - new Date(row.request_at)) / DAY_MS);
     if (quiet >= 7) out.quietDays = quiet;
   }
+  // 1 Dec 2026 (one task list): a person's own session for it, open and not
+  // yet up for a vote, with no activity for a week (the 7 days of a claim,
+  // CLAIM_DAYS, and of a paused session) says how long: the tab tags it Not
+  // moving (frontend/src/features/ai/model.ts threadTask). Homeroom bot's
+  // own work is never quiet here: its clocks are its own.
+  if ((state.stage === 'building' || state.stage === 'planning') && status && status !== 'promoted'
+      && status !== 'merging' && !byBot && row.last_activity_at) {
+    const quiet = Math.floor((now - new Date(row.last_activity_at)) / DAY_MS);
+    if (quiet >= 7) out.quietDays = quiet;
+  }
   return out;
 }
 

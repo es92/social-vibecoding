@@ -293,7 +293,11 @@ export function readShots(
   });
 
   const notices: ShotNotice[] = (Array.isArray(raw.shotNotices) ? raw.shotNotices : [])
-    .filter((entry: Raw) => entry && typeof entry.text === 'string' && entry.text.trim())
+    // The automated "something else changed too" note (source 'diff') stays
+    // in the stored verdict for agents; nothing checked it against the before
+    // build, and it mostly fires on what the change did not do, so it is not
+    // drawn here.
+    .filter((entry: Raw) => entry && typeof entry.text === 'string' && entry.text.trim() && entry.source !== 'diff')
     .slice(0, 5)
     .map((entry: Raw) => ({
       text: entry.text.trim(),

@@ -99,13 +99,18 @@ fn json_reply(status: StatusCode, v: Value) -> Res {
 fn refuse(status: StatusCode, why: &str) -> Res {
     json_reply(status, json!({ "error": why }))
 }
-/// No process for the request's app now.
-fn refused(r: workers::Refused) -> Res {
-    let (status, why) = match r {
+/// Why the app's process could not take a request: the answer's status and its words.
+fn refusal(r: &workers::Refused) -> (StatusCode, String) {
+    match r {
         workers::Refused::Full => (StatusCode::SERVICE_UNAVAILABLE, "the runner has no room for another app right now".to_string()),
         workers::Refused::Busy => (StatusCode::SERVICE_UNAVAILABLE, "the app has too many requests in progress on this runner".to_string()),
-        workers::Refused::Failed(why) => (StatusCode::BAD_GATEWAY, why),
-    };
+        workers::Refused::Failed(why) => (StatusCode::BAD_GATEWAY, why.clone()),
+    }
+}
+
+/// The answer when the request's app has no process for it now.
+fn refused(r: workers::Refused) -> Res {
+    let (status, why) = refusal(&r);
     let mut res = refuse(status, &why);
     if status == StatusCode::SERVICE_UNAVAILABLE {
         res.headers_mut().insert("retry-after", HeaderValue::from_static("1"));
@@ -554,7 +559,8 @@ async fn app_request(state: Arc<State>, req: Request<hyper::body::Incoming>, pee
     let worker = match state.workers.for_tenant(&tenant_of(&pass)).await {
         Ok(w) => w,
         Err(r) => {
-            log::warn("request refused", json!({ "app": pass.app, "ses": pass.ses, "reason": "no process for the app" }));
+            // Its own reason: a busy app is not one whose process failed.
+            log::warn("request refused", json!({ "app": pass.app, "ses": pass.ses, "reason": refusal(&r).1 }));
             return refused(r);
         }
     };

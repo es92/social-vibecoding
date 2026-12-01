@@ -102,7 +102,7 @@ test('a row opened: refused whole unless the token, band, identity and standing 
   // staging's ?demo=1 it records nothing.
   const routes = read('src/routes/ai-work.js');
   const opened = routes.slice(routes.indexOf("router.post('/api/ai/visit/opened',"), routes.indexOf("router.post('/api/apps/:slug/threads/read',"));
-  assert.match(opened, /appChatReadLimiter, sameOriginBrowserOnly/);
+  assert.match(opened, /appOpenMarkLimiter, sameOriginBrowserOnly/);
   assert.match(opened, /Cache-Control', 'private, no-store'/);
   assert.match(opened, /status\(401\)/);
   assert.match(opened, /aiVisits\.noteOpened\(pool, \{/);

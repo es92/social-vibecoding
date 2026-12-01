@@ -207,6 +207,24 @@ function alsoBefore(value) {
   throw new ShotError('invalid_also_before', 'alsoBefore must be true, false, or "unknown".');
 }
 
+// The one notice Homeroom writes itself rather than the shots agent:
+// shots-diff.elsewhereNotices adds it for a screen on which an area outside
+// every declared change's frame differs. Nothing looked at the before build
+// for it, and it mostly fires on differences the change did not make
+// (relative times, seeded rows that differ between the two copies, main
+// moving), so the viewer leaves it out; it stays in the stored verdict and
+// in what agents read, marked `source: 'diff'`.
+const DIFF_NOTICE_TEXT = 'Something else on this screen changed too, outside what this change is about.';
+
+// Who wrote a stored notice: 'diff' for that automated one, 'agent' for the
+// shots agent's own. Verdicts stored before the field existed are read off
+// its words and its alsoBefore, which the comparison never sets.
+function noticeSource(entry) {
+  if (entry && (entry.source === 'diff' || entry.source === 'agent')) return entry.source;
+  const text = entry && typeof entry.text === 'string' ? entry.text.trim() : '';
+  return text === DIFF_NOTICE_TEXT && entry.alsoBefore !== true && entry.alsoBefore !== false ? 'diff' : 'agent';
+}
+
 // One problem the agent noticed on the after build, where it shows: a
 // declared change it was shooting, one of that change's screens, and
 // optionally which of that screen's after shots shows it.
@@ -640,6 +658,8 @@ module.exports = {
   reason,
   note,
   alsoBefore,
+  DIFF_NOTICE_TEXT,
+  noticeSource,
   notice,
   condition,
   sameCondition,

@@ -213,7 +213,7 @@ test('publishing adds "something else changed too" after the agent\'s own notice
   const card = { story: null, b: [40, 300, 400, 120], a: [40, 300, 400, 120], bMark: null, aMark: null };
   t.mock.method(comparison, 'screensFor', async () => [{ viewport: 'desktop', shot: 'bar', stories: ['bar'], regions: [card], frames: [frame] }]);
   const out = await orchestrator.compareScreens(null, { runId: 'run', verdict });
-  assert.deepEqual(out.notices, [own, { text: diff.ELSEWHERE_TEXT, change: 'bar', screen: 'desktop', shot: 'screen', alsoBefore: 'unknown' }]);
+  assert.deepEqual(out.notices, [own, { text: diff.ELSEWHERE_TEXT, change: 'bar', screen: 'desktop', shot: 'screen', alsoBefore: 'unknown', source: 'diff' }]);
   assert.equal(out.stories[0].unchanged, true, 'nothing differs inside its frame');
 });
 

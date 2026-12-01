@@ -337,10 +337,11 @@ test('the stylesheet: beside the card on a wide page, a folded pile on a narrow 
   assert.ok(page > 0 && page < at && at < next, 'the block sits after the thread page\'s block');
   const block = css.slice(at, next);
   assert.match(block, /\.dev-request-rail:empty \{ display: none; \}/);
-  assert.match(block, /@media \(max-width: 1179\.98px\) \{\s*\.dev-rail\[data-rail-fold="shut"\] \.dev-rail-pile \{ display: flex; \}\s*\.dev-rail\[data-rail-fold="shut"\] \.dev-rail-step:not\(\[data-rail-now\], \[data-rail-after\]\) \{ display: none; \}/);
-  // The wide layout is the one `@media (min-width: 1180px)` block and nothing
-  // after it: a later narrow block (the phone's scale) is not part of it.
-  const wideAt = block.indexOf('@media (min-width: 1180px)');
+  assert.match(block, /@container thread-page \(max-width: 887\.98px\) \{\s*\.dev-rail\[data-rail-fold="shut"\] \.dev-rail-pile \{ display: flex; \}\s*\.dev-rail\[data-rail-fold="shut"\] \.dev-rail-step:not\(\[data-rail-now\], \[data-rail-after\]\) \{ display: none; \}/);
+  // The wide layout is the one `@container thread-page (min-width: 888px)`
+  // block and nothing after it: a later narrow block (the phone's scale) is
+  // not part of it. (1 Dec 2026: the page's width, not the window's.)
+  const wideAt = block.indexOf('@container thread-page (min-width: 888px)');
   let wideDepth = 0;
   let wideEnd = block.indexOf('{', wideAt);
   for (; wideEnd < block.length; wideEnd++) {
@@ -349,9 +350,12 @@ test('the stylesheet: beside the card on a wide page, a folded pile on a narrow 
   }
   const wide = block.slice(wideAt, wideEnd + 1);
   const scope = 'html:root:not(.in-side-panel) .gc-tab-body:not(:has(> .gc-spec-side-panel-open)) #dev-topic-thread:not(.dev-ws-side-page) .dev-request:has(.dev-request-rail:not(:empty))';
+  // Wherever the page is drawn: the full page, the bot tab's column and the
+  // Workshop's panel, with the reader open or not; the container decides.
+  const wideScope = 'html:root:not(.thread-page-any) :is(.gc-tab-body, .dev-ws-side-body):not(.thread-page-any) > #dev-topic-thread:not(.thread-page-any) .dev-request:has(.dev-request-rail:not(:empty))';
   const rules = wide.split('\n').filter((line) => /^\s*html/.test(line));
   assert.ok(rules.length >= 9, 'the wide layout has its rules');
-  for (const line of rules) assert.ok(line.trim().startsWith(scope), `scoped to a page and no open reader: ${line.trim().slice(0, 80)}`);
+  for (const line of rules) assert.ok(line.trim().startsWith(wideScope), `scoped to the thread page: ${line.trim().slice(0, 80)}`);
   assert.match(wide, /\.dev-request-scroll \{\s*display: grid;\s*grid-template-columns: minmax\(0, 1fr\) var\(--thread-rail-w\);/);
   assert.match(wide, /\.dev-request-rail \{\s*grid-column: 2;\s*grid-row: 1 \/ span 2;\s*align-self: start;\s*position: sticky;/);
   // The cards are cards at every width (a phone's three, a desktop's two
@@ -375,16 +379,16 @@ test('the stylesheet: beside the card on a wide page, a folded pile on a narrow 
 });
 
 // #7171: the rail's height cap was written for the wide sticky column, but it
-// applied at every width. Below 1180px the rail is in normal flow, has no
+// applied at every width. Below 888px of page the rail is in normal flow, has no
 // `overflow`, and its last step painted over the first reply. The cap now
 // lives only where the rail is sticky.
 test('the narrow rail is not height-capped', () => {
   const css = read('public/css/app.css');
 
-  // The ranges of every `@media (min-width: 1180px)` block, so what is left
+  // The ranges of every `@container thread-page (min-width: 888px)` block, so what is left
   // is every rule that applies at any other width.
   const ranges = [];
-  const header = '@media (min-width: 1180px)';
+  const header = '@container thread-page (min-width: 888px)';
   for (let i = 0; ;) {
     const at = css.indexOf(header, i);
     if (at < 0) break;

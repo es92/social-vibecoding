@@ -533,6 +533,17 @@ export interface RowBrief {
   /** A request nobody has taken (AppView._issueUnclaimed). */
   unclaimed?: boolean;
   /**
+   * 1 Dec 2026 (one task list): on a request, whether work on it is live now
+   * (AppView._issueLiveWork): an open change, a session that is not quiet, a
+   * claim younger than 7 days, or Homeroom bot on it. Claimed is not being
+   * made. Absent from an older shell, which reads `unclaimed` instead.
+   */
+  live?: boolean;
+  /** 1 Dec 2026: a change up for a vote whose checks, preview build or shots are still running (AppView._proposalChecking). */
+  checking?: boolean;
+  /** 1 Dec 2026: a session with no activity for 7 days or more (AppView._quietFor): Not moving. */
+  quiet?: boolean;
+  /**
    * A request Homeroom bot has handed to a person, or stopped on: nothing
    * moves until somebody answers (its standing, AppView._issueStanding).
    * `why` is what it waits for ('plan', 'question', 'decide', 'needs_detail',

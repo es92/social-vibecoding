@@ -16,8 +16,9 @@ import { languagesColumn } from './translations';
 // A draft (saved, never sent) shows beside the live version, or alone for an
 // email nothing sends yet: the drip's, whose row also says what will send it.
 // An email with both offers each to open, so the live version stays readable
-// and editable while a draft waits, and its draft can be discarded. A drip's
-// draft is all there is of it, so it is not offered to discard.
+// and editable while a draft waits, and its draft can be discarded. A drip
+// email's draft with no live version is all there is of it, so it is not
+// offered to discard.
 
 function ArchivedRows({ rows, canWrite, now, onRestore, onDeleteArchived }: {
   rows: TemplateRow[]; canWrite: boolean; now: number;
@@ -166,7 +167,7 @@ export function TemplateList({
                           {canWrite ? 'Edit' : 'View'}
                         </button>
                       )}
-                      {canWrite && draft && !a.drip && onDiscardDraft ? (
+                      {canWrite && draft && (live || !a.drip) && onDiscardDraft ? (
                         <button type="button" className={AdminUI.btn.outlineSm} data-email-discard={draft.id} onClick={() => onDiscardDraft(draft)}>
                           Discard draft
                         </button>

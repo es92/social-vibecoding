@@ -1203,10 +1203,10 @@ test('#6380: the Workshop takes the item the column left for it, and sets that p
   assert.match(workshopTsx, /const sideWide = useMediaFlag\(WORKSHOP_SIDE_QUERY\);/);
   assert.doesNotMatch(workshopTsx, /const SIDE_QUERY = /);
   // Taken only where the panel can be, and into the panel's item.
-  assert.match(workshopTsx, /if \(!v\.slug \|\| tab !== 'workshop' \|\| !sideWide \|\| !pageShown\) return;\s*const slug = v\.slug;\s*void takeWorkshopPanelItem\(slug\)\.then\(\(ref\) => \{\s*if \(live && ref && slug === v\.slug\) setSideItem\(ref\);/);
+  assert.match(workshopTsx, /if \(!v\.slug \|\| tab !== canonicalTab\('workshop', newWorkshop\) \|\| !sideWide \|\| !pageShown\) return;\s*const slug = v\.slug;\s*void takeWorkshopPanelItem\(slug\)\.then\(\(ref\) => \{\s*if \(live && ref && slug === v\.slug\) setSideItem\(ref\);/);
   // And a page already up takes it too, a turn later, from the event.
   assert.match(workshopTsx, /window\.addEventListener\('usernode:workshop-panel-target', onTarget\);/);
-  assert.match(workshopTsx, /\}, \[v\.slug, tab, sideWide, pageShown\]\);/);
+  assert.match(workshopTsx, /\}, \[v\.slug, tab, sideWide, pageShown, newWorkshop\]\);/);
   // It runs AFTER the resets that would wipe it: a page mounting straight
   // onto the stash keeps it.
   const at = workshopTsx.indexOf('takeWorkshopPanelItem(slug)');

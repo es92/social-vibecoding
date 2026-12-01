@@ -199,30 +199,33 @@ function MarkSeenButton({ seen }: { seen: MarkSeen }): ReactNode {
   );
 }
 
-/** A week's own page inside the Workshop tab, with the way back. */
-export function WeekPage({ week, fetched, slug, openKey, onOpen, onBack, seen = null }: {
+/**
+ * A week's page's top (1 Dec 2026): the way back with the week's name, its
+ * dates and how many went live, its summary line, Mark all seen where it is
+ * offered, and what the read says while it has not drawn rows (loading,
+ * failed, nothing). The Workshop's week page (WeekPage, below) and the
+ * Homeroom bot tab's (../../ai/week-page.tsx, a week across every project)
+ * both open with it.
+ */
+export function WeekTop({ week, back, onBack, loading = false, failed = false, empty = false, seen = null }: {
   week: SinceWeek;
-  /** The page's own fetched rows, when AppView supplied them. */
-  fetched?: FetchedWeek | null;
-  slug: string;
-  openKey: string | null;
-  onOpen: (event: MouseEvent<HTMLAnchorElement>, ref: TopicRef) => void;
+  /** The way back's words ("‹ Workshop", "‹ Homeroom bot"). */
+  back: string;
   onBack: () => void;
-  /** Mark all seen, on a returning visit, where the front page opened this week (MarkSeen). */
+  loading?: boolean;
+  failed?: boolean;
+  /** Read, and nothing in it. */
+  empty?: boolean;
   seen?: MarkSeen | null;
 }): ReactNode {
   const t = useMessages('project');
   const live = weekLive(week);
-  const full = fetched ? { ...week, fresh: fetched.fresh, seen: fetched.seen } : week;
-  const groups = weekGroups(full);
-  const loading = !!fetched && fetched.loading;
-  const failed = !!fetched && fetched.failed;
   const liveBold = [<b className="dev-ws-week-live" />];
   const start = weekDate(week.startMs);
   const end = weekDate(week.endMs - 86400000);
   return (
-    <div className="dev-ws-weekpage" data-ws-week-page={week.key}>
-      <PageBack label={t('project:weekPage.back')} title={weekName(week)} onBack={onBack} />
+    <>
+      <PageBack label={back} title={weekName(week)} onBack={onBack} />
       <section className="dev-ws-strip" data-ws-week-top="">
         <p className="dev-ws-week-meta">
           {!live ? weekRange(week.startMs, week.endMs, week.live) : week.live ? (
@@ -243,8 +246,38 @@ export function WeekPage({ week, fetched, slug, openKey, onOpen, onBack, seen = 
         {week.line ? <p className="dev-ws-week-lead" data-ws-week-line="">{week.line}</p> : null}
         {loading ? <p className="dev-ws-none" data-ws-week-loading="">{t('project:weekPage.loading')}</p> : null}
         {failed ? <p className="dev-ws-none" data-ws-week-failed="">{t('project:weekPage.failed')}</p> : null}
-        {!groups.length && !loading && !failed ? <p className="dev-ws-none">{t('project:weekPage.none')}</p> : null}
+        {empty && !loading && !failed ? <p className="dev-ws-none">{t('project:weekPage.none')}</p> : null}
       </section>
+    </>
+  );
+}
+
+/** A week's own page inside the Workshop tab, with the way back. */
+export function WeekPage({ week, fetched, slug, openKey, onOpen, onBack, seen = null }: {
+  week: SinceWeek;
+  /** The page's own fetched rows, when AppView supplied them. */
+  fetched?: FetchedWeek | null;
+  slug: string;
+  openKey: string | null;
+  onOpen: (event: MouseEvent<HTMLAnchorElement>, ref: TopicRef) => void;
+  onBack: () => void;
+  /** Mark all seen, on a returning visit, where the front page opened this week (MarkSeen). */
+  seen?: MarkSeen | null;
+}): ReactNode {
+  const t = useMessages('project');
+  const full = fetched ? { ...week, fresh: fetched.fresh, seen: fetched.seen } : week;
+  const groups = weekGroups(full);
+  return (
+    <div className="dev-ws-weekpage" data-ws-week-page={week.key}>
+      <WeekTop
+        week={week}
+        back={t('project:weekPage.back')}
+        onBack={onBack}
+        loading={!!fetched && fetched.loading}
+        failed={!!fetched && fetched.failed}
+        empty={!groups.length}
+        seen={seen}
+      />
       {groups.map((g) => <Group key={g.key} group={g} slug={slug} openKey={openKey} onOpen={onOpen} />)}
     </div>
   );
@@ -390,7 +423,7 @@ export const WEEKS_STEP = 4;
  * weeks" adding more, back to the week the project began; each opens its
  * own page. Mark all seen is here too, on a returning visit.
  */
-export function EarlierWeeks({ weeks, firstWeek, onWeek, onBack, seen = null }: {
+export function EarlierWeeks({ weeks, firstWeek, onWeek, onBack, seen = null, back }: {
   /** The weeks before this one, newest first. */
   weeks: SinceWeek[];
   /** Monday of the week the project began, when the server says. */
@@ -398,12 +431,14 @@ export function EarlierWeeks({ weeks, firstWeek, onWeek, onBack, seen = null }: 
   onWeek: (week: SinceWeek) => void;
   onBack: () => void;
   seen?: MarkSeen | null;
+  /** 1 Dec 2026: the way back's words, where it is not the Workshop (the Homeroom bot tab's). */
+  back?: string;
 }): ReactNode {
   const t = useMessages('project');
   const [shown, setShown] = useState(WEEKS_FIRST + WEEKS_STEP);
   return (
     <div className="dev-ws-weekpage" data-ws-weeks-page="">
-      <PageBack label={t('project:weekPage.back')} title={t('project:happened.earlierWeeks')} onBack={onBack} />
+      <PageBack label={back || t('project:weekPage.back')} title={t('project:happened.earlierWeeks')} onBack={onBack} />
       {seen ? <div className="dev-ws-weeks-seen"><MarkSeenButton seen={seen} /></div> : null}
       {weeks.length ? (
         <div className="dev-ws-wlist">

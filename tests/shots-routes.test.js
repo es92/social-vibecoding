@@ -267,7 +267,8 @@ test('run diagnostics are private to the author or app manager, available live, 
   assert.equal(diagnostics.currentRun, true);
   assert.equal(diagnostics.planHash, 'c'.repeat(64));
   assert.deepEqual(diagnostics.shotResults, stories);
-  assert.deepEqual(diagnostics.shotNotices, run.hard_verdict.notices, 'what the agent noticed, as stored');
+  assert.deepEqual(diagnostics.shotNotices, run.hard_verdict.notices.map((entry) => ({ ...entry, source: 'agent' })),
+    'what the agent noticed, as stored, with who wrote it');
   for (const key of ['replayPlan', 'authorPlan', 'authorPlanSupplied', 'repairAttempt', 'diagnosticArtifacts']) {
     assert.equal(Object.hasOwn(diagnostics, key), false, key);
   }

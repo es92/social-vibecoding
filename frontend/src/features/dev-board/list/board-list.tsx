@@ -183,7 +183,6 @@ function yoursPill(why: string | null): string {
 /** The line under each card with nothing in it. */
 const NONE_IDS = {
   needs: 'project:boardList.card.needs.none',
-  others: 'project:boardList.card.others.none',
   progress: 'project:boardList.card.progress.none',
 } as const;
 
@@ -509,11 +508,14 @@ export function BoardList({ slug, openKey = null, openRef, openThread, onNewChat
   const notStarted = t('project:boardList.notStarted');
   const standing = (items: readonly Item<Line>[], as: BusyStanding) => itemLines(items).map((line) => [line, as] as const);
   const baseNeeds = itemLines(groups.needs);
+  // 1 Dec 2026 (one task list): a row of Requests whose work is live (a
+  // fresh claim, a session under way) is being made, and keeps its own
+  // words: "Not started" never stands on a row its card counts as made.
   const baseOthers = [
     ...standing(groups.others, 'others'),
-    ...standing(groups.backlog, 'backlog').map(([line, as]) => [{
+    ...standing(groups.backlog, 'backlog').map(([line, as]) => [(line.task && line.task.stage !== 'notStarted' ? line : {
       ...line, right: notStarted, owe: false, end: { kind: 'state', text: notStarted },
-    } as Line, as] as const),
+    }) as Line, as] as const),
   ];
   const baseMoving = [...standing(groups.making, 'making'), ...standing(groups.review, 'review')];
   // Done: when each went live; on the new Workshop, with the viewer's own

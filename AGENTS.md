@@ -281,8 +281,14 @@ is no replay plan to write and nothing to verify locally.
   or that is not yours to cast, "Up for a vote · 2/3") and almost live
   ("Merging in a few minutes" while main is re-run), a row that moved since
   your visit on top. Done with nothing live this week says "None this week ·
-  N before"; on the tab it runs on into History, which spans every project
-  and has no page for one week, so no Earlier weeks there.
+  N before". On the tab Done is the Workshop's Done (1 Dec 2026,
+  `dev-board/list/done-weeks.tsx` `DoneWeeks`): this week's rows, one Show
+  more, then a row a week before it (`GET /api/ai/history/weeks`, filed by
+  Monday UTC), each opening that week's page across every project
+  (`#homeroom-bot/week/<Monday>`, `features/ai/week-page.tsx` on
+  `week-pages.tsx` `WeekTop`), and All earlier weeks the list of them
+  (`#homeroom-bot/weeks`). A search, a filter or `#homeroom-bot/history`
+  keeps History's run.
   Then from 768px a column beside them
   holding one private thread or a new chat, alone under its own head; on a
   phone the two are one drawer, Messages' own strip (`phone-drawer.tsx`):
@@ -819,6 +825,19 @@ carry most of them.
   A finished progress bar may be green (`--state-ok`, with a green check and
   figure, as a change page's Votes and Testing cards are): there the end is
   the good news, while a bar still moving is drawn in `--lit-ink`.
+- **In the dark, light ink stops near APCA Lc 90 and a large light fill
+  under Lc 85** (THE DARK INK CEILING, `public/css/app.css`, Dec 2026). On
+  a near-black page a light thing is a light source: `#fff`, `#f5f5f7`, the
+  brand's `#fffeea` and the sun `#ffee6f` measured Lc 94 to 106 there and
+  glared, and WCAG 2 has no upper limit to catch it. A dark rule names a
+  `--dark-*` token (`--dark-ink`, `--dark-cream-ink`, `--dark-cream-fill`,
+  `--dark-sun`, …) rather than a literal; `dark:text-zinc-100`, `-zinc-50`
+  and `-white` are remapped to `--dark-ink` there, so read the hex, not the
+  key. More contrast sets every token back to the value it replaced. In the
+  dark only a decision (Vote, Approve, Choose a version) is a filled tag;
+  any other ask is `StateTag`'s `ask` tint. Light mode is unchanged.
+  `tests/dark-ink-ceiling.test.js` measures the tokens and fails on a
+  bright literal in a dark rule.
 - **Say it in words or a very obvious glyph, and let zero say nothing.** A
   count on a row is a phrase ("2 in progress · 3 to vote") or a number
   beside a glyph so obvious that nobody needs a legend to read it, like

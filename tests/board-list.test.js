@@ -440,7 +440,8 @@ test('what nobody has started is Waiting on someone\'s last rows, tagged so, and
   assert.match(list, /const baseOthers = \[\s*\.\.\.standing\(groups\.others, 'others'\),\s*\.\.\.standing\(groups\.backlog, 'backlog'\)/);
   assert.match(all, /const othersLines = othersMarked;/);
   // Each not-started row says so in the row's one grey tag, and asks nothing of anybody.
-  assert.match(list, /\.\.\.standing\(groups\.backlog, 'backlog'\)\.map\(\(\[line, as\]\) => \[\{\s*\.\.\.line, right: notStarted, owe: false, end: \{ kind: 'state', text: notStarted \},/);
+  // 1 Dec 2026 (one task list): unless its work is live, when it is being made and keeps its own words.
+  assert.match(list, /\.\.\.standing\(groups\.backlog, 'backlog'\)\.map\(\(\[line, as\]\) => \[\(line\.task && line\.task\.stage !== 'notStarted' \? line : \{\s*\.\.\.line, right: notStarted, owe: false, end: \{ kind: 'state', text: notStarted \},/);
   // The head's pill counts what waits on an answer; the rest is said in words beside it.
   assert.match(all, /count=\{answerLines\.length \|\| null\}/);
   assert.match(all, /aside=\{backlogLines\.length \? t\('project:boardList\.waiting\.notStarted', \{ count: backlogLines\.length \}\) : null\}/);
@@ -670,7 +671,7 @@ test('the new Workshop\'s cards, more visual: what each is made of drawn under i
   // 1 Dec 2026 (one task list): the facts are the one set of rules' (task-model.ts), drawn by the shared cards.
   assert.match(read('frontend/src/features/dev-board/list/task-model.ts'), /return out\.filter\(\(f\) => f\.n > 0\);/, 'a kind with none is not a fact');
   const shared = read('frontend/src/features/dev-board/list/task-cards.tsx');
-  assert.match(shared, /line=\{settled \? \(lines\.length \? sentence\(list\) : none\(key\)\) : reading\(key\)\}\s*facts=\{settled \? list : undefined\}/, 'the line and the bar say the same facts');
+  assert.match(shared, /line=\{settled \? \(lines\.length \? sentence\(list\) : key === 'others' \? '' : none\(key\)\) : reading\(key\)\}\s*facts=\{settled \? list : undefined\}/, 'the line and the bar say the same facts');
   assert.doesNotMatch(list, /live=\{/);
   // The Done card carries no deployment line ("Live in production through PR …").
   assert.doesNotMatch(list.slice(list.indexOf('if (newWorkshop) {'), list.indexOf('// ── Everyone\'s:')), /board-list-status/);

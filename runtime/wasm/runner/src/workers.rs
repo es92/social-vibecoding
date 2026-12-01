@@ -471,6 +471,11 @@ impl Pool {
                 let m = match ipc::read(&mut rd, ipc::MAX_FROM_WORKER).await {
                     Ok(Some(m)) => m,
                     Ok(None) => break ("its socket closed".to_string(), false),
+                    // Let go by the runner (`shutdown`): a process that exits with
+                    // frames of ours still unread resets its end instead of closing it.
+                    Err(e) if e.kind() == std::io::ErrorKind::ConnectionReset && w2.closing.load(Relaxed) => {
+                        break ("its socket closed".to_string(), false)
+                    }
                     Err(e) => break (format!("it sent a bad frame: {e}"), true),
                 };
                 match m.kind {
@@ -491,11 +496,11 @@ impl Pool {
             if kill {
                 let _ = child.start_kill();
             }
-            let status = match tokio::time::timeout(Duration::from_secs(2), child.wait()).await {
-                Ok(Ok(s)) => exit_status(s),
+            let (status, clean) = match tokio::time::timeout(Duration::from_secs(2), child.wait()).await {
+                Ok(Ok(s)) => (exit_status(s), s.success()),
                 _ => {
                     let _ = child.start_kill();
-                    "killed after 2 s".into()
+                    ("killed after 2 s".into(), false)
                 }
             };
             let reason = format!("{why}; {status}");
@@ -504,7 +509,8 @@ impl Pool {
             pool.forget(&w2);
             let t = w2.tenant();
             let line = json!({ "worker": w2.seq, "pid": w2.pid, "app": t.as_ref().map(|t| t.app), "db": t.as_ref().map(|t| t.db.clone()), "why": reason, "requests_failed": failed });
-            if w2.closing.load(Relaxed) && failed == 0 && !kill {
+            // Let go: the runner asked it to end, it ended cleanly, and nothing was waiting on it.
+            if w2.closing.load(Relaxed) && clean && failed == 0 && !kill {
                 log::info("app process let go", line);
             } else {
                 log::warn("app process stopped", line);

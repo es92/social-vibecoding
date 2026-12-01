@@ -5401,7 +5401,10 @@ test('get_proposal carries the problems the shots agent noticed beside the shot 
     // A view from before notices still parses.
     assert.equal(shape.shotNotices.safeParse(undefined).success, true);
     assert.match(c.specs.get('get_proposal').description, /`shotNotices`: other problems it saw on the after build, advisory/);
-    assert.match(shape.shotNotices.description, /whether the before build has it too \(alsoBefore\)\. Advisory/);
+    assert.match(shape.shotNotices.description, /whether the before build has it too \(alsoBefore\)\. source "agent"/);
+    assert.match(shape.shotNotices.description, /"diff" is Homeroom's automated note .* the change page does not show\. Advisory/);
+    assert.equal(shape.shotNotices.safeParse([{ ...evidence.shotNotices[0], source: 'diff' }]).success, true);
+    assert.equal(shape.shotNotices.safeParse([{ ...evidence.shotNotices[0], source: 'someone' }]).success, false);
   } finally { c.restore(); }
 });
 

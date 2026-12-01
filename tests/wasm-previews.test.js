@@ -423,3 +423,54 @@ test('the gate keeps a twin on one runner, its live updates on their own connect
     }
   }
 });
+
+test('a release puts its runner and data images in place when it starts, not at the next twin build', async () => {
+  const { JOBS } = require('../src/workflow/clock/services.ts');
+  const job = JOBS.find((j) => j.name === 'wasm-backends');
+  assert.ok(job, 'the clock runs it');
+  assert.equal(job.newestOnly, true, 'only the newest build applies its images, as for the gate');
+  assert.deepEqual(await job.run({}, { config: { appRuntime: 'docker' } }), { off: true }, 'nothing off Kubernetes');
+  const k8s = require('../src/services/kubernetes');
+  const real = k8s.ensureWasmBackends;
+  const seen = [];
+  k8s.ensureWasmBackends = async (config) => {
+    seen.push(config.appRuntime);
+    return seen.length === 1 ? { runner: 'usernode-wasm-runner', data: 'usernode-wasm-data', namespace: 'social-apps' } : null;
+  };
+  try {
+    assert.deepEqual(await job.run({}, { config: { appRuntime: 'kubernetes' } }), { applied: 'usernode-wasm-runner' });
+    assert.deepEqual(await job.run({}, { config: { appRuntime: 'kubernetes' } }), { off: true }, 'Wasm previews off: nothing applied');
+    assert.deepEqual(seen, ['kubernetes', 'kubernetes']);
+  } finally {
+    k8s.ensureWasmBackends = real;
+  }
+});
+
+test("the Node preview's stylesheet is asked for again while the preview is still coming up, and only then", async () => {
+  const runtime = require('../src/services/wasm-runtime');
+  const ref = { runtimeName: 'node-preview', runtimeKind: 'docker' };
+  const css = 'body{color:red}';
+  const realFetch = globalThis.fetch;
+  const run = async (answers, opts = {}) => {
+    const calls = [];
+    globalThis.fetch = async (url) => {
+      calls.push(url);
+      const a = answers[Math.min(calls.length - 1, answers.length - 1)];
+      if (a === 'down') throw new TypeError('fetch failed');
+      return new Response(a === 200 ? css : 'nope', { status: a, headers: { 'content-type': a === 200 ? 'text/css' : 'text/plain' } });
+    };
+    try {
+      const got = await runtime.nodeStylesheet({ appRuntime: 'docker' }, ref, { retriesMs: [1, 1], ...opts });
+      return { got: got && got.toString(), calls: calls.length };
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  };
+  assert.deepEqual(await run(['down', 200]), { got: css, calls: 2 }, 'not answering yet: asked again');
+  assert.deepEqual(await run([503, 503, 200]), { got: css, calls: 3 }, 'a 5xx: asked again');
+  assert.deepEqual(await run([404]), { got: null, calls: 1 }, "no stylesheet is the preview's answer: not asked again");
+  assert.deepEqual(await run(['down']), { got: null, calls: 3 }, 'three tries at most');
+  const done = new AbortController();
+  done.abort();
+  assert.deepEqual(await run(['down'], { signal: done.signal }), { got: null, calls: 1 }, "past the twin's deadline: no second try");
+});

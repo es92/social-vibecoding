@@ -66,8 +66,8 @@ function origin() {
   return PRODUCTION_ORIGIN;
 }
 
-function unsubscribeUrl(userId) {
-  const token = unsubscribeToken(userId);
+function unsubscribeUrl(userId, key = secret()) {
+  const token = unsubscribeToken(userId, key);
   return token ? `${origin()}/mail/unsubscribe?u=${Number(userId)}&t=${token}` : null;
 }
 

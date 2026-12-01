@@ -31,6 +31,8 @@
 import { lineWords, normalizeWorkState, stageWords, standingOfPush, waitsForPlan, withoutClosedVote } from '../../lib/work-state';
 import type { WorkState, WorkStatePush } from '../../lib/work-state';
 import { dayKeyOf } from '../../lib/time-zone';
+import { FAILING_LINES } from '../../lib/work-stages';
+import { STALL_DAYS } from '../dev-board/list/task-model';
 import type { PicturePair, RowPicture, TaskFacts } from '../dev-board/list/task-model';
 
 export interface AiApp {
@@ -1331,7 +1333,18 @@ export function threadTask(t: AiThread): TaskFacts {
     return { stage: 'approval', yours, vote: v ? { yes: v.yes, need: v.need, mine: t.myVote || null } : null };
   }
   if (t.mergeHeld) return { stage: 'merging', yours };
-  if (stage === 'checking' || stage === 'going_live') return { stage: 'almost', yours };
+  // 1 Dec 2026: checks, the preview build or the shots still running are
+  // "Checking", being made, not up for a vote yet. A failing line keeps the
+  // list's own words (its Fix it is Needs you's, by the server's fixYours).
+  if (stage === 'checking') {
+    const code = t.work.line?.code || '';
+    // Approved, its checks run again on the way in: almost live.
+    return { stage: FAILING_LINES.has(code) || code === 'approved_checking' ? 'almost' : 'checking', yours };
+  }
+  if (stage === 'going_live') return { stage: 'almost', yours };
+  // An open change or session of a person's with no activity for a week
+  // (the server's quietDays, services/ai-work.js): Not moving.
+  if ((stage === 'building' || stage === 'planning') && (t.quietDays || 0) >= STALL_DAYS && t.by !== 'bot') return { stage: 'stalled', yours };
   return { stage: 'making', yours };
 }
 

@@ -545,6 +545,26 @@ test('problems the shots agent noticed are listed under Also noticed, quietly an
   }
 });
 
+// Homeroom's own "something else on this screen changed too" note (source
+// 'diff', or its words with alsoBefore never answered, as verdicts stored
+// before the field read) mostly fires on what the change did not do, so the
+// viewer leaves it out; with nothing else left there is no Also noticed.
+test('the automated "something else changed too" note is not listed under Also noticed', () => {
+  const { DIFF_NOTICE_TEXT } = require('../src/services/shots-files');
+  const own = { text: 'The table is cut off at the right edge.', change: 'dialog', screen: 'phone', shot: null, alsoBefore: false, source: 'agent' };
+  const automated = { text: DIFF_NOTICE_TEXT, change: 'dialog', screen: 'desktop', shot: 'screen', alsoBefore: 'unknown', source: 'diff' };
+  for (const html of [card(shots({ shotNotices: [automated, { ...automated, screen: 'phone' }] })),
+    viewer(shots({ shotNotices: [automated] }))]) {
+    assert.doesNotMatch(html, /shots-noticed|Also noticed/);
+    assert.doesNotMatch(html, /Something else on this screen changed too/);
+  }
+  for (const html of [card(shots({ shotNotices: [automated, own] })), viewer(shots({ shotNotices: [own, automated] }))]) {
+    assert.match(html, /<section class="shots-noticed" data-shots-noticed="1" aria-label="Also noticed">/);
+    assert.match(html, /The table is cut off at the right edge\./);
+    assert.doesNotMatch(html, /Something else on this screen changed too/);
+  }
+});
+
 test('Also noticed is drawn with the shell\'s small-caps label and quiet lines', () => {
   const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '../public/css/app.css'), 'utf8');
   const rule = (selector) => new RegExp(`\\n${selector.replace(/\./g, '\\.')} \\{([^}]*)\\}`).exec(css)?.[1] || '';

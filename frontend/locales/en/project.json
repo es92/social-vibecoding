@@ -7467,6 +7467,10 @@
     "text": "Up for a vote · {{count}} yes",
     "description": "Tag at the end of a change's row under In progress, on a project's Workshop list and on the Homeroom bot tab: the group is voting on it and nothing more is asked of the reader. {{count}} is how many yes votes it has; how many it needs is not known here."
   },
+  "boardList.checking": {
+    "text": "Checking",
+    "description": "Working tag, with a turning mark, at the end of a change's row under In progress, on a project's Workshop list and on the Homeroom bot tab: the change was just submitted and its automated checks, preview build or before-and-after screenshots are still running, so it is not up for a vote yet."
+  },
   "boardList.mergingSoon": {
     "text": "Merging in a few minutes",
     "description": "Working tag at the end of a change's row under In progress, on a project's Workshop list and on the Homeroom bot tab: the change is approved and waits to merge while the project's tests are run once more after a first failure, which takes a few minutes."
@@ -7558,10 +7562,6 @@
   "boardList.card.others.answer_other": {
     "text": "{{count}} waiting for an answer",
     "description": "With the new Workshop on (Settings > Experimental), on a project's Workshop, the one line under a section's name on its card in the list view (Waiting on someone): how many requests wait for an answer from people other than the reader."
-  },
-  "boardList.card.others.none": {
-    "text": "Nothing waits on anyone",
-    "description": "With the new Workshop on (Settings > Experimental), on a project's Workshop, the one line under a section's name on its card in the list view (Waiting on someone), when no request waits on a person and none is unstarted: the card shows 0 and cannot be opened."
   },
   "boardList.card.progress.making_one": {
     "text": "{{count}} being made",

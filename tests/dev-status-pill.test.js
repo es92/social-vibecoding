@@ -1178,6 +1178,11 @@ test('the one tag has three states, drawn once, and no surface keeps a tag look 
   assert.match(css, /html:root \.one-tag \{ display: inline-flex;[^}]*background: transparent; color: var\(--one-ink-2\);[^}]*box-shadow: inset 0 0 0 1px var\(--one-field-line\);/);
   assert.match(css, /html:root \.one-tag\.one-tag-strong \{ background: var\(--one-tag-strong-bg\); color: var\(--one-tag-strong-ink\); box-shadow: none; \}/);
   assert.doesNotMatch(css, /one-tag-(?:grey|quiet)|--one-tag-bg|--one-tag-ink\b/, 'the grey, quiet and blue tags are gone');
+  // Dec 2026: `ask` is no fourth state. It is the needs pill, unchanged in light (it falls back to the strong pill's
+  // tokens) and a tint in the dark, so only a decision is filled there (THE DARK INK CEILING).
+  assert.equal(html({ state: 'needs', ask: true }), '<span data-state-tag="needs" class="one-tag one-tag-strong one-tag-ask">Words</span>');
+  assert.equal(html({ state: 'plain', ask: true }), '<span data-state-tag="plain" class="one-tag one-tag-plain">Words</span>', 'ask modifies needs only');
+  assert.match(css, /html:root \.one-tag\.one-tag-strong\.one-tag-ask \{ background: var\(--one-tag-ask-bg, var\(--one-tag-strong-bg\)\); color: var\(--one-tag-ask-ink, var\(--one-tag-strong-ink\)\); \}/);
   assert.doesNotMatch(css, /\.dev-ws-tag\[data-tone|\.dev-ws-hrow-tag\[data-tone|\.dev-ws-row-state|\.dev-ws-foryou-pill/, 'no surface repaints its tag by tone');
   // Each surface draws it.
   const uses = {
@@ -1186,7 +1191,7 @@ test('the one tag has three states, drawn once, and no surface keeps a tag look 
     'frontend/src/features/dev-board/workshop/work-row.tsx': /<StateTag\n\s*state=\{t\.tone === 'run' \|\| t\.tone === 'bot' \? 'working' : 'plain'\}/,
     'frontend/src/features/dev-board/workshop/week-pages.tsx': /<StateTag state="working" className="dev-ws-hrow-tag">/,
     'frontend/src/features/dev-board/workshop/hub-cards.tsx': /<StateTag state="needs">/,
-    'frontend/src/features/ai/lists.tsx': /<StateTag state="needs" data-ai-row-end="act">/,
+    'frontend/src/features/ai/lists.tsx': /<StateTag state="needs" ask=\{!end\.decision\} data-ai-row-end="act">/,
     'frontend/src/features/home/needs-you-card.tsx': /<StateTag key=\{key\} state="needs"/,
     'frontend/src/features/communities/card.tsx': /<StateTag state="needs" className="cm-card-votes"/,
   };

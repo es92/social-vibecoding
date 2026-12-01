@@ -285,6 +285,41 @@ function parseBefore(value) {
 }
 
 /**
+ * The finished rows behind History and its weeks: both reads, shaped, kind
+ * and project applied, newest first, and whether either read was full (so
+ * more lies past what it returned). `days` is how long a finished thing
+ * stays on the live lists first (Live this week): History waits that long;
+ * the weeks (1 Dec 2026) count from the moment it finished, so pass 0.
+ */
+async function finishedRows(pool, { user, showSelfHosted = false, before = null, slug = null, want = null, read, days, bot }) {
+  const wantsThreads = want !== 'solo';
+  const wantsPrivate = !want || want === 'solo';
+  const [threads, privates] = await Promise.all([
+    wantsThreads
+      ? pool.query(HISTORY_THREADS_SQL, [user.id, !!showSelfHosted, !!user.isAdmin, read, before, slug, days])
+        .then((r) => r.rows)
+      : Promise.resolve([]),
+    wantsPrivate
+      ? pool.query(HISTORY_PRIVATE_SQL, [user.id, read, before, slug, days]).then((r) => r.rows)
+      : Promise.resolve([]),
+  ]);
+  const shaped = [
+    ...threads.map((row) => pastOf(row, user.id, bot ? bot.id : null)).filter(Boolean),
+    ...privates.map(privatePastOf),
+  ].filter((row) => !want || row.kind === want)
+    .sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  const fullThreads = threads.length >= read;
+  const fullPrivate = privates.length >= read;
+  // Either read may have more past what it returned: the rows can be trusted
+  // down to the newer of the two full reads' last rows, so none is skipped.
+  const floor = [
+    fullThreads ? iso(threads[threads.length - 1].at) : null,
+    fullPrivate ? iso(privates[privates.length - 1].at) : null,
+  ].filter(Boolean).sort().pop() || null;
+  return { shaped, floor, full: fullThreads || fullPrivate };
+}
+
+/**
  * The person's History, newest first: `{ rows, next }`, where `next` is the
  * `before` that reads the page after this one (null at the end). `kind`
  * narrows to change, request, vote or solo; `project` to one project's slug.
@@ -293,40 +328,107 @@ async function historyFor(pool, { user, showSelfHosted = false, before = null, p
   const n = Math.max(1, Math.min(LIMIT_MAX, Number(limit) || 40));
   const want = kind && KINDS.has(kind) ? kind : null;
   const slug = project ? String(project).slice(0, 120) : null;
-  const dm = deps.dm || require('./homeroom-bot-dm');
-  const bot = deps.bot !== undefined ? deps.bot : await dm.botAccount(pool);
+  const bot = await botOf(pool, deps);
   // Read more than a page, so a kind or a project that narrows the rows
   // still fills one; what is left over is the next page's.
   const read = n * 3;
-  const wantsThreads = want !== 'solo';
-  const wantsPrivate = !want || want === 'solo';
-  const [threads, privates] = await Promise.all([
-    wantsThreads
-      ? pool.query(HISTORY_THREADS_SQL, [user.id, !!showSelfHosted, !!user.isAdmin, read, before, slug, aiWork.LIVE_DAYS])
-        .then((r) => r.rows)
-      : Promise.resolve([]),
-    wantsPrivate
-      ? pool.query(HISTORY_PRIVATE_SQL, [user.id, read, before, slug, aiWork.LIVE_DAYS]).then((r) => r.rows)
-      : Promise.resolve([]),
-  ]);
-  const shaped = [
-    ...threads.map((row) => pastOf(row, user.id, bot ? bot.id : null)).filter(Boolean),
-    ...privates.map(privatePastOf),
-  ].filter((row) => !want || row.kind === want)
-    .sort((a, b) => String(b.at).localeCompare(String(a.at)));
-  // Either read may have more past what it returned: the page ends at the
-  // newer of the two full reads' last rows, so neither skips a row.
-  const fullThreads = threads.length >= read;
-  const fullPrivate = privates.length >= read;
-  const floor = [
-    fullThreads ? iso(threads[threads.length - 1].at) : null,
-    fullPrivate ? iso(privates[privates.length - 1].at) : null,
-  ].filter(Boolean).sort().pop() || null;
+  const { shaped, floor, full } = await finishedRows(pool, { user, showSelfHosted, before, slug, want, read, days: aiWork.LIVE_DAYS, bot });
   const inPage = floor ? shaped.filter((row) => row.at >= floor) : shaped;
   const rows = inPage.slice(0, n);
-  const more = rows.length < inPage.length || fullThreads || fullPrivate;
+  const more = rows.length < inPage.length || full;
   const next = more && rows.length ? rows[rows.length - 1].at : (more ? floor : null);
   return { rows, next };
+}
+
+async function botOf(pool, deps) {
+  if (deps.bot !== undefined) return deps.bot;
+  const dm = deps.dm || require('./homeroom-bot-dm');
+  return dm.botAccount(pool);
+}
+
+// 1 Dec 2026 (one task list, Proposal 2): DONE'S EARLIER WEEKS on the
+// Homeroom bot tab, as the new Workshop's Done lists a project's (frontend/
+// src/features/dev-board/list/done-weeks.tsx). The weeks are the same
+// finished rows History lists, across every project, filed by the Monday
+// (00:00 UTC) of the week each finished in, the clock the Workshop's weeks
+// keep. A week counts what went live in it, from the moment it did: a change
+// that went live last Tuesday is last week's, though Live this week still
+// lists it until next Tuesday.
+const DAY_MS = 86400000;
+const WEEK_MS = 7 * DAY_MS;
+/** How many finished rows the weeks read at most; past that, the oldest week counted is a floor. */
+const WEEKS_READ = 600;
+/** How many rows one week's page reads at most. */
+const WEEK_READ = 300;
+/** What went live: a change of theirs or built for them, a request shipped, a change they voted on. */
+const LIVE_OUTCOMES = new Set(['live', 'shipped', 'merged', 'filed_shipped']);
+
+/** Pure: Monday 00:00 UTC of the week `ms` is in. */
+function mondayUtc(ms) {
+  const d = new Date(ms);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - ((d.getUTCDay() + 6) % 7) * DAY_MS;
+}
+
+/**
+ * Pure: finished rows filed by week, newest week first:
+ * [{ start, live, done }] where `start` is the week's Monday (ISO), `live`
+ * how many went live in it and `done` how many finished at all. Only weeks
+ * that hold a row. `partial`: the read stopped before the oldest week's
+ * start, so that week's figures are floors.
+ */
+function weekBuckets(rows, { partial = false } = {}) {
+  const by = new Map();
+  for (const row of rows) {
+    const at = Date.parse(String(row.at || ''));
+    if (!Number.isFinite(at)) continue;
+    const start = mondayUtc(at);
+    const week = by.get(start) || { start, live: 0, done: 0 };
+    week.done += 1;
+    if (LIVE_OUTCOMES.has(row.outcome)) week.live += 1;
+    by.set(start, week);
+  }
+  const weeks = [...by.values()].sort((a, b) => b.start - a.start)
+    .map((w) => ({ start: new Date(w.start).toISOString(), live: w.live, done: w.done }));
+  if (partial && weeks.length) weeks[weeks.length - 1].partial = true;
+  return weeks;
+}
+
+/** Pure: a week's `?week=` (its Monday, YYYY-MM-DD) as that Monday's ms, or null. */
+function parseWeek(value) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ''));
+  if (!m) return null;
+  const ms = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return Number.isFinite(ms) && mondayUtc(ms) === ms ? ms : null;
+}
+
+/**
+ * The weeks before this one in which something of theirs finished, newest
+ * first: `{ weeks: [{ start, live, done, partial? }] }`. `kind` and
+ * `project` narrow them as they narrow History.
+ */
+async function weeksFor(pool, { user, showSelfHosted = false, project = null, kind = null, now = Date.now(), deps = {} }) {
+  const want = kind && KINDS.has(kind) ? kind : null;
+  const slug = project ? String(project).slice(0, 120) : null;
+  const bot = await botOf(pool, deps);
+  const before = new Date(mondayUtc(now)).toISOString();
+  const { shaped, floor, full } = await finishedRows(pool, { user, showSelfHosted, before, slug, want, read: WEEKS_READ, days: 0, bot });
+  const kept = floor ? shaped.filter((row) => row.at >= floor) : shaped;
+  return { weeks: weekBuckets(kept, { partial: full }) };
+}
+
+/**
+ * One week's finished rows, newest first, across every project:
+ * `{ start, rows, partial }`. `partial`: it held more than the page reads.
+ */
+async function weekFor(pool, { user, showSelfHosted = false, start, project = null, kind = null, deps = {} }) {
+  const want = kind && KINDS.has(kind) ? kind : null;
+  const slug = project ? String(project).slice(0, 120) : null;
+  const bot = await botOf(pool, deps);
+  const from = new Date(start).toISOString();
+  const before = new Date(start + WEEK_MS).toISOString();
+  const { shaped, floor, full } = await finishedRows(pool, { user, showSelfHosted, before, slug, want, read: WEEK_READ, days: 0, bot });
+  const inWeek = shaped.filter((row) => row.at >= from && (!floor || row.at >= floor));
+  return { start: from, rows: inWeek, partial: full && (!floor || floor > from) };
 }
 
 module.exports = {
@@ -338,4 +440,10 @@ module.exports = {
   privatePastOf,
   parseBefore,
   historyFor,
+  LIVE_OUTCOMES,
+  mondayUtc,
+  weekBuckets,
+  parseWeek,
+  weeksFor,
+  weekFor,
 };

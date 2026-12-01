@@ -13,8 +13,15 @@ import { AdminUI } from '../admin-console.js';
 export interface Placeholder { name: string; description: string; kind?: string; fromCode?: boolean }
 
 // For an email of the drip: who it is from, what sends it, when, and what
-// stops it. Nothing sends these yet, so their templates stay drafts.
-export interface DripInfo { from: string; trigger: string; timing: string; skip: string; nudge: boolean }
+// stops it. `sending` once its sending is built: then putting its template
+// live is what switches it on. Without it, nothing sends it and its template
+// stays a draft.
+export interface DripInfo { from: string; trigger: string; timing: string; skip: string; nudge: boolean; sending?: boolean }
+
+/** An email of the drip that nothing sends yet: it can only be a draft. */
+export function unsent(action: ActionInfo | null | undefined): boolean {
+  return !!(action && action.drip && !action.drip.sending);
+}
 
 export interface ActionInfo {
   action: string;

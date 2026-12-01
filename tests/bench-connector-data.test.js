@@ -251,8 +251,8 @@ test('recent shots page through the gallery\'s own listing and counts, and keep 
   assert.equal(p.shots.shotNotices.length, 2);
   assert.equal(p.shots.shotNotices[0].text.length, 300);
   assert.deepEqual({ ...p.shots.shotNotices[0], text: null },
-    { text: null, change: 'c1', screen: 'phone', shot: 'screen', alsoBefore: true });
-  assert.deepEqual(p.shots.shotNotices[1], { text: 'An error shows.', change: 'c1', screen: 'desktop', shot: null, alsoBefore: 'unknown' });
+    { text: null, change: 'c1', screen: 'phone', shot: 'screen', alsoBefore: true, source: 'agent' });
+  assert.deepEqual(p.shots.shotNotices[1], { text: 'An error shows.', change: 'c1', screen: 'desktop', shot: null, alsoBefore: 'unknown', source: 'agent' });
   assert.equal(p.legacyCaptures, 2);
   assert.equal(p.authorEmail, undefined);
   assert.deepEqual(out.nextCursor, { before: '2026-09-30T00:00:00.000Z', beforeId: 69 });

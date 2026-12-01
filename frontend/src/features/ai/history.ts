@@ -30,6 +30,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import type { SinceWeek } from '../dev-board/workshop/workshop';
 import type { HistoryKind } from './filter-address';
 import type { AiApp, Phrase } from './model';
 import { inZone, zonedDay } from '../../lib/time-zone';
@@ -233,4 +234,156 @@ export function useHistory({ showing, signedIn, projects, kind, demo }: {
   }, [next, loading, read]);
   const retry = useCallback(() => setAgain((n) => n + 1), []);
   return { rows, next, ready, loading, failed, more, retry };
+}
+
+// ── Done's earlier weeks (1 Dec 2026, one task list) ──────────────────────
+//
+// The tab's Done lists what went live this week, then every week before it
+// as one row, each opening that week's page across every project, as the new
+// Workshop's Done does for one (../dev-board/list/done-weeks.tsx). The weeks
+// are the server's (GET /api/ai/history/weeks, services/ai-history.js
+// weeksFor): what finished in each, filed by its Monday (00:00 UTC), with how
+// many went live. A week is the Workshop's own `SinceWeek`, so its row and
+// its page are the Workshop's (../dev-board/workshop/week-pages.tsx).
+
+/** One week of the person's history, as the server says it. */
+export interface HistoryWeek {
+  /** Its Monday, 00:00 UTC (ISO). */
+  start: string;
+  /** How many of their things went live in it. */
+  live: number;
+  /** How many finished in it at all. */
+  done: number;
+  /** The read stopped inside it: its figures are floors. */
+  partial?: boolean;
+}
+
+const WEEK_MS = 7 * 86400000;
+
+/** Pure: a week's Monday as its address and query write it, YYYY-MM-DD. */
+export function weekYmd(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+function filterQuery(opts: { projects: readonly string[]; kind: HistoryKind | null; demo?: boolean }): URLSearchParams {
+  const query = new URLSearchParams();
+  if (opts.projects.length === 1) query.set('project', opts.projects[0]);
+  if (opts.kind) query.set('kind', opts.kind);
+  if (opts.demo) query.set('demo', '1');
+  return query;
+}
+
+/** Pure: the read for the weeks, narrowed as History is (one project by the server, several by the list). */
+export function weeksPath(opts: { projects: readonly string[]; kind: HistoryKind | null; demo?: boolean }): string {
+  const qs = filterQuery(opts).toString();
+  return `/api/ai/history/weeks${qs ? `?${qs}` : ''}`;
+}
+
+/** Pure: the read for one week's page. */
+export function weekPath(startMs: number, opts: { projects: readonly string[]; kind: HistoryKind | null; demo?: boolean }): string {
+  const query = filterQuery(opts);
+  query.set('start', weekYmd(startMs));
+  return `/api/ai/history/week?${query.toString()}`;
+}
+
+/**
+ * Pure: a server week as the Workshop's week (its row and page read this):
+ * "Last week" for the one just before this one, else its dates; how many
+ * went live as its count, a floor where the read stopped inside it.
+ */
+export function sinceWeekOf(week: HistoryWeek, nowMs: number): SinceWeek | null {
+  const startMs = Date.parse(week.start);
+  if (!Number.isFinite(startMs)) return null;
+  const d = new Date(nowMs);
+  const thisMonday = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - ((d.getUTCDay() + 6) % 7) * 86400000;
+  const lastWeek = startMs === thisMonday - WEEK_MS;
+  return {
+    key: lastWeek ? 'lastWeek' : `week:${weekYmd(startMs)}`,
+    title: '',
+    startMs,
+    endMs: startMs + WEEK_MS,
+    live: false,
+    line: '',
+    counts: { closed: Math.max(0, Number(week.live) || 0), partial: !!week.partial },
+    fresh: [],
+    seen: [],
+  };
+}
+
+/** Pure: the server's answer for the weeks, as the Workshop's weeks, newest first. */
+export function cleanWeeks(body: unknown, nowMs: number): SinceWeek[] {
+  const said = body && typeof body === 'object' ? (body as { weeks?: unknown }).weeks : null;
+  return (Array.isArray(said) ? said : [])
+    .filter((w): w is HistoryWeek => !!w && typeof w === 'object' && typeof (w as HistoryWeek).start === 'string')
+    .map((w) => sinceWeekOf(w, nowMs))
+    .filter((w): w is SinceWeek => !!w)
+    .sort((a, b) => b.startMs - a.startMs);
+}
+
+export interface WeeksState {
+  weeks: SinceWeek[];
+  ready: boolean;
+  failed: boolean;
+}
+
+/** The weeks before this one: read as History is, on each showing and when the filter changes. */
+export function useHistoryWeeks({ showing, signedIn, projects, kind, demo }: {
+  showing: number;
+  signedIn: boolean;
+  projects: readonly string[];
+  kind: HistoryKind | null;
+  demo: boolean;
+}): WeeksState {
+  const [state, setState] = useState<WeeksState>({ weeks: [], ready: false, failed: false });
+  const projectsKey = projects.join(',');
+  useEffect(() => {
+    if (!showing || !signedIn) return undefined;
+    let asked = true;
+    void fetch(weeksPath({ projects, kind, demo }), { credentials: 'same-origin' })
+      .then((res) => (res.ok ? res.json() : null))
+      .catch(() => null)
+      .then((body: unknown) => {
+        if (!asked) return;
+        setState((had) => (body ? { weeks: cleanWeeks(body, Date.now()), ready: true, failed: false } : { ...had, ready: true, failed: true }));
+      });
+    return () => { asked = false; };
+  }, [showing, signedIn, projectsKey, kind, demo]); // eslint-disable-line react-hooks/exhaustive-deps
+  return state;
+}
+
+export interface WeekState {
+  rows: HistoryRow[];
+  loading: boolean;
+  failed: boolean;
+  /** It held more than the page reads. */
+  partial: boolean;
+}
+
+/** One week's own rows, read when its page opens (`startMs`), else nothing. */
+export function useHistoryWeek({ startMs, signedIn, projects, kind, demo }: {
+  startMs: number | null;
+  signedIn: boolean;
+  projects: readonly string[];
+  kind: HistoryKind | null;
+  demo: boolean;
+}): WeekState {
+  const [state, setState] = useState<WeekState>({ rows: [], loading: false, failed: false, partial: false });
+  const projectsKey = projects.join(',');
+  useEffect(() => {
+    if (startMs == null || !signedIn) { setState({ rows: [], loading: false, failed: false, partial: false }); return undefined; }
+    let asked = true;
+    setState({ rows: [], loading: true, failed: false, partial: false });
+    void fetch(weekPath(startMs, { projects, kind, demo }), { credentials: 'same-origin' })
+      .then((res) => (res.ok ? res.json() : null))
+      .catch(() => null)
+      .then((body: unknown) => {
+        if (!asked) return;
+        const said = body && typeof body === 'object' ? body as { rows?: unknown; partial?: unknown } : null;
+        setState(said
+          ? { rows: Array.isArray(said.rows) ? said.rows as HistoryRow[] : [], loading: false, failed: false, partial: said.partial === true }
+          : { rows: [], loading: false, failed: true, partial: false });
+      });
+    return () => { asked = false; };
+  }, [startMs, signedIn, projectsKey, kind, demo]); // eslint-disable-line react-hooks/exhaustive-deps
+  return state;
 }

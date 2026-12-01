@@ -44,6 +44,8 @@ export interface LineEnd {
   /** 1 Dec 2026: `work`, a tag for something under way (a working tag, ../dev-board/list/task-model.ts). */
   kind: 'act' | 'state' | 'tick' | 'word' | 'work';
   text: string;
+  /** An `act` that is a decision (Vote, Approve, Choose a version): the one filled tag in the dark. */
+  decision?: boolean;
 }
 
 export interface Line {
@@ -216,6 +218,17 @@ const VERBS: Readonly<Record<string, string>> = {
   'messages:ai.pill.named': 'messages:ai.pill.reply',
 };
 
+/**
+ * The verbs that are a decision: a vote, an approval, a pick between
+ * versions. Their tag stays filled in the dark; any other ask (Reply, Read,
+ * Fix it) is StateTag's `ask` tint there (app.css, THE DARK INK CEILING).
+ */
+export const DECISION_VERBS: ReadonlySet<string> = new Set([
+  'messages:ai.pill.vote',
+  'messages:ai.pill.approve',
+  'messages:ai.pill.pick',
+]);
+
 /** A Needs you row's verb: its pill's (VERBS where that is no verb), or Read for a private thread. */
 export function verbOf(pill: Phrase | null): string {
   if (!pill) return 'messages:ai.pill.read';
@@ -321,6 +334,12 @@ export interface AiLinesInput {
   appFor?: (slug: string) => AiApp | null;
   history?: HistoryState | null;
   openHistory?: (row: HistoryRow) => void;
+  /**
+   * 1 Dec 2026 (one task list): the rows of the week whose page is open
+   * (Done's earlier weeks, ./week-page.tsx), drawn as History's rows are.
+   * Left out: no week is open.
+   */
+  week?: readonly HistoryRow[] | null;
   /** Done's kind chip (History's): the three bands' Done keeps only that kind, this week's rows too. */
   historyKind?: HistoryKind | null;
   /**
@@ -374,7 +393,7 @@ export function showsPicked(picked: readonly string[]): (app: AiApp | null) => b
 export function useAiLines({
   query = '', lit = null, ready, rows, owed, progress, waiting, live, openRow, openThread, onDone, onDismiss,
   picked: pickedIn = [], onPick, appFor, history = null, openHistory, historyKind = null, found, visit = null,
-  pictures = false,
+  pictures = false, week = null,
 }: AiLinesInput) {
   const t = useMessages('messages');
   const locale = getDateLocale();
@@ -471,7 +490,7 @@ export function useAiLines({
       ref: refOf(number, pr, !!row.rootId, row.app),
       sub: whoWhen(row.rootId ? { you: true } : row.maker, row.at)
         || lineOf(say(needReason(row)), dayWord(row.at, t, locale, false), dayWord(row.at, t, locale, true)),
-      end: { kind: 'act', text: t(verbOf(row.pill)) },
+      end: { kind: 'act', text: t(verbOf(row.pill)), decision: DECISION_VERBS.has(verbOf(row.pill)) },
       ...(pictures ? { pic: row.rootId ? null : row.pic ?? null } : {}),
       // One task list: a row of the Needs you feed asks for what its key says.
       task: { stage: 'making', asks: askOfKey(row.key) },
@@ -601,7 +620,7 @@ export function useAiLines({
   // HISTORY (5 Nov 2026, ./history.ts): what has finished, by month, then by
   // project, in the quiet rows Live this week draws. Narrowed by the chips
   // above, as every list is; its own chips pick a kind.
-  const historyLines = kept((history?.rows || []).filter((row) => shows(row.app)).map((row): Line & { at: string | null } => {
+  const historyLine = (row: HistoryRow): Line & { at: string | null } => {
     const glyph = historyGlyph(row);
     const pr = !!row.change && !!row.app?.changesOnGithub;
     // Done: what went live ends in a tick and says so; anything else ends
@@ -638,7 +657,11 @@ export function useAiLines({
       isNew: arrivedInDone(visit, row.rootId ? `root:${row.rootId}` : `thread:${row.threadId}`, row.at, false),
       ...(pictures ? { pic: null } : {}),
     };
-  }));
+  };
+  const historyLines = kept((history?.rows || []).filter((row) => shows(row.app)).map(historyLine));
+  // 1 Dec 2026: an open week's page, the same rows, narrowed as History is
+  // (one project picked is the server's; several are narrowed here).
+  const weekLines = kept((week || []).filter((row) => shows(row.app) && (!historyKind || row.kind === historyKind)).map(historyLine));
   const historyMonths = byMonth(historyLines);
   // THE THREE BANDS (24 Nov 2026, ./lists.tsx). Every thread is in one of
   // three places, newest first in each, with no project or day headings.
@@ -733,7 +756,7 @@ export function useAiLines({
     // the lists (the hero under the bot's name asks the same question).
     progressShown: progressShown.length,
     // The three bands (./lists.tsx).
-    progressLines, doneLines, needCount, progressCount, weekCount,
+    progressLines, doneLines, needCount, progressCount, weekCount, weekLines,
     // Mobile polish 05: what is new since the last visit, band by band.
     needNew, progressNew, doneNew, newSince,
   };

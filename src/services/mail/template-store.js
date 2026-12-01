@@ -24,7 +24,7 @@
 // check that throws rolls the write back.
 
 const log = require('../logger');
-const { ACTIONS, actionFor, isDrip } = require('./actions');
+const { ACTIONS, actionFor, isDrip, isUnsent } = require('./actions');
 
 function fail(code, message) {
   const err = new Error(message || code);
@@ -103,7 +103,7 @@ const UNCHANGED = 'Nothing has changed since the live version, so there is nothi
 async function saveTemplate(pool, input, userId, { check = noCheck, afterSave = noCheck } = {}) {
   const { action, name, layoutFamilyId = null, subject, preheader = '', why = '', html, text, expectedLiveId = null } = input;
   if (!actionFor(action)) throw fail('unknown_action', `Unknown email action: ${action}`);
-  if (isDrip(action)) throw fail('not_sending', NOT_SENDING);
+  if (isUnsent(action)) throw fail('not_sending', NOT_SENDING);
   return inTransaction(pool, async (client) => {
     await lock(client, 'email_templates', action);
     const layout = layoutFamilyId == null ? null : await liveLayout(client, layoutFamilyId);
@@ -135,8 +135,10 @@ async function saveTemplate(pool, input, userId, { check = noCheck, afterSave = 
   });
 }
 
-// The drip's emails (actions.js `drip`) have nothing that sends them yet, so
-// they can be saved only as drafts: a live one would read as switched on.
+// The drip's emails (actions.js `drip`) that nothing sends yet can be saved
+// only as drafts: a live one would read as switched on. One whose sending is
+// built (`drip.sending`, actions.js isUnsent) goes live like any email, and
+// that is what switches it on (services/drip-mail.js).
 const NOT_SENDING = 'Nothing sends this email yet, so it stays a draft. It can go live once the change that sends it is in';
 
 /**
@@ -312,12 +314,12 @@ async function deleteLayout(pool, familyId, { replacementFamilyId = null, expect
 //
 // `draft`: the chosen version must be the action's open draft (Put live, in
 // the editor). Without it a draft is not offered: restoring is for versions
-// that were live before. An action nothing sends yet (`drip`) cannot go live.
+// that were live before. A drip action nothing sends yet (isUnsent) cannot go live.
 async function restoreTemplate(pool, id, { expectedLiveId = null, draft = false } = {}, userId, { check = noCheck } = {}) { // eslint-disable-line no-unused-vars
   return inTransaction(pool, async (client) => {
     const { rows: [peek] } = await client.query('SELECT action FROM email_templates WHERE id = $1', [id]);
     if (!peek) throw fail('not_found', 'That template does not exist');
-    if (isDrip(peek.action)) throw fail('not_sending', NOT_SENDING);
+    if (isUnsent(peek.action)) throw fail('not_sending', NOT_SENDING);
     await lock(client, 'email_templates', peek.action);
     const { rows: [row] } = await client.query('SELECT * FROM email_templates WHERE id = $1 FOR UPDATE', [id]);
     if (draft && (row.status !== 'draft' || row.deleted_at != null)) throw fail('not_found', 'That draft is no longer there');

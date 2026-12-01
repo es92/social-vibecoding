@@ -82,7 +82,8 @@ import { botTabCards, type CardKey } from '../dev-board/list/open-cards';
 import { TaskCards } from '../dev-board/list/task-cards';
 import { doneWords, pictureFor, type RowPicture } from '../dev-board/list/task-model';
 import { usePageDark } from '../../lib/page-theme';
-import { dayStartUtc, doneDays, weekStartUtc } from '../dev-board/list/done-weeks';
+import { dayStartUtc, doneDays, DoneWeeks, weekStartUtc } from '../dev-board/list/done-weeks';
+import type { SinceWeek } from '../dev-board/workshop/workshop';
 
 // The plane a list stands on, as GroupedList draws one: the sheet's solid
 // fill, 20px, one inset hairline, 16px in from the column's sides. Complete
@@ -130,8 +131,9 @@ function RowEnd({ line }: { line: Line }): ReactNode {
   if (!end || !end.text) return null;
   // The row is what you tap, so its word is the one tag (@/components/ui/
   // state-tag): what asks for you ("Vote", "Read", "Review plan") in its
-  // needs-you state, where a thing stands ("Up for a vote") plain.
-  if (end.kind === 'act') return <StateTag state="needs" data-ai-row-end="act">{end.text}</StateTag>;
+  // needs-you state, where a thing stands ("Up for a vote") plain. Only a
+  // decision is filled in the dark: any other ask is the `ask` tint there.
+  if (end.kind === 'act') return <StateTag state="needs" ask={!end.decision} data-ai-row-end="act">{end.text}</StateTag>;
   if (end.kind === 'state') return <StateTag data-ai-row-end="state">{end.text}</StateTag>;
   // 1 Dec 2026: something under way ("Merging in a few minutes"), its spinner beside its words.
   if (end.kind === 'work') return <StateTag state="working" data-ai-row-end="work">{end.text}</StateTag>;
@@ -854,6 +856,7 @@ export function AiLists({
   newChat = null, search = null, query = '', onQueryClear, found, onFoundRetry, lit = null, ready, failed = null, onRetry, rows, owed, progress, waiting, live,
   openRow, openThread, onDone, onDismiss, picked: pickedIn = [], onPick, appFor, history = null, historyKind = null, onHistoryKind, openHistory, historyRef, doneOpen = 0,
   visit = null, waitingOpen = false, onOpenWaiting, onCloseWaiting, progressOpen = false, onOpenProgress, onCloseProgress, openCards,
+  weeks = null, onWeek, onEarlierWeeks, week = null, page,
 }: {
   /** The head's New chat (./new-chat-button.tsx), at the end of its line. */
   newChat?: ReactNode;
@@ -946,10 +949,26 @@ export function AiLists({
   onCloseProgress?: () => void;
   /** 1 Dec 2026: cards asked open over what this browser kept (AiCards). */
   openCards?: Partial<Record<CardKey, boolean>>;
+  /**
+   * 1 Dec 2026 (one task list): Done's earlier weeks (./history.ts
+   * useHistoryWeeks), each a row of Done that opens its page (onWeek), and
+   * All earlier weeks the list of them (onEarlierWeeks). Null: not read yet.
+   */
+  weeks?: readonly SinceWeek[] | null;
+  onWeek?: (week: SinceWeek) => void;
+  onEarlierWeeks?: () => void;
+  /** The rows of the week whose page is open (./history.ts useHistoryWeek), for `page`. */
+  week?: readonly HistoryRow[] | null;
+  /**
+   * A page in place of the cards, under the same head: a week's, or every
+   * earlier week (./week-page.tsx, drawn by the caller with the lines the
+   * page's rows are made from).
+   */
+  page?: ((lines: AiLines) => ReactNode) | null;
 }): ReactNode {
   const t = useMessages('messages');
   // 1 Dec 2026 (one task list): picture rows, as the Workshop's list draws them.
-  const lines = useAiLines({ query, lit, ready, rows, owed, progress, waiting, live, openRow, openThread, onDone, onDismiss, picked: pickedIn, onPick, appFor, history, openHistory, historyKind, found, visit, pictures: true });
+  const lines = useAiLines({ query, lit, ready, rows, owed, progress, waiting, live, openRow, openThread, onDone, onDismiss, picked: pickedIn, onPick, appFor, history, openHistory, historyKind, found, visit, pictures: true, week });
   const { ranked, picked, setOnly, toggle } = lines;
   // The project picker, open under its button.
   const [more, setMore] = useState<DOMRect | null>(null);
@@ -1013,6 +1032,7 @@ export function AiLists({
           onClose={() => setMore(null)}
         />
       ) : null}
+      {page ? page(lines) : (
       <AiCards
         lines={lines}
         ready={ready}
@@ -1033,7 +1053,11 @@ export function AiLists({
         openCards={openCards}
         assignee={assignee}
         onAssignee={setAssignee}
+        weeks={weeks}
+        onWeek={onWeek}
+        onEarlierWeeks={onEarlierWeeks}
       />
+      )}
     </div>
   );
 }
@@ -1093,6 +1117,10 @@ export interface AiBandsProps {
   /** 1 Dec 2026 (one task list, rule 10): who the rows are assigned to, picked under the head's Filters (AiCards). */
   assignee?: Assignee | null;
   onAssignee?: (who: Assignee | null) => void;
+  /** 1 Dec 2026 (one task list): Done's earlier weeks, each opening its page (AiCards). */
+  weeks?: readonly SinceWeek[] | null;
+  onWeek?: (week: SinceWeek) => void;
+  onEarlierWeeks?: () => void;
 }
 
 export function AiBands({
@@ -1537,7 +1565,7 @@ export function AiCards(props: AiBandsProps): ReactNode {
   const {
     lines, ready, failed = null, onRetry, query = '', onQueryClear, onFoundRetry, history = null, historyKind = null,
     onHistoryKind, historyRef, doneOpen = 0, waitingOpen = false, progressOpen = false, flush = false, openCards,
-    assignee = null, onAssignee,
+    assignee = null, onAssignee, weeks = null, onWeek, onEarlierWeeks,
   } = props;
   const t = useMessages('messages');
   const tp = useMessages('project');
@@ -1571,7 +1599,6 @@ export function AiCards(props: AiBandsProps): ReactNode {
   const none = (id: string) => (narrowed ? tp('project:boardList.card.filtered') : tp(id));
   const NONE = {
     needs: 'project:boardList.card.needs.none',
-    others: 'project:boardList.card.others.none',
     progress: 'project:boardList.card.progress.none',
   } as const;
 
@@ -1589,6 +1616,15 @@ export function AiCards(props: AiBandsProps): ReactNode {
     : tp(doneWordsNow.id, doneWordsNow.values);
   // Something to open beyond its rows: History still being read, more of it, or a read that failed (its Try again).
   const doneMoreThere = !!history && (!history.ready || !!history.next || history.failed);
+  // 1 Dec 2026 (one task list, Proposal 2): DONE IS THE WORKSHOP'S DONE
+  // (../dev-board/list/done-weeks.tsx): what went live this week, one Show
+  // more, then every week before it as one row, each opening that week's
+  // page across every project (./week-page.tsx), and All earlier weeks the
+  // list of them. While a search or a filter narrows the list, or an address
+  // asks for History (#homeroom-bot/history), Done is History's run as it
+  // was: every match, newest first, reading on as you go.
+  const byWeek = !narrowed && !doneAsked && !!weeks;
+  const pastWeeks = byWeek ? weeks! : [];
 
   return (
     <TaskCards
@@ -1631,7 +1667,7 @@ export function AiCards(props: AiBandsProps): ReactNode {
         badge: settled && today && !searching ? { text: tp('project:boardList.card.today', { count: today }), state: 'plain' } : null,
         peeks: doneShown,
         open: opened.done || doneAsked > 0,
-        some: doneShown.length > 0 || doneMoreThere,
+        some: doneShown.length > 0 || doneMoreThere || pastWeeks.length > 0,
         onToggle: (next) => { setDoneAsked(0); botTabCards.setCardOpen('done', next); },
         children: (
           <>
@@ -1686,17 +1722,31 @@ export function AiCards(props: AiBandsProps): ReactNode {
                 ) : null}
               </div>
             ) : null}
-            <DoneBody
-              lines={paging.doneDrawn}
-              ready={ready}
-              empty={!doneShown.length}
-              history={history}
-              loading={paging.doneLoading}
-              can={paging.doneCan}
-              onMore={paging.showDoneMore}
-              liveBehind={liveBehind}
-              since={newSince}
-            />
+            {byWeek ? (
+              <div data-ai-done-weeks="">
+                <DoneWeeks
+                  items={doneItems}
+                  narrowed={false}
+                  footer={null}
+                  weeks={pastWeeks}
+                  onWeek={onWeek}
+                  onEarlier={onEarlierWeeks}
+                  since={newSince}
+                />
+              </div>
+            ) : (
+              <DoneBody
+                lines={paging.doneDrawn}
+                ready={ready}
+                empty={!doneShown.length}
+                history={history}
+                loading={paging.doneLoading}
+                can={paging.doneCan}
+                onMore={paging.showDoneMore}
+                liveBehind={liveBehind}
+                since={newSince}
+              />
+            )}
           </>
         ),
       }}

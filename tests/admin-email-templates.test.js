@@ -82,10 +82,12 @@ test('email template admin routes against PostgreSQL', { timeout: 180000 }, asyn
   await t.test('the list answers any admin with every action, template and layout', async () => {
     const res = await call('GET', '/api/admin/email-templates', undefined, 'view');
     assert.equal(res.status, 200);
-    // 17 the sender sends, and the 11 drip emails, which nothing sends yet.
+    // 17 the sender sends, and the 11 drip emails, sent once they are put live (the welcome) or not sent yet.
     assert.equal(res.body.actions.length, 28);
     const welcome = res.body.actions.find((a) => a.action === 'drip_welcome');
     assert.ok(welcome.drip && welcome.drip.trigger && welcome.drip.from, 'a drip email says when it is sent and who from');
+    assert.equal(welcome.drip.sending, true, 'the welcome has its sending');
+    assert.ok(!res.body.actions.find((a) => a.action === 'drip_no_project').drip.sending);
     const otp = res.body.actions.find((a) => a.action === 'otp');
     assert.deepEqual(otp.required, { html: ['code'], text: ['code'] });
     assert.ok(otp.placeholders.some((p) => p.name === 'code'));
@@ -145,19 +147,35 @@ test('email template admin routes against PostgreSQL', { timeout: 180000 }, asyn
     assert.equal(sent.length, 0);
   });
 
-  await t.test('a drip email can be drafted but not put live: nothing sends it yet', async () => {
-    const { rows: [draft] } = await pool.query("SELECT * FROM email_templates WHERE action = 'drip_welcome' AND status = 'draft' AND deleted_at IS NULL");
+  await t.test('a drip email nothing sends yet can be drafted but not put live', async () => {
+    const { rows: [draft] } = await pool.query("SELECT * FROM email_templates WHERE action = 'drip_no_project' AND status = 'draft' AND deleted_at IS NULL");
     assert.ok(draft, 'seeded as a draft');
-    assert.equal(await live('drip_welcome'), undefined);
-    const fields = { action: 'drip_welcome', name: draft.name, layoutFamilyId: draft.layout_family_id, subject: 'Welcome, edited', preheader: draft.preheader, why: draft.why, html: draft.html, text: draft.text, expectedDraftId: draft.id };
+    assert.equal(await live('drip_no_project'), undefined);
+    const fields = { action: 'drip_no_project', name: draft.name, layoutFamilyId: draft.layout_family_id, subject: 'Together, edited', preheader: draft.preheader, why: draft.why, html: draft.html, text: draft.text, expectedDraftId: draft.id };
     const saved = await call('POST', '/api/admin/email-templates/draft', fields);
     assert.equal(saved.status, 200, JSON.stringify(saved.body));
     const putLive = await call('POST', `/api/admin/email-templates/${draft.id}/publish`, {});
     assert.equal(putLive.status, 409);
+    assert.equal(putLive.body.code, 'not_sending');
     const { expectedDraftId, ...direct } = fields;
     assert.equal((await call('POST', '/api/admin/email-templates', direct)).status, 409);
-    assert.equal(await live('drip_welcome'), undefined);
+    assert.equal(await live('drip_no_project'), undefined);
     assert.equal(sent.length, 0);
+  });
+
+  await t.test('the welcome, whose sending is built, goes live from its draft: that switches it on', async () => {
+    const { rows: [draft] } = await pool.query("SELECT * FROM email_templates WHERE action = 'drip_welcome' AND status = 'draft' AND deleted_at IS NULL");
+    assert.ok(draft, 'seeded as a draft');
+    assert.equal(await live('drip_welcome'), undefined);
+    const putLive = await call('POST', `/api/admin/email-templates/${draft.id}/publish`, {});
+    assert.equal(putLive.status, 200, JSON.stringify(putLive.body));
+    assert.equal((await live('drip_welcome')).id, draft.id);
+    // Putting it live sends nothing by itself: the drip clock does.
+    assert.equal(sent.length, 0);
+    // Back to the seeded draft, so the tests below see the drip as seeded
+    // (the typed-note layout worn by drafts only).
+    await pool.query("UPDATE email_templates SET status = 'draft' WHERE id = $1", [draft.id]);
+    assert.equal(await live('drip_welcome'), undefined);
   });
 
   await t.test('a waiting draft is not overwritten unseen, takes a hand correction, and can be discarded', async () => {

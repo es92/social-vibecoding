@@ -115,6 +115,8 @@ test('on the three bands: Reply at the row\'s end, Dismiss beside it, on a phone
   });
   assert.match(html, /data-ai-line="named"/);
   assert.match(html, /data-ai-row-end="act">Reply</);
+  // Reply asks for you but is no decision: the `ask` tag, a tint in the dark (THE DARK INK CEILING).
+  assert.match(html, /class="one-tag one-tag-strong one-tag-ask" data-ai-row-end="act">Reply</);
   assert.match(html, /<button[^>]*aria-label="Dismiss Seed swap"[^>]*data-ai-dismiss=""[^>]*>Dismiss<\/button>/);
   // Dismiss is its own button beside the row's, outside the ⋯'s room that a
   // narrow row drops (app.css .ai-row-menu).

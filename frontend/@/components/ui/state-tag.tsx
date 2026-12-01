@@ -24,6 +24,11 @@ import { cn } from '@/lib/utils';
  * Nothing else: no green for done, no red for blocked, no blue for a verb.
  * The words carry what differs, and a row's tooltip carries the detail.
  *
+ * One modifier, `ask`, on a `needs` tag that asks for you but is not a
+ * decision ("Reply", "Read"). It is no fourth state: in light it is the same
+ * strong pill, and in the dark a cream tint, so a list of them is not a
+ * column of light and only a vote is filled (app.css, THE DARK INK CEILING).
+ *
  * ── Drawn once, in app.css ────────────────────────────────────────────
  *
  * The look is the shared part `.one-tag` in app.css's ONE LOOK · SHARED PARTS
@@ -48,17 +53,21 @@ const stateTag = cva('one-tag', {
       working: 'one-tag-plain one-tag-working',
       needs: 'one-tag-strong',
     },
+    ask: { true: '', false: '' },
   },
-  defaultVariants: { state: 'plain' },
+  compoundVariants: [{ state: 'needs', ask: true, class: 'one-tag-ask' }],
+  defaultVariants: { state: 'plain', ask: false },
 });
 
 export interface StateTagProps extends React.HTMLAttributes<HTMLSpanElement> {
   state?: TagState;
+  /** A `needs` tag that asks for something other than a decision: a tint in the dark. */
+  ask?: boolean;
 }
 
-export function StateTag({ state = 'plain', className, children, ...props }: StateTagProps) {
+export function StateTag({ state = 'plain', ask = false, className, children, ...props }: StateTagProps) {
   return (
-    <span data-state-tag={state} className={cn(stateTag({ state }), className)} {...props}>
+    <span data-state-tag={state} className={cn(stateTag({ state, ask }), className)} {...props}>
       {state === 'working' ? <span className="dc-status-spinner-arc" aria-hidden="true"></span> : null}
       {children}
     </span>

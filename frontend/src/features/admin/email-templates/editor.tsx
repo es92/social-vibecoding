@@ -6,7 +6,7 @@ import { AdminUI } from '../admin-console.js';
 import { PreviewPane } from './preview';
 import {
   confirmDiscard, draftTemplate, errorsFor, FailureNotice, FieldErrors, isDirty, keepDraft, liveLayouts, liveTemplate,
-  PlaceholderList, readFailure, request, unusableOf, useUnloadGuard,
+  PlaceholderList, readFailure, request, unsent, unusableOf, useUnloadGuard,
   type ActionInfo, type Failure, type KeptDraft, type TemplateRow, type TemplatesPayload,
 } from './shared';
 import { insertAt, UploadImageButton } from './image-panel';
@@ -26,9 +26,9 @@ import {
 // live version (`version`): that one is then edited and saved as ever, and
 // only Save draft is left out, since the draft that waits is not the one on
 // screen. A new template cannot be saved over an email's waiting draft either:
-// that draft is opened from the list. The drip's emails have nothing that
-// sends them yet, so they can only be drafts, and the editor says what will
-// send each one.
+// that draft is opened from the list. A drip email that nothing sends yet
+// can only be a draft; one whose sending is built is put live like any
+// other, which is what switches it on. The editor says what sends each.
 //
 // Saving makes a new version and puts it live (POST /api/admin/email-templates)
 // with `expectedLiveId`, the live version this editor was opened from, so two
@@ -107,10 +107,15 @@ export function wordsChanged(draft: TemplateDraft, opened?: TemplateDraft): bool
 }
 
 /** What sends a drip email, when, and what stops it, beside its editor. */
-export function DripPanel({ action }: { action: ActionInfo }) {
+export function DripPanel({ action, live = false }: { action: ActionInfo; live?: boolean }) {
   if (!action.drip) return null;
+  const status = !action.drip.sending
+    ? 'Off. Nothing sends this email yet, so it stays a draft.'
+    : live
+      ? 'On. It goes out while a version of it is live.'
+      : 'Off until it is put live. Putting the draft live turns it on.';
   const rows: Array<[string, string]> = [
-    ['Status', 'Off. Nothing sends this email yet, so it stays a draft.'],
+    ['Status', status],
     ['From', action.drip.from],
     ['Sent when', action.drip.trigger],
     ['Timing', action.drip.timing],
@@ -173,7 +178,7 @@ export function TemplateForm({
   draftWaiting?: string | null;
 }) {
   const action = payload.actions.find((a) => a.action === draft.action) || null;
-  const drip = !!(action && action.drip);
+  const drip = unsent(action);
   const layouts = liveLayouts(payload);
   const err = (...fields: string[]) => errorsFor(failure, ...fields);
   const readOnly = !canWrite;
@@ -333,7 +338,7 @@ export function TemplateForm({
             <h3 className="text-sm font-semibold mb-2">Preview</h3>
             {preview}
           </div>
-          {action ? <DripPanel action={action} /> : null}
+          {action ? <DripPanel action={action} live={!!liveTemplate(payload, action.action)} /> : null}
           <div className={`${AdminUI.card} p-4`}>
             {action ? <PlaceholderList action={action} /> : null}
           </div>

@@ -22,7 +22,7 @@
 // for the cards that zoom into it.
 
 const { PNG } = require('pngjs');
-const { densityFor } = require('./shots-files');
+const { densityFor, DIFF_NOTICE_TEXT } = require('./shots-files');
 
 // Compared pixels, after averaging down to CSS pixels.
 const MAX_PIXELS = 1920 * 1440;
@@ -58,7 +58,9 @@ const RECORDED_MAX_OFF = 0.25;
 // 12 px tall: it never raises one.
 const ELSEWHERE_MIN_HEIGHT = 16;
 const ELSEWHERE_MIN_AREA = 4000;
-const ELSEWHERE_TEXT = 'Something else on this screen changed too, outside what this change is about.';
+// Written by Homeroom, not the shots agent: marked `source: 'diff'` and left
+// out of the viewer (shots-files.noticeSource).
+const ELSEWHERE_TEXT = DIFF_NOTICE_TEXT;
 // Equal rows this close together inside a change do not split it (the
 // identical middle row of a button, say).
 const JOIN_ROWS = 6;
@@ -858,7 +860,7 @@ function elsewhereNotices(screens, notices = [], max = 5) {
   for (const { change, screen } of elsewhereChanged(screens)) {
     if (out.length >= max) break;
     if (out.some((entry) => entry && entry.change === change && entry.screen === screen && entry.text === ELSEWHERE_TEXT)) continue;
-    out.push({ text: ELSEWHERE_TEXT, change, screen, shot: 'screen', alsoBefore: 'unknown' });
+    out.push({ text: ELSEWHERE_TEXT, change, screen, shot: 'screen', alsoBefore: 'unknown', source: 'diff' });
   }
   return out;
 }

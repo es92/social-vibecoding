@@ -13289,8 +13289,11 @@ async function seedStagingGalleryProposals(pool) {
 // side drawn as plain bars (services/bench/demo.js demoPng) in light and,
 // so the card's theme flip is reachable (#4459), in dark, and two
 // notices: one also on the before build, one not. Every word is an
-// obviously fake "Staging demo" line; fixed ids, idempotent, and a strict
-// no-op outside staging.
+// obviously fake "Staging demo" line, but for a third notice: the automated
+// "something else on this screen changed too" one, in the comparison's own
+// words and marked `source: 'diff'` as shots-diff writes it, which the
+// card leaves out (shots-files.noticeSource). Fixed ids, idempotent, and a
+// strict no-op outside staging.
 const STAGING_SHOTS_NOTICED_SESSION_ID = 900108;
 
 // #6825: the smaller copies a saved still keeps, and its blurred preview, as
@@ -13361,6 +13364,8 @@ async function seedStagingShotsNoticed(pool) {
         change: 'board-sort', screen: 'desktop', shot: 'screen', alsoBefore: true },
       { text: 'Staging demo: the last column is cut off at the right edge.',
         change: 'board-sort', screen: 'phone', shot: 'screen', alsoBefore: false },
+      { text: require('../services/shots-files').DIFF_NOTICE_TEXT,
+        change: 'board-sort', screen: 'desktop', shot: 'screen', alsoBefore: 'unknown', source: 'diff' },
     ];
     // Plain bars: a header, then the columns; the after side adds the
     // sort control (the accent bar) between them.

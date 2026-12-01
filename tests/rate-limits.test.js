@@ -22,6 +22,7 @@ const {
   groupChatWriteLimiter,
   appChatReadLimiter,
   appChatLoadLimiter,
+  appOpenMarkLimiter,
 } = require('../src/middleware/rate-limits');
 
 let server;
@@ -51,6 +52,8 @@ test.before(async () => {
   // threads/yours, /api/ai/where), and the read position it moves.
   app.get('/page-read', appChatLoadLimiter, (_req, res) => res.json({ ok: true }));
   app.post('/read-mark', appChatReadLimiter, (_req, res) => res.json({ ok: true }));
+  // The marks a page sends as it opens (visit, seen, opened, threads/read).
+  app.post('/open-mark', appOpenMarkLimiter, (_req, res) => res.json({ ok: true }));
 
   await new Promise((resolve) => { server = app.listen(0, '127.0.0.1', resolve); });
   base = `http://127.0.0.1:${server.address().port}`;
@@ -175,6 +178,28 @@ test('a check run\'s page loads do not spend the read-position bucket', async ()
   assert.equal(await get(), 200, 'and a throttled write leaves page reads alone');
 });
 
+// #1771 (1 Dec 2026): a check run's ?demo=1 pages post read marks and visits
+// that a staging preview answers from mock rows; once the edge got faster
+// they went past 120 a minute and failed whichever check loaded next.
+test("a staging preview's demo pages do not spend the read-position bucket, and nothing else changes", async () => {
+  const saved = process.env.USERNODE_ENV;
+  process.env.USERNODE_ENV = 'staging';
+  try {
+    const user = 'demo-check-runner';
+    for (let i = 0; i < 300; i++) {
+      const r = await post('/read-mark?demo=1', { user });
+      assert.equal(r.status, 200, `demo read mark #${i + 1} of a check run should pass`);
+    }
+    for (let i = 0; i < 120; i++) assert.equal((await post('/read-mark', { user })).status, 200);
+    assert.equal((await post('/read-mark', { user })).status, 429, 'without ?demo=1 the bucket still stops a runaway client');
+  } finally {
+    if (saved === undefined) delete process.env.USERNODE_ENV; else process.env.USERNODE_ENV = saved;
+  }
+  const prod = 'production-reader';
+  for (let i = 0; i < 120; i++) assert.equal((await post('/read-mark?demo=1', { user: prod })).status, 200);
+  assert.equal((await post('/read-mark?demo=1', { user: prod })).status, 429, 'outside staging, ?demo=1 counts like any request');
+});
+
 test('the page-load reads still have a ceiling of their own', async () => {
   const user = 'runaway-reader';
   const get = async () => (await fetch(`${base}/page-read`, { headers: { 'x-user-id': user } })).status;
@@ -193,4 +218,39 @@ test('what a page reads as it opens is on the page-load bucket, never the read-p
   for (const source of [aiWork, chat]) {
     assert.doesNotMatch(source, /router\.get\([^\n]*appChatReadLimiter/);
   }
+});
+
+test('the marks a page sends as it opens have their own 600-a-minute bucket', async () => {
+  const user = 'check-run-opener';
+  for (let i = 0; i < 300; i++) {
+    const r = await post('/open-mark', { user });
+    assert.equal(r.status, 200, `open mark #${i + 1} should pass`);
+  }
+  // A check run's page-open marks leave the read-position bucket whole.
+  for (let i = 0; i < 120; i++) {
+    const r = await post('/read-mark', { user });
+    assert.equal(r.status, 200, `read mark #${i + 1} should pass after 300 open marks`);
+  }
+  for (let i = 300; i < 600; i++) {
+    const r = await post('/open-mark', { user });
+    assert.equal(r.status, 200, `open mark #${i + 1} should pass`);
+  }
+  const blocked = await post('/open-mark', { user });
+  assert.equal(blocked.status, 429, 'a runaway client is still stopped');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'src/middleware/rate-limits.js'), 'utf8');
+  const def = src.slice(src.indexOf('const appOpenMarkLimiter = makeLimiter({'));
+  assert.match(def.slice(0, 200), /max: 600,\n  name: 'app-open-mark',\n  keyByUser: true,/);
+});
+
+test('page-open marks use the open-mark bucket; what a person does stays on the read-position one', () => {
+  const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+  const aiWork = read('src/routes/ai-work.js');
+  const chat = read('src/routes/chat.js');
+  for (const route of ['/api/ai/visit', '/api/ai/visit/seen', '/api/ai/visit/opened', '/api/apps/:slug/threads/read']) {
+    const esc = route.replace(/[/]/g, '\\/');
+    assert.match(aiWork, new RegExp(`router\\.post\\('${esc}', appOpenMarkLimiter,`), route);
+  }
+  assert.match(aiWork, /router\.post\('\/api\/apps\/:slug\/threads\/mentions\/dismiss', appChatReadLimiter,/);
+  assert.match(chat, /router\.post\('\/api\/apps\/:slug\/messages\/read', appChatReadLimiter,/);
+  assert.match(chat, /router\.post\('\/api\/apps\/:slug\/messages\/unread', appChatReadLimiter,/);
 });
