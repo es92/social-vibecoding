@@ -751,3 +751,37 @@ test('an open card\'s head is compact: about 56px, its name and line on one line
   assert.match(css, /\.board-card-head \{ transition: min-height \.2s ease, padding \.2s ease, gap \.2s ease; \}/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*html:root :is\(#ai-screen, #dev-board-list\) :is\(\.board-card-head, \.board-card-n\) \{ transition: none; \}/);
 });
+
+test('the list\'s head is a card of its own in every state: thread open, pinned, any width (1 Dec 2026)', () => {
+  const css = read('public/css/app.css');
+  const LIST = 'html:root #dev-workshop .dev-ws\\[data-ws-tab="all"\\]\\[data-ws-view="list"\\]';
+  const PINNED = `${LIST}\\[data-ws-head-pinned\\] \\.dev-ws-pane-head`;
+  // Rounded on all four corners, and the bands at its own edges, with no
+  // `:not([data-ws-side-open])` or `:not([data-ws-head-pinned])` gate: those
+  // gates are what squared its foot and inset the bands once a row was open.
+  assert.match(css, new RegExp(`\\n${LIST} \\{ --ws-head-gap: 8px; \\}`));
+  assert.match(css, new RegExp(`\\n${LIST} \\.dev-ws-pane-head \\{ border-radius: var\\(--wip-card-radius\\); \\}`));
+  assert.match(css, new RegExp(`\\n${LIST} :is\\(\\.dev-ws-pane-body, \\.dev-ws-board\\) \\{ padding-inline: 0; \\}`));
+  // Pinned it keeps its corners: the card is its ::before, on a strip of the
+  // page's own ground (::after) that reaches the gap above and below it.
+  assert.match(css, new RegExp(`\\n${PINNED} \\{\\s*background-color: transparent;\\s*box-shadow: none;\\s*\\}`));
+  assert.match(css, new RegExp(`\\n${PINNED}::before \\{\\s*z-index: -1;\\s*inset: 0;\\s*border-radius: inherit;\\s*background-color: var\\(--wip-card-bg\\);\\s*\\}`));
+  assert.match(css, new RegExp(`\\n${PINNED}::after \\{\\s*z-index: -2;\\s*inset: calc\\(-1 \\* var\\(--ws-head-gap\\)\\) 0;\\s*background: var\\(--home-wallpaper, var\\(--home-ground\\)\\);\\s*background-attachment: fixed;\\s*\\}`));
+  assert.match(css, /\nhtml\[data-browser-scroller\] #dev-workshop \.dev-ws\[data-ws-tab="all"\]\[data-ws-view="list"\]\[data-ws-head-pinned\] \.dev-ws-pane-head::after \{\s*background: var\(--home-ground\);\s*\}/,
+    'where the document scrolls the body draws only its ground, so the strip does too');
+  // Each sticky offset the head rests at is restated for the List with the
+  // gap added, so the strip has room above it; the Board's are left as they are.
+  const at = (q) => css.indexOf(q);
+  const head = `${LIST} \\.dev-ws-pane-head \\{ top: calc\\(`;
+  // From 700px unconditioned (dev-workshop.test.js holds that breakpoint to one block), then the narrower windows.
+  assert.match(css, new RegExp(`\\n${head}var\\(--ws-pin-top, 0px\\) \\+ var\\(--dev-ws-head-top, 0px\\) \\+ var\\(--ws-head-gap\\)\\); \\}\\n@media \\(max-width: 699\\.98px\\) \\{\\s*${head}var\\(--ws-band-top\\) \\+ 18px \\+ var\\(--ws-head-gap\\)\\); \\}\\s*\\}`));
+  assert.match(css, new RegExp(`@media \\(min-width: 700px\\) and \\(max-width: 767\\.98px\\) \\{\\s*${head}var\\(--ws-pin-top, 0px\\) - 15px \\+ 18px \\+ var\\(--ws-head-gap\\)\\); \\}\\s*\\}`));
+  assert.match(css, /@media \(min-width: 768px\) \{\s*html:root body:has\(#platform-header \.header-place-name\) #dev-workshop \.dev-ws\[data-ws-tab="all"\]\[data-ws-view="list"\] \.dev-ws-pane-head \{ top: calc\(var\(--ws-pin-top, 0px\) \+ var\(--ws-head-gap\)\); \}\s*\}/);
+  const restated = at('#dev-workshop .dev-ws[data-ws-tab="all"] .dev-ws-pane-head {\n    top: var(--ws-pin-top, 0px);');
+  assert.ok(restated > 0, 'the rule the widest offset restates');
+  assert.ok(at('[data-ws-view="list"] .dev-ws-pane-head { top: calc(var(--ws-pin-top, 0px) + var(--ws-head-gap)); }') > restated, 'each after the rule it restates');
+  // The Board keeps its pane: the list's rules come after the board's and name the list view.
+  assert.ok(css.indexOf(`html:root #dev-workshop .dev-ws[data-ws-tab="all"][data-ws-view="list"] { --ws-head-gap: 8px; }`)
+    > css.indexOf('#dev-workshop.dev-ws-has-board .dev-ws[data-ws-head-pinned] .dev-ws-pane-head {'), 'after the board\'s pinned head');
+  assert.doesNotMatch(css, /\.dev-ws\[data-ws-tab="all"\]:not\(\[data-ws-view/, 'the Board view is not touched');
+});

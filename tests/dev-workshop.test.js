@@ -4312,11 +4312,17 @@ test('#7286: on a phone the pinned place bar paints nothing, so the top bar stay
   assert.deepEqual(pinned[0].at, ['@media (min-width: 768px)'],
     'and only from 768px, where the bar is the panel\'s first row');
   assert.match(pinned[0].body, /background-color: var\(--wip-card-bg\);/);
-  // The head that words scroll under keeps its fill at every width.
-  const heads = rules.filter((r) => /\.dev-ws-pane-head/.test(r.selector)
+  // The head that words scroll under keeps its fill at every width. On the
+  // List a pinned head draws that fill as its card, `::before` (board-list.test.js:
+  // its own background would be clipped to its rounded corners), and that is the
+  // one other rule that fills it.
+  const fills = rules.filter((r) => /\.dev-ws-pane-head/.test(r.selector)
     && /background-color: var\(--wip-card-bg\)/.test(r.body));
+  const heads = fills.filter((r) => !/::before\s*$/.test(r.selector));
   assert.equal(heads.length, 1, 'the pane head is filled once');
   assert.deepEqual(heads[0].at, [], 'and unconditioned');
+  assert.deepEqual(fills.filter((r) => !heads.includes(r)).map((r) => r.selector),
+    ['html:root #dev-workshop .dev-ws[data-ws-tab="all"][data-ws-view="list"][data-ws-head-pinned] .dev-ws-pane-head::before']);
 });
 
 test('the strip insets re-measure on every render, or a grouping switch leaves them stale', () => {

@@ -36024,6 +36024,69 @@ html:root #dev-workshop .dev-ws[data-ws-new] [data-ws-private-page] { width: 100
 .board-list-extra { padding: 4px 12px; }
 .board-list-status { margin: 0; padding: 8px 12px 4px; font-size: 13px; color: var(--text-muted); }
 
+/* THE LIST'S HEAD IS A CARD OF ITS OWN, IN EVERY STATE (1 Dec 2026). On the
+   Board the head is the top of one pane with the body under it, so it is
+   rounded on top only and squares when it pins (#3651). The List has no such
+   pane: its bands are cards on the page. ONE COLUMN, NO TRAY (above) made the
+   head a card of its own only while no thread was open and it had not
+   pinned, so opening a row beside the list squared its foot and gave the
+   bands back the body's and the board's inline padding (18px further in than
+   the head), and pinning squared its top. Here, on the List alone, at every
+   width, with a thread open or not:
+   - the head is rounded on all four corners, and the bands stand at its own
+     edges (no inline padding from the body or the board);
+   - pinned, it comes to rest `--ws-head-gap` under the bar above rather than
+     flush against it (the four offsets it rests at, restated below for the
+     List with the gap added: from 700px unconditioned, as the breakpoint is
+     written once, and the narrower windows after it), keeps its corners,
+     and stands on a strip of the page's own ground: the gap above it, its
+     corners and the same gap below. Rows scrolling up meet the ground, not
+     the card, so nothing shows through a corner. The card is drawn by
+     `::before` and the strip by `::after` (the head is a stacking context,
+     so both sit behind its controls), because the head's own background
+     would be clipped to its corners. The strip is the body's own ground: the
+     wallpaper, fixed to the window as the body is where the shell does not
+     scroll, and the plain ground where the document scrolls (the body draws
+     only that there). */
+html:root #dev-workshop .dev-ws[data-ws-tab="all"][data-ws-view="list"] { --ws-head-gap: 8px; }
+html:root #dev-workshop .dev-ws[data-ws-tab="all"][data-ws-view="list"] .dev-ws-pane-head { border-radius: var(--wip-card-radius); }
+html:root #dev-workshop .dev-ws[data-ws-tab="all"][data-ws-view="list"] .dev-ws-pane-head { top: calc(var(--ws-pin-top, 0px) + var(--dev-ws-head-top, 0px) + var(--ws-head-gap)); }
+@media (max-width: 699.98px) {
+  html:root #dev-workshop .dev-ws[data-ws-tab="all"][data-ws-view="list"] .dev-ws-pane-head { top: calc(var(--ws-band-top) + 18px + var(--ws-head-gap)); }
+}
+@media (min-width: 700px) and (max-width: 767.98px) {
+  html:root #dev-workshop .dev-ws[data-ws-tab="all"][data-ws-view="list"] .dev-ws-pane-head { top: calc(var(--ws-pin-top, 0px) - 15px + 18px + var(--ws-head-gap)); }
+}
+@media (min-width: 768px) {
+  html:root body:has(#platform-header .header-place-name) #dev-workshop .dev-ws[data-ws-tab="all"][data-ws-view="list"] .dev-ws-pane-head { top: calc(var(--ws-pin-top, 0px) + var(--ws-head-gap)); }
+}
+html:root #dev-workshop .dev-ws[data-ws-tab="all"][data-ws-view="list"] :is(.dev-ws-pane-body, .dev-ws-board) { padding-inline: 0; }
+html:root #dev-workshop .dev-ws[data-ws-tab="all"][data-ws-view="list"][data-ws-head-pinned] .dev-ws-pane-head {
+  background-color: transparent;
+  box-shadow: none;
+}
+html:root #dev-workshop .dev-ws[data-ws-tab="all"][data-ws-view="list"][data-ws-head-pinned] .dev-ws-pane-head::before,
+html:root #dev-workshop .dev-ws[data-ws-tab="all"][data-ws-view="list"][data-ws-head-pinned] .dev-ws-pane-head::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+}
+html:root #dev-workshop .dev-ws[data-ws-tab="all"][data-ws-view="list"][data-ws-head-pinned] .dev-ws-pane-head::before {
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background-color: var(--wip-card-bg);
+}
+html:root #dev-workshop .dev-ws[data-ws-tab="all"][data-ws-view="list"][data-ws-head-pinned] .dev-ws-pane-head::after {
+  z-index: -2;
+  inset: calc(-1 * var(--ws-head-gap)) 0;
+  background: var(--home-wallpaper, var(--home-ground));
+  background-attachment: fixed;
+}
+html[data-browser-scroller] #dev-workshop .dev-ws[data-ws-tab="all"][data-ws-view="list"][data-ws-head-pinned] .dev-ws-pane-head::after {
+  background: var(--home-ground);
+}
+
 /* ON A WIDE WINDOW THE LIST KEEPS ONE WIDTH, with its item beside it. The
    place beside the list is the item's whether or not one is open, so
    opening one moves nothing: until then an outlined box says what goes
