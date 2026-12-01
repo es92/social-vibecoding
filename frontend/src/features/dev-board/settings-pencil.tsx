@@ -33,7 +33,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 
 import { DevPlusMenu, type SettingsDirect } from './actions-row';
-import { canLeave, leaveCommunity, useCommunity } from './workshop/community-card';
+import { useCommunity } from './workshop/community-card';
 
 type Win = Window & {
   App?: { user?: unknown; navigateToApp?: (slug: string, tab?: string) => void };
@@ -85,7 +85,7 @@ function withProjectOpen(slug: string, fn: () => void): void {
   setTimeout(wait, 100);
 }
 
-export function SettingsPencil({ slug, name }: { slug: string; name: string }): ReactNode {
+export function SettingsPencil({ slug, name, showName = false }: { slug: string; name: string; showName?: boolean }): ReactNode {
   const app = useAppRecord(slug);
   const community = useCommunity(slug);
   if (!slug || !win()?.App?.user || !app || app.can_collaborate === false) return null;
@@ -99,7 +99,7 @@ export function SettingsPencil({ slug, name }: { slug: string; name: string }): 
     else if (key === 'rename') withProjectOpen(slug, () => w?.AppView?.promptRename?.());
     else if (key === 'secrets') withProjectOpen(slug, () => w?.Secrets?.openForCurrentApp?.());
   };
-  const direct: SettingsDirect = { slug, name: name || app.name || slug, app, run };
+  const direct: SettingsDirect = { slug, name: name || app.name || slug, app, run, showName };
   return (
     <DevPlusMenu
       direct={direct}
@@ -110,7 +110,8 @@ export function SettingsPencil({ slug, name }: { slug: string; name: string }): 
       canCollaborate={!!app.can_collaborate}
       showsMembers={showsMembersFor(app)}
       onWhoDecides={community?.can_manage ? () => { dialogs()?.whoDecides?.open({ slug }); } : null}
-      onLeave={canLeave(community) ? () => { void leaveCommunity(slug); } : null}
+      // Leave is not a setting: it stays the hub ⋯'s.
+      onLeave={null}
       appName={community?.name || app.name || name || slug}
     />
   );

@@ -4839,10 +4839,6 @@
     "text": "Settings & rules for {{project}}",
     "description": "Tooltip and accessible name of the round pencil button on the first line of a project's task list head (the Workshop's list, or the Homeroom bot tab with one project picked). It opens that project's Settings & rules panel directly. {{project}} is the project's name."
   },
-  "menu.settings.close": {
-    "text": "Close Settings & rules",
-    "description": "Accessible name of the heading button at the top of a project's Settings & rules panel when it was opened from the pencil button on a list's head: there is no menu behind it, so pressing it closes the panel."
-  },
   "menu.settings.group.people": {
     "text": "People and rules",
     "description": "Small heading in a project's Settings & rules menu, over who can see and change it, its members and its topics."

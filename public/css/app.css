@@ -8953,7 +8953,9 @@ html:root #dev-workshop [data-ws-hub-recent] .dev-ws-recent-more-words { font-si
   html:root #dev-workshop [data-ws-hub-recent] .dev-ws-recent-card { transition: none; }
 }
 html:root:where([data-motion="reduce"]) #dev-workshop [data-ws-hub-recent] .dev-ws-recent-card { transition: none; }
-/* THE ⋯'S MENU, drawn as the hub's own cards are. It is the look's card
+/* THE ⋯'S MENU, drawn as the hub's own cards are, and the head pencil's
+   Settings & rules (features/dev-board/settings-pencil.tsx), which is the
+   same panel in a holder on <body>: one look for both, not a copy. It is the look's card
    (its corners, ground and edge, one soft drop), and each row in it is a
    door of the same shape as For you's: a small tile in the look's mark
    colours holding the glyph, a title, and its one muted line. No rules
@@ -8961,7 +8963,7 @@ html:root:where([data-motion="reduce"]) #dev-workshop [data-ws-hub-recent] .dev-
    pointer or the keyboard puts the look's soft ground under a row and
    nudges it; the row the menu marks (Build it now) wears that soft ground
    at rest. It opens with a short rise. */
-html:root #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu) {
+html:root :is(#dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu), .dev-ws-pencil-menu > [data-plus-direct]) {
   width: 19rem;
   padding: 0.5rem;
   border: 0;
@@ -8970,9 +8972,9 @@ html:root #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu) {
   box-shadow: inset 0 0 0 1px var(--wip-card-line), var(--wip-menu-shadow);
   font-family: var(--wip-font);
 }
-html:root #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu):not(.hidden) { animation: wip-menu-rise 0.16s ease-out; }
-html:root #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu) * { border-top-width: 0; border-bottom-width: 0; }
-html:root #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu) :is(button, a) {
+html:root :is(#dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu), .dev-ws-pencil-menu > [data-plus-direct]):not(.hidden) { animation: wip-menu-rise 0.16s ease-out; }
+html:root :is(#dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu), .dev-ws-pencil-menu > [data-plus-direct]) * { border-top-width: 0; border-bottom-width: 0; }
+html:root :is(#dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu), .dev-ws-pencil-menu > [data-plus-direct]) :is(button, a) {
   align-items: center;
   box-shadow: none; /* not the hero's own buttons' edge: these are rows */
   color: var(--wip-ink);
@@ -8984,9 +8986,9 @@ html:root #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu) :is(button, a) 
   background-color: transparent;
   transition: background-color 0.12s ease, transform 0.12s ease;
 }
-html:root #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu) :is(button, a):is(:hover, :focus-visible) { background-color: var(--wip-ghost); transform: translateX(2px); }
-html:root #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu) :is(button, a).bg-violet-50 { background-color: var(--wip-ghost); }
-html:root #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu) :is(button, a) > svg:first-child {
+html:root :is(#dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu), .dev-ws-pencil-menu > [data-plus-direct]) :is(button, a):is(:hover, :focus-visible) { background-color: var(--wip-ghost); transform: translateX(2px); }
+html:root :is(#dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu), .dev-ws-pencil-menu > [data-plus-direct]) :is(button, a).bg-violet-50 { background-color: var(--wip-ghost); }
+html:root :is(#dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu), .dev-ws-pencil-menu > [data-plus-direct]) :is(button, a) > svg:first-child {
   box-sizing: content-box;
   width: 1rem;
   height: 1rem;
@@ -8997,19 +8999,19 @@ html:root #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu) :is(button, a) 
   color: var(--wip-mark-1-ink);
 }
 /* The rows take the three marks in turn. */
-html:root #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu) :is(button, a):nth-of-type(3n + 2) > svg:first-child { background-color: var(--wip-mark-2-bg); color: var(--wip-mark-2-ink); }
-html:root #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu) :is(button, a):nth-of-type(3n) > svg:first-child { background-color: var(--wip-mark-3-bg); color: var(--wip-mark-3-ink); }
-html:root #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu) :is(button, a) > svg:not(:first-child) { color: var(--wip-ink-muted); }
-html:root #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu) :is(button, a) span > span:first-child { font-size: var(--wip-link-size); font-weight: 650; line-height: 1.3; color: var(--wip-ink); }
-html:root #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu) :is(button, a) span > span:last-child:not(:first-child) { font-size: 0.75rem; line-height: 1.35; color: var(--wip-ink-muted); }
+html:root :is(#dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu), .dev-ws-pencil-menu > [data-plus-direct]) :is(button, a):nth-of-type(3n + 2) > svg:first-child { background-color: var(--wip-mark-2-bg); color: var(--wip-mark-2-ink); }
+html:root :is(#dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu), .dev-ws-pencil-menu > [data-plus-direct]) :is(button, a):nth-of-type(3n) > svg:first-child { background-color: var(--wip-mark-3-bg); color: var(--wip-mark-3-ink); }
+html:root :is(#dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu), .dev-ws-pencil-menu > [data-plus-direct]) :is(button, a) > svg:not(:first-child) { color: var(--wip-ink-muted); }
+html:root :is(#dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu), .dev-ws-pencil-menu > [data-plus-direct]) :is(button, a) span > span:first-child { font-size: var(--wip-link-size); font-weight: 650; line-height: 1.3; color: var(--wip-ink); }
+html:root :is(#dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu), .dev-ws-pencil-menu > [data-plus-direct]) :is(button, a) span > span:last-child:not(:first-child) { font-size: 0.75rem; line-height: 1.35; color: var(--wip-ink-muted); }
 @media (prefers-reduced-motion: reduce) {
-  html:root #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu):not(.hidden) { animation: none; }
-  html:root #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu) :is(button, a) { transition: none; }
-  html:root #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu) :is(button, a):is(:hover, :focus-visible) { transform: none; }
+  html:root :is(#dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu), .dev-ws-pencil-menu > [data-plus-direct]):not(.hidden) { animation: none; }
+  html:root :is(#dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu), .dev-ws-pencil-menu > [data-plus-direct]) :is(button, a) { transition: none; }
+  html:root :is(#dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu), .dev-ws-pencil-menu > [data-plus-direct]) :is(button, a):is(:hover, :focus-visible) { transform: none; }
 }
-html:root:where([data-motion="reduce"]) #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu):not(.hidden) { animation: none; }
-html:root:where([data-motion="reduce"]) #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu) :is(button, a) { transition: none; }
-html:root:where([data-motion="reduce"]) #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu) :is(button, a):is(:hover, :focus-visible) { transform: none; }
+html:root:where([data-motion="reduce"]) :is(#dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu), .dev-ws-pencil-menu > [data-plus-direct]):not(.hidden) { animation: none; }
+html:root:where([data-motion="reduce"]) :is(#dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu), .dev-ws-pencil-menu > [data-plus-direct]) :is(button, a) { transition: none; }
+html:root:where([data-motion="reduce"]) :is(#dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu), .dev-ws-pencil-menu > [data-plus-direct]) :is(button, a):is(:hover, :focus-visible) { transform: none; }
 /* THE HERO WEARS A BRAND BACKGROUND (asked 20 Nov 2026): one of the kit's six pictures, the one the community's pinned
    card opens on, fills the hero's far side and fades into the card toward the words, so they stay on the card's own
    colour. It stands in place of the drifting washes; the dots and the rings are drawn over it. */
@@ -36153,9 +36155,16 @@ html:root .dev-ws-pencil:focus-visible { outline: 2px solid var(--accent); outli
 html:root .dev-ws-pencil > .dev-ws-pencil-glyph { width: 18px; height: 18px; stroke-width: 2; }
 html:root .dev-ws-pencil-menu { position: fixed; z-index: 60; pointer-events: none; }
 html:root .dev-ws-pencil-menu > [data-plus-direct] {
-  display: block; inset-inline: 0 auto; width: 18rem; max-width: calc(var(--platform-float-w, 100%) - 16px);
+  inset-inline: 0 auto; max-width: calc(var(--platform-float-w, 100%) - 16px);
   max-height: min(70vh, 34rem); overflow-y: auto; text-align: start; pointer-events: auto;
 }
+/* From the pencil there is no first list to go back to: its title, not the
+   back row, heads the panel, with the project's name under it where the
+   page may be another project's (the Homeroom bot tab). */
+html:root .dev-ws-pencil-menu [data-plus-back] { display: none; }
+html:root .dev-ws-pencil-menu [data-plus-heading] { display: flex; flex-direction: column; gap: 1px; padding: 0.4375rem 0.5rem 0.25rem; }
+html:root .dev-ws-pencil-menu [data-plus-heading-title] { font-size: var(--wip-link-size); font-weight: 650; line-height: 1.3; color: var(--wip-ink); }
+html:root .dev-ws-pencil-menu [data-plus-heading-sub] { font-size: 0.75rem; line-height: 1.35; color: var(--wip-ink-muted); }
 @media (prefers-reduced-motion: reduce) { html:root .dev-ws-pencil { transition: none; } }
 html:root:where([data-motion="reduce"]) .dev-ws-pencil { transition: none; }
 /* With the pencil beside it, the switch gives way before the line wraps:
