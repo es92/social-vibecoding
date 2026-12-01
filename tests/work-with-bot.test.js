@@ -310,7 +310,7 @@ test('a change gets the quiet version: under its cards, on its request\'s page a
   // summary, before and after, Votes and Testing cards); not inside a
   // ballot's fold, where the ballot is what asks something. #6392: its vote
   // lines pick the words, and the bot building or fixing it leaves it out.
-  assert.match(changes, /const workWithBot = \(\s*<WorkWithBotButton\s+slug=\{pageSlug\(\)\}\s+number=\{item\.number\}\s+voting=\{!!view\?\.v\.votes\.facts\?\.length\}\s+botAtWork=\{changeBotAtWork\(item, view\)\}\s*\/>\s*\);/);
+  assert.match(changes, /const workWithBot = \(\s*<WorkWithBotButton\s+slug=\{pageSlug\(\)\}\s+number=\{item\.number\}\s+voting=\{!!view\?\.v\.votes\.facts\?\.length\}\s+botAtWork=\{changeBotAtWork\(item, view\)\}\s+instead=\{!!view\?\.v\.testing\?\.fix\?\.inThread\}\s*\/>\s*\);/);
   // Under the card look a change with a foot carries it at the foot's end,
   // inside the band; otherwise it is the last thing in the change's section.
   assert.match(changes, /<ChangeBody item=\{item\} view=\{view\} plan=\{plan\} request=\{request\} tail=\{footed \? workWithBot : null\} covered=\{thread\.card && sole && !!thread\.covers\} row=\{sole \? thread\.row \|\| null : null\} \/>\s*\{footed \? null : workWithBot\}/);
@@ -321,7 +321,7 @@ test('a change gets the quiet version: under its cards, on its request\'s page a
   const page = read('frontend/src/features/dev-board/topic/change-head.tsx');
   // The root post ends in its foot (thread-card.tsx), so the button is the
   // last thing in the post.
-  assert.match(page, /const workWithBot = \(\s*<WorkWithBotButton\s+slug=\{slug\}\s+number=\{v\.number\}\s+voting=\{!!v\.votes\.facts\?\.length\}\s+botAtWork=\{v\.testing\.botFix === 'fixing' \|\| v\.testing\.botFix === 'queued'\}\s*\/>\s*\);/,
+  assert.match(page, /const workWithBot = \(\s*<WorkWithBotButton\s+slug=\{slug\}\s+number=\{v\.number\}\s+voting=\{!!v\.votes\.facts\?\.length\}\s+botAtWork=\{v\.testing\.botFix === 'fixing' \|\| v\.testing\.botFix === 'queued'\}\s+instead=\{!!v\.testing\.fix\?\.inThread\}\s*\/>\s*\);/,
     'the change page\'s own, with the same two signals');
   // In the foot (thread-card.test.js), the card's last thing, and nowhere else.
   assert.match(page, /<ChangeFoot id=\{id\} card=\{card\} v=\{v\} page=\{page\} tail=\{workWithBot\} float \/>/);

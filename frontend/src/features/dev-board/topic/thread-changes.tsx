@@ -881,6 +881,7 @@ function ChangeBlock({ item, plan = null, request, onChanged, sole = false }: {
       number={item.number}
       voting={!!view?.v.votes.facts?.length}
       botAtWork={changeBotAtWork(item, view)}
+      instead={!!view?.v.testing?.fix?.inThread}
     />
   );
   return (

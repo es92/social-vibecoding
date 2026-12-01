@@ -83,7 +83,7 @@ test('the module reads back only what it focuses, and wires nothing', () => {
 test('a send goes over the chat\'s socket, with the box\'s files, to the thread the box is for', () => {
   const src = read(COMPOSER);
   assert.match(src, /const posts = scope === 'thread' \? thread : null;/);
-  assert.match(src, /send: \(input\) => \{ controller\(\)\?\.send\?\.\(input\.content, posts, input\.attachmentIds\); \},/);
+  assert.match(src, /send: \(input\) => \{\s*const target = scope === 'thread' \? takeSendTarget\(draftScope, input\.content\) : null;\s*controller\(\)\?\.send\?\.\(input\.content, target \|\| posts, input\.attachmentIds\);\s*\},/);
   assert.match(src, /upload: \(file\) => uploadChatFile\(slug, file\),/);
   assert.match(src, /typing: \(on\) => \{ if \(on\) controller\(\)\?\.sendTyping\?\.\(posts\); \},/);
   const send = stripped(gcJs).match(/\n {2}send\(content, thread, attachmentIds\) \{([\s\S]*?)\n {2}\},/);

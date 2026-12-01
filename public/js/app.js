@@ -5175,6 +5175,16 @@ const App = {
         ? (qIdx === -1 ? rawHash : rawHash.slice(0, qIdx))
         : pathRoute;
       const fragQuery = qIdx === -1 ? '' : rawHash.slice(qIdx + 1);
+      // The Homeroom bot tab's Fix it (frontend/src/lib/fix-flag.ts): the
+      // change whose page opens with a ready message to Homeroom bot in its
+      // reply box. Held for the page, which reads it once
+      // (dev-board/topic/failed-checks.ts), since the route below is
+      // rewritten without the fragment's query.
+      const fixFlag = fragQuery.split('&path=')[0].match(/(?:^|&)fix=(\d+)(?:&|$)/);
+      if (fixFlag && !fragQuery.startsWith('path=')) {
+        window.__usernodeFixFlag = { changeId: Number(fixFlag[1]), at: Date.now() };
+        try { window.dispatchEvent(new Event('usernode:fix-flag')); } catch (_) { /* read when the page's Fix it is drawn */ }
+      }
 
       // ── An admin's invite link to Homeroom (/welcome/<code>) ────────
       // Signed out, it is the landing, whose sign-up sheet opens by itself

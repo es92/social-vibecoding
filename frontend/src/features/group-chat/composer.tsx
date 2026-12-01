@@ -37,6 +37,7 @@ import { MessageBox, type ComposerIds, type ComposerPlace, type ComposerReply } 
 import { draftFor, setDraft, type ComposerScope as DraftScope } from '../messages/store';
 import { BOT_CHIP_CLASS } from './bot-request';
 import { chatPeople, chatRefMatch, heldChatRefs, loadChatRefs, uploadChatFile } from './chat-sources';
+import { takeSendTarget } from './send-target';
 import { useMessages } from '../../lib/i18n/react';
 import { useStoreState } from '../../lib/use-store-state';
 import {
@@ -213,7 +214,12 @@ export function ChatComposer({ scope, slug, thread = null, placeholder, above, s
     above,
     // Sent over the chat's socket, or queued until it is back. The general
     // pane's box posts to the channel the pane shows (GroupChat._channel).
-    send: (input) => { controller()?.send?.(input.content, posts, input.attachmentIds); },
+    // Fix it on a request's page sends its message to the change's own
+    // thread (./send-target.ts).
+    send: (input) => {
+      const target = scope === 'thread' ? takeSendTarget(draftScope, input.content) : null;
+      controller()?.send?.(input.content, target || posts, input.attachmentIds);
+    },
     upload: (file) => uploadChatFile(slug, file),
     fileLimit: chatAttachmentLimit,
     typing: (on) => { if (on) controller()?.sendTyping?.(posts); },

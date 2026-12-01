@@ -1370,6 +1370,11 @@ function stagingMockProposals(viewer) {
       ...mk(9000494, 900494,
         '[Mock] Your change needs a fix: its checks are failing',
         0.6, 0, 0, 0, { required: 3, windowEndsAt: null }),
+      // Made in Claude Code, so Homeroom bot may update it when its author
+      // asks in its thread (homeroom-bot-takeover.js mayAsk): its Fix it
+      // writes that ask in the page's reply box (failed-checks.ts
+      // fixInThread), with "Ask privately instead" beside it.
+      external_agent: 'claude-code',
       check_state: 'failing',
       // The app's own tests failed on one test, so its page says what went
       // wrong in plain words and offers its author Fix it. The sentence

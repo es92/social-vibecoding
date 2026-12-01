@@ -41,7 +41,7 @@ function makeEl(id) {
   };
 }
 
-function makeHarness({ embeddedPanel = false, hash = '#app/demo/dev/issues/7', threadPresent = true } = {}) {
+function makeHarness({ embeddedPanel = false, hash = '#app/demo/dev/issues/7', threadPresent = true, ownReadExtra = {} } = {}) {
   const els = {};
   const el = (id) => {
     if (!(id in els)) els[id] = makeEl(id);
@@ -79,7 +79,7 @@ function makeHarness({ embeddedPanel = false, hash = '#app/demo/dev/issues/7', t
     fetch: (url) => {
       fetches.push(String(url));
       if (/\/github-issues\/7$/.test(String(url))) {
-        return Promise.resolve({ ok: true, json: async () => ({ issue: { number: 7, title: 'Issue 7', state: 'open' } }) });
+        return Promise.resolve({ ok: true, json: async () => ({ issue: { number: 7, title: 'Issue 7', state: 'open', ...ownReadExtra } }) });
       }
       return Promise.resolve({ ok: false, status: 404, json: async () => ({}) });
     },
@@ -190,4 +190,52 @@ test('one live burst asks the thread to resync a path once', () => {
   assert.equal(h.AppView.refreshShownTopic(live), true);
   assert.equal(h.AppView.refreshShownTopic(live), true, 'the second surface is still answered');
   assert.deepEqual(h.resyncs, ['/api/apps/demo/threads/7'], 'but the path is resynced once');
+});
+
+// 1 Dec 2026: a request opened beside the Workshop's list painted from the
+// list's row, which carries no Homeroom bot summary, and never read the
+// request itself, so its card showed the asker's words where the Homeroom
+// bot tab's column (which reads it) showed the summary.
+const SUMMARY = { text: 'Feature two or three community apps each week.', basis: 'change' };
+const listRow = () => ({ number: 7, title: 'Issue 7', state: 'open', body: 'Where this comes from: the asker.' });
+
+test('a request the list holds, opened beside the Workshop, is read once and its card shows the summary', async () => {
+  const h = makeHarness({ ownReadExtra: { summary: SUMMARY, fromThread: { rootId: 31 } } });
+  h.AppView._ghIssues = [listRow()];
+  h.AppView._devDataSlug = 'demo';
+  let paints = 0;
+  h.AppView._renderTopicHead = () => { paints += 1; };
+  // A live burst on the same request asks while the open's read is out.
+  const opening = h.AppView.openTopicInPanel('issue', 7);
+  await opening;
+
+  assert.deepEqual(h.fetchLog, ['/api/apps/demo/github-issues/7'], 'one read of the request, no board path');
+  assert.ok(paints >= 2, 'painted from the list row first, then again with the read');
+  const r = h.AppView._requestView(h.AppView._findTopicItem());
+  assert.equal(r.summary && r.summary.text, SUMMARY.text, 'the card shows the summary');
+  assert.equal(r.summary.basis, 'change');
+  assert.equal(r.fromThread && r.fromThread.rootId, 31);
+});
+
+test('a board reload that puts back the list row keeps the summary on the card', async () => {
+  const h = makeHarness({ ownReadExtra: { summary: SUMMARY } });
+  h.AppView._ghIssues = [listRow()];
+  h.AppView._devDataSlug = 'demo';
+  await h.AppView.openTopicInPanel('issue', 7);
+  // _loadDevData replaces the list with rows the list route answered.
+  h.AppView._ghIssues = [listRow()];
+  const shown = h.AppView._findTopicItem();
+  assert.equal(shown.summary, undefined, 'the page draws from the fresh list row');
+  assert.equal(h.AppView._requestView(shown).summary.text, SUMMARY.text, 'and still shows the summary');
+  // Another app's request with the same number does not borrow it.
+  h.AppView._topicIssueSlug = 'other';
+  assert.equal(h.AppView._requestView(shown).summary, null);
+});
+
+test('a request with no summary yet keeps the asker\'s words', async () => {
+  const h = makeHarness();
+  h.AppView._ghIssues = [listRow()];
+  h.AppView._devDataSlug = 'demo';
+  await h.AppView.openTopicInPanel('issue', 7);
+  assert.equal(h.AppView._requestView(h.AppView._findTopicItem()).summary, null);
 });

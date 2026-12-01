@@ -543,6 +543,40 @@ test('the gate Deployment: two replicas, never both down, no credentials, asks o
     'not listed as an app');
 });
 
+test('the gate Deployment runs where the apps run, one replica per host', () => {
+  // The edge sends requests to the two replicas in turn. With one of them in
+  // the other zone, every second app request crossed between the sites three
+  // times: 108 ms where the near replica took 5 (1 Dec 2026).
+  const manifest = (cfg) => kubernetes._appGateDeploymentManifestForTest({
+    namespace: 'social-apps', image: 'registry/platform@sha256:abc', cfg,
+    platformUrl: 'http://social-vibecoding.social-platform.svc.cluster.local:3000',
+  });
+  const d = manifest({ generatedAppServiceAccount: 'social-generated-app',
+    previewDatabaseNamespace: 'database-ns', previewDatabaseCluster: 'writer-cluster' });
+  const pod = d.spec.template.spec;
+  assert.deepEqual(pod.affinity, { podAffinity: { preferredDuringSchedulingIgnoredDuringExecution: [{
+    weight: 100,
+    podAffinityTerm: {
+      namespaces: ['database-ns'],
+      labelSelector: { matchLabels: { 'cnpg.io/cluster': 'writer-cluster', 'cnpg.io/instanceRole': 'primary' } },
+      topologyKey: 'topology.kubernetes.io/zone',
+    },
+  }] } }, 'the database primary’s zone, which apps and previews prefer too');
+  assert.equal(pod.affinity.podAffinity.requiredDuringSchedulingIgnoredDuringExecution, undefined,
+    'a preference: a full zone still schedules the gate');
+  const spread = [{
+    maxSkew: 1, topologyKey: 'kubernetes.io/hostname', whenUnsatisfiable: 'ScheduleAnyway',
+    nodeAffinityPolicy: 'Honor', nodeTaintsPolicy: 'Honor',
+    labelSelector: { matchLabels: d.spec.selector.matchLabels },
+  }];
+  assert.deepEqual(pod.topologySpreadConstraints, spread,
+    'its own spread over hosts, which replaces the scheduler’s default spread across zones');
+  // No database named (a cluster without one): no zone preference, still one per host.
+  const plain = manifest({ generatedAppServiceAccount: 'social-generated-app' }).spec.template.spec;
+  assert.equal(plain.affinity, undefined);
+  assert.deepEqual(plain.topologySpreadConstraints, spread);
+});
+
 function fakeNetworking(ingresses) {
   const replaced = [];
   return {

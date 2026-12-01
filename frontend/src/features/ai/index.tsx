@@ -144,6 +144,7 @@ import {
 import type { WorkStatePush } from '../../lib/work-state';
 import { noteOpened, useListVisit } from './use-visit';
 import { openedHistory, openedNeed, openedThread, visitSeen, withOpened, type OpenedEntry } from './visit';
+import { withFixFlag } from '../../lib/fix-flag';
 
 // 1 Nov 2026: the column is docked from 768px, where a phone's drawer ends.
 const WIDE = '(min-width: 768px)';
@@ -1134,7 +1135,11 @@ export function AiScreen(): ReactNode {
     const messageId = row.named?.messageId;
     const slug = row.app?.slug;
     if (messageId && slug) (window as any).GroupChat?.revealInThread?.(slug, messageId);
-    if (openPage(row.href, row.app, row.title, aboutRow(row)) && messageId && slug) sidePanel()?.revealMessage?.(slug, messageId);
+    // Fix it on your own change: its page opens with a ready message to
+    // Homeroom bot in its reply box (`?fix=<change id>`, read once by the
+    // page: dev-board/topic/failed-checks.ts). The row stays the same item.
+    const href = row.fixChange && row.href ? withFixFlag(row.href, row.fixChange) : row.href;
+    if (openPage(href, row.app, row.title, aboutRow(row)) && messageId && slug) sidePanel()?.revealMessage?.(slug, messageId);
   };
   const openThread = (th: AiThread) => {
     seeOpened(openedThread(th));

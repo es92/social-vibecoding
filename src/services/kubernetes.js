@@ -661,6 +661,28 @@ function databaseAffinity(cfg, environment) {
   };
 }
 
+// The shared backends every app request crosses (the app gate, the asset
+// backend) run where the apps run, one replica per host. With no rule of
+// their own, the scheduler's default spread put one of the two replicas in
+// each zone, and the edge's Envoy sends requests to the two in turn: on
+// 2026-12-01 every second app request went through Falkenstein and back three
+// times (edge to gate, gate to platform, gate to app), 108 ms where the
+// Helsinki replica took 5, and every second asset 36 ms where it took 2.
+// They prefer the database primary's zone, as apps do (databaseAffinity),
+// and spread over hosts so losing one node never takes both. A pod's own
+// spread replaces the scheduler's default one, which is what sent a replica
+// to the other zone. Both are preferences: a full zone still schedules them.
+function sharedBackendPlacement(cfg, selectorLabels) {
+  return {
+    ...databaseAffinity(cfg, 'production'),
+    topologySpreadConstraints: [{
+      maxSkew: 1, topologyKey: 'kubernetes.io/hostname', whenUnsatisfiable: 'ScheduleAnyway',
+      nodeAffinityPolicy: 'Honor', nodeTaintsPolicy: 'Honor',
+      labelSelector: { matchLabels: selectorLabels },
+    }],
+  };
+}
+
 // The app's ready Pod, for the deploy log (the node it was scheduled on) and
 // for the creation timing (podStartTimeline). Best effort: a lookup that
 // fails or finds no ready Pod returns null and never fails the deploy that
@@ -931,6 +953,7 @@ async function ensurePlatformAssetBackend(config, { readyTimeoutMs = 45000, retr
             // Dockerfile.kubernetes runs as UID 1000; keep the explicit pod
             // identity aligned with it for the shared asset backend.
             securityContext: nodePodSecurityContext(),
+            ...sharedBackendPlacement(cfg, selectorLabels),
             containers: [{
               name: 'assets', image, imagePullPolicy: 'IfNotPresent',
               // The platform's node:22-alpine image provides Node on PATH.
@@ -1103,6 +1126,7 @@ function appGateDeploymentManifest({ namespace, image, cfg, platformUrl }) {
           serviceAccountName: cfg.generatedAppServiceAccount,
           automountServiceAccountToken: false,
           securityContext: nodePodSecurityContext(),
+          ...sharedBackendPlacement(cfg, selectorLabels),
           containers: [{
             name: 'gate', image, imagePullPolicy: 'IfNotPresent',
             command: ['node', 'scripts/app-gate.js'],

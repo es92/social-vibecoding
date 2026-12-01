@@ -34859,6 +34859,15 @@ html:root #dev-topic-thread#dev-topic-thread .dev-request:has(.dev-thread-card) 
     background-color: var(--one-surface);
     box-shadow: inset 1px 0 0 var(--one-hair), inset -1px 0 0 var(--one-hair), inset 0 -1px 0 var(--one-hair);
   }
+  /* The box is the card's foot, so it keeps the card's edges. Where the page
+     keeps a gutter (`--thread-gutter`: beside the Workshop's list, and in the
+     Homeroom bot tab's column) the card takes it from its scroller's padding,
+     and the box, the scroller's sibling, took it only as the inner padding
+     the rule above replaces: it ran 12px past the card on each side. */
+  html:root:is(.in-side-panel.side-panel-beside-ai) #dev-topic-thread .dev-request[data-thread-page="request"]:has(.dev-thread-card) .dev-request-sheet > .messages-composer,
+  html:root .dev-ws-side #dev-topic-thread .dev-request[data-thread-page="request"]:has(.dev-thread-card) .dev-request-sheet > .messages-composer {
+    margin-inline: var(--thread-gutter, 0px);
+  }
 }
 @media (min-width: 768px) {
   html:root #dev-topic-thread#dev-topic-thread .dev-request:has(.dev-thread-card) .dev-request-bar .dev-thread-bar-text > :is(.messages-thread-kicker, .messages-thread-sub) { font-size: 13px; line-height: 18px; }

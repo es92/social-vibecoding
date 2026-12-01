@@ -325,6 +325,12 @@ export interface WorkRow {
   pic?: string | null;
   /** 1 Dec 2026: who made it, for its row's "who · when"; absent when not known. */
   maker?: Maker | null;
+  /**
+   * Fix it on your own change whose checks failed: the change, whose page
+   * opens with a ready message to Homeroom bot in its reply box (`?fix=<id>`,
+   * ../dev-board/topic/failed-checks.ts).
+   */
+  fixChange?: number | null;
 }
 
 /** 1 Dec 2026 (one task list): who made a row's thing: a person by username, Homeroom bot, or you. */
@@ -970,6 +976,7 @@ export function needsYou(needs: NeedItem[] | null, work: AiWork | null): WorkRow
       at: t.at,
       pic: t.pic ?? null,
       maker: makerOf(t),
+      ...(kind === 'fix_yours' && Number(t.change?.id) > 0 ? { fixChange: Number(t.change!.id) } : {}),
     });
   }
   // 24 Nov 2026 (mobile 04): somebody named you with @ and you have not
@@ -1320,5 +1327,5 @@ export function heroWords(needs: number, next: number, fresh = 0): Phrase | null
  * wait there for the next topic opened from anywhere.
  */
 export function isTopicHref(href: string | null | undefined): boolean {
-  return /^#?app\/[^/]+\/dev\/(issues|changes|proposals|governance|shared)\/\d+(?:\/\d+)?$/.test(String(href || ''));
+  return /^#?app\/[^/]+\/dev\/(issues|changes|proposals|governance|shared)\/\d+(?:\/\d+)?(?:\?[^#]*)?$/.test(String(href || ''));
 }
