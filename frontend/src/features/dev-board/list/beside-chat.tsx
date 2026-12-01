@@ -72,10 +72,14 @@ export function useBotChatId(wanted: boolean): number | null {
 /**
  * Pure: whether the detail open now is this chat's thread's, to draw beside
  * it: a design's preview or a request draft said in the thread on screen,
- * as the bot tab draws one only beside its own thread.
+ * as the bot tab draws one only beside its own thread; or a live draft's
+ * running preview (kind `preview`, ../../staging/placement.ts), which opens
+ * the column for the staging overlay to stand over. It used to find no
+ * column here and take the whole window.
  */
 export function chatPreviewHere(entry: Pick<DetailEntry, 'kind' | 'ref'> | null | undefined, botId: number, rootId: number | null | undefined): boolean {
   if (!entry || !rootId) return false;
+  if (entry.kind === 'preview') return true;
   if (entry.kind !== 'design' && entry.kind !== 'draft') return false;
   return entry.ref.conversationId === botId && entry.ref.rootId === rootId;
 }
@@ -109,7 +113,8 @@ export function BesideChat({ botId, slug, at }: {
   // stands beside a page it was not opened from.
   useEffect(() => () => {
     const entry = detailEntry();
-    if (entry && (entry.kind === 'design' || entry.kind === 'draft') && entry.ref.conversationId === botId && entry.ref.rootId === rootId) closeDetail();
+    if (!entry || !rootId) return;
+    if (entry.kind === 'preview' || ((entry.kind === 'design' || entry.kind === 'draft') && entry.ref.conversationId === botId && entry.ref.rootId === rootId)) closeDetail();
   }, [botId, rootId]);
   // A thread a row asked for counts as open until the chat has taken it, so
   // the resting new chat below does not close it on its way in.

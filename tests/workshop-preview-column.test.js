@@ -138,6 +138,11 @@ test('the Workshop wiring: the item\'s panel and the chat beside the List both p
   assert.equal(chatPreviewHere(design, 8, 9), false);
   assert.equal(chatPreviewHere({ kind: 'plan', ref: { sessionId: 3 } }, 7, 9), false);
   assert.equal(chatPreviewHere(design, 7, null), false, 'a new chat has no preview');
+  // A live draft's running preview opens the column too, instead of the whole window.
+  assert.equal(chatPreviewHere({ kind: 'preview', ref: { sessionId: 4 } }, 7, 9), true);
+  assert.equal(chatPreviewHere({ kind: 'preview', ref: { sessionId: 4 } }, 7, null), false);
+  assert.match(read('frontend/src/features/staging/placement.ts'), /return slots\.find\(\(el\) => typeof el\.getClientRects === 'function' && el\.getClientRects\(\)\.length > 0\) \|\| slots\[0\] \|\| null;/,
+    'the slot on screen, not the hidden bot tab\'s');
 
   // Drawn here, Open preview stays on the Workshop instead of going to the bot tab's thread (#6315).
   assert.match(read('frontend/src/features/ai/detail.ts'), /doc\.querySelectorAll\('\[data-ai-preview-pane\], \[data-ws-chat-preview\]'\)/);

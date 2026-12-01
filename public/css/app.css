@@ -36361,6 +36361,9 @@ html[data-ws-preview="three"] body { --dev-ws-side-list-w: 360px !important; }
   background: var(--detail-card);
   box-shadow: var(--detail-card-edge);
 }
+/* A live draft's running preview: the column only makes room, and the
+   staging overlay stands over its placeholder (features/staging/placement.ts). */
+#dev-ws-chat > .dev-ws-chat-preview .detail-card-body[data-detail-body="preview"] { background: none; box-shadow: none; }
 #dev-ws-chat > .dev-ws-chat-preview[data-ws-chat-preview="full"] {
   position: absolute; inset: 0; z-index: 5; padding: 8px 12px; background: var(--home-ground);
 }

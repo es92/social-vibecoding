@@ -108,8 +108,15 @@ function frames(n: number): Promise<void> {
   });
 }
 
+/**
+ * The column's placeholder on screen. The bot tab stays mounted (hidden)
+ * behind every other page, so its slot can come first in the document while
+ * the one on screen is the Workshop's (1 Dec 2026): the first that is drawn.
+ */
 function slotEl(): Element | null {
-  return document.querySelector('[data-preview-slot]');
+  if (typeof document.querySelectorAll !== 'function') return document.querySelector('[data-preview-slot]');
+  const slots = Array.from(document.querySelectorAll('[data-preview-slot]'));
+  return slots.find((el) => typeof el.getClientRects === 'function' && el.getClientRects().length > 0) || slots[0] || null;
 }
 
 function panelEl(): Element | null {
