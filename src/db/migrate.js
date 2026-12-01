@@ -2532,12 +2532,20 @@ async function seedStagingNeverBuiltArchived(pool) {
          ON CONFLICT DO NOTHING`, [app.community_id, member.id]);
     }
     const title = 'Staging demo: sort recipes by cooking time';
+    // An earlier version of this seed made the same fake change under a
+    // serial id; that row is this seed's own, so it is replaced.
+    const stale = (await tx.query(
+      'SELECT id FROM chat_sessions WHERE app_id = $1 AND session_title = $2 AND id <> 9073590', [app.id, title])).rows;
+    for (const row of stale) {
+      await tx.query(`DELETE FROM chat_messages WHERE app_id = $1 AND thread_type = 'session' AND thread_ref = $2`, [app.id, row.id]);
+      await tx.query('DELETE FROM chat_sessions WHERE id = $1', [row.id]);
+    }
     const change = (await tx.query(
       `INSERT INTO chat_sessions (id, app_id, user_id, session_title, status, close_reason,
                                   created_at, last_activity_at, archived_at)
        SELECT 9073590, $1, $2, $3::text, 'archived', 'never-built',
               NOW() - INTERVAL '40 days', NOW() - INTERVAL '35 days', NOW() - INTERVAL '2 days'
-        WHERE NOT EXISTS (SELECT 1 FROM chat_sessions WHERE id = 9073590 OR (app_id = $1 AND session_title = $3::text))
+        WHERE NOT EXISTS (SELECT 1 FROM chat_sessions WHERE id = 9073590)
        RETURNING id`, [app.id, member.id, title])).rows[0];
     if (change) {
       await tx.query(
