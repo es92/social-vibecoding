@@ -657,7 +657,36 @@ export function BoardList({ slug, openKey = null, openRef, openThread, onNewChat
   // Done: when each went live, for its weeks (./done-weeks.tsx), and the
   // viewer's own private threads about this project marked done this week,
   // Only you, in their place by day (1 Dec 2026, one task list).
-  const doneItems: DoneItem[] = doneMarked;
+  // 1 Dec 2026 (one task list): an archived session or change is done, in
+  // Done by the week it was archived, keeping Unarchive as its row's action
+  // (as a done private thread keeps Reopen); it never sits in In progress.
+  const archivedDone: DoneItem[] = restOf(v.cols, 'inprogress').flatMap((row) => (row.t === 'archived' ? row.rows : [])).map((r) => ({
+    line: {
+      key: `archived:${r.id}`,
+      kind: 'archived',
+      app,
+      glyph: 'code',
+      number: null,
+      title: r.label,
+      right: t('project:kanban.archived.unarchive'),
+      tooltip: t('project:kanban.archived.restoreTitle'),
+      why: null,
+      owe: false,
+      open: () => {
+        (window as unknown as { AppView?: { _unarchiveSession?: (id: number) => void } }).AppView?._unarchiveSession?.(r.id);
+      },
+      project: '',
+      ref: '',
+      sub: t('project:kanban.archived.state'),
+      end: { kind: 'word', text: t('project:kanban.archived.unarchive') },
+      pic: null,
+      task: { stage: 'done' },
+      at: r.at ? new Date(r.at).toISOString() : null,
+      past: 'change',
+    } as Line,
+    at: Number(r.at) || 0,
+  }));
+  const doneItems: DoneItem[] = filtering ? doneMarked : [...doneMarked, ...archivedDone].sort((a, b) => b.at - a.at);
   const doneLines = doneItems.map((item) => item.line);
   // Yours narrows the rows as the filter bar does, but leaves the cards as they were.
   const narrowed = filtering || yoursOn;
@@ -669,30 +698,10 @@ export function BoardList({ slug, openKey = null, openRef, openThread, onNewChat
   // RULE 14: what In progress held that was no row (an archived session,
   // a note) is a picture row, pressed to restore it, or a quiet note; and
   // the board's pager under the requests is the card's one Show more.
-  const archivedLines: Line[] = rest.flatMap((row) => (row.t === 'archived' ? row.rows : [])).map((r): Line => ({
-    key: `archived:${r.id}`,
-    kind: 'archived',
-    app,
-    glyph: 'code',
-    number: null,
-    title: r.label,
-    right: t('project:kanban.archived.unarchive'),
-    tooltip: t('project:kanban.archived.restoreTitle'),
-    why: null,
-    owe: false,
-    open: () => {
-      (window as unknown as { AppView?: { _unarchiveSession?: (id: number) => void } }).AppView?._unarchiveSession?.(r.id);
-    },
-    project: '',
-    ref: '',
-    sub: t('project:kanban.archived.state'),
-    end: { kind: 'word', text: t('project:kanban.archived.unarchive') },
-    pic: null,
-  }));
+  // (1 Dec 2026: an archived session is Done's, above.)
   const notes = rest.filter((row) => row.t === 'note');
-  const progressExtra = archivedLines.length || notes.length ? (
+  const progressExtra = notes.length ? (
     <>
-      {archivedLines.length ? <BandRows lines={archivedLines} first={0} more={null} /> : null}
       {notes.map((row) => (row.t === 'note' ? <BandNote key={row.key} data-board-list-note="">{row.text}</BandNote> : null))}
     </>
   ) : null;

@@ -39,16 +39,27 @@
  *     Not moving         it began and stalled: an open change or session
  *                        with no activity for STALL_DAYS (7) or more
  *     Checking           its checks, preview build or shots are still
- *                        running (a working tag); once they pass it is up
- *                        for a vote, and failed checks are Needs you's Fix it
+ *                        running (a working tag, in its source's own word
+ *                        where that is more specific: Syncing with main,
+ *                        Taking screenshots, Fixing); once they pass it is
+ *                        up for a vote. Failed checks are Needs you's Fix it
+ *                        for its author, and for anyone else Waiting on
+ *                        someone, "Tests are failing" (stalled)
+ *     Waiting on @jo     an answer it waits on, in its card fact's words
+ *     Waiting its turn   being made, queued for Homeroom bot (never "Not
+ *                        started yet" under being made)
  *     Up for a vote · 2/3  waiting for approval (You said yes · 2/3 once you
  *                        have)
  *     Merging in a few minutes  approved, while main's tests are run again
  *                        after a first failure (a working tag)
  *   Only being made and almost live keep the list's own words (null): every
- *   stage that could contradict them (not started, stalled, checking, up for
- *   a vote, merging) is said by the tag, so a row's tag and its card's fact
- *   always agree.
+ *   stage that could contradict them (not started, stalled, an answer,
+ *   checking, up for a vote, merging) is said by the tag, so a row's tag and
+ *   its card's fact always agree. A row's `word` is its source's own, more
+ *   specific word, said where it is true of the stage.
+ *
+ *   ARCHIVED: an archived session or change is done, in Done by the week it
+ *   was archived, with Unarchive as its row's action; never In progress.
  *
  *   BEING MADE is live work only (1 Dec 2026): an open change or session
  *   that is not stalled, a claim younger than STALL_DAYS, or Homeroom bot on
@@ -119,6 +130,16 @@ export interface TaskFacts {
   waitsOn?: string | null;
   /** Up for a vote: yes so far, how many it needs (null when not known), and the viewer's own vote. */
   vote?: { yes: number; need: number | null; mine?: 'yes' | 'no' | null } | null;
+  /** What an answer waits for, by the bot's own word ('plan', 'question', 'decide', 'needs_detail'). */
+  waitsFor?: string | null;
+  /**
+   * 1 Dec 2026: its source's own, more specific word for where it stands
+   * ("Syncing with main", "Taking screenshots", "Fixing", "Waiting its
+   * turn", "Tests are failing"). Said in the tag of a stage it is true of,
+   * in place of the stage's general word; never for not started, a vote or
+   * merging, whose words are the rules'.
+   */
+  word?: TaskWords | null;
 }
 
 /** A message of the catalog and its values. */
@@ -163,13 +184,32 @@ export function askOfKey(key: string): TaskAsk {
   return 'other';
 }
 
+const WAITS_FOR: Readonly<Record<string, string>> = {
+  plan: 'project:boardList.waits.plan',
+  question: 'project:boardList.waits.question',
+  decide: 'project:boardList.waits.decide',
+  needs_detail: 'project:boardList.waits.detail',
+};
+
+/** Pure: what an answer waits on, in words: "Waiting on @jo to OK the plan", "Waiting on @jo", "Waiting on someone". */
+export function waitsWords(waitsFor: string | null | undefined, who: string | null | undefined): TaskWords {
+  if (!who) return { id: 'project:boardList.waits.someone' };
+  return { id: WAITS_FOR[waitsFor || ''] || 'project:boardList.waits.plain', values: { who } };
+}
+
+const said = (kind: TaskTag['kind'], w: TaskWords): TaskTag => ({ kind, id: w.id, ...(w.values ? { values: w.values } : {}) });
+
 /** Pure: a row's tag by what it means, or null where the list's own words stand. */
 export function tagOf(f: TaskFacts): TaskTag | null {
   if (cardOf(f) === 'needs') return yoursToMove(f) ? { kind: 'act', id: 'messages:ai.pill.needsYou' } : null;
   switch (f.stage) {
     case 'notStarted': return { kind: 'state', id: 'project:boardList.notStarted' };
-    case 'stalled': return { kind: 'state', id: 'messages:ai.state.notMoving' };
-    case 'checking': return { kind: 'work', id: 'project:boardList.checking' };
+    case 'stalled': return said('state', f.word || { id: 'messages:ai.state.notMoving' });
+    // 1 Dec 2026: what it waits on, in the words of its card's fact ("2 waiting on @jo").
+    case 'answer': return said('state', f.word || waitsWords(f.waitsFor, f.waitsOn));
+    case 'checking': return said('work', f.word || { id: 'project:boardList.checking' });
+    // Being made keeps the list's own words, unless its source gave the one that is true ("Waiting its turn").
+    case 'making': return f.word ? said('state', f.word) : null;
     case 'merging': return { kind: 'work', id: 'project:boardList.mergingSoon' };
     case 'approval': {
       const v = f.vote;

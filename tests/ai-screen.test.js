@@ -934,7 +934,8 @@ test('#6158: a Waiting row says what it waits on, and a row nobody is moving say
   assert.match(html, new RegExp(`data-ai-sheet="others"[\\s\\S]*?${message('project:boardList.waiting.notStarted', { count: 2 })}`), 'its line says how many nobody has started');
   assert.equal((html.match(new RegExp(`data-ai-row-end="state">${message('project:boardList.notStarted')}<`, 'g')) || []).length, 2,
     'the two nobody has started say so');
-  assert.match(html, /data-ai-sheet="busy"[\s\S]*?data-ai-row-end="state">Not started yet</, 'the one in line keeps its stage, in In progress');
+  // 1 Dec 2026 (the words audit): never "Not started yet" under being made: waiting its turn.
+  assert.match(html, /data-ai-sheet="busy"[\s\S]*?data-ai-row-end="state">Waiting its turn</, 'the one in line is being made, waiting its turn, in In progress');
   assert.match(html, /Number 2 in line/, 'with its second line');
   assert.equal(message('messages:ai.state.notMoving'), 'Not moving');
 });
@@ -962,10 +963,9 @@ test('a change waiting only on its before & after screenshots reads "Taking scre
     progress: [], live: [], openRow() {}, openThread() {},
     waiting: [shots],
   });
-  // 1 Dec 2026 (one task list): its row's end is the working tag Checking,
-  // the same for every change whose checks, preview or shots still run; its
-  // own words stay in its line and tooltip.
-  assert.match(html, /data-ai-row-end="work"><span class="dc-status-spinner-arc" aria-hidden="true"><\/span>Checking</, 'the working tag at the row\'s end');
+  // 1 Dec 2026 (one task list): its row's end is a working tag, in its own
+  // more specific word: it is being checked, not up for a vote.
+  assert.match(html, /data-ai-row-end="work"><span class="dc-status-spinner-arc" aria-hidden="true"><\/span>Taking screenshots</, 'the working tag at the row\'s end');
   assert.match(html, /title="Garden club · #7 · Taking screenshots · Tests passed/);
 });
 

@@ -93,7 +93,10 @@ test('rule 3: In progress\'s facts: being made, waiting for approval, almost liv
 test('rule 4: Not started when nobody began it, Not moving when it began and stalled', () => {
   assert.equal(say(r.tagOf({ stage: 'notStarted' })), 'Not started');
   assert.equal(say(r.tagOf({ stage: 'stalled' })), 'Not moving');
-  assert.equal(r.tagOf({ stage: 'answer', waitsOn: 'jo' }), null, 'what it waits on is said in the list\'s own words');
+  // 1 Dec 2026: what it waits on is said in its card fact's words, not "Not moving".
+  assert.equal(say(r.tagOf({ stage: 'answer', waitsOn: 'jo' })), 'Waiting on @jo');
+  assert.equal(say(r.tagOf({ stage: 'answer', waitsOn: 'jo', waitsFor: 'plan' })), message('project:boardList.waits.plan', { who: 'jo' }));
+  assert.equal(say(r.tagOf({ stage: 'answer' })), 'Waiting on someone');
   assert.equal(r.tagOf({ stage: 'making' }), null);
 });
 
@@ -147,7 +150,7 @@ test('each list maps its own data into the facts: the tab\'s threads (threadTask
   assert.equal(m.threadTask(t('waiting_for_you', { who: 'jo' })).waitsOn, 'jo');
   assert.equal(m.threadTask(t('up_for_vote', { votes: { yes: 1, need: 2 } })).vote.need, 2);
   assert.equal(m.threadTask(t('checking')).stage, 'checking', 'its checks still running: Checking');
-  assert.equal(m.threadTask(t('checking', { work: { line: { code: 'checks_failing' } } })).stage, 'almost', 'failed checks keep their Fix it path');
+  assert.equal(m.threadTask(t('checking', { work: { line: { code: 'checks_failing' } } })).stage, 'stalled', 'failed checks wait on their author: Tests are failing');
   assert.equal(m.threadTask(t('checking', { work: { line: { code: 'approved_checking' } } })).stage, 'almost', 'approved: almost live');
   assert.equal(m.threadTask(t('reading', { whoYou: true, work: { line: { code: 'waiting' } } })).yours, true);
   // Live case (1 Dec 2026, PR 7335): a change syncing with main that the server
@@ -449,10 +452,78 @@ test('the invariant: a row\'s tag never contradicts its card; only being made an
         assert.notEqual(tag.id, 'project:boardList.notStarted', stage);
         assert.notEqual(tag.id, 'messages:ai.state.notMoving', stage);
       }
-      if (['notStarted', 'stalled', 'checking', 'approval', 'merging'].includes(stage)) assert.ok(tag, `${stage}${yours ? ' (yours)' : ''}: said by its tag`);
+      if (['notStarted', 'stalled', 'answer', 'checking', 'approval', 'merging'].includes(stage)) assert.ok(tag, `${stage}${yours ? ' (yours)' : ''}: said by its tag`);
       if (tag === null && card === 'progress') assert.ok(['making', 'almost'].includes(stage), `${stage}: the list's own words only while it is being made`);
     }
   }
   const made = r.factsOf('progress', [{ stage: 'making' }])[0];
   assert.equal(made.id, r.factsOf('progress', [{ stage: 'checking' }])[0].id, 'Checking is counted as being made');
+});
+
+// 1 Dec 2026 (the audit of the bot tab's words against #7335's rules): the
+// bot tab's own words stand wherever they are more specific and true of the
+// card; the rules' words where the old ones contradicted it.
+test('the bot tab\'s more specific words stand where they are true; the rules\' where the old ones contradicted the card', () => {
+  const m = loadTsx('frontend/src/features/ai/model.ts');
+  const { phrasesOf } = require('../src/services/work-state');
+  const t = (stage, code, extra = {}) => {
+    const work = { stage, line: code ? { code } : null, why: extra.why || null };
+    return { threadId: 1, number: 7, kind: 'work', title: 'T', app: null, change: null, href: '', group: 'waiting', at: null, work: { ...work, words: phrasesOf(work) }, ...extra };
+  };
+  const tag = (th) => say(r.tagOf(m.threadTask(th)));
+  const card = (th) => r.cardOf(m.threadTask(th));
+  // Checking, in the stage's own word where it has one.
+  assert.equal(tag(t('checking', 'syncing')), 'Syncing with main');
+  assert.equal(tag(t('checking', 'shots')), 'Taking screenshots');
+  assert.equal(tag(t('checking', 'fixing_check')), 'Fixing');
+  assert.equal(tag(t('checking', 'checks_running')), 'Checking');
+  for (const code of ['syncing', 'shots', 'checks_running']) assert.equal(r.tagOf(m.threadTask(t('checking', code))).kind, 'work', code);
+  // Failing checks of someone else's wait on them; yours are Needs you.
+  assert.equal(tag(t('checking', 'checks_failing')), 'Tests are failing');
+  assert.equal(card(t('checking', 'checks_failing')), 'others');
+  assert.deepEqual(r.factsOf('others', [m.threadTask(t('checking', 'checks_failing'))]).map((f) => message(f.id, f.values)), ['1 not moving']);
+  // Queued for the bot: being made, never "Not started yet" under being made.
+  for (const code of ['queued', 'on_hold', 'cooldown']) {
+    assert.equal(card(t('reading', code)), 'progress', code);
+    assert.equal(tag(t('reading', code)), 'Waiting its turn', code);
+  }
+  assert.equal(r.tagOf(m.threadTask(t('building', 'queued'))), null, 'Ready to build keeps its own word');
+  // Waiting on its requester: "Waiting on @jo", the words of its card's fact, not "Not moving".
+  const ask = t('waiting_for_you', null, { who: 'jo', why: 'plan' });
+  assert.equal(card(ask), 'others');
+  assert.equal(tag(ask), message('project:boardList.waits.plan', { who: 'jo' }));
+  assert.match(r.factsOf('others', [m.threadTask(ask)]).map((f) => message(f.id, f.values))[0], /waiting on @jo/);
+  // Going live keeps the tab's own words.
+  assert.equal(r.tagOf(m.threadTask(t('going_live', 'github_wait'))), null);
+
+  // The Workshop says the same of the same row.
+  const l = loadTsx('frontend/src/features/dev-board/list/model.ts');
+  const change = { kind: 'change', noun: 'change', n: 7, by: 'jo', mine: false, requested: false, category: '', replies: 0, linked: [], closed: [], stage: 'vote', at: 0, ago: '', tags: [], vote: { yes: 0, need: 1, ask: false } };
+  const item = (b) => ({ key: 'k', entry: { key: 'k', col: 'inreview', row: { t: 'card', key: 'k', card: {}, brief: b }, thread: 'c:1', ref: null }, line: null, end: { kind: 'row' } });
+  assert.equal(say(r.tagOf(l.entryTask(item({ ...change, checking: true, checkingWord: { id: 'core:work.stage.syncing' } })))), 'Syncing with main');
+  const failing = l.entryTask(item({ ...change, failing: true }));
+  assert.equal(say(r.tagOf(failing)), 'Tests are failing');
+  assert.equal(r.cardOf(failing), 'others');
+  assert.equal(r.cardOf(l.entryTask(item({ ...change, mine: true, failing: true }))), 'needs', 'your own: Needs you');
+  const req = { ...change, kind: 'request', noun: 'request', vote: null, waits: { why: 'plan', who: 'jo' } };
+  assert.equal(say(r.tagOf(l.entryTask({ ...item(req), entry: { ...item(req).entry, col: 'issues' } }))), message('project:boardList.waits.plan', { who: 'jo' }));
+  const { loadAppView } = require('./lib/app-view-vm');
+  const AppView = loadAppView();
+  const word = AppView._checkingWord({ work: { stage: 'checking', line: { code: 'syncing' }, words: phrasesOf({ stage: 'checking', line: { code: 'syncing' } }) } });
+  assert.equal(word.id, 'core:work.stage.syncing');
+  assert.equal(AppView._checkingWord({ work: { stage: 'checking', line: { code: 'checks_running' }, words: phrasesOf({ stage: 'checking', line: { code: 'checks_running' } }) } }), null, 'the plain word: Checking');
+});
+
+test('an archived session or change is Done, by the week it was archived, keeping Unarchive; never In progress', () => {
+  const board = read('frontend/src/features/dev-board/list/board-list.tsx');
+  const ws = board.slice(board.indexOf('if (newWorkshop) {'), board.indexOf('// ── Everyone\'s:'));
+  assert.match(ws, /const archivedDone: DoneItem\[\] = restOf\(v\.cols, 'inprogress'\)\.flatMap\(\(row\) => \(row\.t === 'archived' \? row\.rows : \[\]\)\)/);
+  assert.match(ws, /task: \{ stage: 'done' \},/);
+  assert.match(ws, /end: \{ kind: 'word', text: t\('project:kanban\.archived\.unarchive'\) \},/);
+  assert.match(ws, /const doneItems: DoneItem\[\] = filtering \? doneMarked : \[\.\.\.doneMarked, \.\.\.archivedDone\]\.sort\(\(a, b\) => b\.at - a\.at\);/);
+  assert.doesNotMatch(ws, /archivedLines/, 'no archived rows drawn in In progress');
+  assert.equal(r.cardOf({ stage: 'done' }), 'done');
+  assert.deepEqual(r.factsOf('progress', [{ stage: 'done' }]), [], 'never counted in In progress\'s facts');
+  // Dated by when it was archived.
+  assert.match(read('public/js/app-view.js'), /at: Date\.parse\(s\.archived_at \|\| s\.last_activity_at \|\| s\.updated_at \|\| s\.created_at \|\| ''\) \|\| 0,/);
 });

@@ -1318,33 +1318,44 @@ export function nextWords(t: AiThread): Phrase {
  *   stopped                   it began and stalled          stalled
  *   waiting_for_you           waits on its requester's answer   answer
  *   up_for_vote               the group's vote (yours is cast, or not yours)   approval
- *   checking, going_live      almost live; held while main is re-run: merging
+ *   checking                  being checked (Checking, or its own word); failing:
+ *                             stalled, "Tests are failing"; approved: almost live
+ *   going_live                almost live; held while main is re-run: merging
+ *   queued for the bot        being made, "Waiting its turn"
  *   anything else             being made                    making
  */
 export function threadTask(t: AiThread): TaskFacts {
   const stage = t.work.stage;
   const yours = t.whoYou === true || t.by === 'you';
-  if (stage === 'reading' && t.work.line?.code === 'waiting') return { stage: 'notStarted', yours };
+  const code = t.work.line?.code || '';
+  if (stage === 'reading' && code === 'waiting') return { stage: 'notStarted', yours };
   if (stage === 'stopped') return { stage: 'stalled', yours };
   // It waits on its requester: when that is you (you filed it), the move is yours (rule 2b).
-  if (stage === 'waiting_for_you') return { stage: 'answer', yours, yourMove: t.whoYou === true, waitsOn: t.whoYou ? null : t.who || null };
+  if (stage === 'waiting_for_you') return { stage: 'answer', yours, yourMove: t.whoYou === true, waitsOn: t.whoYou ? null : t.who || null, waitsFor: t.work.why || null };
   if (stage === 'up_for_vote') {
     const v = t.votes || null;
     return { stage: 'approval', yours, vote: v ? { yes: v.yes, need: v.need, mine: t.myVote || null } : null };
   }
   if (t.mergeHeld) return { stage: 'merging', yours };
   // 1 Dec 2026: checks, the preview build or the shots still running are
-  // "Checking", being made, not up for a vote yet. A failing line keeps the
-  // list's own words (its Fix it is Needs you's, by the server's fixYours).
+  // being checked, not up for a vote yet: "Checking", or the stage's own
+  // more specific word ("Syncing with main", "Taking screenshots",
+  // "Fixing"). Failed checks wait on their author's fix (theirs is Needs
+  // you's Fix it, by the server's fixYours): Not moving, "Tests are
+  // failing". Approved, its checks run again on the way in: almost live.
   if (stage === 'checking') {
-    const code = t.work.line?.code || '';
-    // Approved, its checks run again on the way in: almost live.
-    return { stage: FAILING_LINES.has(code) || code === 'approved_checking' ? 'almost' : 'checking', yours };
+    if (FAILING_LINES.has(code)) return { stage: 'stalled', yours, word: { id: 'core:work.line.checksFailing' } };
+    if (code === 'approved_checking') return { stage: 'almost', yours };
+    const said = stageWords(t.work, { yours: true });
+    return { stage: 'checking', yours, word: said.id === 'core:work.stage.checking' ? null : said };
   }
   if (stage === 'going_live') return { stage: 'almost', yours };
   // An open change or session of a person's with no activity for a week
   // (the server's quietDays, services/ai-work.js): Not moving.
   if ((stage === 'building' || stage === 'planning') && (t.quietDays || 0) >= STALL_DAYS && t.by !== 'bot') return { stage: 'stalled', yours };
+  // Queued for Homeroom bot (its turn, a hold, a pause): being made, so never
+  // "Not started yet" under being made: "Waiting its turn".
+  if (stageWords(t.work, { yours: true }).id === 'core:work.stage.notStarted') return { stage: 'making', yours, word: { id: 'core:work.line.queued' } };
   return { stage: 'making', yours };
 }
 

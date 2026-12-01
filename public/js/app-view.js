@@ -13612,10 +13612,17 @@ const AppView = {
       // 1 Dec 2026 (one task list): its checks, preview build or shots are
       // still running, so the List tags it Checking, not up for a vote.
       const checking = !mergeHeld && AppView._proposalChecking(it, rowPill);
+      // Its stored row's own word while it is checked, where that says more
+      // than "Checking" ("Syncing with main", "Taking screenshots"); and its
+      // tests failing, which waits on its author's fix.
+      const checkingWord = checking ? AppView._checkingWord(it) : null;
+      const failing = !mergeHeld && it.check_state === 'failing';
       return {
         ...out, stage: 'vote',
         ...(mergeHeld ? { mergeHeld: true } : {}),
         ...(checking ? { checking: true } : {}),
+        ...(checkingWord ? { checkingWord } : {}),
+        ...(failing ? { failing: true } : {}),
         // A project's first version asks nobody's vote (D1).
         vote: pill ? { yes: pill.yes, need: pill.majority, ask: rowPill === pill && !it.my_vote && !AppView.readOnly && it.first_version !== true } : null,
         ...(rowPill && rowPill !== pill ? { pill: rowPill } : {}),
@@ -15236,6 +15243,19 @@ const AppView = {
     if (it.check_state === 'failing' || it.check_state === 'error') return false;
     if (rowPill && rowPill.spinner) return true;
     return AppView.statusTagSpecs(it).some((spec) => spec.spinner && spec.data && spec.data['data-status-tag'] !== 'resolving');
+  },
+
+  // 1 Dec 2026 (one task list): a change being checked, in its stored row's
+  // stage word ({ id, values }) when that is more specific than Checking, as
+  // the Homeroom bot tab says it (frontend/src/features/ai/model.ts
+  // threadTask). Null for the plain word.
+  _checkingWord(it) {
+    const work = it && it.work && typeof it.work === 'object' ? it.work : null;
+    if (!work || work.stage !== 'checking') return null;
+    const words = AppView._standingWords({ ...work, mine: true });
+    const stage = words && words.stage;
+    if (!stage || !stage.id || stage.id === 'core:work.stage.checking') return null;
+    return { id: stage.id, ...(stage.values ? { values: stage.values } : {}) };
   },
 
   _issueUnclaimed(it) {
@@ -18085,6 +18105,8 @@ const AppView = {
       rows: archived.map((s) => ({
         id: s.id,
         label: AppView._sessionCardLabel(s),
+        // 1 Dec 2026 (one task list): when it was archived, for its week of Done.
+        at: Date.parse(s.archived_at || s.last_activity_at || s.updated_at || s.created_at || '') || 0,
         cls: `${AppView.DEV_CARD_CLS} ${AppView.DEV_CARD_MUTED_CLS}`,
         icon: AppView._devCardIcon('session'),
       })),
