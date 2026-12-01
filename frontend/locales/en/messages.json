@@ -6461,11 +6461,11 @@
   },
   "ai.why.quiet_one": {
     "text": "Quiet for {{count}} day",
-    "description": "The AI tab's main view: the person's work with Homeroom bot across every project, and their private threads with it. A row's second line: nobody has started on the request, and nothing happened on it for this many days. {{count}} is a number."
+    "description": "The AI tab's main view: the person's work with Homeroom bot across every project, and their private threads with it. A row's second line: nobody has started on the request, or a change somebody began is not moving, and nothing happened on it for this many days. {{count}} is a number."
   },
   "ai.why.quiet_other": {
     "text": "Quiet for {{count}} days",
-    "description": "The AI tab's main view: the person's work with Homeroom bot across every project, and their private threads with it. A row's second line: nobody has started on the request, and nothing happened on it for this many days. {{count}} is a number."
+    "description": "The AI tab's main view: the person's work with Homeroom bot across every project, and their private threads with it. A row's second line: nobody has started on the request, or a change somebody began is not moving, and nothing happened on it for this many days. {{count}} is a number."
   },
   "ai.why.botBuilding": {
     "text": "Homeroom bot is building it",

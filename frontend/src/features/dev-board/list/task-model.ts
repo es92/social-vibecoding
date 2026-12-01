@@ -18,25 +18,50 @@
  *                        the next move yours
  *     Waiting on someone it waits on a person who is not you: an answer,
  *                        nobody has started it, or it began and stalled
- *     In progress        being made; up for a vote you have voted on or that
- *                        is not yours to vote on (your own change); being
- *                        checked or going live; merging once main is green
+ *     In progress        being made, or being checked before its vote (its
+ *                        checks, preview or shots still running); up for a
+ *                        vote you have voted on or that is not yours to vote
+ *                        on (your own change); going live; merging once
+ *                        main is green
  *     Done               it went live, or was marked done
  *
  *   ITS FACTS (factsOf), each said only above zero
  *     Needs you          N votes · N plans · N replies · N more to look at
  *     Waiting on someone N waiting on @jo (or for an answer) · N not started
  *                        · N not moving
- *     In progress        N being made · N waiting for approval · N almost live
+ *     In progress        N being made (checking counts here: it is not up
+ *                        for a vote yet) · N waiting for approval · N almost
+ *                        live
  *
  *   A ROW'S TAG (tagOf), by what it means; null keeps the list's own words
  *     Take a look        yours, in Needs you by the rule above
  *     Not started        nobody has begun it
- *     Not moving         it began and stalled
+ *     Not moving         it began and stalled: an open change or session
+ *                        with no activity for STALL_DAYS (7) or more
+ *     Checking           its checks, preview build or shots are still
+ *                        running (a working tag); once they pass it is up
+ *                        for a vote, and failed checks are Needs you's Fix it
  *     Up for a vote · 2/3  waiting for approval (You said yes · 2/3 once you
  *                        have)
  *     Merging in a few minutes  approved, while main's tests are run again
  *                        after a first failure (a working tag)
+ *   Only being made and almost live keep the list's own words (null): every
+ *   stage that could contradict them (not started, stalled, checking, up for
+ *   a vote, merging) is said by the tag, so a row's tag and its card's fact
+ *   always agree.
+ *
+ *   BEING MADE is live work only (1 Dec 2026): an open change or session
+ *   that is not stalled, a claim younger than STALL_DAYS, or Homeroom bot on
+ *   it. An old claim, an assignee alone, or only closed or stalled sessions
+ *   is not started.
+ *
+ *   WHICH CARDS ARE DRAWN (cardShown)
+ *     Needs you, In progress and Done are always drawn, a zero included: a
+ *     zero there says something. Waiting on someone is drawn only with
+ *     something in it (a row, or a Show more that reads further): once its
+ *     rows are read and it is empty, whether nothing waits or a search or
+ *     filter left nothing, it is gone. While they are read it stands, its
+ *     number to come, as the prerendered page draws it.
  *
  *   THE ORDER (orderOf)
  *     Needs you          new since your visit first, then newest first
@@ -49,6 +74,22 @@
  */
 
 import type { CardKey } from './open-cards';
+
+/**
+ * Days with no activity after which an open change, a session or a claim
+ * stops counting as being made: the same 7 days as the Homeroom bot's own
+ * claim (src/services/work-state.js CLAIM_DAYS, homeroom-bot.js
+ * CLAIM_TTL_DAYS) and a paused session's window (issue-progress.js).
+ */
+export const STALL_DAYS = 7;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Pure: whether something last active at `at` (epoch ms or a date string) has been quiet for STALL_DAYS or more at `now`. Unknown is not quiet. */
+export function quietSince(at: number | string | null | undefined, now: number = Date.now()): boolean {
+  const t = typeof at === 'number' ? at : Date.parse(String(at || ''));
+  if (!Number.isFinite(t) || t <= 0) return false;
+  return now - t >= STALL_DAYS * DAY_MS;
+}
 
 /** What a row of Needs you asks for, by its kind. */
 export type TaskAsk = 'vote' | 'plan' | 'reply' | 'other';
@@ -63,6 +104,8 @@ export type TaskStage =
   | 'answer'
   /** Being made: planned, built, updated. */
   | 'making'
+  /** Its checks, preview build or shots are still running, before its vote. */
+  | 'checking'
   /** Up for a vote. */
   | 'approval'
   /** Being checked, or going live. */
@@ -120,6 +163,16 @@ export function cardOf(f: TaskFacts): CardKey {
   return 'progress';
 }
 
+/**
+ * Pure: whether a card is drawn (above). `rows` is how many it holds as
+ * drawn (after a search or filter), `more` that it has more to read or a
+ * note of its own under its rows, `ready` that its rows have been read.
+ */
+export function cardShown(card: CardKey, rows: number, more = false, ready = true): boolean {
+  if (card !== 'others') return true;
+  return !ready || rows > 0 || more;
+}
+
 /** Pure: what a row of Needs you asks for, by its key as the two lists name their rows (the feed's, the bot's plans, an @). */
 export function askOfKey(key: string): TaskAsk {
   if (/^need:(proposal|governance|ballot):/.test(key)) return 'vote';
@@ -134,6 +187,7 @@ export function tagOf(f: TaskFacts): TaskTag | null {
   switch (f.stage) {
     case 'notStarted': return { kind: 'state', id: 'project:boardList.notStarted' };
     case 'stalled': return { kind: 'state', id: 'messages:ai.state.notMoving' };
+    case 'checking': return { kind: 'work', id: 'project:boardList.checking' };
     case 'merging': return { kind: 'work', id: 'project:boardList.mergingSoon' };
     case 'approval': {
       const v = f.vote;
@@ -174,7 +228,7 @@ export function factsOf(card: CardKey, facts: readonly TaskFacts[]): TaskFact[] 
     ];
   } else if (card === 'progress') {
     out = [
-      fact('project:boardList.card.progress.making', count((f) => f.stage === 'making')),
+      fact('project:boardList.card.progress.making', count((f) => f.stage === 'making' || f.stage === 'checking')),
       fact('project:boardList.card.progress.review', count((f) => f.stage === 'approval')),
       fact('messages:ai.cards.progress.finishing', count((f) => f.stage === 'almost' || f.stage === 'merging')),
     ];
@@ -240,4 +294,30 @@ export function doneWords({ week, before, more = false }: { week: number | null;
   if (week == null && before) return { id: 'project:boardList.card.done.live', values: { count: before } };
   if (before) return { id: more ? 'project:boardList.card.done.quietMore' : 'project:boardList.card.done.quiet', values: { count: before } };
   return { id: 'messages:ai.history.empty' };
+}
+
+/**
+ * 1 Dec 2026 (one task list): A ROW'S PICTURE, IN THE PAGE'S MODE. A change's
+ * picture is its after still, which its before & after run took in light and,
+ * mostly, in dark too (services/shots-row-picture.js cuts a row copy from
+ * each). Both lists hand their rows the pair, the tab from the server
+ * (services/ai-work.js pictureOf), the Workshop from AppView._briefPicture,
+ * and the one row (../../ai/lists.tsx RowTile) and the cards' peek deck
+ * (./list-card.tsx) pick with this, by the page's mode as it is now
+ * (lib/page-theme.ts usePageDark, which follows a switch without a reload).
+ * A plain address is a picture that exists in one mode only (a request's own
+ * screenshot, /issue-images): it is drawn in both.
+ */
+export interface PicturePair {
+  light: string;
+  /** Its dark copy, where the run took one; absent or null: the light one in both modes. */
+  dark?: string | null;
+}
+export type RowPicture = string | PicturePair;
+
+/** Pure: the address to draw for a row's picture in the page's mode, or null for none. */
+export function pictureFor(pic: RowPicture | null | undefined, dark: boolean): string | null {
+  if (!pic) return null;
+  if (typeof pic === 'string') return pic;
+  return (dark && pic.dark) || pic.light || null;
 }

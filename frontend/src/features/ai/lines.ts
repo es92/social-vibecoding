@@ -22,7 +22,7 @@ import {
   changeOnGithub, threadTask, freshByProject, freshCount, makerOf, nextWords, notMoving, prWord, railProjects, rankProjects, shortWords, threadWhy, whyOf, withProjects,
   type AiApp, type AiThread, type Maker, type Phrase, type WorkRow,
 } from './model';
-import { askOfKey, type TaskFacts } from '../dev-board/list/task-model';
+import { askOfKey, type RowPicture, type TaskFacts } from '../dev-board/list/task-model';
 import { cleanQuery, foundDay, markParts, type Found, type MarkPart } from './search';
 import {
   arrivedInDone, arrivedInNeeds, movedInProgress, newCount, newFirst, sinceWords, threadIdentity, type LastVisit,
@@ -44,6 +44,8 @@ export interface LineEnd {
   /** 1 Dec 2026: `work`, a tag for something under way (a working tag, ../dev-board/list/task-model.ts). */
   kind: 'act' | 'state' | 'tick' | 'word' | 'work';
   text: string;
+  /** An `act` that is a decision (Vote, Approve, Choose a version): the one filled tag in the dark. */
+  decision?: boolean;
 }
 
 export interface Line {
@@ -113,9 +115,11 @@ export interface Line {
    * ../dev-board/list/board-list.tsx): the row's change's after still,
    * drawn in the tile's place, or null for a picture row with no picture
    * yet, whose project's tile is framed in the picture's place. Left out
-   * (the tab's own rows), the row has its plain tile.
+   * (the tab's own rows), the row has its plain tile. A change's still is
+   * its light and dark pair, drawn in the page's mode (task-model.ts
+   * pictureFor); a request's screenshot is one address.
    */
-  pic?: string | null;
+  pic?: RowPicture | null;
   /**
    * 1 Dec 2026 (one task list): what the row is, as the one set of rules
    * reads it (../dev-board/list/task-model.ts): which card it is in, its tag
@@ -213,6 +217,17 @@ const VERBS: Readonly<Record<string, string>> = {
   // Mobile 04: somebody named you with @.
   'messages:ai.pill.named': 'messages:ai.pill.reply',
 };
+
+/**
+ * The verbs that are a decision: a vote, an approval, a pick between
+ * versions. Their tag stays filled in the dark; any other ask (Reply, Read,
+ * Fix it) is StateTag's `ask` tint there (app.css, THE DARK INK CEILING).
+ */
+export const DECISION_VERBS: ReadonlySet<string> = new Set([
+  'messages:ai.pill.vote',
+  'messages:ai.pill.approve',
+  'messages:ai.pill.pick',
+]);
 
 /** A Needs you row's verb: its pill's (VERBS where that is no verb), or Read for a private thread. */
 export function verbOf(pill: Phrase | null): string {
@@ -475,7 +490,7 @@ export function useAiLines({
       ref: refOf(number, pr, !!row.rootId, row.app),
       sub: whoWhen(row.rootId ? { you: true } : row.maker, row.at)
         || lineOf(say(needReason(row)), dayWord(row.at, t, locale, false), dayWord(row.at, t, locale, true)),
-      end: { kind: 'act', text: t(verbOf(row.pill)) },
+      end: { kind: 'act', text: t(verbOf(row.pill)), decision: DECISION_VERBS.has(verbOf(row.pill)) },
       ...(pictures ? { pic: row.rootId ? null : row.pic ?? null } : {}),
       // One task list: a row of the Needs you feed asks for what its key says.
       task: { stage: 'making', asks: askOfKey(row.key) },

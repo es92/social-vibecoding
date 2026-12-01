@@ -82,6 +82,9 @@ function demoWork() {
       { threadId: -9201, number: 9201, kind: 'work', title: 'Staging demo: dark mode', app, change: { id: -9201, number: 9202 }, href: issue(app, 9201), group: 'next', work: { stage: 'going_live' }, at: day(10), unread: 1, pic: pic('poll-dinner'), whoBot: true },
       { threadId: -9208, number: 9208, kind: 'work', title: 'Staging demo: tag filter', app, change: { id: -9208, number: 9209 }, href: issue(app, 9208), group: 'next', work: { stage: 'building' }, at: day(20), by: 'bot', whoYou: true },
       { threadId: -9216, number: 9216, kind: 'work', title: 'Staging demo: a sound toggle', app: game, change: null, href: issue(game, 9216), group: 'next', work: { stage: 'building', line: { code: 'claimed', by: 'staging-demo-partner' } }, at: at(5), by: 'someone' },
+      // 1 Dec 2026 (one task list): a change of the person's own, started and
+      // left alone for twelve days: Not moving, in Needs you (Take a look).
+      { threadId: -9230, number: 9230, kind: 'work', title: 'Staging demo: a change you started and left', app: game, change: { id: -9230, number: 9231 }, href: issue(game, 9230), group: 'next', work: { stage: 'building' }, at: at(300), by: 'you', whoYou: true, quietDays: 12 },
     ],
     waiting: [
       { threadId: -9203, number: 9203, kind: 'work', title: 'Staging demo: search the board', app, change: { id: -9203, number: 9204 }, href: issue(app, 9203), group: 'waiting', work: { stage: 'up_for_vote' }, at: day(30), myVote: 'yes', pic: pic('tier-list-games'), who: 'staging-demo-partner' },
@@ -90,6 +93,12 @@ function demoWork() {
       { threadId: -9217, number: 9217, kind: 'work', title: 'Staging demo: two-player mode', app: game, change: null, href: issue(game, 9217), group: 'waiting', work: { stage: 'building', line: { code: 'queued' } }, at: at(2) },
       { threadId: -9205, number: 9205, kind: 'work', title: 'Staging demo: print view', app, change: null, href: issue(app, 9205), group: 'waiting', work: { stage: 'reading', line: { code: 'waiting' } }, at: at(240), quietDays: 10 },
       { threadId: -9220, number: 9220, kind: 'work', title: 'Staging demo: a page for each month', app: album, change: null, href: issue(album, 9220), group: 'waiting', work: { stage: 'building', line: { code: 'queued' } }, at: at(4) },
+      // 1 Dec 2026 (one task list): the person's own change just submitted,
+      // its checks still running: Checking, being made, not up for a vote.
+      { threadId: -9232, number: 9232, kind: 'work', title: 'Staging demo: your change being checked', app: game, change: { id: -9232, number: 9233 }, href: issue(game, 9232), group: 'waiting', work: { stage: 'checking' }, at: at(1), by: 'you', whoYou: true },
+      // And a request of theirs whose claim lapsed twelve days ago: not
+      // started, so Needs you, Take a look.
+      { threadId: -9234, number: 9234, kind: 'work', title: 'Staging demo: your request, claimed and left', app: game, change: null, href: issue(game, 9234), group: 'waiting', work: { stage: 'reading', line: { code: 'waiting' } }, at: at(290), whoYou: true, quietDays: 12 },
     ],
     live: [
       { threadId: -9206, number: 9206, kind: 'work', title: 'Staging demo: weekly digest', app, change: { id: -9206, number: 9207 }, href: issue(app, 9206), group: 'live', work: { stage: 'live' }, at: at(30), unread: 1, pic: pic('chore-list'), whoBot: true },

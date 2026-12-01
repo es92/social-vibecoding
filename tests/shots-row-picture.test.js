@@ -38,11 +38,28 @@ test('a larger element is padded by 30% of its size a side, then widened to 1.6:
   assert.deepEqual([r.w, r.h], [416, 260]);
   assert.ok(holds(r, chips));
   assert.ok(inside(r, DESKTOP));
-  const tall = [600, 300, 40, 200];
-  const t = row.rowCrop(tall, DESKTOP);
-  // 200 + 2 x 60 = 320 tall: widened to 512.
-  assert.deepEqual([t.w, t.h], [512, 320]);
-  assert.ok(holds(t, tall));
+});
+
+test('a tall element is shown from its top, at its padded width, not widened to hold all of it', () => {
+  // #7335: the bot tab's cards column on a 1280 x 900 screen. Padded it is
+  // 512 x 907; widened to 1.6:1 that was the whole screen.
+  const column = [260, 200, 320, 567];
+  const screen = { width: 1280, height: 900 };
+  const c = row.rowCrop(column, screen);
+  // 320 + 2 x 96 = 512 wide, 512 / 1.6 = 320 tall, 96 above the element as
+  // beside it, centred on it across.
+  assert.deepEqual(c, { x: 164, y: 104, w: 512, h: 320, whole: false });
+  assert.ok(inside(c, screen));
+  // A thin tall element: the least box, its top up close.
+  const thin = row.rowCrop([600, 300, 40, 200], DESKTOP);
+  assert.deepEqual(thin, { x: 520, y: 284, w: 200, h: 125, whole: false });
+  // One at the screen's bottom is clamped inside it.
+  const low = row.rowCrop([600, 700, 40, 100], DESKTOP);
+  assert.ok(inside(low, DESKTOP));
+  assert.deepEqual([low.y + low.h, low.w, low.h], [800, 200, 125]);
+  // Over half the screen but tall: still its top, not the whole screen.
+  const big = row.rowCrop([200, 50, 500, 750], DESKTOP);
+  assert.deepEqual(big, { x: 50, y: 0, w: 800, h: 500, whole: false });
 });
 
 test('the crop stays inside the screen at its edges and on a screen too small for it', () => {
@@ -61,8 +78,10 @@ test('the crop stays inside the screen at its edges and on a screen too small fo
   assert.equal(off.whole, false);
 });
 
-test('a frame over half the screen, or none, is the whole screen cover-cropped to 1.6:1', () => {
+test('a wide frame over half the screen, one over 80% of it both ways, or none, is the whole screen cover-cropped to 1.6:1', () => {
   assert.deepEqual(row.rowCrop([0, 0, 1280, 500], DESKTOP), { x: 0, y: 0, w: 1280, h: 800, whole: true });
+  assert.deepEqual(row.rowCrop([40, 40, 1100, 700], DESKTOP), { x: 0, y: 0, w: 1280, h: 800, whole: true });
+  assert.equal(row.rowCrop([0, 100, 390, 700], { width: 390, height: 844 }).whole, true, 'a phone page\'s whole column');
   assert.deepEqual(row.rowCrop(null, DESKTOP), { x: 0, y: 0, w: 1280, h: 800, whole: true });
   // A phone screen: its middle band, as object-fit: cover drew it.
   assert.deepEqual(row.rowCrop(null, { width: 390, height: 844 }), { x: 0, y: 300, w: 390, h: 244, whole: true });
@@ -133,7 +152,7 @@ test('the shots view lists the row copy beside the still, never among the sizes 
   assert.equal(AppView._shotSrcSet(one).includes('size=row'), false);
 });
 
-test('the Workshop\'s rows prefer the row copy, in the page\'s mode, and fall back to today\'s choice', () => {
+test('the Workshop\'s rows prefer the row copy, in both modes, and fall back to today\'s choice', () => {
   const url = (id, size) => `/api/apps/demo/proposals/7/shots/${id}${size ? `?size=${size}` : ''}`;
   const L = '1'.repeat(32);
   const D = '2'.repeat(32);
@@ -143,29 +162,25 @@ test('the Workshop\'s rows prefer the row copy, in the page\'s mode, and fall ba
     url: url(id), sizes: [{ size: 'thumb', url: url(id, 'thumb'), width: 600, height: 375 }],
     row: rowCopy ? { url: url(id, 'row'), width: 192, height: 120 } : null,
   });
-  const shots = (rows) => ({
+  const shots = (rows, dark = true) => ({
     state: 'verified', claims: [{ id: 'pencil', viewports: ['desktop'] }], screens: [],
-    artifacts: [still(B, 'base', 'light', false), still(L, 'head', 'light', rows), still(D, 'head', 'dark', rows)],
+    artifacts: [still(B, 'base', 'light', false), still(L, 'head', 'light', rows), ...(dark ? [still(D, 'head', 'dark', rows)] : [])],
   });
-  const theme = AppView.resolvedTheme;
-  try {
-    AppView.resolvedTheme = () => 'light';
-    assert.equal(AppView._briefPicture('session', { shots: shots(true) }), url(L, 'row'));
-    AppView.resolvedTheme = () => 'dark';
-    assert.equal(AppView._briefPicture('session', { shots: shots(true) }), url(D, 'row'));
-    // Without one: today's pick, the after still's small copy.
-    AppView.resolvedTheme = () => 'light';
-    assert.equal(AppView._briefPicture('session', { shots: shots(false) }), url(L, 'thumb'));
-    assert.equal(AppView._rowPicture({ ...shots(true), state: 'pending' }), null);
-  } finally {
-    AppView.resolvedTheme = theme;
-  }
+  // 1 Dec 2026: the pair { light, dark }, whatever the page's mode now: the
+  // one row both lists draw picks between them live (task-model.ts pictureFor).
+  assert.deepEqual({ ...AppView._briefPicture('session', { shots: shots(true) }) }, { light: url(L, 'row'), dark: url(D, 'row') });
+  // Without a row copy: today's pick, the after still's small copy, in each mode.
+  assert.deepEqual({ ...AppView._briefPicture('session', { shots: shots(false) }) }, { light: url(L, 'thumb'), dark: url(D, 'thumb') });
+  assert.deepEqual({ ...AppView._briefPicture('session', { shots: shots(true, false) }) }, { light: url(L, 'row'), dark: null }, 'no dark copy: light in both');
+  assert.equal(AppView._rowPictures({ ...shots(true), state: 'pending' }), null);
 });
 
-test('the Homeroom bot tab reads the same row copy, else the small copy', () => {
+test('the Homeroom bot tab reads the same row copy, else the small copy, light and dark', () => {
   const source = fs.readFileSync(path.join(__dirname, '../src/services/ai-work.js'), 'utf8');
   assert.match(source, /ORDER BY \(a\.row_width IS NOT NULL\) DESC, a\.story_id, a\.viewport/);
-  assert.match(source, /\?size=\$\{row\.shot_row === true \? 'row' : 'thumb'\}/);
+  assert.match(source, /\?size=\$\{rowCopy === true \? 'row' : 'thumb'\}/);
+  assert.match(source, /light: shot\(pick\.light, pick\.lightRow\)/);
+  assert.match(source, /shot\(pick\.dark, pick\.darkRow\)/);
 });
 
 test('the shots route serves ?size=row like ?size=thumb', () => {

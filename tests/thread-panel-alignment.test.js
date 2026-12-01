@@ -6,7 +6,7 @@
 // where a viewport query asks the window. These pin the four places the
 // panel's page had drifted from the column's:
 //
-//   1. the page's width rules have container twins the panel's page reads;
+//   1. the page's width rules ask the page's own container, in every place;
 //   2. a decision keeps its sheet there and ends its bar in ↗ and ×;
 //   3. the head's topic is the item's own, never the board's placement;
 //   4. the column's "Open in Workshop" opens the item beside the new
@@ -44,42 +44,67 @@ function blocks(css, prefix) {
   }
 }
 
-// The page's own pieces: a rule about any of them is the page's, not the
-// Workshop's or the column's.
-const PAGE_PART = /\.dev-rail|\.dev-thread-card|#gc-thread-rail/;
+// The thread page's own parts: a rule about any of them is the page's. The
+// holder itself (#dev-topic-thread, sized by its host beside the reader) is not.
+const PAGE_PART = /\.dev-rail|\.dev-thread-card|\.dev-thread-foot|#gc-thread-(?:rail|head|messages|bar|scroll)|\.dev-request(?:-sheet|-bar|-scroll|-rail|-root)?(?![\w-])|\.dev-change-root/;
 
-test('the Workshop panel\'s page is a container the page\'s width rules can ask', () => {
-  assert.match(CSS, /html:root \.dev-ws-side-page \{ container: ws-page \/ inline-size; \}/);
-  assert.match(CSS, /THE PANEL'S PAGE READS ITS OWN WIDTH/);
+/** The selectors of the rules in a block's body that style the thread page's parts. */
+function pageRules(body) {
+  return body.split('}').filter((r) => r.includes('{'))
+    .map((r) => r.slice(r.lastIndexOf('{') === -1 ? 0 : 0, r.indexOf('{')).replace(/\/\*[\s\S]*?\*\//g, '').trim())
+    .filter((sel) => PAGE_PART.test(sel));
+}
+
+// The window widths the phone layout still keys on (a separate change, 1 Dec
+// 2026): anything else that styles the thread page asks the page's container.
+const PHONE_WIDTHS = /^\((?:max|min)-width: (?:767|767\.98|768|640|520)px\)(?: and \((?:max|min)-width: (?:767|768|1023)px\))?$/;
+
+test('the thread page\'s holder is the one container its width rules ask', () => {
+  assert.match(CSS, /html:root :has\(> \.dev-request\[data-thread-page\]\) \{ container: thread-page \/ inline-size; \}/);
+  assert.match(CSS, /THE THREAD PAGE ASKS ITS OWN WIDTH/);
+  // #7338's twins and their own container are gone.
+  assert.doesNotMatch(CSS, /ws-page \/ inline-size|@container ws-page/);
 });
 
-test('every narrow-page rule for the thread\'s cards has its container twin right after it', () => {
-  const narrow = blocks(CSS, '@media (max-width: 1179.98px)').filter((b) => PAGE_PART.test(b.body)
-    // The full page's own layout and the column's are scoped by hand already.
-    && !/in-side-panel|dev-ws-side/.test(b.body));
-  assert.ok(narrow.length >= 3, `found ${narrow.length} narrow blocks`);
-  for (const b of narrow) {
-    const rest = CSS.slice(b.end);
-    const twin = blocks(rest, '@container ws-page (max-width: 1179.98px)')[0];
-    assert.ok(twin, `no twin after the block at ${b.start}`);
-    // Next to it (a comment between is fine), so the cascade between them
-    // and the rules around them is the same in the panel as in the column.
-    assert.match(rest.slice(0, twin.start), /^\s*(\/\*[\s\S]*?\*\/\s*)?$/, `the twin of the block at ${b.start} is not beside it`);
-    const norm = (s) => s.replace(/\s+/g, ' ').trim();
-    assert.equal(norm(twin.body), norm(b.body), `the twin of the block at ${b.start} says something else`);
+test('no window width query styles the thread page\'s parts, beyond the phone\'s', () => {
+  const offenders = [];
+  for (const b of blocks(CSS, '@media')) {
+    const q = b.prelude.replace(/^@media\s*/, '');
+    if (!/width/.test(q) || PHONE_WIDTHS.test(q)) continue;
+    const hits = pageRules(b.body);
+    if (hits.length) offenders.push(`${q} at ${CSS.slice(0, b.start).split('\n').length}: ${hits[0].slice(0, 90)}`);
   }
+  assert.deepEqual(offenders, [], 'write the rule as @container thread-page instead');
 });
 
-test('the wide card\'s gutters are undone for the panel\'s narrow page, as they are in the column', () => {
-  assert.match(CSS, /@media \(min-width: 1180px\) \{ \.dev-thread-card \{ --foot-x: 20px; --foot-b: 18px; \} \}\n@container ws-page \(max-width: 1179\.98px\) \{ \.dev-thread-card \{ --foot-x: 16px; --foot-b: 16px; \} \}/);
+test('the page goes wide at 888px of page, the width it had at a 1180px window beside the sidebar', () => {
+  const wide = blocks(CSS, '@container thread-page (min-width: 888px)');
+  const narrow = blocks(CSS, '@container thread-page (max-width: 887.98px)');
+  assert.ok(wide.length >= 4, `wide blocks: ${wide.length}`);
+  assert.ok(narrow.length >= 3, `narrow blocks: ${narrow.length}`);
+  // No other thresholds for the page.
+  for (const b of blocks(CSS, '@container thread-page')) assert.match(b.prelude, /\((?:min-width: 888px|max-width: 887\.98px)\)$/);
+  // The wide grid reaches every place the page is drawn: none of the old
+  // exclusions of the panels and the open reader is left in it.
+  for (const b of wide) {
+    assert.doesNotMatch(b.body, /:not\(\.in-side-panel\)|:not\(\.dev-ws-side-page\)|:not\(:has\(> \.gc-spec-side-panel-open\)\)/);
+  }
+  assert.ok(wide.some((b) => /grid-template-columns: minmax\(0, 1fr\) var\(--thread-rail-w\);/.test(b.body)), 'the two columns');
+  assert.ok(narrow.some((b) => /\.dev-rail\[data-rail-fold="shut"\] \.dev-rail-pile \{ display: flex; \}/.test(b.body)), 'the fold');
+  assert.match(CSS, /@container thread-page \(min-width: 888px\) \{ \.dev-thread-card \{ --foot-x: 20px; --foot-b: 18px; \} \}/);
 });
 
-test('the folded rail is a narrow page\'s, in the panel too', () => {
-  // The fold itself: the pile shows and the earlier steps go, under 1180px of PAGE.
-  const twin = blocks(CSS, '@container ws-page (max-width: 1179.98px)').find((b) => b.body.includes('data-rail-fold="shut"'));
-  assert.ok(twin);
-  assert.match(twin.body, /\.dev-rail\[data-rail-fold="shut"\] \.dev-rail-pile \{ display: flex; \}/);
-  assert.match(twin.body, /\.dev-rail\[data-rail-fold="shut"\] \.dev-rail-step:not\(\[data-rail-now\], \[data-rail-after\]\) \{ display: none; \}/);
+test('the request card keeps the design its plan was made from, so its door is drawn', () => {
+  const at = APP_VIEW.indexOf('_fromThreadOf(issue) {');
+  const body = APP_VIEW.slice(at, APP_VIEW.indexOf('\n  },', at));
+  const vm = require('node:vm');
+  const run = vm.runInNewContext(`(function ${body}\n})`);
+  const fn = (issue) => JSON.parse(JSON.stringify(run(issue)));
+  assert.deepEqual(fn({ fromThread: { rootId: 41, designVersion: 3, artifactId: 2 } }), { rootId: 41, designVersion: 3, artifactId: 2 });
+  assert.deepEqual(fn({ fromThread: { rootId: 41 } }), { rootId: 41 });
+  assert.deepEqual(fn({ fromThread: { rootId: 41, designVersion: 'x', artifactId: -1 } }), { rootId: 41 });
+  assert.equal(fn({ fromThread: { rootId: 0 } }), null);
+  assert.equal(fn({}), null);
 });
 
 test('a decision keeps its sheet beside the Workshop list, and its bar replaces the panel\'s', () => {

@@ -547,6 +547,7 @@ export const JOBS: readonly Job[] = Object.freeze([
       maxAttempts: 3,
       run: (ctx: WorkContext, { config, pool }: JobDeps) => legacy('services/drip-mail').sendItem(config, pool, {
         kind: String(ctx.input.input?.kind || ''), userId: Number(ctx.input.input?.userId),
+        sessionId: ctx.input.input?.sessionId == null ? null : Number(ctx.input.input.sessionId),
       }, ctx.steps()),
     },
   },

@@ -80,7 +80,8 @@ import { BOT_AVATAR } from '../messages/format';
 import { FiltersButton, KIND_WORDS, WHO_WORDS } from './filters-menu';
 import { botTabCards, type CardKey } from '../dev-board/list/open-cards';
 import { TaskCards } from '../dev-board/list/task-cards';
-import { doneWords } from '../dev-board/list/task-model';
+import { doneWords, pictureFor, type RowPicture } from '../dev-board/list/task-model';
+import { usePageDark } from '../../lib/page-theme';
 import { dayStartUtc, doneDays, DoneWeeks, weekStartUtc } from '../dev-board/list/done-weeks';
 import type { SinceWeek } from '../dev-board/workshop/workshop';
 
@@ -130,8 +131,9 @@ function RowEnd({ line }: { line: Line }): ReactNode {
   if (!end || !end.text) return null;
   // The row is what you tap, so its word is the one tag (@/components/ui/
   // state-tag): what asks for you ("Vote", "Read", "Review plan") in its
-  // needs-you state, where a thing stands ("Up for a vote") plain.
-  if (end.kind === 'act') return <StateTag state="needs" data-ai-row-end="act">{end.text}</StateTag>;
+  // needs-you state, where a thing stands ("Up for a vote") plain. Only a
+  // decision is filled in the dark: any other ask is the `ask` tint there.
+  if (end.kind === 'act') return <StateTag state="needs" ask={!end.decision} data-ai-row-end="act">{end.text}</StateTag>;
   if (end.kind === 'state') return <StateTag data-ai-row-end="state">{end.text}</StateTag>;
   // 1 Dec 2026: something under way ("Merging in a few minutes"), its spinner beside its words.
   if (end.kind === 'work') return <StateTag state="working" data-ai-row-end="work">{end.text}</StateTag>;
@@ -148,14 +150,18 @@ function RowEnd({ line }: { line: Line }): ReactNode {
 }
 
 /** A row's tile: its project's, or a lock for a private thread in no project. */
-function RowTile({ app, pic, glyph }: { app: AiApp | null; pic?: string | null; glyph: Line['glyph'] }): ReactNode {
+function RowTile({ app, pic, glyph }: { app: AiApp | null; pic?: RowPicture | null; glyph: Line['glyph'] }): ReactNode {
   // 30 Nov 2026: a picture row (the new Workshop's list, ./lines.ts `pic`):
   // the change's after still, or what the row is (its glyph, ./glyph-tile.tsx)
   // framed where a picture would be. app.css gives the frame its picture's shape.
+  // 1 Dec 2026: the still in the page's mode, following a switch live
+  // (task-model.ts pictureFor; both lists hand it the light and dark pair).
+  const dark = usePageDark();
   if (pic !== undefined) {
+    const src = pictureFor(pic, dark);
     return (
-      <span className="ai-row-pic shrink-0 overflow-hidden" aria-hidden="true" data-ai-row-pic={pic ? 'shot' : 'glyph'}>
-        {pic ? <img src={pic} alt="" loading="lazy" decoding="async" /> : <GlyphTile glyph={glyph} />}
+      <span className="ai-row-pic shrink-0 overflow-hidden" aria-hidden="true" data-ai-row-pic={src ? 'shot' : 'glyph'}>
+        {src ? <img src={src} alt="" loading="lazy" decoding="async" /> : <GlyphTile glyph={glyph} />}
       </span>
     );
   }
@@ -1593,7 +1599,6 @@ export function AiCards(props: AiBandsProps): ReactNode {
   const none = (id: string) => (narrowed ? tp('project:boardList.card.filtered') : tp(id));
   const NONE = {
     needs: 'project:boardList.card.needs.none',
-    others: 'project:boardList.card.others.none',
     progress: 'project:boardList.card.progress.none',
   } as const;
 

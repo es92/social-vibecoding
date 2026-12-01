@@ -21,8 +21,12 @@
 //           the change did not make.
 //   crop    rowCrop below: the frame padded, widened to the row's 1.6:1
 //           shape, never smaller than 200 x 125 CSS px, inside the screen.
-//           A frame over half the screen, or none, is the whole screen,
-//           cover-cropped to 1.6:1 as the rows drew it before.
+//           A TALL frame (padded, narrower than 1.6:1) is not widened to
+//           hold all of it: the box keeps its padded width and is anchored
+//           at the element's top, so the row shows its head up close. A
+//           wide frame over half the screen, a frame over 80% of the
+//           screen both ways, or none, is the whole screen, cover-cropped
+//           to 1.6:1 as the rows drew it before.
 //   pixels  cut from the device-density after still (shots-density.js) when
 //           the run kept one, so it is sharp: 192 x 120 px WebP, the light
 //           screen and, where the run took a dark one, the dark.
@@ -54,8 +58,12 @@ const PAD_MIN = 16;
 // what is around it rather than blown up on its own.
 const MIN_WIDTH = 200;
 const MIN_HEIGHT = 125;
-// An element over half the screen is the screen.
+// A wide element over half the screen is the screen; a tall one is shown
+// from its top instead.
 const WHOLE_SHARE = 0.5;
+// An element over this share of the screen in BOTH directions is the screen
+// whatever its shape.
+const COVER_SHARE = 0.8;
 const QUALITY = 82;
 const WEBP = 'image/webp';
 // Runs looked at per pass.
@@ -105,22 +113,28 @@ function rowCrop(frame, screen) {
     const y1 = Math.min(Math.max(own[1] + own[3], 0), height);
     return x1 > x0 && y1 > y0 ? [x0, y0, x1 - x0, y1 - y0] : null;
   })() : null;
-  if (!box || box[2] * box[3] > WHOLE_SHARE * width * height) return wholeCrop(width, height);
+  if (!box) return wholeCrop(width, height);
   const [fx, fy, fw, fh] = box;
+  if (fw > COVER_SHARE * width && fh > COVER_SHARE * height) return wholeCrop(width, height);
   const padX = Math.max(PAD_MIN, fw * PAD_SHARE);
   const padY = Math.max(PAD_MIN, fh * PAD_SHARE);
   let w = Math.max(fw + 2 * padX, MIN_WIDTH);
   let h = Math.max(fh + 2 * padY, MIN_HEIGHT);
-  // Widened, never narrowed, to the row's shape.
-  if (w / h < RATIO) w = h * RATIO; else h = w / RATIO;
+  // Tall: widening it to hold the whole element would shrink a column to a
+  // sliver of a page (#7335's cards column became the whole screen). Keep
+  // the padded width and show the element's top, with the same room above
+  // it as beside it.
+  const tall = w / h < RATIO;
+  if (!tall && fw * fh > WHOLE_SHARE * width * height) return wholeCrop(width, height);
+  h = w / RATIO;
   // A screen too small for it: the largest box of that shape it holds.
   const fit = Math.min(1, width / w, height / h);
   w *= fit;
   h *= fit;
   const cx = fx + fw / 2;
-  const cy = fy + fh / 2;
+  const top = tall ? fy - Math.min(padX, padY) : fy + fh / 2 - h / 2;
   const x = Math.min(Math.max(cx - w / 2, 0), width - w);
-  const y = Math.min(Math.max(cy - h / 2, 0), height - h);
+  const y = Math.min(Math.max(top, 0), height - h);
   const rx = Math.max(0, Math.round(x));
   const ry = Math.max(0, Math.round(y));
   return {
@@ -306,6 +320,6 @@ async function sweep(pool, { limit = BATCH, store = mediaStore.getStore() } = {}
 }
 
 module.exports = {
-  ROW_WIDTH, ROW_HEIGHT, RATIO, PAD_SHARE, PAD_MIN, MIN_WIDTH, MIN_HEIGHT, WHOLE_SHARE, BATCH,
+  ROW_WIDTH, ROW_HEIGHT, RATIO, PAD_SHARE, PAD_MIN, MIN_WIDTH, MIN_HEIGHT, WHOLE_SHARE, COVER_SHARE, BATCH,
   rowCrop, choose, cutRow, makeForRun, sweep,
 };

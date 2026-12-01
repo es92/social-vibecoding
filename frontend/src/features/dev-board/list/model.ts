@@ -286,7 +286,11 @@ export function waitsOn<L>(items: readonly Item<L>[]): string | null {
  *   a request handed to its requester (`waits`)   stalled when the bot
  *                         stopped on it, else waits on that answer; the move
  *                         is the viewer's when they filed it
- *   a request nobody has taken (Requests)   not started; claimed, being made
+ *   a request with no live work on it   not started: claimed is not being
+ *                         made (an old claim, an assignee alone, only closed
+ *                         or quiet sessions); live work (brief.live) is
+ *   a session quiet for 7 days (brief.quiet)   stalled: Not moving
+ *   up for a vote, its checks, preview or shots still running   checking
  *   up for a vote you cannot or did not cast   waiting for approval
  *   approved, held while main is re-run   merging
  *   up for review with no vote (merging, going live)   almost live
@@ -296,7 +300,8 @@ export function waitsOn<L>(items: readonly Item<L>[]): string | null {
 export function entryTask<L>(item: Item<L>, myVote: 'yes' | 'no' | null = null): TaskFacts {
   const end = item.end;
   if (end.kind === 'line') return { stage: 'making', asks: askOfKey(item.key) };
-  if (end.kind === 'vote') return { stage: 'approval', asks: 'vote' };
+  // A vote is asked only once its checks are through: while they run it is being checked.
+  if (end.kind === 'vote') return item.entry?.row.brief?.checking ? { stage: 'checking', yours: !!item.entry.row.brief.mine } : { stage: 'approval', asks: 'vote' };
   if (end.kind === 'tick' || !item.entry) return { stage: 'done' };
   const e = item.entry;
   const b = e.row.brief!;
@@ -307,7 +312,13 @@ export function entryTask<L>(item: Item<L>, myVote: 'yes' | 'no' | null = null):
   }
   if (e.col === 'done') return { stage: 'done' };
   if (b.mergeHeld) return { stage: 'merging', yours };
-  if (e.col === 'issues') return b.unclaimed === false && b.kind === 'request' ? { stage: 'making', yours } : { stage: 'notStarted', yours };
+  if (b.kind === 'request' && e.col !== 'inreview') {
+    const live = b.live ?? (e.col === 'issues' ? b.unclaimed === false : true);
+    return { stage: live ? 'making' : 'notStarted', yours };
+  }
+  if (e.col === 'issues') return { stage: 'notStarted', yours };
+  if (b.checking) return { stage: 'checking', yours };
+  if (e.col === 'inprogress' && b.quiet) return { stage: 'stalled', yours };
   if (e.col === 'inreview') {
     if (b.vote) return { stage: 'approval', yours, vote: { yes: b.vote.yes, need: b.vote.need || null, mine: myVote } };
     return { stage: 'almost', yours };

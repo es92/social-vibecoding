@@ -47,6 +47,8 @@ import { getDateLocale } from '../../../lib/i18n/runtime';
 import { GlyphTile } from '../../ai/glyph-tile';
 import type { Line } from '../../ai/lines';
 import type { CardKey } from './open-cards';
+import { usePageDark } from '../../../lib/page-theme';
+import { pictureFor } from './task-model';
 import type { DayBar } from './done-weeks';
 
 /** The first three things a shut card shows, as their rows' pictures. */
@@ -189,17 +191,20 @@ function Days({ days }: { days: readonly DayBar[] }): ReactNode {
  * plain backs. Drawn back to front, so the top card is last and in front.
  */
 function Peek({ lines }: { lines: readonly Line[] }): ReactNode {
+  // 1 Dec 2026: each picture in the page's mode, as the row draws it (task-model.ts pictureFor).
+  const dark = usePageDark();
   const n = Math.min(lines.length, DECK_MAX);
   if (!n) return null;
   const faces = peekLines(lines);
-  const cards = Array.from({ length: n }, (_, i) => ({ i, ...deckCard(i), line: faces[i] || null })).reverse();
+  const cards = Array.from({ length: n }, (_, i) => ({ i, ...deckCard(i), line: faces[i] || null }))
+    .map((card) => ({ ...card, src: card.line ? pictureFor(card.line.pic, dark) : null })).reverse();
   return (
     <span className="board-card-peek" aria-hidden="true" data-board-card-peek="" data-deck={n} style={{ width: `${64 + deckCard(n - 1).x}px` }}>
       {cards.map((card) => (
         <span
           key={card.line ? card.line.key : `back:${card.i}`}
           className="board-card-peek-one"
-          data-board-card-peek-one={card.line ? (card.line.pic ? 'shot' : 'glyph') : 'back'}
+          data-board-card-peek-one={card.line ? (card.src ? 'shot' : 'glyph') : 'back'}
           data-cast={card.i < n - 1 ? '' : undefined}
           style={{
             insetInlineEnd: `${card.x}px`,
@@ -207,7 +212,7 @@ function Peek({ lines }: { lines: readonly Line[] }): ReactNode {
             '--peek-veil': card.veil.toFixed(2),
           } as CSSProperties}
         >
-          {card.line ? (card.line.pic ? <img src={card.line.pic} alt="" loading="lazy" decoding="async" /> : <GlyphTile glyph={card.line.glyph} />) : null}
+          {card.line ? (card.src ? <img src={card.src} alt="" loading="lazy" decoding="async" /> : <GlyphTile glyph={card.line.glyph} />) : null}
           <i className="board-card-peek-veil" />
         </span>
       ))}

@@ -53,7 +53,12 @@ function block(marker, from = 0) {
   const open = CSS.indexOf('{', i);
   return CSS.slice(open, CSS.indexOf('\n}', open));
 }
+// A dark token may name one of THE DARK INK CEILING's --dark-* tokens, which
+// app.css declares once on :root; read through to that hex.
+const CEILING = CSS.slice(CSS.indexOf('THE DARK INK CEILING (Dec 2026)'));
 function token(body, name) {
+  const viaCeiling = body.match(new RegExp(`\\n\\s*${name}:\\s*var\\((--dark-[\\w-]+)\\)\\s*;`));
+  if (viaCeiling) return token(CEILING.slice(CEILING.indexOf(':root {')), viaCeiling[1]);
   const m = body.match(new RegExp(`\\n\\s*${name}:\\s*(#[0-9a-f]{6})\\s*;`, 'i'));
   assert.ok(m, `expected ${name} as a hex colour`);
   return m[1].toLowerCase();

@@ -2767,8 +2767,11 @@ html:root .messages-message.messages-message-end .messages-message-author { flex
   --bg-input: #1c1c1e;
   --border: #2c2c2e;
   --border-light: #3a3a3c;
-  --text-primary: #f5f5f7;
-  --text-secondary: #e3e3e6;
+  /* One step down the ramp each (Dec 2026): #f5f5f7 and #e3e3e6 were Lc 101
+     and 90 on the ground, and a page of them glared. See THE DARK INK
+     CEILING below; More contrast puts both back. */
+  --text-primary: var(--dark-ink);
+  --text-secondary: var(--dark-ink-2);
   /* #8e8e93, not the #6c6c70 this carried. --text-muted was the ONE token in
      this block with no dark counterpart — it kept its light value, so on a
      near-black page it was as dark as it is on a near-white one. Every muted
@@ -2784,7 +2787,7 @@ html:root .messages-message.messages-message-end .messages-message-author { flex
      4.85 there and stays well under --text-secondary. */
   --text-muted: #98989d;
   --text-faint: #8e8e93;
-  --text-code: #e3e3e6;
+  --text-code: var(--dark-ink-2);
   --accent: #5aa9ff;
   --accent-light: #8cc4ff;
   --accent-tint: rgba(90, 169, 255, 0.14);
@@ -2837,6 +2840,82 @@ html:root .messages-message.messages-message-end .messages-message-author { flex
   --state-admin: #fbbf24;
   --state-admin-bg: rgba(245, 158, 11, 0.14);
 }
+
+/* ── THE DARK INK CEILING (Dec 2026) ────────────────────────────────
+   On a near-black page a light thing is a light source. Text at the top of
+   the ramp (#fff, #f5f5f7, the brand's #fffeea) measured APCA Lc 101 to 106
+   there, the cream pills and the sun as much, and in a dim room they glared
+   and blurred at the edges (halation, worse with astigmatism). WCAG 2 sets
+   only a floor, so nothing flagged it. APCA's dark-mode guidance puts a
+   ceiling on it instead, and the shell keeps to it:
+
+     - light TEXT stops near Lc 90 on the darkest ground it sits on;
+     - a large light FILL (a pill, a button, the lit row) stops under Lc 85.
+
+   Every dark block in this file names one of the tokens below rather than
+   a literal, so the ceiling is decided here once. They are declared on
+   :root for every look because only dark rules read them (and the light
+   shell's dark-toned app header). Each value's figure is against the
+   ground its words or fill sit on; tests/dark-ink-ceiling.test.js measures
+   them. Light mode reads none of them and is unchanged.
+
+   More contrast (data-contrast="more") is the way back: it sets every one
+   to the brightest value it replaced, and the utilities further down stand
+   aside, so a person who wants the old ink chooses it in Settings. */
+:root {
+  --dark-ink: #e3e3e6;          /* the shell's words: Lc 90 on #0b0b0c, 88 on a card */
+  --dark-ink-2: #d1d1d6;        /* its body and code text, one step quieter: Lc 79 */
+  --dark-fill: #d1d1d6;         /* a light neutral fill (an inverted chip or button): Lc 77 on a card */
+  --dark-cream-ink: #e5e4d5;    /* the brand look's cream words: Lc 90 on #0b0b0c, 89 on its card */
+  --dark-cream-fill: #d9d8ca;   /* a cream pill, thumb or disc: Lc 82 */
+  --dark-cream-fill-on: #e5e4d5; /* the same under the pointer */
+  --dark-ask-bg: rgb(255 254 234 / 0.12); /* a needs-you tag that is not a decision (Reply, Read) */
+  --dark-ask-ink: var(--dark-cream-ink);  /* its words: Lc 85 on that tint */
+  --dark-sun: #f3d920;          /* the sun as a fill or an ink: Lc 82 on the card, 79 on the panel */
+  --dark-sun-on: #f8e24c;       /* the sun under the pointer */
+  --dark-nav-ink: #e5e7ef;      /* the sky panel's strong words: Lc 88 on #122a52 */
+  --dark-nav-fill: #dcdfe8;     /* a count's disc on the panel: Lc 83 */
+  --dark-thread-ink: #dde2ea;   /* a thread page's words on its navy: Lc 88 on #0d1421 */
+  --dark-thread-ink-2: #ccd3df; /* its body text */
+  --dark-thread-fill: #d3d9e4;  /* its solid pill: Lc 81 on the card */
+}
+html[data-contrast="more"] {
+  --dark-ink: #f5f5f7;
+  --dark-ink-2: #e3e3e6;
+  --dark-fill: #eaeaea;
+  --dark-cream-ink: #fffeea;
+  --dark-cream-fill: #fffeea;
+  --dark-cream-fill-on: rgb(255 254 234 / 0.84);
+  --dark-ask-bg: #fffeea;
+  --dark-ask-ink: #121a0e;
+  --dark-sun: #ffee6f;
+  --dark-sun-on: #fff59f;
+  --dark-nav-ink: #ffffff;
+  --dark-nav-fill: #ffffff;
+  --dark-thread-ink: #eef2f8;
+  --dark-thread-ink-2: #d5dbe6;
+  --dark-thread-fill: #eef2f8;
+}
+/* The Tailwind utilities at the top of the neutral ramp, which about 440 call
+   sites spell (`dark:text-zinc-100` alone is 375), are held to the same
+   ceiling here rather than rewritten one by one. Read the hex, not the key:
+   in the dark, zinc-100 and white text draw as --dark-ink, and an inverted
+   chip's zinc-100 fill as --dark-fill.
+   Specificity is load-bearing. `html.dark … .x` is (0,2,1): above
+   Tailwind's `:is(.dark .x)` (0,2,0), so the remap wins, and below a hover
+   or focus variant (0,3,0), so an element's own `dark:hover:` colour still
+   wins under the pointer. The :where() keeps More contrast out without
+   adding to it. The Apple button keeps its white (its maker's rule): only a
+   white fill paired with zinc-900 words is remapped. */
+html.dark:where(:not([data-contrast="more"])) :is(.dark\:text-white, .dark\:text-zinc-50, .dark\:text-zinc-100) { color: var(--dark-ink); }
+html.dark:where(:not([data-contrast="more"])) .dark\:hover\:text-zinc-100:hover,
+html.dark:where(:not([data-contrast="more"])) .dark\:hover\:text-white:hover { color: var(--dark-ink); }
+html.dark:where(:not([data-contrast="more"])) .dark\:fill-zinc-100 { fill: var(--dark-ink); }
+html.dark:where(:not([data-contrast="more"])) .dark\:bg-zinc-100 { background-color: var(--dark-fill); }
+html.dark:where(:not([data-contrast="more"])) .dark\:bg-zinc-100\/90 { background-color: color-mix(in srgb, var(--dark-fill) 90%, transparent); }
+html.dark:where(:not([data-contrast="more"])) .dark\:bg-white:where(.dark\:text-zinc-900) { background-color: var(--dark-fill); }
+html.dark:where(:not([data-contrast="more"])) .dark\:border-zinc-100 { border-color: var(--dark-fill); }
+html.dark:where(:not([data-contrast="more"])) .dark\:ring-zinc-100 { --tw-ring-color: var(--dark-fill); }
 
 /* ── Accessibility: text size and high contrast (#3969) ─────────────
    Owned by the inline `window.Display` block in frontend/src/head.html,
@@ -3960,7 +4039,7 @@ html #admin-root {
 }
 html.dark #admin-screen,
 html[data-app-tone="dark"] #admin-screen {
-  --adm-ink: #fffeea;
+  --adm-ink: var(--dark-cream-ink); /* THE DARK INK CEILING */
   --adm-muted: rgb(255 254 234 / 0.7);
   --adm-paper: #1b1b19;
   --adm-line: rgb(255 254 234 / 0.18);
@@ -4211,10 +4290,10 @@ html[data-app-tone="dark"] #admin-screen {
   .admin-header-exit:hover { background: var(--adm-note-exit-on, rgb(122 61 10 / 0.18)); }
 }
 html.dark body, html[data-app-tone="dark"] body {
-  --adm-header-ink: #fffeea;
+  --adm-header-ink: var(--dark-cream-ink);
   --adm-note-bg: #2a1a08;
   --adm-note-line: #7a4a12;
-  --adm-note-ink: #fde9c0;
+  --adm-note-ink: #f2dfb6; /* Lc 87 on the note, from 93 */
   --adm-note-mark: #fbbf24;
   --adm-note-exit: rgb(253 233 192 / 0.12);
   --adm-note-exit-on: rgb(253 233 192 / 0.2);
@@ -4270,7 +4349,9 @@ html[data-app-tone="dark"] #admin-screen {
   --stk-surface: #171b22;
   --stk-card: #222730;
   --stk-card-2: #34351f;
-  --stk-ink: #fffeea;
+  --stk-ink: var(--dark-cream-ink); /* THE DARK INK CEILING */
+  --stk-sun: var(--dark-sun);
+  --stk-sun-on: var(--dark-sun-on);
   --stk-soft: rgb(255 254 234 / 0.78);
   --stk-mute: rgb(255 254 234 / 0.6);
   --stk-line: rgb(255 254 234 / 0.7);
@@ -5169,9 +5250,9 @@ html.un-ios.web-browser-chrome:not([data-community-tint]):not([data-browser-scro
    floating surfaces are the next block's job. */
 [data-app-tone="dark"]:not(.dark) #platform-header,
 [data-app-tone="dark"]:not(.dark) #app-frame-host {
-  color: #eaeaea; /* zinc-100, the body's dark ink */
-  --text-primary: #f5f5f7;
-  --text-secondary: #e3e3e6;
+  color: var(--dark-ink); /* the body's dark ink (its zinc-100, held to THE DARK INK CEILING) */
+  --text-primary: var(--dark-ink);
+  --text-secondary: var(--dark-ink-2);
   --text-muted: #98989d;
   --text-faint: #8e8e93;
   --bg-primary: #0b0b0c;
@@ -5387,7 +5468,9 @@ body:has(:is(#home-screen, #app-view, #leaderboard-screen, #profile-screen, #set
      dark sky with stars, and sun still sun. It used to be transparent over
      the app's dark wallpaper, whose red and purple washes are no colour of
      this site. */
-  --site-ink: #fffeea;
+  --site-ink: var(--dark-cream-ink); /* THE DARK INK CEILING; the stars below keep their light */
+  --site-sun: var(--dark-sun);
+  --site-sun-lit: var(--dark-sun-on);
   --site-muted: #c9ccb6;
   --site-label: #a8ad97;
   --site-line: rgba(255, 254, 234, 0.46);
@@ -5397,7 +5480,7 @@ body:has(:is(#home-screen, #app-view, #leaderboard-screen, #profile-screen, #set
   --site-sun-pale: transparent;
   --site-sky-pale: #173560;
   --site-mint: #2f4d2b;
-  --site-chosen: #fffeea;
+  --site-chosen: var(--dark-cream-fill);
   --site-chosen-ink: #0d1421;
   --site-line-soft: rgba(255, 254, 234, 0.18);
   --site-card-sky: #173560;
@@ -7428,7 +7511,7 @@ html:root {
 /* In the dark it is the kit's other pairing, cream on black. */
 html:root.dark {
   --wip-mark-1-bg: rgb(255 238 111 / 0.16);
-  --wip-mark-1-ink: #ffee6f;
+  --wip-mark-1-ink: var(--dark-sun);
   --wip-mark-2-bg: rgb(48 144 225 / 0.2);
   --wip-mark-2-ink: #8cc4ff;
   --wip-mark-3-bg: rgb(169 207 151 / 0.18);
@@ -7436,16 +7519,17 @@ html:root.dark {
   --wip-page-bg: #0b0b0c; /* the shell's own dark ground, so the page and its frame are one black */
   --wip-card-bg: #171715;
   --wip-card-line: rgb(255 254 234 / 0.14);
-  --wip-ink: #fffeea;
+  /* The cream words and the sun fills read THE DARK INK CEILING's tokens. */
+  --wip-ink: var(--dark-cream-ink);
   --wip-ink-soft: rgb(255 254 234 / 0.78);
   --wip-ink-muted: rgb(255 254 234 / 0.62);
-  --wip-ink-action: #fffeea;
+  --wip-ink-action: var(--dark-cream-ink);
   --wip-icon-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 6px 14px -4px rgb(0 0 0 / 0.6);
   --wip-field-drop: 0 1px 2px rgb(0 0 0 / 0.4);
   /* On black the filled action is the kit's Black + Yellow. */
-  --wip-cta-from: #ffee6f;
-  --wip-cta-via: #ffee6f;
-  --wip-cta-to: #ffee6f;
+  --wip-cta-from: var(--dark-sun);
+  --wip-cta-via: var(--dark-sun);
+  --wip-cta-to: var(--dark-sun);
   --wip-cta-ink: #000000;
   --wip-cta-glow: rgb(255 238 111 / 0.18);
   /* In the dark the sun pill is a shade deeper and has no edge, as the brand look's is. */
@@ -7455,20 +7539,26 @@ html:root.dark {
   --wip-top-cta-edge-down: 0 0 0 transparent;
   --wip-fold-bg: #171715;
   --wip-fold-bg-on: #2a2a25; /* a step lighter under the pointer: cream words would not read on the yellow */
-  --wip-fold-ink: #fffeea;
+  --wip-fold-ink: var(--dark-cream-ink);
   --wip-fold-edge: inset 0 0 0 1px rgb(255 254 234 / 0.4);
   --wip-fold-edge-down: inset 0 0 0 1px rgb(255 254 234 / 0.4);
   --wip-count-line: transparent;
+  /* A count and the path's ask stop are the sun too, declared once for both looks above; in the dark they
+     take the dark sun with the filled action. */
+  --wip-count-bg: var(--dark-sun);
+  --wip-path-ask: var(--dark-sun);
+  /* Light words on dark read a step heavier than dark on light, so a row's title drops one weight. */
+  --wip-title-weight: 600;
   /* The Workshop's front page: on black the vote's stop and its pill are the kit's cream, with black on it. */
-  --wip-path-vote: #fffeea;
+  --wip-path-vote: var(--dark-cream-fill);
   --wip-path-vote-ink: #121a0e;
   --wip-path-vote-halo: rgb(255 254 234 / 0.12);
   --wip-path-build-halo: rgb(60 123 216 / 0.26);
   --wip-path-ask-halo: rgb(255 238 111 / 0.16);
   --wip-path-live-halo: rgb(169 207 151 / 0.18);
-  --wip-path-pill-bg: #fffeea;
+  --wip-path-pill-bg: var(--dark-cream-fill);
   --wip-path-pill-ink: #000000;
-  --wip-path-pill-hover: rgb(255 254 234 / 0.84);
+  --wip-path-pill-hover: var(--dark-cream-fill-on);
   --wip-front-ring: rgb(255 255 255 / 0.07);
   --wip-front-line-strong: rgb(255 254 234 / 0.24);
   --wip-front-lift: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 24px -16px rgb(0 0 0 / 0.7);
@@ -10457,6 +10547,10 @@ html:root {
 }
 html:root.dark {
   --wip-nav-bg: #122a52;
+  /* THE DARK INK CEILING: in the dark the panel's white words and count discs, and the lit row's sun, are a step down. */
+  --wip-nav-ink-strong: var(--dark-nav-ink);
+  --wip-nav-count-bg: var(--dark-nav-fill);
+  --wip-nav-on-bg: var(--dark-sun);
 }
 /* The sidebar's community icons are rounded squares, as the icons on Home are. */
 html:root .platform-rail-tile,
@@ -11028,16 +11122,19 @@ html:root.dark {
   --wip-btn-shade: rgb(0 0 0 / 0.7);
   --wip-btn-edge: 2px 2px 0 0 var(--wip-btn-shade);
   --wip-btn-edge-small: 1.5px 1.5px 0 0 var(--wip-btn-shade);
-  --wip-btn-1-line: #ffee6f;
+  --wip-btn-1-line: var(--dark-sun);
+  /* The level-1 sun is declared once for both looks above; in the dark it is the dark sun (THE DARK INK CEILING). */
+  --wip-btn-1-bg: var(--dark-sun);
+  --wip-btn-1-hover: var(--dark-sun-on);
   --wip-btn-2-hover: rgb(122 165 255 / 0.26);
   --wip-btn-bad-hover: rgb(255 156 138 / 0.24);
   --wip-btn-flat-dim: brightness(1.15);
   --wip-btn-disc-hover: #22221f;
   --wip-btn-2-solid: #29303f;
   --wip-btn-sticker-bg: #171715;
-  --wip-btn-sticker-ink: #fffeea;
-  --wip-btn-sticker-line: #fffeea;
-  --wip-btn-link-ink: #fffeea;
+  --wip-btn-sticker-ink: var(--dark-cream-ink);
+  --wip-btn-sticker-line: var(--dark-cream-ink);
+  --wip-btn-link-ink: var(--dark-cream-ink);
   --wip-btn-link-off: #71717a;
 }
 html:root :is(button, a, label, summary, [role="button"]):where(.bg-violet-600, .wip-cta, .rf-go, .rf-end-btn, .rf-desc-go, .gc-vote-btn-primary, .bg-red-500\/10, .bg-red-600, .border.border-red-400, .border:is(.text-red-500, .text-red-600, .text-red-700), :is(.bg-zinc-100, .bg-zinc-200, .bg-white.shadow-sm, .border.border-zinc-300):is(.rounded, .rounded-md, .rounded-lg, .rounded-xl, .rounded-full)):where(:not(.ui-lrow, .ui-plain, [role="radio"], [role="switch"], [role="tab"], [role="option"], [role="menuitem"], #platform-tabs *, #admin-screen *, .wip-fold-pill, .wip-head-more, .one-btn, .one-chip, .one-fab, .one-disc, .one-link, .one-tag)) {
@@ -11411,7 +11508,8 @@ html:root {
 }
 html:root.dark {
   --ed-ground: #10100f;
-  --ed-ink: #fffeea;
+  --ed-ink: var(--dark-cream-ink);
+  --ed-sun: var(--dark-sun);
   --ed-muted: rgb(255 254 234 / 0.7);
   --ed-field: #1c1c19;
   --ed-page-veil: linear-gradient(180deg, rgb(16 16 15 / 0.65), #10100f 17rem);
@@ -11424,10 +11522,10 @@ html:root.dark {
   --ed-rule: rgb(255 254 234 / 0.1);
   --ed-well: rgb(255 254 234 / 0.045);
   --ed-sky-veil: linear-gradient(180deg, rgb(13 22 40 / 0.55) 0%, rgb(13 22 40 / 0.72) 62%, rgb(13 22 40 / 0.9) 100%);
-  --ed-sky-ink: #fffeea;
+  --ed-sky-ink: var(--dark-cream-ink);
   --ed-sky-ink-soft: rgb(255 254 234 / 0.8);
   --ed-lit-bg: rgb(169 207 151 / 0.22);
-  --ed-lit-ink: #fffeea;
+  --ed-lit-ink: var(--dark-cream-ink);
   --ed-stat-bg: rgb(255 238 111 / 0.1);
 }
 
@@ -12173,18 +12271,30 @@ html:root:not(.in-side-panel) body #app-view > #app-content > .dc-lift-strip:has
   background-size: 92% 0.75rem, 88% 0.75rem, 60% 0.625rem, calc(100% - 2rem) 17rem, 34% 0.75rem, 6rem 2.25rem, 6rem 2.25rem;
   background-position: 1rem 1.25rem, 1rem 2.5rem, 1rem 3.75rem, 1rem 5.5rem, 1rem 24.75rem, calc(100% - 7.5rem) 26.5rem, calc(100% - 1rem) 26.5rem;
 }
-/* TWO COLUMNS ON A WIDE WINDOW (asked 20 Nov 2026), as the page is once it has loaded: from 1180px "How it got here"
+/* THE THREAD PAGE ASKS ITS OWN WIDTH (1 Dec 2026). A request's, a change's, a decision's and a private thread's page
+   (group-chat/thread-page.tsx, `.dev-request[data-thread-page]`) is drawn in four places: its own page, the column
+   beside the Homeroom bot tab's lists (a frame), the Workshop's panel beside its list, and a private thread's column.
+   Its one-or-two-column switch used to ask the WINDOW (1180px), which the frame answered with the column's width and
+   the Workshop's panel with the whole window's, so the same page was drawn two ways at one width (#7338). Whatever
+   holds the page is now a container, `thread-page`, and every width rule for the page's own parts asks it: wide from
+   888px of page, which is where the page stood at a 1180px window beside the 212px sidebar. With the sidebar folded,
+   in a wide column or panel, or with the reader open, the page follows the room it has. A phone's rules are still the
+   window's (a separate change). tests/thread-panel-alignment.test.js holds that no window width query styles these
+   parts again. The wide grid's rules keep the weight their old scope had (the `:not(.thread-page-any)`s stand in for
+   the panel and reader exclusions they dropped), so on the full page they win and lose exactly where they did. */
+html:root :has(> .dev-request[data-thread-page]) { container: thread-page / inline-size; }
+/* TWO COLUMNS ON A WIDE PAGE (asked 20 Nov 2026), as the page is once it has loaded: from 888px of page "How it got here"
    stands beside the card, so while the page loads the head and the card keep to their own column and the outline of
    that list stands in the second one (the empty head draws it: the list's own host is not laid out until it has
    something in it). 332px and 20px are the page's own column and gap (`--thread-rail-w`, `--thread-rail-gap`). */
-@media (min-width: 1180px) {
-  html:not(.in-side-panel) #dev-topic-thread:not(.dev-ws-side-page) .dev-request :is(#gc-thread-bar, #gc-thread-head):empty { margin-inline-end: calc(1rem + 332px + 20px); }
+@container thread-page (min-width: 888px) {
+  html:root :is(.gc-tab-body, .dev-ws-side-body) > #dev-topic-thread .dev-request :is(#gc-thread-bar, #gc-thread-head):empty { margin-inline-end: calc(1rem + 332px + 20px); }
   /* The second column stands from the page's top line, beside the head, as "How it got here" does once it is drawn:
      its heading, then five steps, each a disc, a name and a line under it. */
   /* The reply box ends where the card does, as it will once the list beside it is drawn. */
-  html:not(.in-side-panel) #dev-topic-thread:not(.dev-ws-side-page) .dev-request:has(#gc-thread-head:empty) .dev-request-sheet > :is(.messages-composer, .messages-jump, .messages-status-line) { margin-inline-end: calc(332px + 20px); }
-  html:not(.in-side-panel) #dev-topic-thread:not(.dev-ws-side-page) .dev-request #gc-thread-bar:empty { position: relative; }
-  html:not(.in-side-panel) #dev-topic-thread:not(.dev-ws-side-page) .dev-request #gc-thread-bar:empty::after {
+  html:root :is(.gc-tab-body, .dev-ws-side-body) > #dev-topic-thread .dev-request:has(#gc-thread-head:empty) .dev-request-sheet > :is(.messages-composer, .messages-jump, .messages-status-line) { margin-inline-end: calc(332px + 20px); }
+  html:root :is(.gc-tab-body, .dev-ws-side-body) > #dev-topic-thread .dev-request #gc-thread-bar:empty { position: relative; }
+  html:root :is(.gc-tab-body, .dev-ws-side-body) > #dev-topic-thread .dev-request #gc-thread-bar:empty::after {
     content: "";
     position: absolute;
     inset-block-start: 0;
@@ -18179,11 +18289,11 @@ html:not(.dark) #admin-status-root .pill-creating { background: #eef2ff; color: 
   background:var(--surface); color:var(--fg); font-size:15px; line-height:1.55;
 }
 html.dark #admin-onboarding-flows {
-  --bg:#0b0b0c; --surface:#1c1c1e; --fg:#f5f5f7; --muted:#a1a1a6; --faint:#68686c; --rule:#2c2c2e; --node:#e3e3e6;
+  --bg:#0b0b0c; --surface:#1c1c1e; --fg:var(--dark-ink); --muted:#a1a1a6; --faint:#68686c; --rule:#2c2c2e; --node:var(--dark-fill);
   --share:#27A17E; --pub:#8A80E8; --drop:#DC6B30; --ok:#6CC070;
   --go:#8f93e8; --early:#4a4a52; --on-fill:#0b0b0c;
   --share-fill:#0C3A2C; --pub-fill:#2A2562; --drop-fill:#43200F;
-  --sel:#f5f5f7; --thread-op:.85;
+  --sel:var(--dark-ink); --thread-op:.85;
 }
 #admin-onboarding-flows *{box-sizing:border-box}
 #admin-onboarding-flows [hidden]{display:none!important}
@@ -20040,7 +20150,7 @@ div.dev-card-topic [data-work-note] { font-size: 12.5px; line-height: 1.45; marg
 .dark .shots-seg-btn:hover { background: rgba(255, 255, 255, 0.08); }
 .shots-seg-btn svg { width: 16px; height: 16px; flex: none; }
 .shots-seg-on, .shots-seg-on:hover { background: #fff; color: #1c1c1e; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14); }
-.dark .shots-seg-on, .dark .shots-seg-on:hover { background: #3a3a3c; color: #f5f5f7; }
+.dark .shots-seg-on, .dark .shots-seg-on:hover { background: #3a3a3c; color: var(--dark-ink); }
 .shots-viewer:has(.shots-side-before:checked) .shots-seg-before,
 .shots-viewer:has(.shots-side-after:checked) .shots-seg-after { color: #fff; background: #15803d; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14); }
 .shots-viewer:has(.shots-side-before:checked) .shots-seg-before { background: #dc2626; }
@@ -20173,7 +20283,7 @@ div.dev-card-topic [data-work-note] { font-size: 12.5px; line-height: 1.45; marg
 .shots-viewer:has(.shots-zoom-whole:checked) .shots-seg-whole { background: #fff; color: #1c1c1e; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14); }
 .dark .shots-viewer:has(.shots-side-both:checked) .shots-seg-both,
 .dark .shots-viewer:has(.shots-zoom-close:checked) .shots-seg-close,
-.dark .shots-viewer:has(.shots-zoom-whole:checked) .shots-seg-whole { background: #3a3a3c; color: #f5f5f7; }
+.dark .shots-viewer:has(.shots-zoom-whole:checked) .shots-seg-whole { background: #3a3a3c; color: var(--dark-ink); }
 .shots-viewer:has(.shots-side-both:checked) .shots-change-n { background: linear-gradient(90deg, #dc2626 50%, #16a34a 50%); }
 .shots-viewer:has(.shots-zoom-pick:focus-visible) .shots-seg-zoom { outline: 2px solid var(--accent, #2563eb); outline-offset: 2px; }
 .shots-viewer:has(.shots-zoom-whole:checked) .shots-close-only,
@@ -20200,7 +20310,7 @@ div.dev-card-topic [data-work-note] { font-size: 12.5px; line-height: 1.45; marg
   .shots-viewer:has(.shots-side-auto:checked) .shots-view[data-shots-viewport="phone"] .shots-flip-chip-after { inset-inline-start: calc(50% + 16px); }
   .shots-viewer:has(.shots-side-auto:checked) .shots-view[data-shots-viewport="phone"] .shots-change-n { background: linear-gradient(90deg, #dc2626 50%, #16a34a 50%); }
   .shots-viewer:has(.shots-side-auto:checked) .shots-view[data-shots-viewport="phone"] .shots-seg-both { background: #fff; color: #1c1c1e; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14); }
-  .dark .shots-viewer:has(.shots-side-auto:checked) .shots-view[data-shots-viewport="phone"] .shots-seg-both { background: #3a3a3c; color: #f5f5f7; }
+  .dark .shots-viewer:has(.shots-side-auto:checked) .shots-view[data-shots-viewport="phone"] .shots-seg-both { background: #3a3a3c; color: var(--dark-ink); }
   /* #5063: the change page's crop and stacked layout, as side by side has. */
   .shots-viewer:has(.shots-side-auto:checked) .shots-view[data-shots-viewport="phone"] .shots-stage > .shots-flip-side[data-shots-crop] { overflow: hidden; aspect-ratio: var(--shots-crop-shape, 16 / 10); width: min(calc(50cqw - 6px), calc(100cqh * (var(--shots-crop-shape, 16 / 10)))); }
   /* direction: physical: a crop is a box on a PICTURE; --shots-crop-x is a
@@ -20221,7 +20331,7 @@ div.dev-card-topic [data-work-note] { font-size: 12.5px; line-height: 1.45; marg
   .shots-viewer:has(.shots-side-auto:checked) .shots-view[data-shots-viewport="desktop"] .shots-flip-chip-after { inset-inline-start: calc(50% + 16px); }
   .shots-viewer:has(.shots-side-auto:checked) .shots-view[data-shots-viewport="desktop"] .shots-change-n { background: linear-gradient(90deg, #dc2626 50%, #16a34a 50%); }
   .shots-viewer:has(.shots-side-auto:checked) .shots-view[data-shots-viewport="desktop"] .shots-seg-both { background: #fff; color: #1c1c1e; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14); }
-  .dark .shots-viewer:has(.shots-side-auto:checked) .shots-view[data-shots-viewport="desktop"] .shots-seg-both { background: #3a3a3c; color: #f5f5f7; }
+  .dark .shots-viewer:has(.shots-side-auto:checked) .shots-view[data-shots-viewport="desktop"] .shots-seg-both { background: #3a3a3c; color: var(--dark-ink); }
   /* #5063: the change page's crop and stacked layout, as side by side has. */
   .shots-viewer:has(.shots-side-auto:checked) .shots-view[data-shots-viewport="desktop"] .shots-stage > .shots-flip-side[data-shots-crop] { overflow: hidden; aspect-ratio: var(--shots-crop-shape, 16 / 10); width: min(calc(50cqw - 6px), calc(100cqh * (var(--shots-crop-shape, 16 / 10)))); }
   /* direction: physical: a crop is a box on a PICTURE; --shots-crop-x is a
@@ -24297,18 +24407,18 @@ html[data-community-tint] body:has(#app-view:not(.hidden)) #platform-header {
   html:where(:not([data-side-strip]):not([data-community-tint])) body:has(#app-view:not(.hidden)[data-app-surface="platform"]) #platform-header {
     --fake-glass-tint: var(--wip-nav-bg);
     --platform-header-solid: var(--wip-nav-bg);
-    --brand-ink: #fff;
+    --brand-ink: var(--wip-nav-ink-strong); /* white, and THE DARK INK CEILING's panel ink in the dark */
     --brand-tint: rgba(255, 255, 255, .16);
     --brand-line: rgba(255, 255, 255, .32);
-    --text-primary: #fff;
+    --text-primary: var(--wip-nav-ink-strong);
     --text-secondary: rgba(255, 255, 255, .86);
     --text-muted: rgba(255, 255, 255, .82);
     --text-faint: rgba(255, 255, 255, .62);
-    --lit-ink: #fff;
+    --lit-ink: var(--wip-nav-ink-strong);
     --lit-tint: rgba(255, 255, 255, .2);
     --lit-line: transparent;
     background-color: var(--wip-nav-bg);
-    color: #fff;
+    color: var(--wip-nav-ink-strong);
     clip-path: inset(0);
     border-end-start-radius: 0;
     border-end-end-radius: 0;
@@ -24343,10 +24453,10 @@ html[data-community-tint] body:has(#app-view:not(.hidden)) #platform-header {
     background: var(--wip-nav-bg);
   }
   html:root:not([data-side-strip])[data-nav-drawer] body {
-    --nav-brand-ink: #fff;
+    --nav-brand-ink: var(--wip-nav-ink-strong);
     --nav-brand-tint: rgba(255, 255, 255, .16);
     --nav-brand-line: rgba(255, 255, 255, .32);
-    --nav-ink: #fff;
+    --nav-ink: var(--wip-nav-ink-strong);
   }
 }
 /* THE BAND: the place bar (#4417, place-bar.tsx; it held the four tabs,
@@ -26353,7 +26463,7 @@ html[data-browser-scroller] .dev-ws[data-ws-tab^="c:"] {
 .home-discover-card[data-preview-theme="dark"] .illustration-dark { display: block; }
 .home-discover-card[data-preview-theme="light"] .home-discover-name { color: #1c1c1e; }
 .home-discover-card[data-preview-theme="light"] :is(.home-discover-blurb, .home-discover-meta, .home-discover-facts) { color: #48484a; }
-.home-discover-card[data-preview-theme="dark"] .home-discover-name { color: #eaeaea; }
+.home-discover-card[data-preview-theme="dark"] .home-discover-name { color: var(--dark-ink); }
 .home-discover-card[data-preview-theme="dark"] :is(.home-discover-blurb, .home-discover-meta, .home-discover-facts) { color: #8e8e93; }
 .home-discover-card[data-preview-theme="light"] .card-add-btn:not([data-join="joined"]) { background: white; color: #0062cc; border-color: #e3e3e6; }
 .home-discover-card[data-preview-theme="dark"] .card-add-btn:not([data-join="joined"]) { background: #2c2c2e; color: #5aa9ff; border-color: #48484a; box-shadow: none; }
@@ -30496,16 +30606,6 @@ body {
 .dev-ws-side-close { width: 30px; padding: 0; justify-content: center; }
 .dev-ws-side-full { margin-inline-start: auto; }
 .dev-ws-side-page { flex: 1 1 auto; min-height: 0; overflow: auto; }
-/* THE PANEL'S PAGE READS ITS OWN WIDTH (1 Dec 2026). The Homeroom bot tab's
-   column draws the same page in a frame, whose viewport is the column, so
-   the page's width rules (a narrow page's folded rail, its tighter card) ask
-   the column's width there. Here the page is in the Workshop's own document,
-   where a viewport query asks the WINDOW's width, always 1180px or more
-   while the panel is up, and the panel drew the wide page's rules at half
-   their width. The page is a container instead, and each width rule the
-   page's cards read has a container twin beside it (`@container ws-page`),
-   so the panel's page is drawn as the column's is at the same width. */
-html:root .dev-ws-side-page { container: ws-page / inline-size; }
 /* #4875, #6230: the page and, beside it, the detail column. The page and
    the plan share the panel in halves (app.css's detail-column section at the
    foot of this file); below 1180px there is no panel, so a row opens the
@@ -31988,10 +32088,10 @@ html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev
   height: calc(12px + var(--composer-tuck, 0px));
 }
 /* The handle between the card and the timeline: only on a wide page, where
-   the timeline stands beside the card (the 1180px block above). */
+   the timeline stands beside the card (the wide block above, from 888px of page). */
 .dev-request-rail-divider { display: none; }
-@media (min-width: 1180px) {
-  html:root:not(.in-side-panel) .gc-tab-body:not(:has(> .gc-spec-side-panel-open)) #dev-topic-thread:not(.dev-ws-side-page) .dev-request:has(.dev-request-rail:not(:empty)):has(.dev-thread-card) .dev-request-rail-divider {
+@container thread-page (min-width: 888px) {
+  html:root:not(.thread-page-any) :is(.gc-tab-body, .dev-ws-side-body):not(.thread-page-any) > #dev-topic-thread:not(.thread-page-any) .dev-request:has(.dev-request-rail:not(:empty)):has(.dev-thread-card) .dev-request-rail-divider {
     display: block;
     position: absolute;
     z-index: 4;
@@ -32083,8 +32183,9 @@ html:root:not(.dark):not([data-app-tone="dark"]) #dev-topic-thread,
 html:root:not(.dark):not([data-app-tone="dark"]) [data-vote-look="thread"] { --bl-page: #f6f2d8; --bl-card: #ffffff; --bl-raise: #ffffff; --bl-label: #41483c; --bl-tile-ink: #595f52; --bl-bar: #37477b; --bl-side: #3c7bd8; --bl-side-end: #3370d0; --bl-wash-a: 255, 253, 240; --bl-wash-b: 247, 220, 200; --bl-wash-c: 251, 230, 175; --bl-splotch-a: 229, 216, 239; --bl-splotch-b: 245, 215, 230; --bl-splotch-c: 252, 219, 212; --bl-lift-home: 0 1px 2px rgba(18, 26, 14, 0.05), 0 18px 40px -22px rgba(70, 50, 20, 0.38); --bl-sun: #ffee6f; --bl-sun-lit: #fff6ac; --bl-on-sun: #121a0e; --bl-wash: #fff6ac; --bl-sky: #1a63c4; --bl-count: #1a63c4; --bl-on-count: #ffffff; --bl-solid: #121a0e; --bl-on-solid: #ffffff; --bl-tint-sun: #fff6ac; --bl-tint-sky: #e3eefb; --bl-row-on: #f9f7ea; --bl-row-on-edge: rgba(18, 26, 14, 0.28); --bl-bubble-line: rgba(18, 26, 14, 0.14); --bl-bubble-line-own: rgba(26, 99, 196, 0.24); --bl-card-line: rgba(18, 26, 14, 0.2); --bl-tint-leaf: #e2f2dc; --bl-on-tint: #121a0e; --bl-edge: rgba(18, 26, 14, 0.07); --bl-pic-line: rgba(18, 26, 14, 0.1); --bl-lift: 0 1px 2px rgba(18, 26, 14, 0.06), 0 14px 30px -22px rgba(18, 26, 14, 0.3); --bl-raise-edge: inset 0 0 0 1px rgba(18, 26, 14, 0.1), 0 1px 2px rgba(18, 26, 14, 0.06); --bl-field-edge: inset 0 0 0 1px rgba(18, 26, 14, 0.16), 0 1px 2px rgba(18, 26, 14, 0.06); --bl-pill-edge: inset 0 0 0 1px #121a0e, 0 2px 0 #121a0e; --bl-pill-edge-down: inset 0 0 0 1px #121a0e, 0 0 0 #121a0e; --bg-primary: #ffffff; --bg-secondary: #f6f2d8; --bg-tertiary: #ece8cc; --bg-input: #ffffff; --dc-strip: #f6f2d8; --dc-sheet: #ffffff; --dc-sheet-raise: #ffffff; --dc-raised: #f6f2d8; --dc-sheet-solid: #ffffff; --dc-strip-solid: #f6f2d8; --border: rgba(18, 26, 14, 0.14); --border-light: rgba(18, 26, 14, 0.08); --text-primary: #121a0e; --text-secondary: #41483c; --text-muted: #595f52; --text-faint: #858a7c; --accent: #121a0e; --accent-light: #41483c; --accent-ink: #ffffff; --accent-tint: rgba(18, 26, 14, 0.06); --accent-tint-ink: #121a0e; --accent-wash: #fff6ac; --accent-wash-ink: #121a0e; --lit-ink: #121a0e; --lit-tint: #fff6ac; --lit-line: transparent; --brand-ink: #121a0e; --brand-tint: #ffffff; --brand-line: rgba(18, 26, 14, 0.1); }
 html:root:not(.dark):not([data-app-tone="dark"]):not([data-contrast="more"]) #dev-topic-thread,
 html:root:not(.dark):not([data-app-tone="dark"]):not([data-contrast="more"]) [data-vote-look="thread"] { --app-sheet-line: rgba(18, 26, 14, 0.07); }
+/* The thread look's words, solid pill and sun in the dark read THE DARK INK CEILING's tokens (Dec 2026). */
 html:root.dark:not([data-app-tone="light"]) #dev-topic-thread,
-html:root.dark:not([data-app-tone="light"]) [data-vote-look="thread"] { --bl-page: #0d1421; --bl-card: #182135; --bl-raise: #243047; --bl-label: #c3cad8; --bl-tile-ink: #c3cad8; --bl-bar: #232b43; --bl-side: #122a52; --bl-side-end: #122a52; --bl-wash-a: 30, 42, 68; --bl-wash-b: 24, 38, 84; --bl-wash-c: 22, 50, 82; --bl-splotch-a: 30, 42, 68; --bl-splotch-b: 24, 38, 84; --bl-splotch-c: 22, 50, 82; --bl-lift-home: var(--bl-lift); --bl-sun: #f3d920; --bl-sun-lit: #f8e24c; --bl-on-sun: #121a0e; --bl-wash: rgba(255, 238, 111, 0.14); --bl-sky: #7fbcf7; --bl-count: #1a63c4; --bl-on-count: #ffffff; --bl-solid: #eef2f8; --bl-on-solid: #0d1421; --bl-tint-sun: rgba(255, 238, 111, 0.18); --bl-tint-sky: rgba(127, 188, 247, 0.18); --bl-row-on: rgba(220, 230, 248, 0.04); --bl-row-on-edge: rgba(220, 230, 248, 0.38); --bl-bubble-line: rgba(220, 230, 248, 0.2); --bl-bubble-line-own: rgba(127, 188, 247, 0.42); --bl-card-line: rgba(220, 230, 248, 0.26); --bl-tint-leaf: rgba(150, 184, 133, 0.22); --bl-on-tint: #eef2f8; --bl-edge: rgba(220, 230, 248, 0.08); --bl-pic-line: rgba(220, 230, 248, 0.12); --bl-lift: 0 1px 2px rgba(0, 0, 0, 0.35), 0 14px 30px -22px rgba(0, 0, 0, 0.9); --bl-raise-edge: inset 0 0 0 1px rgba(220, 230, 248, 0.1), 0 1px 2px rgba(0, 0, 0, 0.3); --bl-field-edge: inset 0 0 0 1px rgba(220, 230, 248, 0.14), 0 1px 2px rgba(0, 0, 0, 0.35); --bl-pill-edge: 0 0 0 transparent; --bl-pill-edge-down: 0 0 0 transparent; --bg-primary: #0d1421; --bg-secondary: #182135; --bg-tertiary: #243047; --dev-press: #303e5a; --bg-input: #182135; --bg-code: #0a0f1a; --bg-code-header: #182135; --bg-card: rgba(220, 230, 248, 0.06); --dc-strip: #0d1421; --dc-sheet: #182135; --dc-sheet-raise: #243047; --dc-raised: #243047; --dc-sheet-solid: #182135; --dc-strip-solid: #0d1421; --border: rgba(220, 230, 248, 0.12); --border-light: rgba(220, 230, 248, 0.18); --text-primary: #eef2f8; --text-secondary: #d5dbe6; --text-muted: #a0a9bb; --text-faint: #838da1; --text-code: #d5dbe6; --accent: #7fbcf7; --accent-light: #a9d2fa; --accent-ink: #121a0e; --accent-tint: rgba(127, 188, 247, 0.14); --accent-tint-ink: #7fbcf7; --accent-wash: rgba(255, 238, 111, 0.14); --accent-wash-ink: #ffee6f; --lit-ink: #ffee6f; --lit-tint: rgba(255, 238, 111, 0.16); --lit-line: transparent; --brand-ink: #eef2f8; --brand-tint: #182135; --brand-line: rgba(220, 230, 248, 0.14); }
+html:root.dark:not([data-app-tone="light"]) [data-vote-look="thread"] { --bl-page: #0d1421; --bl-card: #182135; --bl-raise: #243047; --bl-label: #c3cad8; --bl-tile-ink: #c3cad8; --bl-bar: #232b43; --bl-side: #122a52; --bl-side-end: #122a52; --bl-wash-a: 30, 42, 68; --bl-wash-b: 24, 38, 84; --bl-wash-c: 22, 50, 82; --bl-splotch-a: 30, 42, 68; --bl-splotch-b: 24, 38, 84; --bl-splotch-c: 22, 50, 82; --bl-lift-home: var(--bl-lift); --bl-sun: var(--dark-sun); --bl-sun-lit: var(--dark-sun-on); --bl-on-sun: #121a0e; --bl-wash: rgba(255, 238, 111, 0.14); --bl-sky: #7fbcf7; --bl-count: #1a63c4; --bl-on-count: #ffffff; --bl-solid: var(--dark-thread-fill); --bl-on-solid: #0d1421; --bl-tint-sun: rgba(255, 238, 111, 0.18); --bl-tint-sky: rgba(127, 188, 247, 0.18); --bl-row-on: rgba(220, 230, 248, 0.04); --bl-row-on-edge: rgba(220, 230, 248, 0.38); --bl-bubble-line: rgba(220, 230, 248, 0.2); --bl-bubble-line-own: rgba(127, 188, 247, 0.42); --bl-card-line: rgba(220, 230, 248, 0.26); --bl-tint-leaf: rgba(150, 184, 133, 0.22); --bl-on-tint: var(--dark-thread-ink); --bl-edge: rgba(220, 230, 248, 0.08); --bl-pic-line: rgba(220, 230, 248, 0.12); --bl-lift: 0 1px 2px rgba(0, 0, 0, 0.35), 0 14px 30px -22px rgba(0, 0, 0, 0.9); --bl-raise-edge: inset 0 0 0 1px rgba(220, 230, 248, 0.1), 0 1px 2px rgba(0, 0, 0, 0.3); --bl-field-edge: inset 0 0 0 1px rgba(220, 230, 248, 0.14), 0 1px 2px rgba(0, 0, 0, 0.35); --bl-pill-edge: 0 0 0 transparent; --bl-pill-edge-down: 0 0 0 transparent; --bg-primary: #0d1421; --bg-secondary: #182135; --bg-tertiary: #243047; --dev-press: #303e5a; --bg-input: #182135; --bg-code: #0a0f1a; --bg-code-header: #182135; --bg-card: rgba(220, 230, 248, 0.06); --dc-strip: #0d1421; --dc-sheet: #182135; --dc-sheet-raise: #243047; --dc-raised: #243047; --dc-sheet-solid: #182135; --dc-strip-solid: #0d1421; --border: rgba(220, 230, 248, 0.12); --border-light: rgba(220, 230, 248, 0.18); --text-primary: var(--dark-thread-ink); --text-secondary: var(--dark-thread-ink-2); --text-muted: #a0a9bb; --text-faint: #838da1; --text-code: var(--dark-thread-ink-2); --accent: #7fbcf7; --accent-light: #a9d2fa; --accent-ink: #121a0e; --accent-tint: rgba(127, 188, 247, 0.14); --accent-tint-ink: #7fbcf7; --accent-wash: rgba(255, 238, 111, 0.14); --accent-wash-ink: var(--dark-sun); --lit-ink: var(--dark-sun); --lit-tint: rgba(255, 238, 111, 0.16); --lit-line: transparent; --brand-ink: var(--dark-thread-ink); --brand-tint: #182135; --brand-line: rgba(220, 230, 248, 0.14); }
 html:root.dark:not([data-app-tone="light"]):not([data-contrast="more"]) #dev-topic-thread,
 html:root.dark:not([data-app-tone="light"]):not([data-contrast="more"]) [data-vote-look="thread"] { --app-sheet-line: rgba(220, 230, 248, 0.07); }
 html:root:is(:not(.dark):not([data-app-tone="dark"]), .dark:not([data-app-tone="light"])) :where(#dev-topic-thread) [style*="--home-wallpaper"] { background: var(--bl-page) !important; }
@@ -32365,20 +32466,7 @@ html:root:is(:not(.dark):not([data-app-tone="dark"]), .dark:not([data-app-tone="
 /* NARROW: one column. The rail sits between the root post and the replies,
    its earlier steps folded into the pile until the reader opens them, and
    the open steps tighter than a wide page's. */
-@media (max-width: 1179.98px) {
-  .dev-rail[data-rail-fold="shut"] .dev-rail-pile { display: flex; }
-  .dev-rail[data-rail-fold="shut"] .dev-rail-step:not([data-rail-now], [data-rail-after]) { display: none; }
-  .dev-rail[data-rail-fold="open"] .dev-rail-less { display: inline-flex; }
-  .dev-rail-step { padding: 4px 6px 6px; }
-  .dev-rail-step::before { top: 32px; bottom: -2px; }
-  .dev-rail-step[data-rail-now] { padding-top: 8px; }
-  .dev-rail-step[data-rail-now]::before { top: 36px; }
-  .dev-rail-line { line-height: 20px; }
-  .dev-rail-desc { line-height: 18px; }
-  .dev-rail-note { margin-top: 6px; padding: 8px 12px; }
-}
-/* Its twin in the Workshop's panel (THE PANEL'S PAGE READS ITS OWN WIDTH). */
-@container ws-page (max-width: 1179.98px) {
+@container thread-page (max-width: 887.98px) {
   .dev-rail[data-rail-fold="shut"] .dev-rail-pile { display: flex; }
   .dev-rail[data-rail-fold="shut"] .dev-rail-step:not([data-rail-now], [data-rail-after]) { display: none; }
   .dev-rail[data-rail-fold="open"] .dev-rail-less { display: inline-flex; }
@@ -32476,8 +32564,8 @@ html.in-side-panel.side-panel-beside-ai .dev-thread-kicker { display: none; }
 /* WIDE: two columns. The page's header row runs across both; under it the
    root post and the replies are cards in the first column, and the rail is
    a card that stays put beside them. */
-@media (min-width: 1180px) {
-  html:root:not(.in-side-panel) .gc-tab-body:not(:has(> .gc-spec-side-panel-open)) #dev-topic-thread:not(.dev-ws-side-page) .dev-request:has(.dev-request-rail:not(:empty)) {
+@container thread-page (min-width: 888px) {
+  html:root:not(.thread-page-any) :is(.gc-tab-body, .dev-ws-side-body):not(.thread-page-any) > #dev-topic-thread:not(.thread-page-any) .dev-request:has(.dev-request-rail:not(:empty)) {
     --thread-rail-w: 332px;
     --thread-rail-gap: 20px;
     /* The reply box ends where the card does (below); the scroller's foot
@@ -32485,17 +32573,17 @@ html.in-side-panel.side-panel-beside-ai .dev-thread-kicker { display: none; }
     --composer-end: calc(var(--thread-rail-w) + var(--thread-rail-gap));
     max-width: 1132px;
   }
-  html:root:not(.in-side-panel) .gc-tab-body:not(:has(> .gc-spec-side-panel-open)) #dev-topic-thread:not(.dev-ws-side-page) .dev-request:has(.dev-request-rail:not(:empty)) .dev-request-scroll {
+  html:root:not(.thread-page-any) :is(.gc-tab-body, .dev-ws-side-body):not(.thread-page-any) > #dev-topic-thread:not(.thread-page-any) .dev-request:has(.dev-request-rail:not(:empty)) .dev-request-scroll {
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--thread-rail-w);
     column-gap: var(--thread-rail-gap);
     align-content: start;
     padding-bottom: 12px;
   }
-  html:root:not(.in-side-panel) .gc-tab-body:not(:has(> .gc-spec-side-panel-open)) #dev-topic-thread:not(.dev-ws-side-page) .dev-request:has(.dev-request-rail:not(:empty)) :is(#gc-thread-head, #gc-thread-messages) { grid-column: 1; }
-  html:root:not(.in-side-panel) .gc-tab-body:not(:has(> .gc-spec-side-panel-open)) #dev-topic-thread:not(.dev-ws-side-page) .dev-request:has(.dev-request-rail:not(:empty)) #gc-thread-head { grid-row: 1; }
-  html:root:not(.in-side-panel) .gc-tab-body:not(:has(> .gc-spec-side-panel-open)) #dev-topic-thread:not(.dev-ws-side-page) .dev-request:has(.dev-request-rail:not(:empty)) #gc-thread-messages { grid-row: 2; }
-  html:root:not(.in-side-panel) .gc-tab-body:not(:has(> .gc-spec-side-panel-open)) #dev-topic-thread:not(.dev-ws-side-page) .dev-request:has(.dev-request-rail:not(:empty)) .dev-request-rail {
+  html:root:not(.thread-page-any) :is(.gc-tab-body, .dev-ws-side-body):not(.thread-page-any) > #dev-topic-thread:not(.thread-page-any) .dev-request:has(.dev-request-rail:not(:empty)) :is(#gc-thread-head, #gc-thread-messages) { grid-column: 1; }
+  html:root:not(.thread-page-any) :is(.gc-tab-body, .dev-ws-side-body):not(.thread-page-any) > #dev-topic-thread:not(.thread-page-any) .dev-request:has(.dev-request-rail:not(:empty)) #gc-thread-head { grid-row: 1; }
+  html:root:not(.thread-page-any) :is(.gc-tab-body, .dev-ws-side-body):not(.thread-page-any) > #dev-topic-thread:not(.thread-page-any) .dev-request:has(.dev-request-rail:not(:empty)) #gc-thread-messages { grid-row: 2; }
+  html:root:not(.thread-page-any) :is(.gc-tab-body, .dev-ws-side-body):not(.thread-page-any) > #dev-topic-thread:not(.thread-page-any) .dev-request:has(.dev-request-rail:not(:empty)) .dev-request-rail {
     grid-column: 2;
     grid-row: 1 / span 2;
     align-self: start;
@@ -32506,11 +32594,11 @@ html.in-side-panel.side-panel-beside-ai .dev-thread-kicker { display: none; }
     overflow-y: auto;
     overscroll-behavior: contain;
   }
-  html:root:not(.in-side-panel) .gc-tab-body:not(:has(> .gc-spec-side-panel-open)) #dev-topic-thread:not(.dev-ws-side-page) .dev-request:has(.dev-request-rail:not(:empty)) .dev-rail { padding: 16px 10px 8px; }
+  html:root:not(.thread-page-any) :is(.gc-tab-body, .dev-ws-side-body):not(.thread-page-any) > #dev-topic-thread:not(.thread-page-any) .dev-request:has(.dev-request-rail:not(:empty)) .dev-rail { padding: 16px 10px 8px; }
   /* The header row ends where the card does, so ⋯ is on the card and not
      over the timeline. (19 Nov 2026: it says the title, as it does on every
      page; the card under it starts at the words.) */
-  html:root:not(.in-side-panel) .gc-tab-body:not(:has(> .gc-spec-side-panel-open)) #dev-topic-thread:not(.dev-ws-side-page) .dev-request:has(.dev-request-rail:not(:empty)) .dev-request-bar { margin-inline-end: calc(var(--thread-rail-w) + var(--thread-rail-gap)); }
+  html:root:not(.thread-page-any) :is(.gc-tab-body, .dev-ws-side-body):not(.thread-page-any) > #dev-topic-thread:not(.thread-page-any) .dev-request:has(.dev-request-rail:not(:empty)) .dev-request-bar { margin-inline-end: calc(var(--thread-rail-w) + var(--thread-rail-gap)); }
   /* …AND THE TIMELINE STARTS ON THE HEAD'S TOP LINE (20 Nov 2026). From
      19 Nov the head ran on across both columns, over the timeline, and the
      timeline waited under where the full head ended: tightened, the head
@@ -32520,13 +32608,13 @@ html.in-side-panel.side-panel-beside-ai .dev-thread-kicker { display: none; }
      for the card) to the head's own line, and sticks there. The scroller's
      cut at the top is the card column's alone (its mask, below), so the
      timeline is not cut where it now rises into it. */
-  html:root:not(.in-side-panel) .gc-tab-body:not(:has(> .gc-spec-side-panel-open)) #dev-topic-thread:not(.dev-ws-side-page) .dev-request:has(.dev-request-rail:not(:empty)):has(.dev-thread-card) .dev-request-rail {
+  html:root:not(.thread-page-any) :is(.gc-tab-body, .dev-ws-side-body):not(.thread-page-any) > #dev-topic-thread:not(.thread-page-any) .dev-request:has(.dev-request-rail:not(:empty)):has(.dev-thread-card) .dev-request-rail {
     --rail-rise: calc(var(--pill-top) - var(--pill-under));
     top: var(--rail-rise);
     margin-top: var(--rail-rise);
     max-height: calc(100% - var(--pill-top)) !important;
   }
-  html:root:not(.in-side-panel) .gc-tab-body:not(:has(> .gc-spec-side-panel-open)) #dev-topic-thread:not(.dev-ws-side-page) .dev-request:has(.dev-request-rail:not(:empty)) .dev-request-sheet > :is(.messages-composer, .messages-jump, .messages-status-line) {
+  html:root:not(.thread-page-any) :is(.gc-tab-body, .dev-ws-side-body):not(.thread-page-any) > #dev-topic-thread:not(.thread-page-any) .dev-request:has(.dev-request-rail:not(:empty)) .dev-request-sheet > :is(.messages-composer, .messages-jump, .messages-status-line) {
     margin-inline-end: calc(var(--thread-rail-w) + var(--thread-rail-gap));
   }
 }
@@ -32588,8 +32676,7 @@ html.in-side-panel.side-panel-beside-ai .dev-thread-kicker { display: none; }
 .dev-thread-card { position: relative; --foot-x: 16px; --foot-b: 16px; }
 /* The card's own gutters, so the foot's band can reach its edges exactly. */
 .dev-request-root.dev-thread-card { padding: 4px var(--foot-x) var(--foot-b); }
-@media (min-width: 1180px) { .dev-thread-card { --foot-x: 20px; --foot-b: 18px; } }
-@container ws-page (max-width: 1179.98px) { .dev-thread-card { --foot-x: 16px; --foot-b: 16px; } }
+@container thread-page (min-width: 888px) { .dev-thread-card { --foot-x: 20px; --foot-b: 18px; } }
 .dev-thread-card > :first-child:not(.min-w-0) { display: none; }
 .dev-thread-card .messages-message-head { display: none; }
 .dev-thread-kicker { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 13px; line-height: 20px; font-weight: 500; color: var(--text-secondary); overflow-wrap: anywhere; }
@@ -32835,13 +32922,7 @@ html.in-side-panel.side-panel-beside-ai .dev-thread-kicker { display: none; }
 /* The step the thread stands on is boxed, so the eye lands on it. */
 .dev-rail-step[data-rail-now] .dev-rail-press { background: var(--rail-now-box, transparent); box-shadow: inset 0 0 0 1px var(--rail-now-box-line, transparent); }
 .dev-rail-step[data-rail-on] .dev-rail-press { background: color-mix(in srgb, var(--rail-line) 55%, transparent); box-shadow: inset 0 0 0 1px var(--rail-line); }
-@media (max-width: 1179.98px) {
-  .dev-rail-step { padding: 0; }
-  .dev-rail-press { padding: 4px 6px 6px; }
-  .dev-rail-step[data-rail-now] { padding-top: 0; }
-  .dev-rail-step[data-rail-now] .dev-rail-press { padding-top: 8px; }
-}
-@container ws-page (max-width: 1179.98px) {
+@container thread-page (max-width: 887.98px) {
   .dev-rail-step { padding: 0; }
   .dev-rail-press { padding: 4px 6px 6px; }
   .dev-rail-step[data-rail-now] { padding-top: 0; }
@@ -32986,7 +33067,8 @@ html:root {
   }
 }
 html:root.dark {
-  --one-ink: #fffeea;
+  /* The cream words, fills and the sun read THE DARK INK CEILING's tokens. */
+  --one-ink: var(--dark-cream-ink);
   --one-ink-2: #c9c8b4;
   --one-ink-3: #8f8f80;
   --one-sun-pale: rgb(255 238 111 / 0.16);
@@ -33004,20 +33086,25 @@ html:root.dark {
   /* S8: in dark the hard edge is darker than the ground (a pale one read as a second outline out of register), and a
      sun sticker's outline is the sun, as the BUTTONS block draws the main action. */
   --one-edge-shade: rgb(0 0 0 / 0.7);
-  --one-edge-sun-line: #ffee6f;
+  --one-edge-sun-line: var(--dark-sun);
+  --one-sun: var(--dark-sun);
+  --one-sun-hover: var(--dark-sun-on);
   --one-flat-dim: brightness(1.15);
-  --one-tag-strong-bg: #fffeea;
+  --one-tag-strong-bg: var(--dark-cream-fill);
   --one-tag-strong-ink: #121a0e;
-  --one-seg-thumb: #fffeea;
+  /* A needs-you tag that is not a decision (Reply, Read): a tint, so a column of them does not glow. */
+  --one-tag-ask-bg: var(--dark-ask-bg);
+  --one-tag-ask-ink: var(--dark-ask-ink);
+  --one-seg-thumb: var(--dark-cream-fill);
   --one-seg-on-ink: #121a0e;
   --one-bubble-in: var(--dc-raised, #2c2c2e);
   --one-bubble-out: rgb(122 165 255 / 0.20);
-  --one-tile-y-bg: rgb(255 238 111 / 0.16); --one-tile-y-ink: #ffe680;
+  --one-tile-y-bg: rgb(255 238 111 / 0.16); --one-tile-y-ink: var(--dark-sun);
   --one-tile-b-bg: rgb(122 165 255 / 0.18); --one-tile-b-ink: #a8c4ff;
   --one-tile-g-bg: rgb(159 212 154 / 0.16); --one-tile-g-ink: #9fd49a;
   --one-points: #ffb38a;
   --one-progress: rgb(122 165 255 / 0.30);
-  --one-back-bg: #fffeea;
+  --one-back-bg: var(--dark-cream-fill);
 }
 /* THE SHARED PARTS, each drawn once. Markup keeps its own ids and classes (the declared checks select on them) and adds
    the part's class; an area's own rules below only place a part, never redraw it. */
@@ -33028,6 +33115,9 @@ html:root.dark {
    looks pressable: flat, no edge, no hover. An area's rule may place a tag, never repaint it. */
 html:root .one-tag { display: inline-flex; align-items: center; gap: 5px; flex: none; max-width: 100%; height: 24px; padding: 0 9px; border: 0; border-radius: 9999px; background: transparent; color: var(--one-ink-2); font-size: 13px; font-weight: 600; line-height: 1; letter-spacing: 0; white-space: nowrap; box-shadow: inset 0 0 0 1px var(--one-field-line); overflow: hidden; text-overflow: ellipsis; }
 html:root .one-tag.one-tag-strong { background: var(--one-tag-strong-bg); color: var(--one-tag-strong-ink); box-shadow: none; }
+/* Needs, as an ask (StateTag `ask`): what asks for you but is not a decision. No fourth state: the same pill in light;
+   in the dark a cream tint, so only a vote is filled and a column of Reply and Read does not glow (THE DARK INK CEILING). */
+html:root .one-tag.one-tag-strong.one-tag-ask { background: var(--one-tag-ask-bg, var(--one-tag-strong-bg)); color: var(--one-tag-ask-ink, var(--one-tag-strong-ink)); }
 html:root .one-tag > .dc-status-spinner-arc { flex: none; width: 11px; height: 11px; margin: 0; vertical-align: 0; }
 html:root .one-tag > svg { flex: none; width: 12px; height: 12px; }
 html:root .one-tag > .one-tag-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -34705,10 +34795,7 @@ html:root #dev-topic-thread#dev-topic-thread .dev-request:has(.dev-thread-card) 
 }
 html:root #dev-topic-thread#dev-topic-thread .dev-request:has(.dev-thread-card) #gc-thread-head { padding: 0; }
 html:root #dev-topic-thread#dev-topic-thread .dev-request:has(.dev-thread-card) #gc-thread-messages { margin-top: 12px; }
-@media (max-width: 1179.98px) {
-  html:root #dev-topic-thread#dev-topic-thread .dev-request:has(.dev-thread-card) #gc-thread-rail { margin-top: 12px; }
-}
-@container ws-page (max-width: 1179.98px) {
+@container thread-page (max-width: 887.98px) {
   html:root #dev-topic-thread#dev-topic-thread .dev-request:has(.dev-thread-card) #gc-thread-rail { margin-top: 12px; }
 }
 

@@ -655,6 +655,11 @@
       "id": "drip-welcome-send",
       "sha256": "f44bf99be0eff963d8b87b409a26c263b5ee16bab47a38e25927511fa2e67b98",
       "schemaSha256": "b72e8c9224fc297ef9e0d3bd491d579d411dce9bd66b8ef2362efceea8354397"
+    },
+    {
+      "id": "drip-change-emails",
+      "sha256": "27e7ea47b2fcd33bccca6c176f3b1eb34b7a430f301292df439a99e00a78855b",
+      "schemaSha256": "2c147679a6880395d0d09250c99eb14b5badcc2e44aee2c1630daf92625b11a4"
     }
   ]
 }
