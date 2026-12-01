@@ -36283,12 +36283,17 @@ html:root body > .dev-ws-side.dev-ws-side-empty {
    12px out of that as on the split. <html> carries the attribute only while
    a divider is drawn, so every other page and a narrow window are untouched.
    The list button in the column's head (the bot tab's own, in its look and
-   words) is the way back; the empty box draws one in its corner. */
+   words) is the way back; the empty box draws one in its corner.
+   `html:root` keeps the column's start above THE WORKSHOP'S PANEL DRAWS NO
+   SHEET (`html:root .dev-ws-side:not(:has(.dev-decision))`, 0,3,1), which
+   places the column after the list: at 0,2,2 this lost to it, and with the
+   list snapped away the column stayed where the list had ended, beside the
+   list's empty place (1 Dec 2026). */
 html[data-ws-list-closed] body #dev-workshop { visibility: hidden; }
-html[data-ws-list-closed] body > .dev-ws-side {
+html:root[data-ws-list-closed] body > .dev-ws-side {
   inset-inline-start: calc(var(--dev-ws-side-start) + var(--platform-gutter, 0px) + 24px - 12px);
 }
-html[data-ws-list-closed] body > .dev-ws-side.dev-ws-side-empty {
+html:root[data-ws-list-closed] body > .dev-ws-side.dev-ws-side-empty {
   inset-inline-start: calc(var(--dev-ws-side-start) + var(--platform-gutter, 0px) + 24px - 12px);
 }
 html[data-ws-list-closed] .dev-ws-side .dev-thread-show-list { display: inline-flex; }
