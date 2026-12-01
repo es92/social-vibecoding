@@ -22,7 +22,6 @@ const {
   groupChatWriteLimiter,
   appChatReadLimiter,
   appChatLoadLimiter,
-  threadReadLimiter,
 } = require('../src/middleware/rate-limits');
 
 let server;
@@ -52,8 +51,6 @@ test.before(async () => {
   // threads/yours, /api/ai/where), and the read position it moves.
   app.get('/page-read', appChatLoadLimiter, (_req, res) => res.json({ ok: true }));
   app.post('/read-mark', appChatReadLimiter, (_req, res) => res.json({ ok: true }));
-  // Mirrors POST threads/read, which a thread's page posts once as it opens.
-  app.post('/thread-read', threadReadLimiter, (_req, res) => res.json({ ok: true }));
 
   await new Promise((resolve) => { server = app.listen(0, '127.0.0.1', resolve); });
   base = `http://127.0.0.1:${server.address().port}`;
@@ -196,31 +193,4 @@ test('what a page reads as it opens is on the page-load bucket, never the read-p
   for (const source of [aiWork, chat]) {
     assert.doesNotMatch(source, /router\.get\([^\n]*appChatReadLimiter/);
   }
-});
-
-// 1 Dec 2026 (PR 7335): every proposal, request and decision page posts
-// threads/read once as it opens, so a check run's page loads went past the
-// read-position bucket's 120 a minute and a 429 failed unrelated checks.
-test('a thread marked read as its page opens has its own bucket, apart from the read-position one', async () => {
-  const user = 'check-runner-threads';
-  for (let i = 0; i < 300; i++) {
-    const r = await post('/thread-read', { user });
-    assert.equal(r.status, 200, `thread read #${i + 1} of a check run should pass`);
-  }
-  for (let i = 0; i < 120; i++) {
-    const r = await post('/read-mark', { user });
-    assert.equal(r.status, 200, `read mark #${i + 1} should pass after 300 thread reads`);
-  }
-  assert.equal((await post('/read-mark', { user })).status, 429, 'the read-position bucket keeps its own ceiling');
-  for (let i = 300; i < 600; i++) await post('/thread-read', { user });
-  assert.equal((await post('/thread-read', { user })).status, 429, 'and a runaway client still meets one on thread reads');
-});
-
-test('POST threads/read is on the thread-read bucket; the read-position moves stay on app-chat-read', () => {
-  const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
-  const aiWork = read('src/routes/ai-work.js');
-  const chat = read('src/routes/chat.js');
-  assert.match(aiWork, /router\.post\('\/api\/apps\/:slug\/threads\/read', threadReadLimiter,/);
-  assert.match(chat, /router\.post\('\/api\/apps\/:slug\/messages\/read', appChatReadLimiter,/);
-  assert.match(chat, /router\.post\('\/api\/apps\/:slug\/messages\/unread', appChatReadLimiter,/);
 });
