@@ -1572,7 +1572,6 @@ export function AiCards(props: AiBandsProps): ReactNode {
   const none = (id: string) => (narrowed ? tp('project:boardList.card.filtered') : tp(id));
   const NONE = {
     needs: 'project:boardList.card.needs.none',
-    others: 'project:boardList.card.others.none',
     progress: 'project:boardList.card.progress.none',
   } as const;
 

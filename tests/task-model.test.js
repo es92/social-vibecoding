@@ -22,6 +22,8 @@
 //   6. Needs you: new since your visit first, then newest first.
 //   7. In progress: a row that moved since your visit at the top.
 //   15. Approved and held while main is re-run: "Merging in a few minutes".
+//   16. Waiting on someone with nothing in it is not drawn (a search or a
+//       filter that empties it too); Needs you, In progress and Done are, at 0.
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -224,6 +226,41 @@ test('the shared cards, rendered: a row of yours nobody has started is in Needs 
   assert.match(needs, /data-board-card-n="">1</);
   assert.match(others, /1 not started/);
   assert.match(progress, /1 waiting for approval/);
+});
+
+test('rule 16: Waiting on someone is drawn only with something in it; Needs you, In progress and Done are drawn at 0', () => {
+  assert.equal(r.cardShown('others', 0), false, 'nothing waits: gone');
+  assert.equal(r.cardShown('others', 0, true), true, 'a Show more that reads further keeps it');
+  assert.equal(r.cardShown('others', 2), true);
+  assert.equal(r.cardShown('others', 0, false, false), true, 'its rows still being read: it stands, its number to come');
+  for (const card of ['needs', 'progress', 'done']) assert.equal(r.cardShown(card, 0), true, `${card} at 0`);
+
+  const noop = () => {};
+  const line = (key, task, title) => ({ key, kind: 'x', app: null, glyph: 'code', number: 1, title, right: 'own words', tooltip: title, why: null, owe: false, open: noop, task, end: { kind: 'state', text: 'own words' }, pic: null });
+  const render = (rows, narrowed = false) => renderComponent('frontend/src/features/dev-board/list/task-cards.tsx', 'TaskCards', {
+    rows,
+    ready: { needs: true, others: true, progress: true },
+    reading: () => 'Reading',
+    names: { needs: 'Needs you', others: 'Waiting on someone', progress: 'In progress', done: 'Done' },
+    lists: { needs: 'work', others: 'others', progress: 'busy', done: 'done' },
+    opened: { needs: true, others: false, progress: false, done: false },
+    onToggle: noop,
+    narrowed,
+    none: (key) => `none:${key}`,
+    plane: '',
+    done: { count: 0, line: 'none:done', peeks: [], some: false, open: false, onToggle: noop, children: null },
+  });
+  // Nothing at all (or a search or filter that left nothing): three cards at 0, no Waiting on someone.
+  for (const narrowed of [false, true]) {
+    const empty = render([], narrowed);
+    assert.doesNotMatch(empty, /data-board-list-group="others"|Waiting on someone/, 'no empty Waiting on someone');
+    for (const key of ['needs', 'progress', 'done']) assert.match(empty, new RegExp(`data-board-list-group="${key}"`), `${key} stays at 0`);
+    assert.match(empty, /none:needs/);
+    assert.match(empty, /none:progress/);
+  }
+  const some = render([line('c', { stage: 'notStarted' }, 'Somebody else')]);
+  assert.match(some, /data-board-list-group="others"/, 'something waits: drawn');
+  assert.doesNotMatch(read('frontend/src/features/ai/lists.tsx') + read('frontend/src/features/dev-board/list/board-list.tsx'), /card\.others\.none/, 'neither list has words for an empty Waiting on someone');
 });
 
 test('rules 8 to 14: the heads, the search, one Filters, one note, a failed read, and no old-style rows on the Workshop\'s cards', () => {

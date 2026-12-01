@@ -183,7 +183,6 @@ function yoursPill(why: string | null): string {
 /** The line under each card with nothing in it. */
 const NONE_IDS = {
   needs: 'project:boardList.card.needs.none',
-  others: 'project:boardList.card.others.none',
   progress: 'project:boardList.card.progress.none',
 } as const;
 

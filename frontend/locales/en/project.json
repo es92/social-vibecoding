@@ -7559,10 +7559,6 @@
     "text": "{{count}} waiting for an answer",
     "description": "With the new Workshop on (Settings > Experimental), on a project's Workshop, the one line under a section's name on its card in the list view (Waiting on someone): how many requests wait for an answer from people other than the reader."
   },
-  "boardList.card.others.none": {
-    "text": "Nothing waits on anyone",
-    "description": "With the new Workshop on (Settings > Experimental), on a project's Workshop, the one line under a section's name on its card in the list view (Waiting on someone), when no request waits on a person and none is unstarted: the card shows 0 and cannot be opened."
-  },
   "boardList.card.progress.making_one": {
     "text": "{{count}} being made",
     "description": "With the new Workshop on (Settings > Experimental), on a project's Workshop, the one line under a section's name on its card in the list view (In progress): how many changes are being built."
