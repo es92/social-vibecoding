@@ -136,7 +136,7 @@ test('the card resolves the keyboard arithmetic and clears the sticky row (#5802
     'the definite height is not feedback-only (#6040)');
   assert.match(block, /\[data-dialog-sheet\] \[data-modal-backdrop\] > div \{[\s\S]*?max-height: min\(92%,[\s\S]*?position: relative;[\s\S]*?\n  \}/,
     'every sheet card takes the keyboard rule\'s `bottom` (#6040)');
-  assert.match(block, /#feedback-modal\[data-dialog-sheet\] \[data-modal-backdrop\] > div \{\s*scroll-padding-bottom: 104px;\s*\}/,
+  assert.match(block, /#feedback-modal\[data-dialog-sheet\] \[data-modal-backdrop\] > div \{\s*scroll-padding-bottom: 112px;\s*\}/,
     'a focused field clears the buttons, on the one sheet that has them');
 });
 
@@ -183,7 +183,9 @@ test('with the keys up the sheet keeps its heading and sits on the keys (phone r
   // The row's foot is the home indicator's 48px, behind the keys: 12px with
   // them up, and the heading, carrying the grabber, stays at the top.
   assert.match(APP_CSS, /html\.platform-kb-open #feedback-modal\[data-dialog-sheet\] \.feedback-actions \{\s*padding-bottom: 12px;\s*\}/);
-  assert.match(APP_CSS, /html\.platform-kb-open #feedback-modal\[data-dialog-sheet\] #feedback-form > h2 \{\s*position: sticky;\s*top: -24px;/);
+  // 1 Dec 2026: the heading's row, which the close button shares.
+  assert.match(APP_CSS, /html\.platform-kb-open #feedback-modal\[data-dialog-sheet\] #feedback-form > \.feedback-head \{\s*position: sticky;\s*top: -24px;/);
+  assert.match(FEEDBACK, /card\?\.querySelector\('#feedback-form > \.feedback-head'\)/, 'and that row is what is measured');
   assert.match(APP_CSS, /html\.platform-kb-open #feedback-modal\[data-dialog-sheet\] \.feedback-sheet-grabber \{\s*display: none;\s*\}/);
   // On a screen the keys leave short, the row is in the flow.
   assert.match(APP_CSS, /html\.platform-kb-short #feedback-modal\[data-dialog-sheet\] \.feedback-actions \{\s*position: relative;/);
@@ -196,7 +198,7 @@ test('with the keys up the sheet keeps its heading and sits on the keys (phone r
   assert.match(FEEDBACK, /if \(now\) \{ before = card\.scrollTop; return; \}/);
   assert.match(FEEDBACK, /requestAnimationFrame\(\(\) => \{ card\.scrollTop = top; \}\);/);
   // A long suggested title ends in an ellipsis.
-  assert.match(FEEDBACK, /className="text-ellipsis"/);
+  assert.match(FEEDBACK, /className="py-1 font-semibold text-ellipsis placeholder:font-normal"/);
 });
 
 test('every kit dialog and sheet stops at the Duo\'s column (phone review #8)', () => {
@@ -205,9 +207,10 @@ test('every kit dialog and sheet stops at the Duo\'s column (phone review #8)', 
   assert.match(APP_CSS, /html\[data-side-strip\] \.un-modal \{\s*left: calc\(var\(--platform-float-left\) \+ var\(--platform-float-w\) \/ 2\);/);
 });
 
-test('the form says Tap on a touch screen, lights its destination and sets its buttons in the sans (phone review #87, S5)', () => {
-  assert.match(FEEDBACK, /\{touch \? t\('dialogs:feedback\.mode\.hintTouch'\) : t\('dialogs:feedback\.mode\.hint'\)\}/);
-  assert.match(FEEDBACK, /useEffect\(\(\) => \{ setTouch\(onTouchScreen\(\)\); \}, \[\]\);/, 'read once live, never in the prerender');
+test('the form lights its destination and sets its buttons in the sans, and its switch needs no hint (phone review #87, S5)', () => {
+  // 1 Dec 2026: the hint beside the switch ("Click on the page to comment",
+  // "Tap…" on a touch screen, #87) is gone; the switch's two names say it.
+  assert.doesNotMatch(FEEDBACK, /feedback\.mode\.hint|onTouchScreen/);
   const controller = read('frontend/src/features/dialogs/feedback-controller.js');
   assert.match(controller, /const activeTargetClasses = \['bg-\[var\(--lit-tint\)\]', 'text-\[var\(--lit-ink\)\]', 'ring-2', 'ring-inset', 'ring-\[var\(--lit-ink\)\]'\];/);
   assert.doesNotMatch(controller, /const activeTargetClasses = \[[^\]]*bg-violet-600/, 'no longer a filled block beside Post request');

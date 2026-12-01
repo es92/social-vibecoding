@@ -1236,12 +1236,8 @@
     "description": "Heading of the dialog where a person writes a request for a change to an app or to Homeroom."
   },
   "feedback.intro": {
-    "text": "Members can see it, vote on it and pick it up.",
-    "description": "Line under the heading of the \"Suggest an improvement\" dialog. \"it\" is the request being written; to pick it up is to start working on it."
-  },
-  "feedback.form.mine": {
-    "text": "See your requests",
-    "description": "Small link under the intro line of the Suggest an improvement form: closes the form and opens the list of this person's own requests on their profile."
+    "text": "Members can see it, and Homeroom bot will try to build it.",
+    "description": "Line under the heading of the \"Suggest an improvement\" dialog. \"it\" is the request being written: the members of the place it goes can read it, and Homeroom bot (the platform's own builder) will try to make the change."
   },
   "feedback.dropLabel": {
     "text": "Drop images or a clip to attach",
@@ -1249,7 +1245,7 @@
   },
   "feedback.target.label": {
     "text": "Where should this go?",
-    "description": "Question above the two choices in the \"Suggest an improvement\" dialog: whether the request is about the app that is open or about Homeroom itself."
+    "description": "In the \"Suggest an improvement\" dialog: the accessible name of the two choices of where the request goes (the app that is open, or Homeroom itself), and the words on the button that opens them while neither is chosen."
   },
   "feedback.target.thisApp": {
     "text": "This app",
@@ -1259,25 +1255,25 @@
     "text": "No app open",
     "description": "First line of the app choice in the \"Suggest an improvement\" dialog when no app is open, so the choice is greyed out."
   },
-  "feedback.target.appSub": {
-    "text": "This app",
-    "description": "Second, smaller line of the app choice in the \"Suggest an improvement\" dialog, under the app's name: says the name above is the app that is open."
+  "feedback.target.to": {
+    "text": "<0>To</0> {{name}}",
+    "description": "Words on the button in the bottom row of the \"Suggest an improvement\" dialog that says where the request goes, as on a letter: \"To Run Club\". {{name}} is the name of an app, or Homeroom. The numbered tag sets \"To\" in grey; keep the space between it and the name."
   },
-  "feedback.target.platformSub": {
-    "text": "The platform itself",
-    "description": "Second, smaller line of the Homeroom choice in the \"Suggest an improvement\" dialog, under the name Homeroom: the request is about Homeroom, not about one app."
+  "feedback.target.toThisApp": {
+    "text": "<0>To</0> this app",
+    "description": "The same button in the \"Suggest an improvement\" dialog when the request goes to the app that is open and that app has no name to show. The numbered tag sets \"To\" in grey."
   },
   "feedback.target.choose": {
     "text": "Choose where this goes.",
-    "description": "Red line under the two choices in the \"Suggest an improvement\" dialog when \"Post request\" was pressed before either was picked."
+    "description": "Red line under the two choices in the \"Suggest an improvement\" dialog when \"Post\" was pressed before either was picked."
   },
   "feedback.title.label": {
-    "text": "Title<0> optional</0>",
-    "description": "Label of the title field in the \"Suggest an improvement\" dialog. The numbered tag sets \"optional\" in grey; keep the space at the start of it."
+    "text": "Title",
+    "description": "Small grey word before the title field in the \"Suggest an improvement\" dialog, on the same line as the field. The field holds the request's title."
   },
   "feedback.title.placeholder": {
     "text": "Suggested as you type",
-    "description": "Greyed text inside the empty title field of the \"Suggest an improvement\" dialog: a title is proposed automatically while the description is typed."
+    "description": "Greyed text in the empty title field of the \"Suggest an improvement\" dialog, after the word \"Title\": a title is proposed automatically while the description is typed."
   },
   "feedback.title.generating": {
     "text": "Generating title…",
@@ -1285,15 +1281,15 @@
   },
   "feedback.description.label": {
     "text": "What should change?",
-    "description": "Label of the large text box in the \"Suggest an improvement\" dialog, where the request is described."
+    "description": "Name of the large text box in the \"Suggest an improvement\" dialog, where the request is described. Read out by a screen reader; not shown."
   },
   "feedback.description.placeholder": {
-    "text": "Describe the change, or the problem you hit",
-    "description": "Greyed text inside the empty description box of the \"Suggest an improvement\" dialog."
+    "text": "What should change?",
+    "description": "Greyed text inside the empty description box of the \"Suggest an improvement\" dialog: the question the request answers."
   },
   "feedback.description.required": {
     "text": "Please say what should change.",
-    "description": "Red line under the description box of the \"Suggest an improvement\" dialog when \"Post request\" was pressed with nothing written."
+    "description": "Red line under the description box of the \"Suggest an improvement\" dialog when \"Post\" was pressed with nothing written."
   },
   "feedback.screenshot.attach": {
     "text": "Attach screenshot",
@@ -1310,14 +1306,6 @@
   "feedback.screenshot.takeAnother": {
     "text": "Take another",
     "description": "The same button in the \"Suggest an improvement\" dialog in the mobile app once at least one picture is attached: takes another screenshot."
-  },
-  "feedback.screenshot.limit_one": {
-    "text": "You can attach up to {{count}} images.",
-    "description": "Small line under the attach buttons of the \"Suggest an improvement\" dialog while nothing is attached. {{count}} is the most images one request may carry."
-  },
-  "feedback.screenshot.limit_other": {
-    "text": "You can attach up to {{count}} images.",
-    "description": "Small line under the attach buttons of the \"Suggest an improvement\" dialog while nothing is attached. {{count}} is the most images one request may carry."
   },
   "feedback.screenshot.attached_one": {
     "text": "{{attached}} of {{count}} images attached.",
@@ -1369,7 +1357,7 @@
   },
   "feedback.screenshot.stillUploading": {
     "text": "Screenshot is still uploading, one moment…",
-    "description": "Status line of the \"Suggest an improvement\" dialog when \"Post request\" was pressed while an attached image is still uploading."
+    "description": "Status line of the \"Suggest an improvement\" dialog when \"Post\" was pressed while an attached image is still uploading."
   },
   "feedback.screenshot.lost": {
     "text": "The screenshot didn't make it, but your feedback is safe. Here it is again.",
@@ -1505,7 +1493,7 @@
   },
   "feedback.video.stillUploading": {
     "text": "Video is still uploading, one moment…",
-    "description": "Status line of the \"Suggest an improvement\" dialog when \"Post request\" was pressed while the attached video is still uploading."
+    "description": "Status line of the \"Suggest an improvement\" dialog when \"Post\" was pressed while the attached video is still uploading."
   },
   "feedback.state.label": {
     "text": "<0>Include app state:</0>this app can attach a snapshot of its current state to help debugging",
@@ -1680,8 +1668,8 @@
     "description": "Brief message at the bottom of the screen after the page reloaded while a request was being written. \"Suggest an improvement\" is the dialog's name; translate it as its heading is translated."
   },
   "feedback.submit.post": {
-    "text": "Post request",
-    "description": "Text of the main button of the \"Suggest an improvement\" dialog: posts the request. \"Post\" is a verb; a request is an item asking for a change."
+    "text": "Post",
+    "description": "Button at the end of the \"Suggest an improvement\" dialog's bottom row: posts the request. A verb."
   },
   "feedback.submit.saveForLater": {
     "text": "Save for later",
@@ -1707,14 +1695,6 @@
     "text": "Network error",
     "description": "Red status line of the \"suggest an improvement\" dialog when the server's answer could not be read or the request could not be saved for later."
   },
-  "feedback.fix.failedRequest": {
-    "text": "Could not start the build just now. You can try again from the request on the board.",
-    "description": "Brief message at the bottom of the screen when the confirmation's \"Build it now\" link could not open the request to have it built. The board is the app's list of requests."
-  },
-  "feedback.fix.failedIssue": {
-    "text": "Could not start the build just now. You can try again from the issue on the board.",
-    "description": "Brief message at the bottom of the screen when the first-request moment's \"Build it now\" button could not open the request to have it built. The board is the app's list of issues."
-  },
   "feedback.notice.pair": {
     "text": "{{first}} {{second}}",
     "description": "How two complete sentences are joined when the confirmation of a posted request says several things on one line, for example \"Posted to Run Club. Pledged 1 kudos as a bounty. 4 left this week.\" {{first}} is everything said so far and {{second}} the next sentence. Only what goes between them is translated."
@@ -1731,65 +1711,17 @@
     "text": "Posted to Homeroom.",
     "description": "Green status line of the \"suggest an improvement\" dialog after a request was posted to Homeroom itself. Homeroom is the product's name."
   },
-  "feedback.first.title": {
-    "text": "Congratulations on your first request!",
-    "description": "Heading shown in place of the form after a person posted their very first request."
-  },
-  "feedback.first.intro": {
-    "text": "You’ve helped make this app better. Want to take the next step?",
-    "description": "Line under the first-request heading, above buttons offering what to do next."
-  },
-  "feedback.first.posted": {
-    "text": "Your request has been posted.",
-    "description": "Green line of the first-request moment: confirms the request was posted."
-  },
   "feedback.first.savedPosted": {
     "text": "Your saved request has been posted.",
-    "description": "Green line of the first-request moment when the request had been saved while offline and was posted when the dialog was opened again."
+    "description": "Green line of the confirmation of a first request, when the request had been saved while offline and was posted when the dialog was opened again."
   },
   "feedback.first.savedSent": {
     "text": "Your saved feedback has been sent.",
-    "description": "Green line of the first-request moment when the request had been saved while offline and was sent in the background."
-  },
-  "feedback.first.fix": {
-    "text": "Build it now",
-    "description": "Button of the first-request moment: opens the request's page and, where the assistant (Homeroom bot) builds requests for this project, asks it to build this one now. \"Build\" is a verb."
-  },
-  "feedback.first.fixNote.default": {
-    "text": "Homeroom bot builds it now where it builds for this project. Otherwise the request’s page shows how to build it with your own coding agent.",
-    "description": "Note under the \"Build it now\" button of the first-request moment. Homeroom bot is the assistant that writes the code; a coding agent is an AI tool such as Claude Code that the person runs themselves."
-  },
-  "feedback.first.fixNote.needAccess": {
-    "text": "You need collaborator access to build it. You can still explore the board.",
-    "description": "Note under the disabled \"Build it now\" button when the person may not build changes for this app. The board is the app's list of requests."
-  },
-  "feedback.first.fixNote.noBoard": {
-    "text": "This repository does not have an app board you can access here.",
-    "description": "Note under the disabled \"Build it now\" button when the request went somewhere that has no board to open."
-  },
-  "feedback.first.board": {
-    "text": "See this app’s board",
-    "description": "Button of the first-request moment: opens the app's board, its list of requests and proposals."
-  },
-  "feedback.first.mine": {
-    "text": "See your requests",
-    "description": "Button of the first-request moment: opens the list of this person's own requests on their profile."
+    "description": "Green line of the confirmation of a first request, when the request had been saved while offline and was sent in the background."
   },
   "feedback.sent.title": {
     "text": "Request posted",
     "description": "Heading of the confirmation shown in place of the form after a request was posted, before the place it went to is known."
-  },
-  "feedback.sent.postedApp": {
-    "text": "Posted to {{app}}",
-    "description": "Heading of the confirmation after a request was posted to an app and the assistant is building it. {{app}} is the app's name. No full stop."
-  },
-  "feedback.sent.postedThisApp": {
-    "text": "Posted to this app",
-    "description": "Heading of the confirmation after a request was posted to the open app, when its name is not known. No full stop."
-  },
-  "feedback.sent.postedPlatform": {
-    "text": "Posted to Homeroom",
-    "description": "Heading of the confirmation after a request was posted to Homeroom itself. Homeroom is the product's name. No full stop."
   },
   "feedback.sent.thanksApp": {
     "text": "Thanks! Posted to {{app}}",
@@ -1811,13 +1743,9 @@
     "text": "Thanks! Sent to this app's group",
     "description": "Heading of the confirmation after a request went to the people who run the open app, when its name is not known. The group is the app's members."
   },
-  "feedback.sent.botTitle": {
-    "text": "Your idea is underway!",
-    "description": "Heading of the confirmation after a request was posted and the assistant (Homeroom bot) has started building it."
-  },
   "feedback.sent.line": {
     "text": "Your idea is on the board now.",
-    "description": "Line of the confirmation after a request was posted. The board is the app's list of requests. A \"See your requests\" link under it opens the person's own list, so the line does not say where that is."
+    "description": "Line of the confirmation after a request was posted, where Homeroom bot is not building it. The board is the app's list of requests."
   },
   "feedback.sent.botLine_one": {
     "text": "Homeroom bot is building it now, usually about {{count}} minutes. You'll get a message when it's ready to try.",
@@ -1828,48 +1756,24 @@
     "description": "Line of the confirmation when the assistant is building the request. {{count}} is the usual number of minutes a build takes. \"Homeroom bot\" is the assistant's name and stays as it is."
   },
   "feedback.sent.firstTitle": {
-    "text": "Your first request!",
-    "description": "Bold line in a green box of the confirmation when this was the person's very first request and the assistant is building it."
+    "text": "Your first request is in!",
+    "description": "Heading of the confirmation after somebody posts their first request ever, in place of \"Thanks! Posted to …\". \"in\" means it has been received."
   },
   "feedback.sent.firstLine.named": {
     "text": "You just helped shape {{app}}.",
-    "description": "Line under \"Your first request!\" in the confirmation. {{app}} is the name of the app the request was for."
+    "description": "First sentence of the confirmation's line under \"Your first request is in!\"; a sentence saying what happens next follows it. {{app}} is the name of the app the request was for."
   },
   "feedback.sent.firstLine.unnamed": {
     "text": "You just helped shape this app.",
-    "description": "Line under \"Your first request!\" in the confirmation, when the app's name is not known."
-  },
-  "feedback.sent.firstBot": {
-    "text": "Homeroom bot will pick up your request and look at it. It will message you in your chat with it: a question if something is unclear, a note if a person needs to decide, or a change to vote on if it can build it.",
-    "description": "Line in the green \"Your first request!\" box of the confirmation, when Homeroom bot is taking the request. \"Homeroom bot\" is the assistant's name and stays as it is."
-  },
-  "feedback.sent.chat": {
-    "text": "Open chat",
-    "description": "Main button of the confirmation when the assistant is building the request: opens the chat with Homeroom bot. \"Open\" is a verb."
-  },
-  "feedback.sent.workWithBot": {
-    "text": "Work on it with Homeroom bot",
-    "description": "Quiet button under Done on the confirmation after a request is posted: opens a thread only the person can see, in their chat with Homeroom bot (the platform's assistant), about the request they just posted, to plan it together. Homeroom bot then waits for their plan. \"Work on\" is a verb."
-  },
-  "feedback.sent.workWithBotFailed": {
-    "text": "The thread with Homeroom bot could not be started just now. Try again in a minute.",
-    "description": "Toast when \"Work on it with Homeroom bot\" on the confirmation after posting a request could not open its thread with Homeroom bot, the platform's assistant."
+    "description": "First sentence of the confirmation's line under \"Your first request is in!\", when the app's name is not known; a sentence saying what happens next follows it."
   },
   "feedback.sent.request": {
-    "text": "Open this request",
-    "description": "Quiet button under the other buttons of the confirmation after a request is posted: opens the request's own page, where its status, votes and replies are. \"Open\" is a verb."
+    "text": "View this request",
+    "description": "Button under Done on the confirmation after a request is posted: opens the request's own page, where its status, votes and replies are. \"View\" is a verb."
   },
   "feedback.sent.requestFailed": {
     "text": "Could not open the request just now. You can find it in your requests.",
     "description": "Toast when the \"Open this request\" button on the confirmation after posting a request could not open the request's page."
-  },
-  "feedback.sent.mine": {
-    "text": "See your requests",
-    "description": "Small link under the buttons of the confirmation after a request was posted: opens the list of this person's own requests on their profile. It can sit beside an \"Edit\" link, with a dot between them."
-  },
-  "feedback.sent.fix": {
-    "text": "Build it now",
-    "description": "Small link at the foot of the confirmation when the assistant (Homeroom bot) will build the request in its own time: opens the request's page and asks it to build this one now, ahead of its queue, from the person's own building time. \"Build\" is a verb."
   },
   "members.title.full": {
     "text": "Members & approvals",
@@ -2819,14 +2723,6 @@
     "text": "Comment",
     "description": "Comment side of the Form / Comment switch at the top of the \"Suggest an improvement\" dialog: switches to comment mode, where a click on the page leaves a comment pinned there. A noun or a verb, as fits a switch."
   },
-  "feedback.mode.hint": {
-    "text": "Click on the page to comment",
-    "description": "Small line beside the Form / Comment switch at the top of the \"Suggest an improvement\" dialog: in comment mode a click on the page leaves the comment there."
-  },
-  "feedback.mode.hintTouch": {
-    "text": "Tap the page to comment",
-    "description": "The same small line beside the Form / Comment switch of the \"Suggest an improvement\" dialog on a touch screen: in comment mode a tap on the page leaves the comment there."
-  },
   "topics.title": {
     "text": "Topics",
     "description": "Title of the Topics dialog, opened from a project's Settings & rules. A topic is one of the lasting conversations a project is organised by: a channel and a category of requests at once."
@@ -3744,8 +3640,8 @@
     "description": "Button in App settings' Access section: opens the sheet that sets who can see the project and how its changes are approved."
   },
   "feedback.edit.button": {
-    "text": "Edit",
-    "description": "Button or small link on a sent-feedback confirmation: correct this request during its five-minute edit window."
+    "text": "Edit request",
+    "description": "Small link under the buttons of the confirmation after a request is posted: correct this request during its five-minute edit window. \"Edit\" is a verb."
   },
   "feedback.edit.heading": {
     "text": "Edit your request",

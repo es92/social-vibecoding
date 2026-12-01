@@ -83,12 +83,18 @@ test('the inline error node ships empty and hidden', () => {
   );
 });
 
-test('the title field is labelled optional', () => {
+test('the title is a line over the description, and says one is coming rather than asking for one', () => {
+  // 1 Dec 2026: it was a boxed field under a label marked "optional". It is
+  // one line, a grey "Title" and the field, and the field's own greyed words
+  // say why it may be left alone: one is suggested as you type.
   const html = fs.readFileSync(path.join(ROOT, 'public', 'index.html'), 'utf8');
   const label = html.match(/<label[^>]*id="feedback-title-label"[^>]*>(.*?)<\/label>/s);
   assert.ok(label, '#feedback-title-label is in the document');
-  assert.match(label[1], /Title/);
-  assert.match(label[1], /optional/);
+  assert.equal(label[1], 'Title');
+  const field = html.match(/<input[^>]*id="feedback-title"[^>]*>/);
+  assert.ok(field, '#feedback-title is in the document');
+  assert.match(field[0], /placeholder="Suggested as you type"/);
+  assert.ok(html.indexOf('id="feedback-title"') < html.indexOf('id="feedback-text"'), 'above the words');
 });
 
 test('the markup source keeps the fields uncontrolled', () => {
@@ -258,6 +264,8 @@ function makeHarness() {
   const sandbox = {
     // The binding the controller's i18n import gives it (the import line is stripped above).
     t: englishPlatformI18n().t,
+    // And `htmlRich`, from the same import: the destination chip's words ("To <name>") are one rich message.
+    htmlRich: englishPlatformI18n().htmlRich,
     // And its repo-link import: the shared repository-address rule (#6016).
     isRepoAddress: require('./lib/repo-link').repoLink.isRepoAddress,
     // The controller's KUDOS_PARKED import, stripped above too: these suites

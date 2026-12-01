@@ -678,15 +678,24 @@ export interface ChecksExplainView {
 }
 
 /**
- * Fix it from the change's page (./failed-checks.ts): the change whose
- * thread with Homeroom bot it opens. Only for the change's author, on a
- * change still open to more work (app-view.js `_fixChecksView`).
+ * Fix it from the change's page (./failed-checks.ts): the change Homeroom
+ * bot is asked to fix. Only for the change's author, on a change still open
+ * to more work (app-view.js `_fixChecksView`).
  */
 export interface FixChecksView {
   changeId: number;
   prNumber: number | null;
   /** The change's title, for a thread started about it. */
   title?: string | null;
+  /** The first blocking check that failed, named in the ready message. */
+  failing?: string | null;
+  /**
+   * Homeroom bot can update the change when asked in its thread: its author
+   * made it in their own coding tool (services/homeroom-bot-takeover.js
+   * mayAsk). Fix it then writes the message in the page's reply box; else it
+   * opens the private thread.
+   */
+  inThread?: boolean;
 }
 
 /** #4455: the Votes card or the Testing card under a change's summary. */

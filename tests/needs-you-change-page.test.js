@@ -558,8 +558,13 @@ test('a failed run says what went wrong in plain words, and offers its author Fi
     page: null,
   });
   // What Fix it opens: the author's thread with Homeroom bot about this
-  // change, named by its id, its pull request and its title.
-  assert.deepEqual(card.fix, { changeId: 4090, prNumber: 12, title: 'Authenticate previews' });
+  // change, named by its id, its pull request and its title. The ready
+  // message names the test that failed; a change made on Homeroom is not one
+  // the bot can update from its thread, so the message is not written there.
+  assert.deepEqual(card.fix, {
+    changeId: 4090, prNumber: 12, title: 'Authenticate previews',
+    failing: 'every message the server can send has a Spanish wording', inThread: false,
+  });
   assert.equal(card.authorNote, null);
   assert.deepEqual(card.actions.map((a) => [a.key, a.cls]), [['recheck', 'gc-vote-btn']], 'the re-run is the quieter button');
 
@@ -591,6 +596,37 @@ test('a failed run says what went wrong in plain words, and offers its author Fi
   // Homeroom's reading only once it has replaced them.
   assert.match(text, /<div class="dev-ledger-explain" data-checks-explained="">\s*<div class="dev-ledger-unit-k">What went wrong<\/div>\s*<p class="dev-ledger-explain-text">The test “every message the server can send has a Spanish wording” failed with: Spanish for: Pick a date, or choose I don't remember\.<\/p>\s*<\/div>/);
   assert.ok(!text.includes('dev-ledger-explain-source'), 'no reading of the output yet');
+});
+
+// Fix it in the thread: a change its author made in their own coding tool,
+// which Homeroom bot may update when they ask in its thread (#6537 takeover).
+test('Fix it on a change made in a coding tool writes a ready message to Homeroom bot in the page\'s reply box', () => {
+  const own = context({ id: 7, username: 'maya' });
+  const item = { ...FAILED, external_agent: 'claude-code' };
+  const card = plain(own._changeTestingView(item));
+  assert.deepEqual(card.fix, {
+    changeId: 4090, prNumber: 12, title: 'Authenticate previews',
+    failing: 'every message the server can send has a Spanish wording', inThread: true,
+  });
+  // A declared check that failed is named by its own name.
+  assert.equal(own._changeTestingView({ ...item, test_results: [{ name: 'Home loads', path: '/', status: 'fail' }] }).fix.failing, 'Home loads');
+  const { page } = render(own, item);
+  const testing = unescape(page.slice(page.indexOf('data-change-gate="testing"')));
+  assert.match(testing, new RegExp(`<p class="dev-change-gate-note">${message('project:topic.change.gate.fixNoteThread').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} <button type="button" class="dev-change-gate-link">See what failed</button></p>`));
+  // The same Fix it button the declared checks select on.
+  assert.match(testing, /<button type="button" class="gc-vote-btn gc-vote-btn-accent" data-change-fix-checks="4090">Fix it<\/button>/);
+
+  const { fixMessage, withFixMessage } = loadTsx('frontend/src/features/dev-board/topic/failed-checks.ts');
+  const t = (id, values = {}) => message(id).replace(/\{\{(\w+)\}\}/g, (_, k) => String(values[k]));
+  assert.equal(fixMessage(card.fix, t), '@homeroom_bot please fix what failed in PR 12: every message the server can send has a Spanish wording.');
+  assert.equal(fixMessage({ ...card.fix, failing: null }, t), '@homeroom_bot please fix the failing checks in PR 12.');
+  assert.equal(fixMessage({ ...card.fix, prNumber: null, failing: null }, t), '@homeroom_bot please fix the failing checks in this change.');
+  // Words already typed stay, with the message after them, once.
+  const ask = fixMessage(card.fix, t);
+  assert.equal(withFixMessage('', ask), ask);
+  assert.equal(withFixMessage('  ', ask), ask);
+  assert.equal(withFixMessage('Hi', ask), `Hi\n${ask}`);
+  assert.equal(withFixMessage(`Hi\n${ask}`, ask), `Hi\n${ask}`);
 });
 
 // #6491: a failed check opens on the error that failed it, and everything it
@@ -772,7 +808,10 @@ test('a failing test’s line and message are read off its excerpt', () => {
 
 test('Fix it from the page opens the author\'s thread with Homeroom bot about the change', () => {
   const src = read('frontend/src/features/dev-board/topic/failed-checks.ts');
-  assert.match(src, /export function askFix\(fix: FixChecksView\): void \{\s*\(window as any\)\.AppView\?\.askBotForChanges\?\.\(fix\.changeId, fix\.title \?\? null, fix\.prNumber\);\s*\}/);
+  // In the thread when the bot can update the change from there, else (and
+  // as "Ask privately instead") the private thread.
+  assert.match(src, /export function askFixPrivately\(fix: FixChecksView\): void \{\s*\(window as any\)\.AppView\?\.askBotForChanges\?\.\(fix\.changeId, fix\.title \?\? null, fix\.prNumber\);\s*\}/);
+  assert.match(src, /export function askFix\(fix: FixChecksView\): void \{\s*if \(fix\.inThread && fixInThread\(fix\)\) return;\s*askFixPrivately\(fix\);\s*\}/);
   assert.match(src, /fetch\(`\/api\/sessions\/\$\{ex\.id\}\/checks-explanation\?lang=\$\{encodeURIComponent\(language\)\}\$\{demoQS\(\)\}`/);
   assert.match(read('public/js/app-view.js'), /\n  async askBotForChanges\(|\n  askBotForChanges\(/, 'the opener the button calls exists');
   const head = read('frontend/src/features/dev-board/topic/change-head.tsx');

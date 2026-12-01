@@ -93,9 +93,10 @@ test('5 Nov 2026: Your work\'s old addresses land on the Homeroom bot tab\'s His
   // Profile's rows open it, each on its kind.
   const panel = read('frontend/src/features/profile/account-panel.tsx');
   for (const kind of ['change', 'request', 'vote']) assert.match(panel, new RegExp(`href="#homeroom-bot/history\\?kind=${kind}"`));
-  // The dialog's "See your requests" opens the tab, where what is still
-  // moving is listed above History.
-  assert.match(read('frontend/src/features/dialogs/feedback-controller.js'), /const SEE_MINE_ROUTE = '#homeroom-bot';/);
+  // 1 Dec 2026: the Suggest an improvement dialog no longer links to your
+  // requests (its form and its confirmation each had a "See your requests");
+  // the confirmation's one way on is the request just posted.
+  assert.doesNotMatch(read('frontend/src/features/dialogs/feedback-controller.js'), /SEE_MINE_ROUTE|openMine/);
   // The Monday digest of the votes decided opens History on votes.
   assert.match(read('frontend/src/features/notifications/notifications.js'), /window\.location\.hash = '#homeroom-bot\/history\?kind=vote';/);
 });

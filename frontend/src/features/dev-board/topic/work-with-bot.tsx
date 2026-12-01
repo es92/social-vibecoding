@@ -29,7 +29,7 @@ function canWork(): boolean {
   return !!w.App?.user && !w.App.user.isSynthetic && !w.AppView?.readOnly;
 }
 
-export function WorkWithBotButton({ slug, number, kind = 'change', voting = false, botAtWork = false }: {
+export function WorkWithBotButton({ slug, number, kind = 'change', voting = false, botAtWork = false, instead = false }: {
   slug: string | null | undefined;
   /** The change's pull request number (or the request's). */
   number: number | null | undefined;
@@ -38,6 +38,12 @@ export function WorkWithBotButton({ slug, number, kind = 'change', voting = fals
   voting?: boolean;
   /** Homeroom bot is building or fixing this change: no button, it is on it. */
   botAtWork?: boolean;
+  /**
+   * The change's Fix it writes its message to Homeroom bot in the page's
+   * thread (./failed-checks.ts): this is the private way instead, "Ask
+   * privately instead".
+   */
+  instead?: boolean;
 }): ReactNode {
   const t = useMessages('project');
   const [busy, setBusy] = useState(false);
@@ -50,7 +56,7 @@ export function WorkWithBotButton({ slug, number, kind = 'change', voting = fals
         size="sm"
         ink="neutral"
         disabledStyle="dim"
-        title={voting ? t('project:topic.workWithBot.suggestTitle') : t('project:topic.workWithBot.askTitle')}
+        title={voting && !instead ? t('project:topic.workWithBot.suggestTitle') : t('project:topic.workWithBot.askTitle')}
         disabled={busy}
         onClick={async () => {
           if (busy) return;
@@ -64,7 +70,8 @@ export function WorkWithBotButton({ slug, number, kind = 'change', voting = fals
       >
         {busy
           ? t('project:topic.workWithBot.opening')
-          : voting ? t('project:topic.workWithBot.suggest') : t('project:topic.workWithBot.ask')}
+          : instead ? t('project:topic.change.gate.fixPrivately')
+            : voting ? t('project:topic.workWithBot.suggest') : t('project:topic.workWithBot.ask')}
       </Button>
     </div>
   );

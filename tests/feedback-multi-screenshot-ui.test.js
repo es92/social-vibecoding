@@ -119,6 +119,8 @@ function makeHarness({ offline = false, uploadPlan = null, prepareFile = null, f
   const sandbox = {
     // The binding the controller's i18n import gives it (the import line is stripped above).
     t: englishPlatformI18n().t,
+    // And `htmlRich`, from the same import: the destination chip's words ("To <name>") are one rich message.
+    htmlRich: englishPlatformI18n().htmlRich,
     // And its repo-link import: the shared repository-address rule (#6016).
     isRepoAddress: require('./lib/repo-link').repoLink.isRepoAddress,
     // The controller's KUDOS_PARKED import, stripped above too: these suites
@@ -300,7 +302,9 @@ test('three images each get a thumbnail and an upload, then the add buttons step
   h.open();
   assert.equal(h.list().length, 0);
   assert.equal(h.pickerHidden(), false);
-  assert.match(h.el('feedback-screenshot-count').textContent, /up to 3 images/);
+  // 1 Dec 2026: nothing about a limit until there is a first image.
+  assert.equal(h.el('feedback-screenshot-count').textContent, '');
+  assert.ok(h.el('feedback-screenshot-count').classList.contains('hidden'));
 
   await h.pick('before.png');
   assert.equal(h.list().length, 1);

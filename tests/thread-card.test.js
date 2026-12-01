@@ -514,8 +514,12 @@ test('a request with a summary shows it on the card, says what it was written fr
   // 1 Dec 2026: Read plan opens the reader beside the thread, as every other way to read a plan does.
   assert.match(request, /data-thread-foot-plan=\{plan\.key\} onClick=\{\(\) => \{ void openRequestSpec\(plan\); \}\}/);
   // The view takes it from the request's read, and only a basis it knows.
+  // 1 Dec 2026: the row the page draws from, else the request's own read
+  // when that row is the board list's copy (tests/topic-open-reads.test.js).
   const av = read('public/js/app-view.js');
-  assert.match(av, /summary: issue\.summary && typeof issue\.summary\.text === 'string' && issue\.summary\.text\.trim\(\)/);
+  assert.match(av, /const summarySrc = issue\.summary \|\| \(own && own\.summary\) \|\| null;/);
+  assert.match(av, /summary: summarySrc && typeof summarySrc\.text === 'string' && summarySrc\.text\.trim\(\)/);
+  assert.match(av, /\['plan', 'change', 'changes'\]\.includes\(summarySrc\.basis\)/);
 });
 
 test('the card\'s picture is the one before & after viewer: the slider, tiles for its screens, the changes beside them', () => {

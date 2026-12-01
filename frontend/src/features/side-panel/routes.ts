@@ -123,7 +123,9 @@ function appSlugOf(parts: string[]): string | null {
  * written years ago still links with them.
  */
 export function panelPage(route: string): PanelPage | null {
-  const parts = String(route || '').split('/');
+  // A route's query (the bot tab's `?fix=<id>`, lib/fix-flag.ts) is for the
+  // page, not part of which page it is.
+  const parts = String(route || '').split('?')[0].split('/');
   const head = parts[0];
   if (head === 'app') {
     const slug = appSlugOf(parts);

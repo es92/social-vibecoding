@@ -2106,10 +2106,11 @@ const App = {
         },
       }]);
     }
-    // #3186: `feedback-sent` is every other filed report's confirmation, with
-    // its "See your feedback". Filing needs GitHub, which a preview does not
-    // have, so like `feedback-first` it is posed through the controller's own
-    // hook and writes nothing.
+    // #3186: `feedback-sent` is a filed report's confirmation; `feedback-bot`
+    // is it where Homeroom bot builds the request and `feedback-first` is it
+    // for somebody's first request (one confirmation since 1 Dec 2026).
+    // Filing needs GitHub, which a preview does not have, so each is posed
+    // through the controller's own hook and writes nothing.
     if (shot === 'feedback-first' || shot === 'feedback-sent' || shot === 'feedback-bot') window.FeedbackQueue?.seedDisplayOnly?.([]);
     if (offline) {
       try { window.Offline?.forceOffline(); } catch (err) { /* ignore */ }
@@ -2157,7 +2158,7 @@ const App = {
         if (shot === 'feedback-first') {
           let firstTries = App.IMPROVE_SHOT_TRIES;
           const showFirst = () => {
-            const success = document.getElementById('feedback-first-success');
+            const success = document.getElementById('feedback-sent');
             if (success && !success.classList.contains('hidden')) return;
             App._simulateFirstFeedback?.();
             if (--firstTries > 0) setTimeout(showFirst, App.IMPROVE_SHOT_INTERVAL_MS);
@@ -2167,7 +2168,7 @@ const App = {
         if (shot === 'feedback-bot') {
           let botTries = App.IMPROVE_SHOT_TRIES;
           const showBot = () => {
-            const sent = document.getElementById('feedback-sent-chat');
+            const sent = document.getElementById('feedback-sent');
             if (sent && !sent.classList.contains('hidden')) return;
             App._simulateFeedbackBot?.();
             if (--botTries > 0) setTimeout(showBot, App.IMPROVE_SHOT_INTERVAL_MS);
@@ -5174,6 +5175,16 @@ const App = {
         ? (qIdx === -1 ? rawHash : rawHash.slice(0, qIdx))
         : pathRoute;
       const fragQuery = qIdx === -1 ? '' : rawHash.slice(qIdx + 1);
+      // The Homeroom bot tab's Fix it (frontend/src/lib/fix-flag.ts): the
+      // change whose page opens with a ready message to Homeroom bot in its
+      // reply box. Held for the page, which reads it once
+      // (dev-board/topic/failed-checks.ts), since the route below is
+      // rewritten without the fragment's query.
+      const fixFlag = fragQuery.split('&path=')[0].match(/(?:^|&)fix=(\d+)(?:&|$)/);
+      if (fixFlag && !fragQuery.startsWith('path=')) {
+        window.__usernodeFixFlag = { changeId: Number(fixFlag[1]), at: Date.now() };
+        try { window.dispatchEvent(new Event('usernode:fix-flag')); } catch (_) { /* read when the page's Fix it is drawn */ }
+      }
 
       // ── An admin's invite link to Homeroom (/welcome/<code>) ────────
       // Signed out, it is the landing, whose sign-up sheet opens by itself

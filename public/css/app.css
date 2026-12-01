@@ -8953,7 +8953,9 @@ html:root #dev-workshop [data-ws-hub-recent] .dev-ws-recent-more-words { font-si
   html:root #dev-workshop [data-ws-hub-recent] .dev-ws-recent-card { transition: none; }
 }
 html:root:where([data-motion="reduce"]) #dev-workshop [data-ws-hub-recent] .dev-ws-recent-card { transition: none; }
-/* THE ⋯'S MENU, drawn as the hub's own cards are. It is the look's card
+/* THE ⋯'S MENU, drawn as the hub's own cards are, and the head pencil's
+   Settings & rules (features/dev-board/settings-pencil.tsx), which is the
+   same panel in a holder on <body>: one look for both, not a copy. It is the look's card
    (its corners, ground and edge, one soft drop), and each row in it is a
    door of the same shape as For you's: a small tile in the look's mark
    colours holding the glyph, a title, and its one muted line. No rules
@@ -8961,7 +8963,7 @@ html:root:where([data-motion="reduce"]) #dev-workshop [data-ws-hub-recent] .dev-
    pointer or the keyboard puts the look's soft ground under a row and
    nudges it; the row the menu marks (Build it now) wears that soft ground
    at rest. It opens with a short rise. */
-html:root #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu) {
+html:root :is(#dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu), .dev-ws-pencil-menu > [data-plus-direct]) {
   width: 19rem;
   padding: 0.5rem;
   border: 0;
@@ -8970,9 +8972,9 @@ html:root #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu) {
   box-shadow: inset 0 0 0 1px var(--wip-card-line), var(--wip-menu-shadow);
   font-family: var(--wip-font);
 }
-html:root #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu):not(.hidden) { animation: wip-menu-rise 0.16s ease-out; }
-html:root #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu) * { border-top-width: 0; border-bottom-width: 0; }
-html:root #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu) :is(button, a) {
+html:root :is(#dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu), .dev-ws-pencil-menu > [data-plus-direct]):not(.hidden) { animation: wip-menu-rise 0.16s ease-out; }
+html:root :is(#dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu), .dev-ws-pencil-menu > [data-plus-direct]) * { border-top-width: 0; border-bottom-width: 0; }
+html:root :is(#dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu), .dev-ws-pencil-menu > [data-plus-direct]) :is(button, a) {
   align-items: center;
   box-shadow: none; /* not the hero's own buttons' edge: these are rows */
   color: var(--wip-ink);
@@ -8984,9 +8986,9 @@ html:root #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu) :is(button, a) 
   background-color: transparent;
   transition: background-color 0.12s ease, transform 0.12s ease;
 }
-html:root #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu) :is(button, a):is(:hover, :focus-visible) { background-color: var(--wip-ghost); transform: translateX(2px); }
-html:root #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu) :is(button, a).bg-violet-50 { background-color: var(--wip-ghost); }
-html:root #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu) :is(button, a) > svg:first-child {
+html:root :is(#dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu), .dev-ws-pencil-menu > [data-plus-direct]) :is(button, a):is(:hover, :focus-visible) { background-color: var(--wip-ghost); transform: translateX(2px); }
+html:root :is(#dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu), .dev-ws-pencil-menu > [data-plus-direct]) :is(button, a).bg-violet-50 { background-color: var(--wip-ghost); }
+html:root :is(#dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu), .dev-ws-pencil-menu > [data-plus-direct]) :is(button, a) > svg:first-child {
   box-sizing: content-box;
   width: 1rem;
   height: 1rem;
@@ -8997,19 +8999,19 @@ html:root #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu) :is(button, a) 
   color: var(--wip-mark-1-ink);
 }
 /* The rows take the three marks in turn. */
-html:root #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu) :is(button, a):nth-of-type(3n + 2) > svg:first-child { background-color: var(--wip-mark-2-bg); color: var(--wip-mark-2-ink); }
-html:root #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu) :is(button, a):nth-of-type(3n) > svg:first-child { background-color: var(--wip-mark-3-bg); color: var(--wip-mark-3-ink); }
-html:root #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu) :is(button, a) > svg:not(:first-child) { color: var(--wip-ink-muted); }
-html:root #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu) :is(button, a) span > span:first-child { font-size: var(--wip-link-size); font-weight: 650; line-height: 1.3; color: var(--wip-ink); }
-html:root #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu) :is(button, a) span > span:last-child:not(:first-child) { font-size: 0.75rem; line-height: 1.35; color: var(--wip-ink-muted); }
+html:root :is(#dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu), .dev-ws-pencil-menu > [data-plus-direct]) :is(button, a):nth-of-type(3n + 2) > svg:first-child { background-color: var(--wip-mark-2-bg); color: var(--wip-mark-2-ink); }
+html:root :is(#dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu), .dev-ws-pencil-menu > [data-plus-direct]) :is(button, a):nth-of-type(3n) > svg:first-child { background-color: var(--wip-mark-3-bg); color: var(--wip-mark-3-ink); }
+html:root :is(#dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu), .dev-ws-pencil-menu > [data-plus-direct]) :is(button, a) > svg:not(:first-child) { color: var(--wip-ink-muted); }
+html:root :is(#dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu), .dev-ws-pencil-menu > [data-plus-direct]) :is(button, a) span > span:first-child { font-size: var(--wip-link-size); font-weight: 650; line-height: 1.3; color: var(--wip-ink); }
+html:root :is(#dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu), .dev-ws-pencil-menu > [data-plus-direct]) :is(button, a) span > span:last-child:not(:first-child) { font-size: 0.75rem; line-height: 1.35; color: var(--wip-ink-muted); }
 @media (prefers-reduced-motion: reduce) {
-  html:root #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu):not(.hidden) { animation: none; }
-  html:root #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu) :is(button, a) { transition: none; }
-  html:root #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu) :is(button, a):is(:hover, :focus-visible) { transform: none; }
+  html:root :is(#dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu), .dev-ws-pencil-menu > [data-plus-direct]):not(.hidden) { animation: none; }
+  html:root :is(#dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu), .dev-ws-pencil-menu > [data-plus-direct]) :is(button, a) { transition: none; }
+  html:root :is(#dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu), .dev-ws-pencil-menu > [data-plus-direct]) :is(button, a):is(:hover, :focus-visible) { transform: none; }
 }
-html:root:where([data-motion="reduce"]) #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu):not(.hidden) { animation: none; }
-html:root:where([data-motion="reduce"]) #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu) :is(button, a) { transition: none; }
-html:root:where([data-motion="reduce"]) #dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu) :is(button, a):is(:hover, :focus-visible) { transform: none; }
+html:root:where([data-motion="reduce"]) :is(#dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu), .dev-ws-pencil-menu > [data-plus-direct]):not(.hidden) { animation: none; }
+html:root:where([data-motion="reduce"]) :is(#dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu), .dev-ws-pencil-menu > [data-plus-direct]) :is(button, a) { transition: none; }
+html:root:where([data-motion="reduce"]) :is(#dev-workshop .dev-ws-hero-summary :is(#dev-plus-menu), .dev-ws-pencil-menu > [data-plus-direct]) :is(button, a):is(:hover, :focus-visible) { transform: none; }
 /* THE HERO WEARS A BRAND BACKGROUND (asked 20 Nov 2026): one of the kit's six pictures, the one the community's pinned
    card opens on, fills the hero's far side and fades into the card toward the words, so they stay on the card's own
    colour. It stands in place of the drifting washes; the dots and the rings are drawn over it. */
@@ -15564,10 +15566,10 @@ html .un-backdrop.platform-backdrop-dim {
    read as a different material beside them. */
 .un-modal:has(#feedback-form) {
   background-color: var(--dc-sheet-solid);
-  /* #4542: focusing a field scrolls it in above the sticky Cancel/Post row,
-     not under it. 76px is the row (12px top padding, a 36px button, 20px
+  /* #4542: focusing a field scrolls it in above the sticky bottom row, not
+     under it. 84px is the row (12px top padding, its 44px controls, 20px
      foot) and an 8px gap. */
-  scroll-padding-bottom: 76px;
+  scroll-padding-bottom: 84px;
 }
 /* SUGGEST AN IMPROVEMENT'S BUTTONS ARE IN THE SANS (phone review S5,
    23 Nov 2026). The look draws its buttons in its serif (--wip-btn-font),
@@ -15578,18 +15580,26 @@ html:root #feedback-modal :is(button, a, label, summary, [role="button"]) {
   font-family: inherit;
   letter-spacing: normal;
 }
-/* CANCEL AND POST STAY ON SCREEN (#4033). The kit modal is the scroller
+/* THE BOTTOM ROW STAYS ON SCREEN (#4033). It was Cancel and Post request;
+   since 1 Dec 2026 it is where the request goes, the two ways to attach,
+   and Post. The kit modal is the scroller
    (native.css `.un-modal`: overflow-y auto), so a long description or the
-   kudos row pushed the two buttons below its bottom edge and they had to be
+   kudos row pushed the row below its bottom edge and it had to be
    scrolled to. The row sticks to that edge instead and the form scrolls
    under it, on the same solid plane colour so nothing shows through. It
    reaches down through the modal's 20px bottom padding (negative margin,
    matching padding), so the buttons sit where they always did when the
    form is short (4px + 12px is the 16px gap `mt-4` gave), and the hairline marks the edge the fields pass under.
-   #4542: `scroll-padding-bottom` on the scroller above keeps a focused field clear of the row. */
+   #4542: `scroll-padding-bottom` on the scroller above keeps a focused field clear of the row.
+   1 Dec 2026: `bottom: -20px`, the phone sheet's fix (#5802) for the centred
+   card. A sticky box is held inside the scroller's padding, so `bottom: 0`
+   lifted the row 20px above its place even with nothing to scroll, over the
+   last 20px of the form: the line counting images was under it on a
+   computer, and with the description directly over the row its "Please say
+   what should change." was too. */
 .un-modal .feedback-actions {
   position: sticky;
-  bottom: 0;
+  bottom: -20px;
   z-index: 1;
   margin-top: 4px;
   margin-bottom: -20px;
@@ -15642,12 +15652,12 @@ html:root #feedback-modal :is(button, a, label, summary, [role="button"]) {
     transition: transform 200ms ease-out;
   }
   /* A FOCUSED FIELD CLEARS THE BUTTONS (#5802). The scroll padding is the
-     action row (12px + a 36px button + 48px) and an 8px gap, the #4542 rule
-     for the sheet, so a field revealed at the scroller's foot stays above
-     Cancel and Post request. Only the feedback sheet has that row; the
-     other sheets carry no extra space for one (#6040). */
+     action row (12px + its 44px controls + 48px) and an 8px gap, the #4542
+     rule for the sheet, so a field revealed at the scroller's foot stays
+     above the row. Only the feedback sheet has that row; the other sheets
+     carry no extra space for one (#6040). */
   #feedback-modal[data-dialog-sheet] [data-modal-backdrop] > div {
-    scroll-padding-bottom: 104px;
+    scroll-padding-bottom: 112px;
   }
   [data-dialog-sheet][data-dialog-sheet-shown] [data-modal-backdrop] > div {
     transform: translateY(0);
@@ -15703,7 +15713,7 @@ html:root #feedback-modal :is(button, a, label, summary, [role="button"]) {
   html.platform-kb-open #feedback-modal[data-dialog-sheet] .feedback-sheet-grabber {
     display: none;
   }
-  html.platform-kb-open #feedback-modal[data-dialog-sheet] #feedback-form > h2 {
+  html.platform-kb-open #feedback-modal[data-dialog-sheet] #feedback-form > .feedback-head {
     position: sticky;
     top: -24px;
     z-index: 2;
@@ -15712,12 +15722,16 @@ html:root #feedback-modal :is(button, a, label, summary, [role="button"]) {
     background-color: var(--dc-sheet-solid);
     box-shadow: 0 1px 0 var(--app-sheet-line);
   }
-  html.platform-kb-open #feedback-modal[data-dialog-sheet] #feedback-form > h2::before {
+  /* The row is a flex row since the close button joined the heading
+     (1 Dec 2026), so the grabber it carries is placed, not in the flow. */
+  html.platform-kb-open #feedback-modal[data-dialog-sheet] #feedback-form > .feedback-head::before {
     content: '';
-    display: block;
+    position: absolute;
+    top: 14px;
+    inset-inline-start: 50%;
     width: 36px;
     height: 4px;
-    margin: -10px auto 12px;
+    margin-inline-start: -18px;
     border-radius: 2px;
     background: var(--border);
   }
@@ -15742,9 +15756,10 @@ html:root #feedback-modal :is(button, a, label, summary, [role="button"]) {
   :where(html[data-motion="reduce"]) [data-dialog-sheet] [data-modal-backdrop] > div { transition: none; }
 }
 
-/* THE COMMENT SHEET (#4554): the comment box on a phone, a slide-up sheet of
-   its own (features/comment-pin/comment-pin.tsx renders it with the same
-   plane fill and hairline as the sign-in sheet's). It slides up once, on
+/* THE COMMENT COMPOSER (#4554): the comment box on a phone, a slide-up sheet
+   of its own at the foot of the screen (features/comment-pin/comment-pin.tsx
+   renders it with the same plane fill and hairline as the sign-in sheet's):
+   the draft title, the words, and one row of controls. It slides up once, on
    mount, by keyframe — its open state is React's, not a class toggle. */
 .comment-sheet-in { animation: comment-sheet-up 200ms ease-out; }
 @keyframes comment-sheet-up {
@@ -15819,16 +15834,6 @@ html:root #feedback-modal :is(button, a, label, summary, [role="button"]) {
 :where(html[data-motion="reduce"]) .comment-shot-ground-in,
 :where(html[data-motion="reduce"]) .comment-shot-label-in,
 :where(html[data-motion="reduce"]) .comment-bar-in { animation: none; }
-/* The sheet's grabber, the same handle the feedback sheet's carries — the
-   component renders it only on a phone, so no media query here. */
-.comment-sheet-grabber {
-  width: 36px;
-  height: 4px;
-  margin: 0 auto 10px;
-  border-radius: 2px;
-  background: var(--border);
-  flex: none;
-}
 /* THE COMMENT SHEET STAYS UNDER THE BAR (iPhone 17 simulator, 12 Oct 2026).
    With the keyboard up the sheet grew past the top of the screen, over the
    bar and its Done and Form, under the status bar, and nothing was left to
@@ -15864,31 +15869,23 @@ html.platform-kb-open #comment-pin-box.comment-sheet {
   padding-bottom: var(--comment-sheet-pb);
   background-color: var(--dc-sheet-solid);
 }
-/* And its head the same at the top (14 Oct 2026): the grabber, where the
-   request goes, Minimize and ✕ stay at the sheet's top edge while the rest
-   scrolls under them. Under the close-up and scrolled away with the keys
-   up, the ✕ was hard to find. Held the sheet's top padding (p-3) higher,
-   for the same reason the actions row is held lower. */
-#comment-pin-box.comment-sheet .comment-sheet-head {
-  position: sticky;
-  top: -0.75rem;
-  z-index: 1;
-  flex: none;
-  margin-top: -0.75rem;
-  padding-top: 0.75rem;
-  background-color: var(--dc-sheet-solid);
-}
-/* The phone's small box (the comment before its sheet) comes in beside its
-   pin rather than appearing in a frame. Opacity and transform only. */
-.comment-small-in { animation: comment-small-in 160ms ease-out; }
-@keyframes comment-small-in {
-  from { opacity: 0; transform: translateY(4px) scale(0.97); }
-}
+/* THE PICTURE ZOOMS TO THE COMMENT (phone). While a comment is being
+   written on a phone the picture of the page zooms toward its pin inside its
+   own window (comment-pin.tsx `zoomFrame`), so the spot stays in sight above
+   the composer and the keyboard; it eases there, and back when the field is
+   left. The pins ride the same move (`left`/`top`: a handful of 30px
+   buttons, for a quarter second). Nothing moves on a computer: the picture
+   is never zoomed there and a pin only changes place when it is put
+   somewhere else, which this eases too. */
+.comment-shot-zoom { transform-origin: 0 0; transition: transform 240ms cubic-bezier(0.3, 0.7, 0.2, 1); }
+.comment-pin-move { transition: left 240ms cubic-bezier(0.3, 0.7, 0.2, 1), top 240ms cubic-bezier(0.3, 0.7, 0.2, 1); }
 @media (prefers-reduced-motion: reduce) {
-  .comment-small-in { animation: none; }
+  .comment-shot-zoom,
+  .comment-pin-move { transition: none; }
 }
 /* Reduce motion setting (#6510): the same, when Settings asks for it. */
-:where(html[data-motion="reduce"]) .comment-small-in { animation: none; }
+:where(html[data-motion="reduce"]) .comment-shot-zoom,
+:where(html[data-motion="reduce"]) .comment-pin-move { transition: none; }
 /* THE PAPERCLIP'S POPOVER (#4127): Photo and Video, in the vote popover's
    frame (.dev-vote-pop / .messages-new-pop: same radius, surface, hairline
    and shadow) and the "+" menu's rows. Absolute under the paperclip rather
@@ -15928,6 +15925,22 @@ html.platform-kb-open #comment-pin-box.comment-sheet {
   cursor: pointer;
 }
 .feedback-attach-option:hover, .feedback-attach-option:focus-visible { background: var(--bg-tertiary); outline: none; }
+/* THE BOTTOM ROW'S POPOVERS OPEN UPWARD (1 Dec 2026). The paperclip and the
+   destination chip are in the sticky row at the card's foot now, and under
+   that row there is only the card's edge: opened downward, the paperclip's
+   menu was cut off on a computer (Video half hidden, Post covered). Over the
+   row there is always the form. The destination's is as wide as its longest
+   name, up to the card. */
+.feedback-attach-pop.feedback-pop-up { top: auto; bottom: calc(100% + 6px); }
+/* The paperclip's hangs from its end edge: the paperclip sits toward the
+   row's end, and from its start edge a long destination name pushed the
+   menu off a phone's screen. */
+#feedback-attach-menu.feedback-pop-up { inset-inline-start: auto; inset-inline-end: 0; }
+#feedback-target.feedback-pop-up { width: max-content; min-width: 168px; max-width: min(280px, calc(var(--platform-float-w) - 48px)); }
+/* A chosen destination is lit by the controller (tint, ink, ring); its row
+   keeps that under the pointer instead of the menu's grey hover. */
+#feedback-target .feedback-attach-option[aria-checked="true"]:hover,
+#feedback-target .feedback-attach-option[aria-checked="true"]:focus-visible { background: var(--lit-tint); }
 .feedback-attach-option:disabled { opacity: .5; cursor: default; }
 .feedback-attach-option svg { flex: 0 0 auto; width: 20px; height: 20px; color: var(--brand-ink); }
 .un-sheet, .un-sheet::after, .un-panel, .un-panel::after,
@@ -34808,6 +34821,15 @@ html:root #dev-topic-thread#dev-topic-thread .dev-request:has(.dev-thread-card) 
     background-color: var(--one-surface);
     box-shadow: inset 1px 0 0 var(--one-hair), inset -1px 0 0 var(--one-hair), inset 0 -1px 0 var(--one-hair);
   }
+  /* The box is the card's foot, so it keeps the card's edges. Where the page
+     keeps a gutter (`--thread-gutter`: beside the Workshop's list, and in the
+     Homeroom bot tab's column) the card takes it from its scroller's padding,
+     and the box, the scroller's sibling, took it only as the inner padding
+     the rule above replaces: it ran 12px past the card on each side. */
+  html:root:is(.in-side-panel.side-panel-beside-ai) #dev-topic-thread .dev-request[data-thread-page="request"]:has(.dev-thread-card) .dev-request-sheet > .messages-composer,
+  html:root .dev-ws-side #dev-topic-thread .dev-request[data-thread-page="request"]:has(.dev-thread-card) .dev-request-sheet > .messages-composer {
+    margin-inline: var(--thread-gutter, 0px);
+  }
 }
 @media (min-width: 768px) {
   html:root #dev-topic-thread#dev-topic-thread .dev-request:has(.dev-thread-card) .dev-request-bar .dev-thread-bar-text > :is(.messages-thread-kicker, .messages-thread-sub) { font-size: 13px; line-height: 18px; }
@@ -36172,9 +36194,16 @@ html:root .dev-ws-pencil:focus-visible { outline: 2px solid var(--accent); outli
 html:root .dev-ws-pencil > .dev-ws-pencil-glyph { width: 18px; height: 18px; stroke-width: 2; }
 html:root .dev-ws-pencil-menu { position: fixed; z-index: 60; pointer-events: none; }
 html:root .dev-ws-pencil-menu > [data-plus-direct] {
-  display: block; inset-inline: 0 auto; width: 18rem; max-width: calc(var(--platform-float-w, 100%) - 16px);
+  inset-inline: 0 auto; max-width: calc(var(--platform-float-w, 100%) - 16px);
   max-height: min(70vh, 34rem); overflow-y: auto; text-align: start; pointer-events: auto;
 }
+/* From the pencil there is no first list to go back to: its title, not the
+   back row, heads the panel, with the project's name under it where the
+   page may be another project's (the Homeroom bot tab). */
+html:root .dev-ws-pencil-menu [data-plus-back] { display: none; }
+html:root .dev-ws-pencil-menu [data-plus-heading] { display: flex; flex-direction: column; gap: 1px; padding: 0.4375rem 0.5rem 0.25rem; }
+html:root .dev-ws-pencil-menu [data-plus-heading-title] { font-size: var(--wip-link-size); font-weight: 650; line-height: 1.3; color: var(--wip-ink); }
+html:root .dev-ws-pencil-menu [data-plus-heading-sub] { font-size: 0.75rem; line-height: 1.35; color: var(--wip-ink-muted); }
 @media (prefers-reduced-motion: reduce) { html:root .dev-ws-pencil { transition: none; } }
 html:root:where([data-motion="reduce"]) .dev-ws-pencil { transition: none; }
 /* With the pencil beside it, the switch gives way before the line wraps:

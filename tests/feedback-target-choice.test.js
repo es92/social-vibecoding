@@ -47,9 +47,13 @@ const CONTROLLER_TEXT = fs.readFileSync(CONTROLLER_PATH, 'utf8');
 // The exact copy, asserted as a literal on both sides: the declared
 // dapp.json check matches on this text, so a reword that touched only one
 // of the two would go green here and fail the merge gate.
-// UI overhaul: the row's label asks the question ("Where should this go?"),
+// UI overhaul: the row's label asked the question ("Where should this go?"),
 // so this line is only the refusal after a submit with nothing chosen. It
 // was "Choose where this feedback goes." and also the grey prompt (#2707).
+// 1 Dec 2026: the destination is one chip in the form's bottom row ("To Run
+// Club") and the two choices are the rows of its popover. The question is
+// the popover's accessible name, and the chip's words while nothing is
+// chosen.
 const HINT = 'Choose where this goes.';
 const LABEL = 'Where should this go?';
 
@@ -85,12 +89,13 @@ test('the hint ships empty, hidden and adjacent to the row it is about', () => {
     'the copy is not prerendered: the one-destination case never shows it,'
     + ' and a message on the initial render would mismatch on hydration'
   );
-  // The declared check reaches it as `#feedback-target + #feedback-target-hint`.
-  assert.match(
-    html,
-    /id="feedback-target"[\s\S]*?<\/div><\/div><p[^>]*id="feedback-target-hint"/,
-    'it is the radiogroup\'s immediate next sibling'
-  );
+  // 1 Dec 2026: it sits over the form's bottom row, whose first control is
+  // the destination chip, the thing to fix.
+  const hintAt = html.indexOf('id="feedback-target-hint"');
+  const rowAt = html.indexOf('class="feedback-actions', hintAt);
+  const chipAt = html.indexOf('id="feedback-target-chip"');
+  assert.ok(hintAt > 0 && rowAt > hintAt, 'it is over the bottom row');
+  assert.ok(chipAt > rowAt && chipAt < html.indexOf('id="feedback-screenshot-btn"'), 'and the chip leads that row');
 });
 
 test('the copy lives in exactly one place', () => {
@@ -147,8 +152,11 @@ test('the three declared checks exist and match the shipped ids and copy', () =>
   assert.ok(choice, 'the two-destination state is covered');
   assert.equal(choice.path, '/?shot=feedback-choose');
   assert.equal(choice.visual, true, 'and it is the representative visual flow');
-  assert.equal(choice.expectText, LABEL, 'the row keeps its label');
-  assert.match(choice.expectSelector, /#feedback-target-label \+ #feedback-target\b/);
+  // The chip is up, with its popover shut and the plain words (the
+  // one-destination case) hidden. Its own words name an app, which is not a
+  // message in the catalog, so the check is its selector alone.
+  assert.equal(choice.expectText, undefined);
+  assert.match(choice.expectSelector, /#feedback-target-chip:not\(\.hidden\) \+ #feedback-target-plain\.hidden \+ #feedback-target\.hidden/);
   assert.match(
     choice.expectSelector,
     /#feedback-target-app\[aria-checked="true"\]/,
@@ -163,11 +171,15 @@ test('the three declared checks exist and match the shipped ids and copy', () =>
   assert.match(
     choice.expectSelector,
     /#feedback-submit:not\(:disabled\)/,
-    'Post request is live with the default destination'
+    'Post is live with the default destination'
   );
   const html = fs.readFileSync(path.join(ROOT, 'public', 'index.html'), 'utf8');
-  assert.match(html, new RegExp(`<p[^>]*id="feedback-target-label"[^>]*>${LABEL.replace('?', '\\?')}</p>`));
-  assert.match(html, /id="feedback-target"[^>]*aria-labelledby="feedback-target-label"/);
+  // The question is the popover's accessible name; nothing draws it as a
+  // heading over the row any more.
+  assert.doesNotMatch(html, /id="feedback-target-label"/);
+  assert.match(html, new RegExp(`<div[^>]*id="feedback-target"[^>]*role="radiogroup"[^>]*aria-label="${LABEL.replace('?', '\\?')}"`));
+  assert.match(html, /<button[^>]*id="feedback-target-chip"[^>]*aria-expanded="false"[^>]*aria-controls="feedback-target"/);
+  assert.match(html, /<span[^>]*id="feedback-target-chip-label"[^>]*><\/span>/, 'the chip\'s words ship empty: the markup cannot know which app is open');
 
   // The unchosen row's Submit check folded into the choice above, and the
   // missed-destination state is gone with the default that made it
@@ -191,6 +203,11 @@ test('the three declared checks exist and match the shipped ids and copy', () =>
     single.expectSelector,
     /#feedback-submit:not\(:disabled\)/,
     'and it asserts Submit is live there — no pointless extra tap'
+  );
+  assert.match(
+    single.expectSelector,
+    /#feedback-target-chip\.hidden \+ #feedback-target-plain:not\(\.hidden\)/,
+    'named in plain words, with no chip and so no menu to open'
   );
 
   // Every selector reaches the card through `body:has(...)`, never as a
@@ -279,6 +296,8 @@ function makeHarness({ appData = null, sessionDraft = null } = {}) {
   const sandbox = {
     // The binding the controller's i18n import gives it (the import line is stripped above).
     t: englishPlatformI18n().t,
+    // And `htmlRich`, from the same import: the destination chip's words ("To <name>") are one rich message.
+    htmlRich: englishPlatformI18n().htmlRich,
     // And its repo-link import: the shared repository-address rule (#6016).
     isRepoAddress: require('./lib/repo-link').repoLink.isRepoAddress,
     // The controller's KUDOS_PARKED import, stripped above too: these suites
@@ -678,9 +697,13 @@ test('the dialog is headed Suggest an improvement from every way in', () => {
   // change" everywhere, so the heading is the markup's own and the
   // controller no longer writes it.
   const tsx = fs.readFileSync(path.join(__dirname, '..', 'frontend/src/features/dialogs/feedback.tsx'), 'utf8');
-  assert.match(tsx, /<h2 className="text-lg font-bold">\s*\{t\('dialogs:feedback\.heading'\)\}\s*<\/h2>\s*<p[^>]*>\s*\{t\('dialogs:feedback\.intro'\)\}\s*<\/p>/);
+  // 1 Dec 2026: the heading shares its row with the close button (what
+  // Cancel was), and the line under it says who sees a request and what
+  // happens to it.
+  assert.match(tsx, /<div className="feedback-head flex items-start gap-2">\s*<h2 className="min-w-0 flex-1 text-lg font-bold">\s*\{t\('dialogs:feedback\.heading'\)\}\s*<\/h2>\s*<button\s+id="feedback-cancel"[\s\S]{0,700}?<\/button>\s*<\/div>\s*<p[^>]*>\s*\{t\('dialogs:feedback\.intro'\)\}\s*<\/p>/);
+  assert.match(tsx, /id="feedback-cancel"\s+type="button"\s+aria-label=\{t\('core:common\.close'\)\}/, 'the close button says what it does');
   assert.equal(message('dialogs:feedback.heading'), 'Suggest an improvement');
-  assert.equal(message('dialogs:feedback.intro'), 'Members can see it, vote on it and pick it up.');
+  assert.equal(message('dialogs:feedback.intro'), 'Members can see it, and Homeroom bot will try to build it.');
   assert.doesNotMatch(CONTROLLER_TEXT, /heading\.textContent|'Send feedback'/);
   const h = makeHarness({ appData: OPEN_APP });
   assert.doesNotThrow(() => h.sandbox.Feedback._open({ fromDev: true, intent: 'issue' }),
@@ -730,6 +753,118 @@ test('the title hint fits a phone-width field, and the resting heading is senten
   const hint = [hintId[0], message(hintId[1])];
   assert.equal(hint[1], 'Suggested as you type');
   assert.ok(hint[1].length <= 24, 'short enough for the narrowest supported phone');
-  assert.match(tsx, /<h2 className="text-lg font-bold">\s*\{t\('dialogs:feedback\.heading'\)\}\s*<\/h2>/);
+  assert.match(tsx, /<h2 className="min-w-0 flex-1 text-lg font-bold">\s*\{t\('dialogs:feedback\.heading'\)\}\s*<\/h2>/);
   assert.equal(message('dialogs:feedback.heading'), 'Suggest an improvement', 'the heading is sentence case');
 });
+
+// ── 1 Dec 2026: one chip, and the two choices in its popover ─────────
+//
+// The destination was a question ("Where should this go?") over two tiles,
+// the first thing in the form. It is one chip in the bottom row, "To Example
+// App", and the two radio buttons are the rows of its popover. Everything
+// above about WHICH destination is chosen is unchanged; these are about the
+// chip that shows it.
+
+const TO = (name) => `<span class="font-normal text-zinc-500 dark:text-zinc-400">To</span> ${name}`;
+const press = (node) => node.fire('click', { stopPropagation() {}, target: node });
+
+test('the chip names where the request goes, and its popover is shut until it is pressed', () => {
+  const h = makeHarness({ appData: OPEN_APP });
+  h.open();
+  const chip = h.el('feedback-target-chip');
+  const menu = h.el('feedback-target');
+  assert.equal(h.el('feedback-target-chip-label').innerHTML, TO('Example App'), 'one message, "To" in grey');
+  assert.equal(message('dialogs:feedback.target.to'), '<0>To</0> {{name}}');
+  assert.equal(chip.classList.contains('hidden'), false);
+  assert.ok(h.el('feedback-target-plain').classList.contains('hidden'), 'the plain words are for the one-destination case');
+  assert.ok(menu.classList.contains('hidden'), 'shut on open');
+  assert.equal(chip.getAttribute('aria-expanded'), 'false');
+
+  press(chip);
+  assert.equal(menu.classList.contains('hidden'), false);
+  assert.equal(chip.getAttribute('aria-expanded'), 'true');
+  assert.equal(menu.getAttribute('data-owns-escape'), '', 'Escape closes the popover, not the sheet (#6734\'s rule)');
+  assert.equal(h.el('feedback-target-app').focused, 1, 'focus lands on the chosen row');
+
+  press(chip);
+  assert.ok(menu.classList.contains('hidden'), 'a second press shuts it');
+  assert.equal(menu.getAttribute('data-owns-escape'), null);
+});
+
+test('choosing in the popover renames the chip, shuts the popover and hands focus back', () => {
+  const h = makeHarness({ appData: OPEN_APP });
+  h.open();
+  const chip = h.el('feedback-target-chip');
+  press(chip);
+  h.el('feedback-target-platform').fire('click');
+  assert.equal(h.checked('platform'), 'true');
+  assert.equal(h.el('feedback-target-chip-label').innerHTML, TO('Homeroom'));
+  assert.ok(h.el('feedback-target').classList.contains('hidden'));
+  assert.equal(chip.getAttribute('aria-expanded'), 'false');
+  assert.equal(chip.focused, 1);
+  // And back again.
+  press(chip);
+  assert.equal(h.el('feedback-target-platform').focused, 1, 'now Homeroom is the chosen row');
+  h.el('feedback-target-app').fire('click');
+  assert.equal(h.el('feedback-target-chip-label').innerHTML, TO('Example App'));
+});
+
+test('an app with no name is "To this app" on the chip', () => {
+  const h = makeHarness({ appData: { repo_url: 'https://github.com/acme/example-app' } });
+  h.open();
+  assert.equal(h.checked('app'), 'true');
+  assert.equal(h.el('feedback-target-chip-label').innerHTML, '<span class="font-normal text-zinc-500 dark:text-zinc-400">To</span> this app');
+});
+
+test('with ONE destination there is no chip to press: the same words, as plain text', () => {
+  for (const appData of [null, { name: 'Homeroom', repo_url: 'https://github.com/acme/homeroom', self_hosted: true }]) {
+    const h = makeHarness({ appData });
+    h.open();
+    assert.ok(h.el('feedback-target-chip').classList.contains('hidden'), 'a tap that cannot change anything is just a tax (#2707)');
+    assert.equal(h.el('feedback-target-plain').classList.contains('hidden'), false);
+    assert.equal(h.el('feedback-target-plain').innerHTML, TO('Homeroom'));
+    assert.ok(h.el('feedback-target').classList.contains('hidden'));
+  }
+  // The next open, with an app, has its chip back.
+  const h = makeHarness({ appData: null });
+  h.open();
+  h.sandbox.AppView.appData = OPEN_APP;
+  h.sandbox.App.currentApp = 'example-app';
+  h.sandbox.App.currentTab = 'app';
+  h.open();
+  assert.equal(h.el('feedback-target-chip').classList.contains('hidden'), false);
+  assert.ok(h.el('feedback-target-plain').classList.contains('hidden'));
+  assert.equal(h.el('feedback-target-plain').innerHTML, '');
+});
+
+test('the popover does not outlive the dialog, and the paperclip\'s shuts it', () => {
+  const h = makeHarness({ appData: OPEN_APP });
+  h.open();
+  press(h.el('feedback-target-chip'));
+  h.sandbox.Feedback._reset();
+  assert.ok(h.el('feedback-target').classList.contains('hidden'), 'closed with the dialog');
+  h.open();
+  press(h.el('feedback-target-chip'));
+  press(h.el('feedback-attach-btn'));
+  assert.ok(h.el('feedback-target').classList.contains('hidden'), 'one popover at a time');
+});
+
+test('the chip and its popover are in the bottom row, and both popovers open upward', () => {
+  const tsx = fs.readFileSync(path.join(__dirname, '..', 'frontend/src/features/dialogs/feedback.tsx'), 'utf8');
+  const row = tsx.slice(tsx.indexOf('<div className="feedback-actions flex items-center gap-2 mt-4">'));
+  const order = ['id="feedback-target-chip"', 'id="feedback-target-plain"', 'id="feedback-target"', 'id="feedback-target-app"',
+    'id="feedback-target-platform"', 'id="feedback-screenshot-btn"', 'id="feedback-attach-btn"', 'id="feedback-attach-menu"',
+    'id="feedback-submit"'].map((id) => row.indexOf(id));
+  assert.ok(order.every((at) => at > 0), 'all in the one row');
+  assert.deepEqual([...order].sort((a, b) => a - b), order, 'where it goes, the two ways to attach, then Post');
+  assert.match(row, /<div id="feedback-target" role="radiogroup" aria-label=\{t\('dialogs:feedback\.target\.label'\)\} className="feedback-attach-pop feedback-pop-up hidden">/);
+  assert.match(row, /<div id="feedback-attach-menu" role="menu" aria-label=\{t\('dialogs:feedback\.attach\.menu'\)\} className="feedback-attach-pop feedback-pop-up hidden">/);
+  // Under the row there is only the card's edge, which cut the paperclip's
+  // menu off on a computer.
+  const css = fs.readFileSync(path.join(ROOT, 'public', 'css', 'app.css'), 'utf8');
+  assert.match(css, /\.feedback-attach-pop\.feedback-pop-up \{ top: auto; bottom: calc\(100% \+ 6px\); \}/);
+  assert.match(css, /#feedback-attach-menu\.feedback-pop-up \{ inset-inline-start: auto; inset-inline-end: 0; \}/,
+    'and the paperclip\'s hangs from its end edge, so a long destination name cannot push it off a phone');
+  assert.equal(message('dialogs:feedback.submit.post'), 'Post');
+});
+

@@ -7,37 +7,9 @@
     "text": "Posted to {{place}}. Thanks!",
     "description": "Toast after a request written in comment mode (a layer over the page where a click or tap leaves a comment pinned to that spot, posted as a request to improve the app or Homeroom) was posted. {{place}} is where it went: the app's name, or Homeroom."
   },
-  "commentPin.shot.none": {
-    "text": "No screenshot.",
-    "description": "Line beside the pictures in the comment box in comment mode (the box beside a pin where the person writes their request) after the person removed the screenshots: the request will be posted without them."
-  },
-  "commentPin.shot.taking": {
-    "text": "Taking a screenshot…",
-    "description": "Line beside the pictures in the comment box in comment mode (the box beside a pin where the person writes their request) while the picture of the page is still being captured."
-  },
-  "commentPin.shot.attached": {
-    "text": "Screenshot of this page, with your pin",
-    "description": "Line beside the screenshot thumbnail in the comment box in comment mode (the box beside a pin where the person writes their request), when the request has one comment: a screenshot showing where the person placed their pin will be attached."
-  },
   "commentPin.shot.failed": {
     "text": "No screenshot. Your words still go.",
     "description": "Line beside the pictures in the comment box in comment mode (the box beside a pin where the person writes their request) when no picture of the page could be taken and no image was added: the request is still posted, without a picture."
-  },
-  "commentPin.shot.remove": {
-    "text": "Remove",
-    "description": "Tooltip of the small ✕ on the screenshot thumbnail in the comment box in comment mode (the box beside a pin where the person writes their request): posts the request without the screenshots."
-  },
-  "commentPin.shot.addBack": {
-    "text": "Add it back",
-    "description": "Small button after \"No screenshot.\" in the comment box in comment mode (the box beside a pin where the person writes their request), after the screenshots were removed: attaches them again."
-  },
-  "commentPin.shot.crop": {
-    "text": "Crop",
-    "description": "Tooltip of the small crop button beside the ✕ on the screenshot thumbnail in the comment box in comment mode (the box beside a pin where the person writes their request): opens the picture full-size to cut away the parts the person does not want to send."
-  },
-  "commentPin.shot.cropLabel": {
-    "text": "Crop the screenshot",
-    "description": "Accessible name of the small crop button beside the ✕ on the screenshot thumbnail in the comment box in comment mode (the box beside a pin where the person writes their request): opens the picture full-size to cut away the parts the person does not want to send."
   },
   "commentPin.textLabel": {
     "text": "Your comment",
@@ -53,7 +25,11 @@
   },
   "commentPin.target.to": {
     "text": "To",
-    "description": "Short label before the two destination choices in the comment box in comment mode (the box beside a pin where the person writes their request) (the app's name, and Homeroom): the request is sent to the chosen one. A preposition, as on a letter."
+    "description": "Short label before the destination in the comment box in comment mode (the box beside a pin where the person writes their request): the request is sent to the place named after it (the app's name, or Homeroom). A preposition, as on a letter."
+  },
+  "commentPin.target.choose": {
+    "text": "Change where it goes",
+    "description": "Tooltip of the chip in the comment box in comment mode that names where the request will be sent (\"To Run Club\"): pressing it shows the places it can go."
   },
   "commentPin.target.change": {
     "text": "Change #{{number}}",
@@ -255,22 +231,6 @@
     "text": "A request can carry {{count}} images.",
     "description": "Error in the comment box in comment mode (the box beside a pin where the person writes their request) when the person tried to add an image but the request already holds as many pictures as it can. {{count}} is that limit."
   },
-  "commentPin.toast.postedMany_one": {
-    "text": "Posted {{count}} comment to {{place}}. Thanks!",
-    "description": "Toast after a request of several comments written in comment mode (a layer over the page where a click or tap leaves a comment pinned to that spot, posted as a request to improve the app or Homeroom) was posted. {{count}} is how many comments it held (always more than one in English); {{place}} is where it went: the app's name, or Homeroom."
-  },
-  "commentPin.toast.postedMany_other": {
-    "text": "Posted {{count}} comments to {{place}}. Thanks!",
-    "description": "Toast after a request of several comments written in comment mode (a layer over the page where a click or tap leaves a comment pinned to that spot, posted as a request to improve the app or Homeroom) was posted. {{count}} is how many comments it held; {{place}} is where it went: the app's name, or Homeroom."
-  },
-  "commentPin.toast.postedManyBuilding_one": {
-    "text": "Posted {{count}} comment to {{place}}. Homeroom bot is building it.",
-    "description": "Toast after a request of several comments written in comment mode (a layer over the page where a click or tap leaves a comment pinned to that spot, posted as a request to improve the app or Homeroom) was posted and Homeroom's bot started building it. {{count}} is how many comments it held (always more than one in English); {{place}} is where it went: the app's name, or Homeroom. 'Homeroom bot' is the name of the platform's coding agent."
-  },
-  "commentPin.toast.postedManyBuilding_other": {
-    "text": "Posted {{count}} comments to {{place}}. Homeroom bot is building it.",
-    "description": "Toast after a request of several comments written in comment mode (a layer over the page where a click or tap leaves a comment pinned to that spot, posted as a request to improve the app or Homeroom) was posted and Homeroom's bot started building it. {{count}} is how many comments it held; {{place}} is where it went: the app's name, or Homeroom. 'Homeroom bot' is the name of the platform's coding agent."
-  },
   "commentPin.toast.postedPicturesLost_one": {
     "text": "Posted to {{place}}, but {{count}} picture couldn't attach.",
     "description": "Toast after a request written in comment mode (a layer over the page where a click or tap leaves a comment pinned to that spot, posted as a request to improve the app or Homeroom) was posted, but the server would not take some of its pictures. {{place}} is where it went: the app's name, or Homeroom. {{count}} is how many pictures were left off."
@@ -315,14 +275,6 @@
     "text": "Taking a screenshot…",
     "description": "Hint on the bar of comment mode (a layer over the page where a click or tap leaves a comment pinned to that spot) while a new picture of the page is being taken; taps wait until it is ready."
   },
-  "commentPin.hint.next": {
-    "text": "Click where the next comment goes",
-    "description": "Hint on the bar of comment mode (a layer over the page where a click or tap leaves a comment pinned to that spot) after the person chose to add another comment to the same request: their next click places it."
-  },
-  "commentPin.hint.nextTouch": {
-    "text": "Tap where the next comment goes",
-    "description": "The same hint on the bar of comment mode (a layer over the page where a click or tap leaves a comment pinned to that spot) on a touch screen, after the person chose to add another comment to the same request: their next tap places it."
-  },
   "commentPin.hint.writing": {
     "text": "Enter posts it. Esc discards it.",
     "description": "Hint on the bar of comment mode (a layer over the page where a click or tap leaves a comment pinned to that spot) while a comment is being written. Enter and Esc are keyboard keys; \"it\" is the request."
@@ -348,8 +300,12 @@
     "description": "The same hint on the bar of comment mode (a layer over the page where a click or tap leaves a comment pinned to that spot) on a touch screen, after at least one request was posted: a tap leaves another comment."
   },
   "commentPin.hint.start": {
+    "text": "Click anywhere to suggest an improvement",
+    "description": "Hint on the bar of comment mode (a layer over the page where a click or tap leaves a comment pinned to that spot) when it opens, with a mouse: clicking anywhere on the page starts a suggestion there."
+  },
+  "commentPin.hint.startTouch": {
     "text": "Tap anywhere to suggest an improvement",
-    "description": "Hint on the bar of comment mode (a layer over the page where a click or tap leaves a comment pinned to that spot) when it opens: tapping or clicking anywhere on the page starts a suggestion there."
+    "description": "Hint on the bar of comment mode (a layer over the page where a click or tap leaves a comment pinned to that spot) when it opens, on a touch screen: tapping anywhere on the page starts a suggestion there."
   },
   "commentPin.kudos.cost": {
     "text": "Costs 1 kudos.",
@@ -383,22 +339,6 @@
     "text": ". {{cost}}",
     "description": "Hidden text read only by screen readers right after the kudos count at the end of the kudos switch in the comment box in comment mode (the box beside a pin where the person writes their request) (for example \"3 left\"): the full stop ends that count, then {{cost}} is the sentence about what a kudos costs, for example \"Costs 1 kudos. 3 of 10 left this week.\" Keep the punctuation that ends the count before {{cost}}."
   },
-  "commentPin.shot.attachedMany": {
-    "text": "Screenshot of this page, with your pins",
-    "description": "Line beside the screenshot thumbnails in the comment box in comment mode (the box beside a pin where the person writes their request), when the request has several comments: screenshots showing where the person placed each pin will be attached."
-  },
-  "commentPin.shot.full_one": {
-    "text": "{{used}} of {{count}} image",
-    "description": "Line beside the pictures in the comment box in comment mode (the box beside a pin where the person writes their request) when the request holds as many pictures as it can. {{used}} is how many it holds and {{count}} the most it can carry."
-  },
-  "commentPin.shot.full_other": {
-    "text": "{{used}} of {{count}} images",
-    "description": "Line beside the pictures in the comment box in comment mode (the box beside a pin where the person writes their request) when the request holds as many pictures as it can. {{used}} is how many it holds and {{count}} the most it can carry."
-  },
-  "commentPin.shot.removeLabel": {
-    "text": "Remove the screenshots",
-    "description": "Accessible name of the small ✕ on the screenshot thumbnail in the comment box in comment mode (the box beside a pin where the person writes their request): posts the request without the screenshots."
-  },
   "commentPin.image.numbered": {
     "text": "Image {{number}}",
     "description": "Name of an image in the comment box in comment mode (the box beside a pin where the person writes their request) that the form handed over and that has no file name of its own: its place among them. Its thumbnail's description for screen readers."
@@ -423,61 +363,25 @@
     "text": "Remove",
     "description": "Tooltip of the small ✕ on an image's thumbnail in the comment box in comment mode (the box beside a pin where the person writes their request): takes that image off the request."
   },
-  "commentPin.crop.title": {
-    "text": "Drag the corners or edges to crop",
-    "description": "Title in the band at the top of the screen while the person crops a screenshot in comment mode (the box beside a pin where the person writes their request): the picture is shown full-size with a frame they drag smaller."
-  },
   "commentPin.crop.reset": {
     "text": "Reset",
-    "description": "Button in the band at the top of the screen while the person crops a screenshot in comment mode (the box beside a pin where the person writes their request): puts the crop frame back over the whole picture."
+    "description": "Button on the comment-mode bar, beside \"Screenshot, cropped\", on a computer: puts the picture back whole, as it was before its edges were dragged."
   },
-  "commentPin.crop.apply": {
-    "text": "Apply",
-    "description": "Button in the band at the top of the screen while the person crops a screenshot in comment mode (the box beside a pin where the person writes their request): cuts the picture down to the frame and returns to the comment box."
-  },
-  "commentPin.crop.dropping_one": {
-    "text": "{{count}} comment outside will be removed",
-    "description": "Note in the band at the top of the screen while the person crops a screenshot in comment mode (the box beside a pin where the person writes their request): a pin falls outside the frame, so applying the crop would delete that comment. {{count}} is how many."
-  },
-  "commentPin.crop.dropping_other": {
-    "text": "{{count}} comments outside will be removed",
-    "description": "Note in the band at the top of the screen while the person crops a screenshot in comment mode (the box beside a pin where the person writes their request): pins fall outside the frame, so applying the crop would delete their comments. {{count}} is how many."
-  },
-  "commentPin.crop.keepOne": {
-    "text": "Keep at least one pin inside",
-    "description": "Note in the band at the top of the screen while the person crops a screenshot in comment mode (the box beside a pin where the person writes their request), when every pin on the picture falls outside the frame: the Apply button is off until the frame covers a pin."
-  },
-  "commentPin.crop.removed_one": {
-    "text": "Removed {{count}} comment outside the crop.",
-    "description": "Toast after the person applied a crop to a screenshot in comment mode (the box beside a pin where the person writes their request): a comment whose pin fell outside the frame was deleted. {{count}} is how many."
-  },
-  "commentPin.crop.removed_other": {
-    "text": "Removed {{count}} comments outside the crop.",
-    "description": "Toast after the person applied a crop to a screenshot in comment mode (the box beside a pin where the person writes their request): comments whose pins fell outside the frame were deleted. {{count}} is how many."
-  },
-  "commentPin.next.where": {
-    "text": "Click on the page where it goes",
-    "description": "Row in the comment box in comment mode (the box beside a pin where the person writes their request) after the person chose to add another comment to the same request: their next click on the page places it. Beside it, a Cancel button."
-  },
-  "commentPin.next.whereTouch": {
-    "text": "Tap on the page where it goes",
-    "description": "The same row in the comment box in comment mode on a touch screen, after the person chose to add another comment to the same request: their next tap on the page places it. Beside it, a Cancel button."
+  "commentPin.crop.resetCrop": {
+    "text": "Reset crop",
+    "description": "The same button on a phone, where it stands alone on the comment-mode bar: puts the picture of the page back whole, as it was before its edges were dragged."
   },
   "commentPin.view.chip": {
     "text": "Screenshot",
     "description": "Small label at the start of the comment-mode bar, above the picture of the page shown while comment mode is on: says the page below is a picture of the page, not the live page."
   },
-  "commentPin.marker.numbered": {
-    "text": "Comment {{number}}",
-    "description": "First part of the accessible name of the numbered marker a posted comment leaves on the page in comment mode; the request's place follows it. {{number}} is the comment's number within its request."
+  "commentPin.view.chipCropped": {
+    "text": "Screenshot, cropped",
+    "description": "Small label at the start of the comment-mode bar, above the picture of the page, once the person has dragged one of the picture's edges inward: the picture will be posted cut to the part still shown."
   },
   "commentPin.marker.single": {
     "text": "Comment",
     "description": "First part of the accessible name of the marker a posted comment leaves on the page in comment mode, when its request had only one comment; the request's place follows it. A noun."
-  },
-  "commentPin.draftPin.number": {
-    "text": "Comment {{number}}",
-    "description": "First part of the accessible name of the pin of a comment not posted yet, on the page in comment mode. {{number}} is the comment's number within the request."
   },
   "commentPin.draftPin.unposted": {
     "text": "not posted yet",
@@ -486,10 +390,6 @@
   "commentPin.box.label": {
     "text": "Your request",
     "description": "Accessible name of the comment box in comment mode (the box beside a pin where the person writes their request), where the person writes the request their pins belong to."
-  },
-  "commentPin.box.toForm": {
-    "text": "Open in the form",
-    "description": "Tooltip and accessible name of an expand button in the comment box in comment mode (the box beside a pin where the person writes their request): moves everything written so far into the \"Suggest an improvement\" form instead."
   },
   "commentPin.box.discardTitle": {
     "text": "Discard (Esc)",
@@ -501,39 +401,7 @@
   },
   "commentPin.box.confirmDiscard": {
     "text": "Discard?",
-    "description": "Question in the comment box in comment mode, beside its close button, after the person pressed it on a request they have written words in. Nothing in the request is posted yet. Answered by Keep writing or Discard."
-  },
-  "commentPin.box.minimize": {
-    "text": "Minimize",
-    "description": "Tooltip and accessible name of a button at the top of the comment sheet on a phone in comment mode (a layer over the page where a tap leaves a comment pinned to that spot): folds the sheet back to the small box beside the comment's pin, so the page is in sight again. Nothing written is lost."
-  },
-  "commentPin.box.write": {
-    "text": "Write your comment",
-    "description": "Accessible name of the small box beside a new comment's pin on a phone in comment mode (a layer over the page where a tap leaves a comment pinned to that spot), while nothing is written yet: tapping it opens the comment sheet with the keyboard."
-  },
-  "commentPin.textLabelNumbered": {
-    "text": "Comment {{number}}",
-    "description": "Accessible name of a comment's text box in the comment box in comment mode (the box beside a pin where the person writes their request) when the request has several comments. {{number}} is the comment's number within the request."
-  },
-  "commentPin.placeholderMore": {
-    "text": "And what should change here?",
-    "description": "Placeholder in the text box of a second or later comment in the comment box in comment mode (the box beside a pin where the person writes their request): asks what else the person wants different at the spot they pinned."
-  },
-  "commentPin.comment.change": {
-    "text": "Change this comment",
-    "description": "Tooltip of a folded comment in the comment box in comment mode (the box beside a pin where the person writes their request): opens it to change its words."
-  },
-  "commentPin.comment.empty": {
-    "text": "Nothing written yet",
-    "description": "Shown for a folded comment in the comment box in comment mode (the box beside a pin where the person writes their request) that has no words yet."
-  },
-  "commentPin.comment.removeLabel": {
-    "text": "Remove comment {{number}}",
-    "description": "Accessible name of the small ✕ beside a folded comment in the comment box in comment mode (the box beside a pin where the person writes their request): takes that comment and its pin off the request. {{number}} is the comment's number."
-  },
-  "commentPin.comment.removeTitle": {
-    "text": "Remove",
-    "description": "Tooltip of the small ✕ beside a folded comment in the comment box in comment mode (the box beside a pin where the person writes their request): takes that comment and its pin off the request."
+    "description": "Question in the comment box in comment mode, in the place of its title, after the person pressed its close button on a request they have written words in. Nothing in the request is posted yet. Answered by Keep or Discard."
   },
   "commentPin.title.label": {
     "text": "Title",
@@ -551,21 +419,13 @@
     "text": "Change the title",
     "description": "Tooltip of the title in the comment box in comment mode (the box beside a pin where the person writes their request): opens it to be changed."
   },
-  "commentPin.title.updating": {
-    "text": "Updating…",
-    "description": "Small note beside a suggested title in the comment box in comment mode (the box beside a pin where the person writes their request) while a new suggestion is being made from the latest words."
-  },
-  "commentPin.title.suggested": {
-    "text": "Suggested",
-    "description": "Small note beside the title in the comment box in comment mode (the box beside a pin where the person writes their request): the title was suggested from the person's words, not typed by them."
-  },
   "commentPin.title.namedOnPost": {
     "text": "Named from your words when posted",
     "description": "Shown in the empty title row of the comment box in comment mode (the box beside a pin where the person writes their request) once enough is written: a title will be made from the request's words when it is posted."
   },
   "commentPin.title.asYouType": {
     "text": "Suggested as you type",
-    "description": "Shown in the empty title row of the comment box in comment mode (the box beside a pin where the person writes their request) before enough is written: a title will be suggested as the person writes."
+    "description": "Shown in grey in the title row at the top of the comment box in comment mode (the box beside a pin where the person writes their request) before enough is written: a title will be suggested as the person writes."
   },
   "commentPin.box.attachTitle": {
     "text": "Attach images, or paste one",
@@ -574,22 +434,6 @@
   "commentPin.box.attachLabel": {
     "text": "Attach images",
     "description": "Accessible name of the paperclip button in the comment box in comment mode (the box beside a pin where the person writes their request): attaches images to the request."
-  },
-  "commentPin.box.addCommentTitle": {
-    "text": "Add another comment to this same request: click where it goes next",
-    "description": "Tooltip of the \"Add a comment\" button in the comment box in comment mode (the box beside a pin where the person writes their request): the next click on the page places another comment of the same request."
-  },
-  "commentPin.box.addComment": {
-    "text": "Add a comment",
-    "description": "Button in the comment box in comment mode (the box beside a pin where the person writes their request): adds another comment to the same request, placed by the next click on the page."
-  },
-  "commentPin.postMany_one": {
-    "text": "Post {{count}} comment",
-    "description": "Post button in the comment box in comment mode (the box beside a pin where the person writes their request) when the request has several comments. A verb. {{count}} is how many comments will be posted (always more than one in English)."
-  },
-  "commentPin.postMany_other": {
-    "text": "Post {{count}} comments",
-    "description": "Post button in the comment box in comment mode (the box beside a pin where the person writes their request) when the request has several comments. A verb. {{count}} is how many comments will be posted together, as one request."
   },
   "commentPin.card.comments_one": {
     "text": "{{count}} comment",
@@ -624,20 +468,20 @@
     "description": "Accessible name of the card shown in comment mode (a layer over the page where a click or tap leaves a comment pinned to that spot) right after a request was posted, saying where it went."
   },
   "commentPin.intro.title": {
-    "text": "How comment mode works",
-    "description": "Heading, and accessible name, of the note shown the first time comment mode opens on a device. Comment mode is the layer where a click or tap leaves a comment pinned to that spot."
+    "text": "Click anywhere to comment on it",
+    "description": "Heading, and accessible name, of the short note shown the first time comment mode opens on a device with a mouse. Comment mode is the layer where a click leaves a comment pinned to that spot; \"it\" is whatever on the page was clicked."
   },
-  "commentPin.intro.tap": {
-    "text": "Tap anything on the page to leave a comment right there, then press Post.",
-    "description": "First point of the note shown the first time comment mode opens on a device. Post is the name of the button that sends the comment; translate it as that button is translated."
+  "commentPin.intro.titleTouch": {
+    "text": "Tap anywhere to comment on it",
+    "description": "Heading, and accessible name, of the short note shown the first time comment mode opens on a touch screen. Comment mode is the layer where a tap leaves a comment pinned to that spot; \"it\" is whatever on the page was tapped."
   },
   "commentPin.intro.drag": {
     "text": "Drag the handle on the left to move the bar.",
     "description": "Point of the note shown the first time comment mode opens on a device, when the bar floats over the page: its handle on the left moves it."
   },
   "commentPin.intro.form": {
-    "text": "Prefer the form? Tap Form to switch back at any time.",
-    "description": "Last point of the note shown the first time comment mode opens on a device. Form is the name of a switch on the bar; translate it as that switch is translated."
+    "text": "Or switch to Form to write it out.",
+    "description": "Second line of the short note shown the first time comment mode opens on a device, under \"Click anywhere to comment on it\". Form is the name of a switch on the bar; translate it as that switch is translated. \"it\" is the suggestion."
   },
   "commentPin.intro.gotIt": {
     "text": "Got it",
@@ -656,12 +500,12 @@
     "description": "Tooltip of the handle at the left of the bar of comment mode (a layer over the page where a click or tap leaves a comment pinned to that spot), when it floats over the page."
   },
   "commentPin.bar.confirmExit": {
-    "text": "Discard the comments you haven't posted?",
-    "description": "Question on the bar of comment mode (a layer over the page where a click or tap leaves a comment pinned to that spot) when the person pressed Done with comments not posted yet. Answered by Keep writing or Discard (which leaves comment mode)."
+    "text": "Discard your comment?",
+    "description": "Question on the bar of comment mode (a layer over the page where a click or tap leaves a comment pinned to that spot) when the person pressed Done with a comment written and not posted. Answered by Keep or Discard (which leaves comment mode)."
   },
   "commentPin.bar.keepWriting": {
-    "text": "Keep writing",
-    "description": "Button on the bar of comment mode (a layer over the page where a click or tap leaves a comment pinned to that spot) that answers \"Discard…?\": keeps the unposted comments and goes back to writing."
+    "text": "Keep",
+    "description": "Button that answers \"Discard your comment?\" on the bar of comment mode (a layer over the page where a click or tap leaves a comment pinned to that spot), and \"Discard?\" in the comment box: keeps the unposted comment and goes back to writing. Short: it sits beside the question and Discard on a phone."
   },
   "commentPin.bar.discard": {
     "text": "Discard",
@@ -702,9 +546,5 @@
   "commentPin.bar.doneKey": {
     "text": "Esc",
     "description": "Key cap shown inside the Done button on the bar of comment mode (a layer over the page where a click or tap leaves a comment pinned to that spot) on a computer: the Escape key does the same. Use the label this key has on keyboards in your language."
-  },
-  "commentPin.closeUp.pinchHint": {
-    "text": "Drag to move, pinch to zoom",
-    "description": "Small hint over the picture at the top of the phone's comment sheet, until the person moves it: one finger moves the picture, two fingers zoom it."
   }
 }

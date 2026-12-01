@@ -158,7 +158,7 @@ test('Needs you: the feed, then the bot\'s plans waiting for Build it, then priv
   assert.doesNotMatch(index, /openBotRequest/, 'no row opens Main Chat at a plan');
   // 24 Nov 2026 (mobile 04): a thread somebody named you in opens at the
   // message that named you (group-chat.js revealInThread), on the same page.
-  assert.match(index, /const openRow = \(row: WorkRow\) => \{\s+seeOpened\(openedNeed\(row\)\);\s+markThreadRead\(row\.threadId, row\.app, row\.rootId\);\s+if \(row\.rootId\) \{\s+openPrivate\(row\.rootId\);\s+return;\s+\}[\s\S]*?const messageId = row\.named\?\.messageId;\s+const slug = row\.app\?\.slug;\s+if \(messageId && slug\) \(window as any\)\.GroupChat\?\.revealInThread\?\.\(slug, messageId\);\s+if \(openPage\(row\.href, row\.app, row\.title, aboutRow\(row\)\) && messageId && slug\) sidePanel\(\)\?\.revealMessage\?\.\(slug, messageId\);\s+\};/,
+  assert.match(index, /const openRow = \(row: WorkRow\) => \{\s+seeOpened\(openedNeed\(row\)\);\s+markThreadRead\(row\.threadId, row\.app, row\.rootId\);\s+if \(row\.rootId\) \{\s+openPrivate\(row\.rootId\);\s+return;\s+\}[\s\S]*?const messageId = row\.named\?\.messageId;\s+const slug = row\.app\?\.slug;\s+if \(messageId && slug\) \(window as any\)\.GroupChat\?\.revealInThread\?\.\(slug, messageId\);[\s\S]*?const href = row\.fixChange && row\.href \? withFixFlag\(row\.href, row\.fixChange\) : row\.href;\s+if \(openPage\(href, row\.app, row\.title, aboutRow\(row\)\) && messageId && slug\) sidePanel\(\)\?\.revealMessage\?\.\(slug, messageId\);\s+\};/,
     'every other row opens its own page, and opening it clears what is new');
   // Private threads: a lock on the tile, and where they stand.
   assert.deepEqual([rows[5].who, words(rows[5].sub)], ['solo', 'Only you · Not in a community yet']);
@@ -1767,7 +1767,7 @@ test('the column from 768px: one thread, or a new chat, alone under its own head
   assert.match(src, /const showAt = \(next: BotAt\) => \{\s+if \(!next\.threadRootId\) return;\s+sidePanel\(\)\?\.close\?\.\(\);\s+closeNewThread\(\);\s+if \(!detail \|\| detail\.kind === 'design'\) \{\s+if \(next\.threadRootId !== detail\?\.ref\.rootId\) putAway\(\);\s+\}\s+setAt\(\{ \.\.\.next \}\);\s+(?:\/\/[^\n]*\n\s+)*if \(botId\) embed\(botId, next, \{ threadsOnly: true \}\);\s+if \(phone\) setLevel\(1\);\s+\};/);
   // Mobile 04: openPage says whether the column took the page, so Reply can
   // hand its message to the column's own document.
-  assert.match(src, /openPage\(row\.href, row\.app, row\.title, aboutRow\(row\)\)/);
+  assert.match(src, /openPage\(href, row\.app, row\.title, aboutRow\(row\)\)/);
   assert.match(src, /const took = openPublic\(href, app, title\);\s+if \(took\) underPanel\(\);\s+return took;/);
   // 3 Nov 2026: the address is the column's, written by one effect (#6215).
   assert.match(src, /const underPanel = \(\) => \{\s+closeNewThread\(\);\s+if \(openRoot\) closeThread\(\);\s+\};/);
@@ -1813,7 +1813,7 @@ test('a thread opens on this page: beside the list in its column, or on its page
   // #6153: a request filed from a private thread opens that thread first.
   assert.match(src, /const openThread = \(th: AiThread\) => \{(\s+\/\/[^\n]*)*\s+seeOpened\(openedThread\(th\)\);\s+markThreadRead\(th\.threadId, th\.app, th\.rootId\);(\s+\/\/[^\n]*)*\s+if \(th\.rootId\) \{\s+openPrivate\(th\.rootId\);\s+return;\s+\}\s+openPage\(th\.href, th\.app, th\.title, aboutRow\(th\)\);/,
     'In progress, Waiting and Live this week');
-  assert.match(src, /if \(openPage\(row\.href, row\.app, row\.title, aboutRow\(row\)\) && messageId && slug\) sidePanel\(\)\?\.revealMessage\?\.\(slug, messageId\);\s+\};/, 'and Needs you');
+  assert.match(src, /if \(openPage\(href, row\.app, row\.title, aboutRow\(row\)\) && messageId && slug\) sidePanel\(\)\?\.revealMessage\?\.\(slug, messageId\);\s+\};/, 'and Needs you');
   const { isTopicHref } = loadTsx(MODEL);
   assert.equal(isTopicHref('#app/garden/dev/issues/12'), true);
   assert.equal(isTopicHref('#app/garden/dev/changes/12'), true);

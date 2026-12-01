@@ -48,11 +48,10 @@
 import './screenshot-select';
 
 import { arrowStep } from '../../lib/i18n/direction';
-import { t } from '../../lib/i18n/runtime';
+import { htmlRich, t } from '../../lib/i18n/runtime';
 import { isRepoAddress } from '../../lib/repo-link.js';
 import { KUDOS_PARKED } from '../leaderboard/kudos-parked';
 import { publishVisibility } from '../../lib/visibility-store';
-import { openThreadAbout } from '../../lib/thread-about';
 
 // The shell globals this block reaches for. Resolved in `init()` rather than
 // at module scope because the SSG prerender pass evaluates this module in
@@ -175,15 +174,9 @@ export function init() {
     const feedbackBtn = document.getElementById('feedback-submit');
     const feedbackStatus = document.getElementById('feedback-status');
     const feedbackForm = document.getElementById('feedback-form');
-    const firstSuccess = document.getElementById('feedback-first-success');
-    const firstNotice = document.getElementById('feedback-first-notice');
-    const firstFix = document.getElementById('feedback-first-fix');
-    const firstFixNote = document.getElementById('feedback-first-fix-note');
-    const firstBoard = document.getElementById('feedback-first-board');
-    // #3186: the ordinary confirmation; see showSent below.
+    // #3186: the confirmation; see showSent below.
     const sentSection = document.getElementById('feedback-sent');
     const sentNotice = document.getElementById('feedback-sent-notice');
-    let firstFeedback = null;
     let pendingFirstFeedback = null;
     let closeTimer = null;
     let presentation = 0;
@@ -200,7 +193,7 @@ export function init() {
     const editWindow = document.getElementById('feedback-edit-window');
     const editSave = document.getElementById('feedback-edit-save');
     const editCancel = document.getElementById('feedback-edit-cancel');
-    const editButtons = ['feedback-sent-edit', 'feedback-first-edit'].map(id => document.getElementById(id));
+    const editButtons = ['feedback-sent-edit'].map(id => document.getElementById(id));
     const editNow = () => typeof performance !== 'undefined' ? performance.now() : Date.now();
     const rememberEdit = (edit) => edit ? { ...edit, deadline: editNow() + Number(edit.secondsLeft) * 1000 } : null;
     const editSeconds = (edit) => Math.max(0, (edit.deadline - editNow()) / 1000);
@@ -261,7 +254,6 @@ export function init() {
       editWindow.textContent = t('dialogs:feedback.edit.window', { count: Math.max(1, Math.ceil(editSeconds(edit) / 60)) });
       showEditStatus(editSave.disabled ? t('dialogs:feedback.edit.closed') : '');
       feedbackForm.classList.add('hidden');
-      firstSuccess.classList.add('hidden');
       sentSection.classList.add('hidden');
       editSection.classList.remove('hidden');
       armEditExpiry(edit);
@@ -328,134 +320,86 @@ export function init() {
       }
     });
 
-    const showFirstFeedback = (moment, notice, edited = false) => {
+    // A FIRST REQUEST THAT ARRIVES ON ITS OWN: one saved offline and sent
+    // later (the outbox's flush, or the open it asks for). It had a section
+    // of its own, six actions long (#1583); since 1 Dec 2026 it is the one
+    // confirmation, worded for a first request (showSent's `firstApp`). The
+    // moment carries the app's address, not its name, so the name is read
+    // off the app that is open when it is the same one.
+    const showFirstFeedback = (moment, notice = '') => {
       if (!moment || Number(moment.userId) !== Number(App.user?.id)) return false;
       clearTimeout(closeTimer);
-      firstFeedback = moment;
       pendingFirstFeedback = null;
       // readOnly, not disabled: disabling these two drops focus and takes
       // the keyboard down with it, which is the bug #1757 fixed on the send
-      // paths. This path was added separately and kept the old writes, so
-      // the two changes were green apart and red together.
+      // paths.
       setComposerLocked(true);
       disableSubmit();
       const hasBoard = typeof moment.appSlug === 'string' && /^[a-z0-9][a-z0-9-]*$/.test(moment.appSlug);
-      firstFix.disabled = !hasBoard || !moment.canFix || !Number.isSafeInteger(moment.issueNumber) || moment.issueNumber <= 0;
-      firstBoard.disabled = !hasBoard;
-      // 1 Nov 2026: Work on it with Homeroom bot, where it has a board.
-      document.getElementById('feedback-first-work')?.classList.toggle('hidden',
-        !hasBoard || !Number.isSafeInteger(moment.issueNumber) || moment.issueNumber <= 0);
-      firstFixNote.textContent = firstFix.disabled
-        ? (hasBoard ? t('dialogs:feedback.first.fixNote.needAccess') : t('dialogs:feedback.first.fixNote.noBoard'))
-        : t('dialogs:feedback.first.fixNote.default');
-      firstNotice.textContent = notice || t('dialogs:feedback.first.posted');
-      if (edited) firstNotice.textContent = joinSentences([firstNotice.textContent, t('dialogs:feedback.edit.saved')]);
-      feedbackForm.classList.add('hidden');
-      // A queued first report can land while a filed one's confirmation is
-      // up; the moment replaces it rather than stacking under it.
-      sentSection?.classList.add('hidden');
-      firstSuccess.classList.remove('hidden');
-      firstSuccess.focus();
-      offerEdit({ cancel: () => showFirstFeedback(moment, notice, edited),
-        saved: () => showFirstFeedback(moment, notice, true) });
+      const filed = hasBoard && Number.isSafeInteger(moment.issueNumber) && moment.issueNumber > 0
+        ? { appSlug: moment.appSlug, issueNumber: moment.issueNumber } : null;
+      const name = hasBoard && typeof AppView !== 'undefined' && AppView.appData && AppView.appData.slug === moment.appSlug
+        ? (AppView.appData.name || '') : '';
+      showSent('', notice, null, { name }, false, filed);
       return true;
     };
 
     const closeFeedback = () => document.getElementById('feedback-cancel').click();
-    document.getElementById('feedback-first-done')?.addEventListener('click', closeFeedback);
 
-    // #3186: "See your requests" (it was "See your feedback"), in both
-    // confirmations: the ordinary one (#feedback-sent) and the first-request
-    // moment (#feedback-first-mine). Both open Profile's Your requests by its
-    // address, so the request just posted is on screen with its status one
-    // tap after sending.
-    //
-    // The ordinary confirmation used to be the status line, and the dialog
-    // closed itself 1.5 s later: "it vanished", in the report this answers,
-    // and too soon to reach a link in. It is a section of its own now, drawn
-    // the way the first-feedback moment is (the form hidden, the outcome, the
-    // way on, Done), and it stays until Done, the backdrop, Escape or the
-    // link. Only a FILED report gets it: the save-for-later path below still
-    // closes on its own, because a saved report is not in the list yet.
-    //
-    // The address is written BEFORE the dialog closes, not after. Closing
-    // spends the dialog's back-button record with a history.back() that lands
-    // a task later; written after it, the new address was undone by that
-    // traversal and the viewer ended up back where they sent the report from.
-    // Closing second finds the page already moved off the record, and
-    // lib/back-stack.ts leaves a record it is not standing on alone.
-    // 5 Nov 2026: your requests are the Homeroom bot tab's (History lists the
-    // finished ones; the lists above it what is still moving).
-    const SEE_MINE_ROUTE = '#homeroom-bot';
-    const openMine = () => {
-      location.hash = SEE_MINE_ROUTE;
-      closeFeedback();
-    };
-    document.getElementById('feedback-sent-mine')?.addEventListener('click', openMine);
-    document.getElementById('feedback-first-mine')?.addEventListener('click', openMine);
-    // #4680: the form's own link to it, under the intro line — seen before
-    // any typing starts, not only on a confirmation afterwards.
-    document.getElementById('feedback-form-mine')?.addEventListener('click', openMine);
+    // #3186: the confirmation used to be the status line, and the dialog
+    // closed itself 1.5 s later: "it vanished", in the report this answers.
+    // It is a section of its own (the form hidden, the outcome, the way on,
+    // Done), and it stays until Done, the backdrop or Escape. Only a FILED
+    // report gets it: the save-for-later path below still closes on its own,
+    // because a saved report is not in any list yet.
     document.getElementById('feedback-sent-done')?.addEventListener('click', closeFeedback);
     // "Thanks! Posted to Run Club" / "Thanks! Posted to Homeroom" is the
     // heading; the notice under it carries only what else happened (a
     // bounty, the app's state), and says nothing when nothing did.
     const sentTitle = document.getElementById('feedback-sent-title');
-    // B8: the bot's version of it. `bot` is the post's `homeroomBot`
+    // The line under it. `bot` is the post's `homeroomBot`
     // ({ botWillBuild, typicalMinutes, canFix, appSlug, issueNumber }).
     const sentLine = document.getElementById('feedback-sent-line');
-    const sentChat = document.getElementById('feedback-sent-chat');
-    // 1 Nov 2026: "Work on it with Homeroom bot", under Done, for the
-    // request just filed (the post's `filed`: { appSlug, issueNumber }).
-    const sentWork = document.getElementById('feedback-sent-work');
-    // #6897: "Open this request", the posted request's own page, so its
-    // status, votes and replies are one press away.
+    // #6897: "View this request", the posted request's own page, so its
+    // status, votes and replies are one press away (the post's `filed`:
+    // { appSlug, issueNumber }).
     const sentRequest = document.getElementById('feedback-sent-request');
     let sentFiled = null;
-    const sentFix = document.getElementById('feedback-sent-fix');
-    const sentMine = document.getElementById('feedback-sent-mine');
-    // #3971: a first request the bot builds; see showSent's `firstApp`.
-    const sentFirst = document.getElementById('feedback-sent-first');
-    const sentFirstLine = document.getElementById('feedback-sent-first-line');
-    // #3971: "Thanks!" went with #3400 and B8 made the bot's answer "Got it",
-    // which read as bland next to what it replaced. Both say what happens
-    // next now; the bot's line promises what its chat does ("I'll message
-    // you here when it's ready to try").
     // Functions, not constants: the words are read when the confirmation is
     // shown, in the language then on screen.
     const sentLineText = () => t('dialogs:feedback.sent.line');
-    const botTitle = () => t('dialogs:feedback.sent.botTitle');
     // `minutes` is the bot's typical build time (8 until it has five builds
     // to take a median of); 8 here too when the post did not say.
     const botLine = (minutes) => t('dialogs:feedback.sent.botLine', { count: minutes });
-    let sentBot = null;
-    // `firstApp`: `{ name }`, the app's name ('' when it has none), when this is the person's first request ever
-    // and the bot builds it. The first-request moment used to be skipped for
-    // the bot (B8), so the bot's confirmation carries it instead.
+    // ONE CONFIRMATION (1 Dec 2026). It was three: this one, a version of it
+    // for a request Homeroom bot builds (its own heading, "Your idea is
+    // underway!", with Open chat, Work on it with Homeroom bot and Build it
+    // now), and the first request's own section (#1583). All three are this
+    // now: the heading says where it went, ONE line says what happens next
+    // (the bot's estimate where it builds the request, "Your idea is on the
+    // board now." where it does not), and the ways on are Done, the request
+    // and Edit request.
+    //
+    // `firstApp`: `{ name }`, the app's name ('' when it has none), when this
+    // is the person's first request ever (#3971). The heading says so and
+    // the line leads with what they just did.
     const showSent = (title, notice = '', bot = null, firstApp = null, edited = false, filed = null) => {
       const building = !!bot?.botWillBuild;
-      sentBot = building ? bot : null;
       sentFiled = filed && typeof filed.appSlug === 'string' && Number.isSafeInteger(Number(filed.issueNumber))
         && Number(filed.issueNumber) > 0 ? { appSlug: filed.appSlug, issueNumber: Number(filed.issueNumber) } : null;
-      sentWork?.classList.toggle('hidden', !sentFiled);
       // #6897: the request's own page, wherever the post says where it went
       // (the private request kept only for you has none, and passes no `filed`).
       sentRequest?.classList.toggle('hidden', !sentFiled);
-      if (sentTitle) sentTitle.textContent = building ? botTitle() : title;
+      if (sentTitle) sentTitle.textContent = firstApp ? t('dialogs:feedback.sent.firstTitle') : title;
       if (sentLine) {
         const minutes = Number(bot?.typicalMinutes) > 0 ? Number(bot.typicalMinutes) : 8;
-        sentLine.textContent = building ? botLine(minutes) : sentLineText();
+        const next = building ? botLine(minutes) : sentLineText();
+        sentLine.textContent = firstApp
+          ? joinSentences([firstApp.name
+            ? t('dialogs:feedback.sent.firstLine.named', { app: firstApp.name })
+            : t('dialogs:feedback.sent.firstLine.unnamed'), next])
+          : next;
       }
-      const first = building && !!firstApp;
-      if (sentFirstLine && first) {
-        sentFirstLine.textContent = firstApp.name
-          ? t('dialogs:feedback.sent.firstLine.named', { app: firstApp.name })
-          : t('dialogs:feedback.sent.firstLine.unnamed');
-      }
-      sentFirst?.classList.toggle('hidden', !first);
-      sentChat?.classList.toggle('hidden', !building);
-      sentMine?.classList.toggle('hidden', building);
-      sentFix?.classList.toggle('hidden', !(building && bot.canFix));
       // Homeroom bot builds it, so there is a "ready to try" to hear about:
       // the notification ask, under the line (../notify-ask/suggestion-ask.tsx).
       const ask = window.UsernodeReact?.notifyAsk;
@@ -465,8 +409,8 @@ export function init() {
       sentNotice.classList.toggle('hidden', !sentNotice.textContent);
       feedbackForm.classList.add('hidden');
       sentSection.classList.remove('hidden');
-      // Off the composer, as the first-feedback moment's focus() is: the
-      // keyboard comes down once, now, rather than whenever the viewer closes.
+      // Off the composer: the keyboard comes down once, now, rather than
+      // whenever the viewer closes.
       sentSection.focus();
       offerEdit({ cancel: () => showSent(title, notice, bot, firstApp, edited, filed),
         saved: () => showSent(title, notice, bot, firstApp, true, filed) });
@@ -475,39 +419,11 @@ export function init() {
       sentSection?.classList.add('hidden');
       window.UsernodeReact?.notifyAsk?.hideSuggestion?.();
     };
-    // 1 Nov 2026: a thread only they can see, about the request just filed
-    // (../../lib/thread-about.ts), opened on the Homeroom bot tab. It is
-    // their own request, so the bot waits for their plan before it builds.
-    sentWork?.addEventListener('click', async () => {
-      const filed = sentFiled;
-      if (!filed || sentWork.disabled) return;
-      sentWork.disabled = true;
-      try {
-        await openThreadAbout(filed.appSlug, filed.issueNumber, 'request', {
-          failed: t('dialogs:feedback.sent.workWithBotFailed'),
-          after: closeFeedback,
-        });
-      } finally {
-        sentWork.disabled = false;
-      }
-    });
-    const firstWork = document.getElementById('feedback-first-work');
-    firstWork?.addEventListener('click', async () => {
-      const moment = firstFeedback;
-      if (!moment || firstWork.disabled || Number(moment.userId) !== Number(App.user?.id)) return;
-      firstWork.disabled = true;
-      try {
-        await openThreadAbout(moment.appSlug, moment.issueNumber, 'request', {
-          failed: t('dialogs:feedback.sent.workWithBotFailed'),
-          after: closeFeedback,
-        });
-      } finally {
-        firstWork.disabled = false;
-      }
-    });
     // #6897: open the request just posted, where its status, votes and replies
-    // are — the same place "Build it now" opens, without asking the bot to
-    // build anything.
+    // are. The address is written before the dialog closes: closing spends
+    // the dialog's back-button record with a history.back() that lands a task
+    // later, and an address written after it was undone by that traversal
+    // (#3683).
     sentRequest?.addEventListener('click', async () => {
       const filed = sentFiled;
       if (!filed || sentRequest.disabled) return;
@@ -522,61 +438,6 @@ export function init() {
         sentRequest.disabled = false;
       }
     });
-    // B8: Open chat, after a request was filed. 14 Nov 2026: the request's
-    // own story (its plan's thread, else its page: messages/store.ts
-    // openBotRequest), since there is no Main Chat for its card to be in;
-    // with nothing filed to name, a new chat with Homeroom bot.
-    sentChat?.addEventListener('click', () => {
-      const filed = sentFiled;
-      closeFeedback();
-      const messages = window.UsernodeReact?.messages;
-      if (filed?.appSlug && filed.issueNumber && messages?.openBotRequest) messages.openBotRequest(filed.appSlug, filed.issueNumber);
-      else messages?.openBot?.();
-    });
-    // B8: having it built now, as the first-request moment's Build it now
-    // does: the request's page, and Homeroom bot asked to build it where it
-    // builds requests for this viewer (AppView._botDoor). Where it does
-    // not, the page's own-agent link is the way to build it.
-    sentFix?.addEventListener('click', async () => {
-      const bot = sentBot;
-      if (!bot?.canFix || !bot.appSlug || !Number.isSafeInteger(bot.issueNumber)) return;
-      try {
-        const opening = App.navigateToApp(bot.appSlug, 'dev', bot.issueNumber, 'issues');
-        closeFeedback();
-        await opening;
-        if (App.currentApp === bot.appSlug && AppView.appData?.slug === bot.appSlug && AppView._botDoor()) {
-          await AppView.askBotToBuild(bot.issueNumber);
-        }
-      } catch (err) {
-        PlatformUI.toast(t('dialogs:feedback.fix.failedRequest'));
-      }
-    });
-    // The first-request moment's two ways on write their address before the
-    // dialog closes too, for the reason openMine does above (#3683).
-    firstBoard?.addEventListener('click', () => {
-      const moment = firstFeedback;
-      if (!moment || firstBoard.disabled || Number(moment.userId) !== Number(App.user?.id)) return;
-      location.hash = `#app/${encodeURIComponent(moment.appSlug)}/board`;
-      closeFeedback();
-    });
-    firstFix?.addEventListener('click', async () => {
-      const moment = firstFeedback;
-      if (!moment || firstFix.disabled || Number(moment.userId) !== Number(App.user?.id)) return;
-      firstFix.disabled = true;
-      try {
-        // navigateToApp writes the address before its first await, so the
-        // dialog closes after that and before the wait.
-        const opening = App.navigateToApp(moment.appSlug, 'dev', moment.issueNumber, 'issues');
-        closeFeedback();
-        await opening;
-        if (App.currentApp === moment.appSlug && AppView.appData?.slug === moment.appSlug
-            && Number(moment.userId) === Number(App.user?.id) && AppView._botDoor()) {
-          await AppView.askBotToBuild(moment.issueNumber);
-        }
-      } catch (err) {
-        PlatformUI.toast(t('dialogs:feedback.fix.failedIssue'));
-      }
-    });
     // #1603: the inline refusal under the description. Rendered empty and
     // hidden by ./feedback.tsx; this module owns its text and its `hidden`.
     const feedbackTextError = document.getElementById('feedback-text-error');
@@ -584,6 +445,17 @@ export function init() {
     const feedbackTargetPlatform = document.getElementById('feedback-target-platform');
     const feedbackTargetGroup = document.getElementById('feedback-target');
     const feedbackTargetHint = document.getElementById('feedback-target-hint');
+    // 1 Dec 2026: the destination is ONE chip ("To Run Club") in the bottom
+    // row, and the two choices are the rows of its popover. The choices are
+    // the radio buttons they always were (same ids, same aria-checked), so
+    // everything below that decides and paints a destination is unchanged;
+    // this module also writes the chip's words and opens and closes the
+    // popover.
+    const feedbackTargetChip = document.getElementById('feedback-target-chip');
+    const feedbackTargetChipLabel = document.getElementById('feedback-target-chip-label');
+    // The same words as plain text, shown in the chip's place when there is
+    // only one place the request can go.
+    const feedbackTargetPlain = document.getElementById('feedback-target-plain');
 
     // Currently selected feedback target: 'app', 'platform', or — #2707 —
     // null while BOTH are selectable and the person has not picked yet.
@@ -712,7 +584,10 @@ export function init() {
     // so these are toggled on (and off) beside them — `!` so the red wins
     // over the border / text colour the className already sets, whichever
     // order the compiled utilities land in.
-    const targetErrorClasses = ['!border-red-600', 'dark:!border-red-500', 'bg-red-50', 'dark:bg-red-950/40'];
+    const targetErrorClasses = ['bg-red-50', 'dark:bg-red-950/40'];
+    // The chip is what is on screen while the popover is shut, so the red is
+    // on it as well: a ring, which the chip's fill does not hide.
+    const chipErrorClasses = ['ring-2', 'ring-inset', 'ring-red-600', 'dark:ring-red-500'];
     const hintErrorClasses = ['!text-red-700', 'dark:!text-red-400', 'font-medium'];
     const paintTargetError = (on) => {
       if (on) feedbackTargetGroup?.setAttribute('aria-invalid', 'true');
@@ -721,6 +596,7 @@ export function init() {
         feedbackTargetApp.classList.toggle(c, on);
         feedbackTargetPlatform.classList.toggle(c, on);
       });
+      chipErrorClasses.forEach((c) => feedbackTargetChip?.classList.toggle(c, on));
       hintErrorClasses.forEach((c) => feedbackTargetHint.classList.toggle(c, on));
       // Announced when it appears, like #feedback-text-error (role="alert"
       // there is static; here the same node is also the quiet prompt, which
@@ -728,30 +604,69 @@ export function init() {
       if (on) feedbackTargetHint.setAttribute('role', 'alert');
       else feedbackTargetHint.removeAttribute('role');
     };
-    // The line under the row, and the radiogroup pointed at it while it is up,
-    // the way the empty description points the textarea at
+    // The line over the bottom row, and the chip and its choices pointed at
+    // it while it is up, the way the empty description points the textarea at
     // #feedback-text-error.
     const showTargetHint = (on) => {
       feedbackTargetHint.textContent = on ? chooseTargetHint() : '';
       feedbackTargetHint.classList.toggle('hidden', !on);
-      if (on) feedbackTargetGroup?.setAttribute('aria-describedby', 'feedback-target-hint');
-      else feedbackTargetGroup?.removeAttribute('aria-describedby');
+      for (const node of [feedbackTargetGroup, feedbackTargetChip]) {
+        if (on) node?.setAttribute('aria-describedby', 'feedback-target-hint');
+        else node?.removeAttribute('aria-describedby');
+      }
     };
     const setAwaitingTarget = (waiting) => {
       awaitingTarget = waiting;
-      // A fresh question is asked quietly, by the row's own label ("Where
-      // should this go?"); only a submit puts a line under it.
+      // A fresh question is asked quietly, by the chip's own words ("Where
+      // should this go?"); only a submit puts a line over it.
       showTargetHint(false);
       paintTargetError(false);
     };
-    // #2888: Post request was pressed with no destination. Nothing is sent;
-    // the row says what is missing and takes focus, because it is the thing
-    // to fix — the first control, so the reading order agrees.
+    // The chip's popover. `data-owns-escape` while it is open: the kit's
+    // modal listener stands aside for it, as it does for the paperclip's
+    // (#6734), so Escape closes the popover and the sheet keeps its text.
+    const targetMenuOpen = () => !!feedbackTargetGroup && !feedbackTargetGroup.classList.contains('hidden');
+    const setTargetMenuOpen = (open) => {
+      if (!feedbackTargetGroup || !feedbackTargetChip) return;
+      feedbackTargetGroup.classList.toggle('hidden', !open);
+      feedbackTargetChip.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) feedbackTargetGroup.setAttribute('data-owns-escape', '');
+      else feedbackTargetGroup.removeAttribute('data-owns-escape');
+    };
+    // #2888: Post was pressed with no destination. Nothing is sent; the
+    // chip turns red, its choices open and the first takes focus, because
+    // choosing one is the thing to do.
     const showTargetError = () => {
       setAwaitingTarget(true);
       showTargetHint(true);
       paintTargetError(true);
+      setTargetMenuOpen(true);
       try { feedbackTargetApp.focus(); } catch { /* detached in tests */ }
+    };
+    // What the app option was last labelled from, so the chip can name it
+    // and a language change can label both again.
+    let labelledApp = null;
+    // "To Run Club", the chip's words: the place the request will go, named.
+    // "To" is grey and the name is not, in one message (the numbered tag), so
+    // a language that puts them the other way round still can. With nothing
+    // chosen it asks the question the row of two tiles used to ask.
+    const TO_PARTS = [(inner) => `<span class="font-normal text-zinc-500 dark:text-zinc-400">${inner}</span>`];
+    const paintTargetChip = () => {
+      if (!feedbackTargetChip || !feedbackTargetChipLabel) return;
+      const name = feedbackTarget === 'platform' ? 'Homeroom'
+        : feedbackTarget === 'app' ? (targetApp?.name || labelledApp?.name || '') : '';
+      if (!feedbackTarget) feedbackTargetChipLabel.textContent = t('dialogs:feedback.target.label');
+      else if (!name) feedbackTargetChipLabel.innerHTML = htmlRich('dialogs:feedback.target.toThisApp', {}, TO_PARTS);
+      else feedbackTargetChipLabel.innerHTML = htmlRich('dialogs:feedback.target.to', { name }, TO_PARTS);
+      // One destination reachable: plain words in the chip's place, with no
+      // menu to open. A tap that cannot change anything is just a tax (#2707).
+      const single = !!feedbackTargetApp.disabled && !!feedbackTarget;
+      if (feedbackTargetPlain) {
+        feedbackTargetPlain.innerHTML = single ? feedbackTargetChipLabel.innerHTML : '';
+        feedbackTargetPlain.classList.toggle('hidden', !single);
+      }
+      feedbackTargetChip.classList.toggle('hidden', single);
+      if (single) setTargetMenuOpen(false);
     };
     // Toggle the active styling between the two buttons. `target` is never
     // null after an open any more (#5992 preselects the open app, or the
@@ -781,6 +696,7 @@ export function init() {
       // #2707: a tap is the answer, so it clears the gate, the hint and —
       // #2888 — the red.
       if (target && awaitingTarget) setAwaitingTarget(false);
+      paintTargetChip();
     };
     // Enable or gray-out the "This app" option. When disabled it stays
     // visible (so users see both choices) but isn't clickable/selectable.
@@ -788,11 +704,49 @@ export function init() {
       feedbackTargetApp.disabled = !enabled;
       feedbackTargetApp.setAttribute('aria-disabled', enabled ? 'false' : 'true');
       disabledTargetClasses.forEach((c) => feedbackTargetApp.classList.toggle(c, !enabled));
+      paintTargetChip();
+    };
+    // A choice is made: the popover shuts and the chip, which now names it,
+    // takes focus back.
+    const chooseTarget = (target) => {
+      setFeedbackTarget(target);
+      setTargetMenuOpen(false);
+      try { feedbackTargetChip?.focus({ preventScroll: true }); } catch { /* detached in tests */ }
     };
     feedbackTargetApp.addEventListener('click', () => {
-      if (!feedbackTargetApp.disabled) setFeedbackTarget('app');
+      if (!feedbackTargetApp.disabled) chooseTarget('app');
     });
-    feedbackTargetPlatform.addEventListener('click', () => setFeedbackTarget('platform'));
+    feedbackTargetPlatform.addEventListener('click', () => chooseTarget('platform'));
+    if (feedbackTargetChip && feedbackTargetGroup) {
+      feedbackTargetChip.addEventListener('click', (e) => {
+        if (e && e.stopPropagation) e.stopPropagation();
+        setAttachMenuOpen(false);
+        setTargetMenuOpen(!targetMenuOpen());
+        if (targetMenuOpen()) {
+          const first = [feedbackTargetApp, feedbackTargetPlatform].find((row) => row && !row.disabled
+            && row.getAttribute('aria-checked') === 'true')
+            || [feedbackTargetApp, feedbackTargetPlatform].find((row) => row && !row.disabled);
+          if (first) first.focus({ preventScroll: true });
+        }
+      });
+      // A click outside the chip and its popover closes it. Capture phase, so
+      // a click something else stops still counts.
+      document.addEventListener('click', (e) => {
+        if (!targetMenuOpen()) return;
+        const at = e && e.target;
+        if (at && (feedbackTargetChip.contains(at) || feedbackTargetGroup.contains(at))) return;
+        setTargetMenuOpen(false);
+      }, true);
+      // Escape closes the popover alone; with it shut Escape still closes the
+      // sheet (the paperclip's rule, #6734).
+      window.addEventListener('keydown', (e) => {
+        if (!e || e.key !== 'Escape' || !targetMenuOpen()) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setTargetMenuOpen(false);
+        feedbackTargetChip.focus({ preventScroll: true });
+      }, true);
+    }
     // #2707: paint the destination row for the context the dialog opened in.
     //
     // #5992: with BOTH destinations selectable, the open app is selected by
@@ -804,22 +758,16 @@ export function init() {
     // With only the platform reachable there is nothing to disambiguate, so
     // it stays selected and Submit is live on open. A tap that has exactly
     // one possible answer teaches people to tap past the question.
-    // The app option's two lines (UI overhaul): its NAME first, then "This
-    // app" under it, mirroring "Homeroom / The platform itself". With no name
-    // the first line says "This app" and the second goes; with no app open at
-    // all it says so.
+    // The app option is its NAME (UI overhaul), beside "Homeroom". With no
+    // name it says "This app"; with no app open at all it says so.
     const feedbackTargetAppName = document.getElementById('feedback-target-app-name');
-    const feedbackTargetAppSub = document.getElementById('feedback-target-app-sub');
-    // What the option was last labelled from, so a language change can label
-    // it again.
-    let labelledApp = null;
     const labelAppTarget = (appData) => {
       labelledApp = appData;
       const named = !!appData?.name;
       if (feedbackTargetAppName) {
         feedbackTargetAppName.textContent = named ? appData.name : (appData ? t('dialogs:feedback.target.thisApp') : t('dialogs:feedback.target.noApp'));
       }
-      feedbackTargetAppSub?.classList.toggle('hidden', !named);
+      paintTargetChip();
     };
     const applyTargetAvailability = (canTargetApp, appData) => {
       targetApp = canTargetApp ? { slug: App.currentApp, name: appData?.name || '' } : null;
@@ -1020,6 +968,7 @@ export function init() {
       attachBtn.addEventListener('click', (e) => {
         if (e && e.stopPropagation) e.stopPropagation();
         if (attachBtn.disabled) return;
+        setTargetMenuOpen(false);
         setAttachMenuOpen(!attachMenuOpen());
         if (attachMenuOpen()) {
           const first = attachRows.find((row) => row && !row.classList.contains('hidden') && !row.disabled);
@@ -1257,14 +1206,16 @@ export function init() {
       screenshotBtn.classList.toggle('hidden', full || !canCapture);
       screenshotPickerBtn.classList.toggle('hidden', full);
       paintAttachButton();
-      // #3027: say how many fit, so the second picture is not a guess.
+      // #3027: say how many fit, so the second picture is not a guess. Once
+      // there is a first one (1 Dec 2026): on an empty form the line was a
+      // limit nobody had asked about yet.
       if (screenshotCount) {
         screenshotCount.textContent = count === 0
-          ? t('dialogs:feedback.screenshot.limit', { count: MAX_SCREENSHOTS })
+          ? ''
           : full
             ? t('dialogs:feedback.screenshot.attachedFull', { attached: count, count: MAX_SCREENSHOTS })
             : t('dialogs:feedback.screenshot.attached', { attached: count, count: MAX_SCREENSHOTS });
-        screenshotCount.classList.remove('hidden');
+        screenshotCount.classList.toggle('hidden', count === 0);
       }
       screenshotPreview.classList.toggle('hidden', count === 0);
       screenshotPreview.classList.toggle('flex', count > 0);
@@ -2588,11 +2539,6 @@ export function init() {
             }
           }
           const appName = targetApp?.name || '';
-          // The confirmation's heading (no full stop) and the status line's
-          // sentence are two messages, each whole, for each place it can go.
-          const postedTo = target === 'app'
-            ? (appName ? t('dialogs:feedback.sent.postedApp', { app: appName }) : t('dialogs:feedback.sent.postedThisApp'))
-            : t('dialogs:feedback.sent.postedPlatform');
           const postedSentence = target === 'app'
             ? (appName ? t('dialogs:feedback.posted.app', { app: appName }) : t('dialogs:feedback.posted.thisApp'))
             : t('dialogs:feedback.posted.platform');
@@ -2642,28 +2588,22 @@ export function init() {
                 || (target === 'platform' && AppView?.appData?.self_hosted))) {
             AppView.refreshDevData('issue');
           }
-          // B8: Homeroom bot is on it: its confirmation, first request or not.
-          // #3971: a first request says so inside it, naming the app.
-          if (data.homeroomBot?.botWillBuild) {
-            const first = !!data.firstFeedback && Number(data.firstFeedback.userId) === Number(App.user?.id);
-            // A request sent to Homeroom names Homeroom, not the app that
-            // happened to be open.
-            showSent(postedTo, joinSentences([bountyNotice, stateNotice, picturesNotice]), data.homeroomBot,
-              first ? { name: target === 'platform' ? 'Homeroom' : appName } : null, false, data.filed || null);
-            return;
-          }
-          // B8: the bot is theirs but does not build here: it went to the group.
-          const thanks = data.homeroomBot && target === 'app'
+          // The heading says where it went. B8: where the bot is theirs but
+          // does not build here, it went to the group.
+          const building = !!data.homeroomBot?.botWillBuild;
+          const thanks = data.homeroomBot && !building && target === 'app'
             ? (appName ? t('dialogs:feedback.sent.thanksGroup', { app: appName }) : t('dialogs:feedback.sent.thanksThisGroup'))
             : target === 'app'
               ? (appName ? t('dialogs:feedback.sent.thanksApp', { app: appName }) : t('dialogs:feedback.sent.thanksThisApp'))
               : t('dialogs:feedback.sent.thanksPlatform');
-          // #3186: the confirmation stays, with "See your requests" in it,
-          // instead of closing itself (see showSent above). #3971: "Thanks!"
-          // leads it again, as it did before #3400.
-          if (!showFirstFeedback(data.firstFeedback, feedbackStatus.textContent)) {
-            showSent(thanks, joinSentences([bountyNotice, stateNotice, picturesNotice]), null, null, false, data.filed || null);
-          }
+          // #3971: a first request says so, naming the app. A request sent to
+          // Homeroom names Homeroom, not the app that happened to be open.
+          const first = !!data.firstFeedback && Number(data.firstFeedback.userId) === Number(App.user?.id);
+          // #3186: the confirmation stays instead of closing itself (see
+          // showSent above). One confirmation, whoever builds it and however
+          // many requests came before it (1 Dec 2026).
+          showSent(thanks, joinSentences([bountyNotice, stateNotice, picturesNotice]), building ? data.homeroomBot : null,
+            first ? { name: target === 'platform' ? 'Homeroom' : appName } : null, false, data.filed || null);
           return;
         }
         window.UITelemetry?.outcome?.(telemetryAttempt, 'failure', {
@@ -2697,15 +2637,14 @@ export function init() {
       resetEdit();
       window.UITelemetry?.screen?.('feedback_dialog', { appSlug: App.currentApp || undefined });
       clearTimeout(closeTimer);
-      firstFeedback = null;
       // Every open hands back an editable composer (showFirstFeedback re-locks).
       setComposerLocked(false);
       // The heading is "Suggest an improvement" from every way in,
       // so it is the markup's own and nothing renames it; `opts.intent`
       // ('issue', from the hub's ⋯) is still accepted and changes nothing.
-      firstSuccess?.classList.add('hidden');
       // #3186: the last filed report's confirmation never greets the next open.
       hideSent();
+      setTargetMenuOpen(false);
       feedbackForm?.classList.remove('hidden');
       if (opts.edit) {
         openEdit(rememberEdit(opts.edit), {
@@ -2948,9 +2887,8 @@ export function init() {
       const wasEditing = !!editing;
       resetEdit();
       setAttachMenuOpen(false);
+      setTargetMenuOpen(false);
       clearTimeout(closeTimer);
-      firstFeedback = null;
-      firstSuccess?.classList.add('hidden');
       feedbackForm?.classList.remove('hidden');
       // #1284: a dismissal that lands mid-capture is the stale teardown of
       // the presentation `suspendDialog()` closed, not the user closing the
@@ -3134,7 +3072,7 @@ export function init() {
   App._simulateFirstFeedback = () => showFirstFeedback({
     userId: App.user?.id, appSlug: App.currentApp || 'usernode-2d5619',
     issueNumber: 900008, canFix: true,
-  }, t('dialogs:feedback.first.posted'));
+  });
 
   // #3186: ?shot=feedback-sent. The composer locks as a real send locks it,
   // and the confirmation reads what a platform report's does. Writes nothing.
@@ -3149,9 +3087,9 @@ export function init() {
   App._simulateFeedbackBot = () => {
     setComposerLocked(true);
     disableSubmit();
-    showSent('', '', {
+    showSent(t('dialogs:feedback.sent.thanksPlatform'), '', {
       botWillBuild: true, typicalMinutes: 8, canFix: true,
       appSlug: App.currentApp || 'usernode-2d5619', issueNumber: 900008,
-    });
+    }, null, false, { appSlug: App.currentApp || 'usernode-2d5619', issueNumber: 900008 });
   };
 }

@@ -276,88 +276,33 @@ export function coverCrop(box: Size, picture: Size, focus: Point): Rect {
   };
 }
 
-/** What the close-up draws, and where. */
-export interface CloseUp {
-  /** The drawn picture's size, in the box's pixels. */
-  size: Size;
-  /** The drawn picture's top-left corner in the box. */
-  offset: Point;
-  /** The zoom actually drawn, clamped. */
-  zoom: number;
-  /** The pan actually drawn, clamped to the picture's edges. */
-  pan: Point;
-}
-
 const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n));
 
-/** The most the close-up zooms in: four times the picture's width in the box. */
-export const CLOSE_UP_MAX_ZOOM = 4;
-
 /**
- * The least the close-up zooms out: the zoom at which the whole picture is in
- * the box. Zoom 1 is the picture's width fitting the box's, so a wide picture
- * that is no taller than the box at that zoom stops at 1; a phone's tall
- * picture goes on down until its height fits too.
+ * The inset picture, zoomed toward a pin (a phone, while its comment is
+ * being written): the frame that draws the page `zoom` times the inset's
+ * size with `pin` (a point of the page) half-way between the picture's top
+ * and `foot`, the top of the composer, so the spot commented on stays in
+ * sight above the composer and the keyboard. It never shows past the
+ * picture's own edges: at the sides and the top the picture still fills its
+ * window, and its foot never rises above `foot`. Pins and presses map
+ * through it with `toScreen` and `toPage`, as they do through the inset.
  */
-export function closeUpMinZoom(box: Size, picture: Size): number {
-  const base = box.width / Math.max(1, picture.width);
-  const tall = picture.height * base;
-  if (!(tall > box.height) || !(box.height > 0)) return 1;
-  return Math.max(0.05, box.height / tall);
-}
-
-/**
- * The close-up's drawn picture. Zoom 1 is the picture's width fitting the
- * box, about the pin; it goes up to four times that and down to the whole
- * picture in the box (`closeUpMinZoom`), and pan moves the view from there.
- * Both are clamped: an axis on which the picture is bigger than the box
- * always covers it, an axis on which it is smaller is centred. The returned
- * `pan` is the clamped one, so a caller can keep it as its state.
- *
- * It used to return `offset - wanted`, where `wanted` already held the pan:
- * the clamp's correction, not the pan. While the view was inside the picture
- * that is 0, so a caller that kept it lost every drag on the next move
- * (iPhone 17, 23 Nov 2026: a finger across the close-up moved nothing).
- */
-export function closeUpView(input: {
-  /** Where the pin is on the picture, in the picture's own pixels. */
-  pin: Point;
-  /** The close-up box's size, in screen pixels. */
-  box: Size;
-  /** The picture's size, in its own pixels. */
-  picture: Size;
-  zoom: number;
-  pan: Point;
-}): CloseUp {
-  const base = input.box.width / Math.max(1, input.picture.width);
-  const zoom = clamp(Number(input.zoom) || 1, closeUpMinZoom(input.box, input.picture), CLOSE_UP_MAX_ZOOM);
-  const size = {
-    width: input.picture.width * base * zoom,
-    height: input.picture.height * base * zoom,
-  };
-  const centre = { x: input.box.width / 2, y: input.box.height / 2 };
-  // Where the picture's corner goes with the pin in the middle and no pan.
-  const home = {
-    x: centre.x - input.pin.x * base * zoom,
-    y: centre.y - input.pin.y * base * zoom,
-  };
-  const wanted = {
-    x: home.x + (Number(input.pan?.x) || 0),
-    y: home.y + (Number(input.pan?.y) || 0),
-  };
-  const offset = {
-    x: size.width <= input.box.width
-      ? (input.box.width - size.width) / 2
-      : clamp(wanted.x, input.box.width - size.width, 0),
-    y: size.height <= input.box.height
-      ? (input.box.height - size.height) / 2
-      : clamp(wanted.y, input.box.height - size.height, 0),
-  };
+export function zoomFrame(
+  inset: { x: number; y: number; scale: number },
+  page: Size,
+  pin: Point,
+  foot: number,
+  zoom: number,
+): { x: number; y: number; scale: number } {
+  const z = Math.max(1, Number(zoom) || 1);
+  const scale = inset.scale * z;
+  const width = page.width * inset.scale;
+  const below = Math.max(inset.y, Number(foot) || 0);
   return {
-    size,
-    offset,
-    zoom,
-    pan: { x: offset.x - home.x, y: offset.y - home.y },
+    x: clamp(inset.x + width / 2 - pin.x * scale, inset.x + width - page.width * scale, inset.x),
+    y: Math.min(inset.y, Math.max(below - page.height * scale, (inset.y + below) / 2 - pin.y * scale)),
+    scale,
   };
 }
 

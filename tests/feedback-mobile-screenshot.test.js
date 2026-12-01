@@ -35,12 +35,17 @@ test('all image sources converge on the existing attachment path', () => {
   assert.match(message('dialogs:feedback.screenshot.savedOffline'), /^Saved with your feedback/);
 });
 
-test('mobile screenshot controls keep 48px tap targets', () => {
-  const screenshotMarkup = dialog.slice(
-    dialog.indexOf('id="feedback-screenshot-btn"'),
-    dialog.indexOf('id="feedback-state-row"'),
-  );
-  assert.match(screenshotMarkup, /min-h-\[48px\]/);
+test('mobile screenshot controls keep their tap targets', () => {
+  // 1 Dec 2026: the capture button and the paperclip are icons in the form's
+  // bottom row, each a 44px target (the shell's size, the Post button's
+  // beside them); they were 48px-high buttons in a row of their own.
+  for (const id of ['feedback-screenshot-btn', 'feedback-attach-btn']) {
+    const at = dialog.indexOf(`id="${id}"`);
+    const tag = dialog.slice(at, dialog.indexOf('>', dialog.indexOf('className="', at)));
+    assert.match(tag, /\bh-11 w-11\b/, `#${id} is 44px square`);
+  }
+  // The capture button's words are still there, for a screen reader.
+  assert.match(dialog, /<span data-screenshot-label="" className="sr-only"><ControllerText id="dialogs:feedback\.screenshot\.attach" \/><\/span>/);
   // #3027: the remove buttons are per thumbnail now, built by the controller.
   const thumb = controller.slice(
     controller.indexOf('const renderScreenshotThumb = (shot) =>'),

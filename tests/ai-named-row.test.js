@@ -238,7 +238,7 @@ test('in the desktop column, the request goes to the column\'s own document, and
   assert.match(controller, /\/\/ Mobile 04: a message the page should open at, asked for while the\s+\/\/ panel's document was still booting\.\s+passReveal\(\);/);
   assert.match(controller, /close,\s+revealMessage,\s+showList,/, 'on the bridge');
   const index = read('frontend/src/features/ai/index.tsx');
-  assert.match(index, /if \(openPage\(row\.href, row\.app, row\.title, aboutRow\(row\)\) && messageId && slug\) sidePanel\(\)\?\.revealMessage\?\.\(slug, messageId\);/);
+  assert.match(index, /const href = row\.fixChange && row\.href \? withFixFlag\(row\.href, row\.fixChange\) : row\.href;\s+if \(openPage\(href, row\.app, row\.title, aboutRow\(row\)\) && messageId && slug\) sidePanel\(\)\?\.revealMessage\?\.\(slug, messageId\);/);
   // A request's page holds its top while it settles (#6604), unless the
   // thread is bringing a message into view.
   const head = read('frontend/src/features/dev-board/topic/request-head.tsx');

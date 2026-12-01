@@ -606,11 +606,31 @@ const ADDED_IDS = {
   // give ids behind an open dialog.
   // ── Versions: Make your own gets its original's updates ──────────────────
   'fork-follow': 'Versions (docs/plans/versions.md): the "Get <original>\'s updates" switch in the Make your own dialog (#fork-modal, features/dialogs/fork-app.tsx), on by default and on again at every open; its state goes in POST /api/apps/:slug/fork as `follow`.',
+  // ── 1 Dec 2026: Suggest an improvement, simplified ───────────────────────
+  // The form became a heading with a close button, one line, the switch, the
+  // draft title, the words and one row of controls; the three confirmations
+  // (the plain one, Homeroom bot's and the first request's own section)
+  // became one. Nineteen ids went with what was removed, and because every
+  // one of them was only ever an ADDED id (the frozen baseline never recorded
+  // them) they LEAVE THIS MAP rather than entering RETIRED_IDS:
+  //   the form's "See your requests" link (#feedback-form-mine); the
+  //   destination row's question (#feedback-target-label) and the app
+  //   option's second line (#feedback-target-app-sub);
+  //   the first-request section and everything in it
+  //   (#feedback-first-success, -title, -notice, -fix, -fix-note, -board,
+  //   -mine, -edit, -work, -done);
+  //   and from the confirmation: Work on it with Homeroom bot
+  //   (#feedback-sent-work), Open chat (#feedback-sent-chat), See your
+  //   requests (#feedback-sent-mine), Build it now (#feedback-sent-fix) and
+  //   the emerald "Your first request!" block (#feedback-sent-first, -line).
+  // Three ids are new, for the destination's one chip:
+  'feedback-target-chip': '1 Dec 2026: the destination as one button in the form\'s bottom row, "To Run Club", where a question sat over two tiles. It opens #feedback-target, which is now its popover and still holds the two radio buttons (#feedback-target-app, #feedback-target-platform). feedback-controller.js opens and closes it and hides it when only one destination is reachable.',
+  'feedback-target-chip-label': '1 Dec 2026: the chip\'s words, written by feedback-controller.js on each open and each choice ("To <name>", or "Where should this go?" while nothing is chosen). Ships empty: the prerendered markup cannot know which app is open.',
+  'feedback-target-plain': '1 Dec 2026: the same words as plain text, shown in the chip\'s place when only one destination is reachable, so there is no menu to open on a choice of one. Ships empty and hidden.',
   // ── #5048: private requests ──────────────────────────────────────────────
   'feedback-private-row': '#5048: the Suggest an improvement dialog\'s "Private request" box, which files the request in Homeroom only (POST /api/private-requests) where only platform admins can see it, never as a GitHub issue. Ships hidden; feedback-controller.js shows it to full admins on each open.',
   'feedback-private-checkbox': '#5048: the box itself, unticked on every open.',
   'feedback-sent-edit': '#4803: correct a just-filed request from its confirmation for five minutes.',
-  'feedback-first-edit': '#4803: the same correction action on the first-request confirmation.',
   'feedback-edit': '#4803: shared correction form, initially hidden; its controller owns the fields and visibility.',
   'feedback-edit-heading': '#4803: accessible heading of the feedback correction form.',
   'feedback-edit-window': '#4803: server-authorized time remaining to correct the request.',
@@ -633,16 +653,9 @@ const ADDED_IDS = {
   'feedback-attach-menu': '#4127: the paperclip\'s popover, in the vote popover\'s frame. Opened and closed by ./feedback-controller (outside click, Escape, a choice).',
   'report-modal': '#2721 shared reporting dialog',
   // ── B8: Suggest an improvement answered by Homeroom bot ─────────────────
-  'feedback-sent-line': 'B8: the line under the filed-request confirmation\'s heading, worded by the controller: "Your idea is on the board now.", or, where Homeroom bot builds it, "Homeroom bot is building it now, usually about 8 minutes…" (#3971).',
-  'feedback-sent-chat': 'B8: Open chat, the secondary button under Done when Homeroom bot builds the request: the chat where its card is.',
-  'feedback-sent-fix': 'B8: the confirmation\'s small "Build it now with a coding agent" link, for somebody who could start a change there.',
+  'feedback-sent-line': 'B8: the line under the filed-request confirmation\'s heading, worded by the controller: "Your idea is on the board now.", or, where Homeroom bot builds it, "Homeroom bot is building it now, usually about 8 minutes. ...". 1 Dec 2026: a first request leads it with "You just helped shape <app>."',
   // ── 1 Nov 2026 (threads, one loop: phase B): plan it with the bot ───────
-  'feedback-sent-work': 'Work on it with Homeroom bot, the quiet button under Done on the filed-request confirmation: a thread only the person can see, about the request just filed, on the Homeroom bot tab (lib/thread-about.ts); the bot waits for their plan. Ships hidden; the controller shows it when the post says where the request went (`filed`).',
-  'feedback-sent-request': '#6897: Open this request, the quiet button under the other buttons of the filed-request confirmation: opens the request\'s own page, where its status, votes and replies are. Ships hidden; the controller shows it when the post says where the request went (`filed`), so the private request kept only for you, which has no page on the board, never shows it.',
-  'feedback-first-work': 'The same Work on it with Homeroom bot on the first-request confirmation, above Done. Ships hidden; shown where the request has a board.',
-  // ── #3971: a first request Homeroom bot builds is a first request ───────
-  'feedback-sent-first': '#3971: "Your first request!" inside the bot\'s confirmation. B8 skipped the first-request moment whenever the bot built the request; it comes back here, beside Open chat rather than in place of it. Hidden unless the post was the person\'s first request and the bot builds it.',
-  'feedback-sent-first-line': '#3971: that block\'s "You just helped shape <app>." line, named by the controller after the app the request was filed to.',
+  'feedback-sent-request': '#6897: View this request (it read "Open this request" until 1 Dec 2026), the one neutral button under Done on the filed-request confirmation: opens the request\'s own page, where its status, votes and replies are. Ships hidden; the controller shows it wherever the post says where the request went.',
   // #3230: the spend card's reset line, rewritten by Settings._refreshSpend()
   // in the viewer's own clock (it prerenders the server's UTC boundary).
   'settings-spend-reset': '#3230 spend card reset line, localized at reveal',
@@ -858,22 +871,11 @@ const ADDED_IDS = {
   // something the step can actually say, and saying it needs somewhere to go.
   'waitlist-join-instead': 'The way out of the one dead end step 1 had. An address that is not on the waitlist used to be told a code was coming and left waiting for a mail nobody sent; it is told the truth now, and the truth is half an answer unless the next move is beside it. Opens Continue since #5261, which joins now. Always in the markup and hidden until the status read says not-found, which is why the class rides on the button itself: the declared checks assert presence, so `:not(.hidden)` on this id is the only way one can tell the offered state from the withheld one.',
   'feedback-form': 'The existing feedback form is hidden while the first-feedback confirmation is visible (#1583).',
-  'feedback-first-success': 'Persistent first-feedback confirmation inside the existing feedback dialog (#1583).',
-  'feedback-first-title': 'Accessible heading congratulating the first feedback submission (#1583).',
-  'feedback-first-notice': 'Preserves the successful filing and optional bounty outcome in the first-feedback confirmation (#1583).',
-  'feedback-first-fix': 'Starts an editable fix draft for the feedback issue (#1583).',
-  'feedback-first-fix-note': 'Explains the fix draft or the collaboration access requirement (#1583).',
-  'feedback-first-board': 'Opens the board of the app that received the feedback (#1583).',
-  'feedback-first-done': 'Dismisses the first-feedback confirmation without starting work (#1583).',
-  // ── #3186: "Your feedback", reachable from the confirmation ──────────
-  'feedback-first-mine': 'Opens the Me screen\'s "Your feedback" list (#profile?feedback) from the first-feedback confirmation, where the report just filed is listed with its status (#3186).',
-  'feedback-sent': 'Every other filed report\'s confirmation (#3186). It was the status line, and the dialog closed itself 1.5 s later, which read as the report vanishing and was too short to reach a link in; it is a section of its own now, drawn like #feedback-first-success, and stays until Done.',
+  // ── #3186: the confirmation that stays ───────────────────────────────
+  'feedback-sent': 'A filed report\'s confirmation (#3186). It was the status line, and the dialog closed itself 1.5 s later, which read as the report vanishing; it is a section that stays until Done. 1 Dec 2026: the one confirmation, for a request Homeroom bot builds and for a first request too.',
   'feedback-sent-title': 'Accessible heading of the sent confirmation (#3186).',
   'feedback-sent-notice': 'The "Thanks! Filed against …" line and any bounty outcome, carried into the sent confirmation (#3186).',
-  'feedback-sent-mine': 'Opens the Me screen\'s "Your requests" list (#profile/your-requests) from the sent confirmation (#3186). A quiet link under the buttons, beside Edit (#feedback-sent-edit).',
   'feedback-sent-done': 'Dismisses the sent confirmation (#3186).',
-  // ── #4680: the form and the list point at each other ─────────────────
-  'feedback-form-mine': '#4680: the form\'s small "See your requests" link, under the intro line — the same route the two confirmations\' links open (#profile/your-requests), so what is already asked for is one tap away before writing a new one. Not hidden in the prerender, so the server render and the client render agree. Worded by React (t()); the click is ./feedback-controller\'s openMine, the same split as #feedback-sent-mine.',
   'improve-working-dot': 'What was left on #improve-btn once the session COUNT moved to the bell (#1610): a bare 8px emerald pulse (a small blue corner spinner since the #2779 follow-up), rendered only while a dev session the viewer can see is mid-turn (their own, since the same follow-up). It carries no text and no count, because that is the distinction the move was about — a count is an event waiting to be read and belongs where reading happens, while "a turn is running right now" is a live fact that needs no dismissal. #2718 retired the button and the dot outlived it: it is on the Homeroom mark\'s tile now, which is the control on screen on every route. Top-right, so it cannot hide under the bottom-left outbox dot, which followed it there.',
   'wallet-recovery-modal': 'Native-only recovery for a pre-merge email wallet when authoritative session admission reports that the seeded wallet pool is empty. Opened ONLY from Settings → Homeroom app → connection ("Connect existing wallet"); it used to open itself on every failed admission attempt, which is the pop-up that was reported.',
   // ── Home area labels: the block chrome moved above the card ──────
@@ -1060,7 +1062,7 @@ const ADDED_IDS = {
   'feedback-queue-dot': 'Header dot for feedback saved offline and still waiting to send (#1054). It has changed parents twice without changing id or writer — off the retired #feedback-btn onto #improve-btn, and off that onto the Homeroom mark when #2718 retired it — because it belongs on whichever control is the way to this dialog from the header. Bottom-left, opposite the working dot.',
   'feedback-screenshot-picker-btn': 'Photos fallback for mobile feedback screenshots (#824).',
   'feedback-screenshot-input': 'PNG/JPEG picker backing the mobile feedback fallback (#824).',
-  'feedback-screenshot-count': 'How many images fit and how many are attached (#3027: "You can attach up to 3 images.", "2 of 3 images attached."). Ships empty and hidden like #feedback-status; the controller fills it on every open and every add or remove.',
+  'feedback-screenshot-count': 'How many images are attached of how many fit (#3027: "2 of 3 images attached."). Ships empty and hidden like #feedback-status; the controller fills and shows it once something is attached (1 Dec 2026: it used to say "You can attach up to 3 images." on an empty form).',
   // ── #1603: the description's requirement, said out loud ─────────
   // The field was always mandatory — submitFeedback returned early on an
   // empty one — but nothing on screen said so and the refusal was a bare
@@ -1069,16 +1071,14 @@ const ADDED_IDS = {
   // is broken, and one naming the field that is NOT required, because
   // marking one of two fields required only reads as a rule if the other's
   // silence is deliberate rather than an omission.
-  'feedback-text-label': 'The Description label on #feedback-text, which had a placeholder and no label at all. Also the anchor the declared check selects the asterisk through, so the marker is asserted where a reader would look for it rather than anywhere on the card.',
+  'feedback-text-label': 'The label on #feedback-text, "What should change?", which had a placeholder and no label at all (#1603). 1 Dec 2026: the same words are the field\'s placeholder, so the label is for a screen reader only (sr-only); the declared check still selects the field through it.',
   // #feedback-text-required, the red asterisk in the description's label
   // (#1603), left with the label's old words: "What should change?" is plainly
   // the one thing the request needs (UI overhaul). aria-required on the field
   // and the refusal under it are unchanged.
-  'feedback-target-label': 'UI overhaul: "Where should this go?", the Suggest an improvement dialog\'s label for its destination row (#feedback-target is aria-labelledby it). It asks the question the grey #feedback-target-hint used to; the hint is only the refusal now.',
-  'feedback-target-app-name': 'UI overhaul: the app option\'s first line, the app\'s NAME ("Run Club"), written by feedback-controller.js on each open ("This app" with no name, "No app open" with no app). It was the whole button\'s text, "This app (Run Club)".',
-  'feedback-target-app-sub': 'UI overhaul: the app option\'s second line, "This app", mirroring the platform option\'s "Homeroom / The platform itself". The controller hides it when the first line already says "This app".',
+  'feedback-target-app-name': 'UI overhaul: the app option\'s words, the app\'s NAME ("Run Club"), written by feedback-controller.js on each open ("This app" with no name, "No app open" with no app). 1 Dec 2026: the option is a row of the destination chip\'s popover.',
   'feedback-text-error': "The inline refusal under the description: \"Please add a description.\" Deliberately its OWN node rather than a fifth writer of #feedback-status, which has an explicit newer-and-more-specific-wins rule (paintQueueState) that would either swallow this message or let it erase the offline hint. Ships empty and hidden, like #feedback-status: the controller owns the text, and a message rendered before the submit that earns it would both lie on open and mismatch on hydration.",
-  'feedback-title-label': 'The Title label, marked optional. The title generates itself from the description and the server names the issue when it is blank, so its emptiness is a working state - which is worth saying next to a field that is now visibly required.',
+  'feedback-title-label': 'The grey "Title" before #feedback-title, on the same line as the field since 1 Dec 2026 (it was a label over a boxed field, marked optional). The title generates itself from the description and the server names the issue when it is blank, so its emptiness is a working state, which the field\'s placeholder says ("Suggested as you type").',
   // ── THE UI OVERHAUL: the Improve panel ───────────────────────────
   // One surface for everything you do *to* the app on screen rather than
   // *with* it. It absorbed four header controls (see RETIRED_IDS above)
@@ -1278,7 +1278,7 @@ const ADDED_IDS = {
   // left this map when agent chats were retired: #agent/<id> rewrites to
   // Homeroom bot now (App._oldChatAddress). It was only ever an ADDED id.
   // ── #2707: the feedback destination is chosen, never assumed ────
-  'feedback-target-hint': 'The line under the Send Feedback destination row. With both destinations selectable nothing is preselected any more, so Submit is disabled until one is tapped — and a control that refuses without saying why is the dead button #1603 fixed one field down. Ships empty and hidden (the controller owns the text, and the one-destination case never shows it), and carries the radiogroup\'s aria-describedby while it is up.',
+  'feedback-target-hint': 'The red "Choose where this goes." feedback-controller.js shows when Post is pressed with no destination (#2707, #2888). Ships empty and hidden. 1 Dec 2026: it sits over the form\'s bottom row, whose first control is the destination chip.',
   // ── #2718 REVIEW: the Improve panel retired, and ten ids with it ─────
   //
   // These were added by this branch and by the two chunks before it, so they

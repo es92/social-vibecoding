@@ -113,57 +113,38 @@ test('the inset picture keeps its margin, keeps the screen\'s shape, and maps po
     'no column, the same frame as before');
 });
 
-test('the close-up holds its zoom and pan to the picture, and keeps the pan it is given', () => {
-  const box = { width: 360, height: 150 };
-  const shot = { width: 800, height: 600 };
-  // The pin at the picture's middle opens centred on it.
-  const centred = picture.closeUpView({ pin: { x: 400, y: 300 }, box, picture: shot, zoom: 2, pan: { x: 0, y: 0 } });
-  assert.equal(centred.zoom, 2);
-  assert.deepEqual(centred.size, { width: 720, height: 540 });
-  assert.deepEqual(centred.offset, { x: -180, y: -195 });
-  // Zoom is held to 1..4 whatever comes in.
-  assert.equal(picture.closeUpView({ pin: { x: 0, y: 0 }, box, picture: shot, zoom: 9, pan: { x: 0, y: 0 } }).zoom, 4);
-  assert.equal(picture.closeUpView({ pin: { x: 0, y: 0 }, box, picture: shot, zoom: 0, pan: { x: 0, y: 0 } }).zoom, 1);
-  // A pin near an edge, or a pan past it, is held to the picture's edge, and
-  // the pan that comes back is the one actually drawn, so the caller's state
-  // never runs away from the picture.
-  const edge = picture.closeUpView({ pin: { x: 10, y: 10 }, box, picture: shot, zoom: 2, pan: { x: 0, y: 0 } });
-  assert.deepEqual(edge.offset, { x: 0, y: 0 });
-  assert.deepEqual(edge.pan, { x: -171, y: -66 });
-  const panned = picture.closeUpView({ pin: { x: 400, y: 300 }, box, picture: shot, zoom: 2, pan: { x: 500, y: 0 } });
-  assert.deepEqual(panned.offset, { x: 0, y: -195 });
-  assert.deepEqual(panned.pan, { x: 180, y: 0 }, 'held at the picture\'s left edge: 180px of pan is as far as it goes');
-  // Inside the picture the pan comes back as it went in (phone review #7,
-  // 23 Nov 2026). It came back as 0, the clamp's correction rather than the
-  // pan, so a caller keeping it lost every drag on the next move.
-  const inside = picture.closeUpView({ pin: { x: 400, y: 300 }, box, picture: shot, zoom: 2, pan: { x: 40, y: -30 } });
-  assert.deepEqual(inside.pan, { x: 40, y: -30 });
-  assert.deepEqual(inside.offset, { x: -140, y: -225 });
-  let pan = { x: 0, y: 0 };
-  for (let i = 0; i < 5; i++) {
-    pan = picture.closeUpView({ pin: { x: 400, y: 300 }, box, picture: shot, zoom: 2, pan: { x: pan.x + 10, y: pan.y } }).pan;
-  }
-  assert.deepEqual(pan, { x: 50, y: 0 }, 'five small drags add up');
+test('on a phone the picture zooms toward the pin, and never shows past its own edges', () => {
+  // An iPhone: the page 390 x 844, inset 12px under a 60px band.
+  const page = { width: 390, height: 844 };
+  const inset = picture.insetFrame(page, 12, 60);
+  const foot = 366; // where the composer begins, on the keys
+  const pin = { x: 195, y: 420 };
+  const z = picture.zoomFrame(inset, page, pin, foot, 1.3);
+  assert.ok(Math.abs(z.scale - inset.scale * 1.3) < 1e-9, 'the inset, 1.3 times');
+  // The pin lands half-way between the picture's top and the composer.
+  const at = picture.toScreen(pin, z);
+  assert.ok(Math.abs(at.y - (inset.y + foot) / 2) < 1e-6);
+  // And a press there maps back to the same point of the page.
+  const back = picture.toPage(at, z);
+  assert.ok(Math.abs(back.x - pin.x) < 1e-6 && Math.abs(back.y - pin.y) < 1e-6);
+  // A pin at the right edge: the picture stops at its own right edge rather
+  // than bring the pin to the middle over blank ground.
+  const right = picture.zoomFrame(inset, page, { x: 380, y: 420 }, foot, 1.3);
+  assert.ok(Math.abs(right.x + page.width * right.scale - (inset.x + page.width * inset.scale)) < 1e-6);
+  // A pin at the very top: the picture's top stays at its window's top.
+  const top = picture.zoomFrame(inset, page, { x: 195, y: 4 }, foot, 1.3);
+  assert.equal(top.y, inset.y);
+  assert.ok(picture.zoomFrame(inset, page, { x: 4, y: 4 }, foot, 1.3).x <= inset.x);
+  // A pin at the foot of the page: the picture's foot never rises above the composer.
+  const low = picture.zoomFrame(inset, page, { x: 195, y: 840 }, foot, 1.3);
+  assert.ok(Math.abs(low.y + page.height * low.scale - foot) < 1e-6);
+  // A zoom under 1 is no zoom, and a composer above the picture's top changes nothing down the page.
+  assert.equal(picture.zoomFrame(inset, page, pin, foot, 0.5).scale, inset.scale);
+  assert.equal(picture.zoomFrame(inset, page, { x: 195, y: 0 }, 0, 1.3).y, inset.y);
 });
 
-test('the close-up zooms out to the whole screen (phone review #6)', () => {
-  // A phone's picture is tall: at zoom 1 its width fits the box, and
-  // pinching out goes on until all of its height does too. It stopped at 1,
-  // an 18% band of the screen, and the whole page could never be seen.
-  const box = { width: 378, height: 200 };
-  const shot = { width: 804, height: 1748 };
-  const min = picture.closeUpMinZoom(box, shot);
-  const whole = picture.closeUpView({ pin: { x: 402, y: 874 }, box, picture: shot, zoom: 0.01, pan: { x: 0, y: 0 } });
-  assert.ok(Math.abs(whole.zoom - min) < 1e-9, 'held at the least zoom');
-  assert.ok(Math.abs(whole.size.height - 200) < 1e-6, 'the whole height in the box');
-  assert.ok(whole.size.width < 378 && Math.abs(whole.offset.x - (378 - whole.size.width) / 2) < 1e-6, 'centred across');
-  assert.equal(whole.offset.y, 0);
-  // A wide picture already fits at zoom 1, so it stops there.
-  assert.equal(picture.closeUpMinZoom({ width: 360, height: 150 }, { width: 1600, height: 400 }), 1);
-  assert.equal(picture.CLOSE_UP_MAX_ZOOM, 4);
-});
 
-test('the reworked mode: the bar as the view\'s header, the phone sheet, and the close-up', () => {
+test('the reworked mode: the bar as the view\'s header, and the phone\'s composer', () => {
   const src = read('frontend/src/features/comment-pin/comment-pin.tsx');
   // The bar is the view's header, not a floating bar: the picture leaves a
   // band at the top for it and takes the picture's own width, so nothing
@@ -179,38 +160,15 @@ test('the reworked mode: the bar as the view\'s header, the phone sheet, and the
   assert.match(src, /viewShot\?\.state === 'drawing' \? t\('devchat:commentPin\.hint\.taking'\)/);
   assert.equal(message('devchat:commentPin.hint.taking'), 'Taking a screenshot…');
   assert.match(src, /if \(viewShot\?\.state === 'drawing'\) return;/);
-  // On a phone the box is a bottom sheet, riding the keyboard, and while the
-  // wait for the next pin is on it holds just that row.
+  // On a phone the box is a composer at the foot of the screen, riding the keyboard.
   assert.match(src, /comment-sheet-in platform-kb-sheet/);
-  assert.match(src, /useKeyboardSurface\(boxRef, \{ ride: true, foot: '\.comment-sheet-actions', head: sheetHead \}\);/);
-  assert.match(src, /<div ref=\{sheetHeadRef\} className="comment-sheet-head">/, 'the pinned head is measured for it');
-  assert.match(src, /phone && draft\.active == null \?/);
-  assert.match(src, /nextPinRow\n          \) : \(/);
-  // The close-up at the top of the sheet draws the pin's area of the picture
-  // the pin is on: the comment's own once drawn — the full picture now, with
-  // the crop framed on it (#5020) — the view picture while it still shows
-  // the same view, and nothing (never a stretched thumbnail) otherwise.
-  assert.match(src, /<CloseUp\s+view=\{closeUpSrc\}/);
-  assert.match(src, /const closeUpSrc = activePicture\?\.url \|\| \(viewDiffers \? '' : viewShot\?\.url \|\| ''\);/);
-  assert.match(src, /crop=\{activePicture\?\.cut\?\.rect \?\? null\}/,
-    'the close-up frames the crop on the full picture');
-  assert.doesNotMatch(src, /pin=\{\(boxComment \? pinInCrop/,
-    'the pin is a full-picture fraction now, never mapped into the crop');
-  const closeUp = read('frontend/src/features/comment-pin/close-up.tsx');
-  assert.match(closeUp, /touchAction: 'none'/, 'the close-up box only, never the page under it');
-  assert.match(closeUp, /\{t\('devchat:commentPin\.closeUp\.pinchHint'\)\}/);
-  assert.equal(message('devchat:commentPin.closeUp.pinchHint'), 'Drag to move, pinch to zoom');
-  // Phone review #6: zoom 1 (the picture's width across the box) about the
-  // pin, in a box of 200px, out to the whole screen and in to four times.
-  assert.match(closeUp, /export const CLOSE_UP_HEIGHT = 200;/);
-  assert.match(closeUp, /const START_ZOOM = 1;/);
-  assert.match(closeUp, /Math\.max\(zMin, Math\.min\(CLOSE_UP_MAX_ZOOM, zPrev \* dist \/ g\.dist\)\)/, 'the pinch sets the zoom from the fingers');
-  assert.match(closeUp, /mid\.x - c\.x - \(g\.mid\.x - c\.x - panRef\.current\.x\) \* \(z \/ zPrev\)/,
-    'the point under the fingers stays under them as the zoom changes');
-  assert.match(closeUp, /const c = \{ x: r\.left \+ boxWidth \/ 2, y: r\.top \+ HEIGHT \/ 2 \};/,
-    'the box\'s centre in the page\'s pixels, as the fingers are');
-  // Phone review #7: one finger moves the picture with it, the way the pinch does.
-  assert.match(closeUp, /x: panRef\.current\.x \+ \(now\.x - g\.last\.x\), y: panRef\.current\.y \+ \(now\.y - g\.last\.y\)/);
+  assert.match(src, /useKeyboardSurface\(boxRef, \{ ride: true, foot: '\.comment-sheet-actions', head: 0 \}\);/);
+  // The close-up, the sheet's pinned head and its grabber are gone with the
+  // sheet they belonged to (1 Dec 2026): the picture itself zooms instead.
+  assert.doesNotMatch(src, /CloseUp|closeUpSrc|sheetHeadRef|comment-sheet-grabber|comment-sheet-head/);
+  assert.equal(fs.existsSync(path.join(ROOT, 'frontend/src/features/comment-pin/close-up.tsx')), false);
+  const lib = read('frontend/src/features/comment-pin/picture.ts');
+  assert.doesNotMatch(lib, /closeUpView|closeUpMinZoom|CLOSE_UP_MAX_ZOOM/);
 });
 
 test('the pins can land in a change\'s staging preview, not only the running app', () => {
@@ -268,10 +226,8 @@ test('on a phone the keyboard is not the page moving, and the sheet stays under 
   // The sheet: capped below the band, on the keys with them up, Post at its foot.
   assert.match(src, /'--comment-band' as string\]: `\$\{inset \? band : safeTop\}px`/);
   assert.match(src, /`comment-sheet comment-sheet-in platform-kb-sheet absolute inset-x-0 bottom-0 flex flex-col/);
-  // Post's row and the pictures' row are the sheet's sticky foot (#19).
-  assert.match(src, /'comment-sheet-actions flex flex-col gap-2 border-t border-black\/5 pt-3 dark:border-white\/10'/);
-  assert.match(src, /\{phone \? attachRow : null\}/);
-  assert.match(src, /\{phone \? null : attachRow\}/);
+  // Post's row, with the person's own images above it, is the composer's sticky foot (#19).
+  assert.match(src, /className=\{phone \? 'comment-sheet-actions flex flex-col gap-2 pt-1' : 'flex flex-col gap-2 pt-0\.5'\}>\s*\{imagesRow\}/);
   const css = read('public/css/app.css');
   assert.match(css, /#comment-pin-box\.comment-sheet \{\s*--comment-sheet-pb: calc\(0\.75rem \+ var\(--platform-safe-bottom, 0px\)\);\s*max-height: min\(85%, calc\(100% - var\(--comment-band, 0px\) - 8px\)\);/);
   assert.match(css, /html\.platform-kb-open #comment-pin-box\.comment-sheet \{[^}]*max-height: calc\(100% - var\(--comment-band, 0px\) - 8px - var\(--platform-vv-top, 0px\) - var\(--platform-kb-cover, 0px\)\);/);
@@ -300,89 +256,88 @@ test('the picture stays still while the comment box has the keyboard (#6448)', (
   assert.match(src, /const ahead = takeAhead\(sizeRef\.current\);\s*void Promise\.all\(\[ahead, overlaysGone\(\)\]\)\.then\(\(\[got\]\) => \{\s*if \(!live\) return;\s*if \(!got\) \{ takeViewShot\(\); return; \}/);
 });
 
-test('on a phone a tap leaves a small comment, and only its field opens the sheet', () => {
-  // Evan, 14 Oct 2026: a tap opened the whole sheet with the keyboard over
-  // the page he was still looking at, the sheet's ✕ was hard to find and to
-  // hit, and its arrows ("Open in the form") read as "make this bigger" and
-  // left comment mode. Now a tap leaves the pin and a small box beside it,
-  // with no field and so no keyboard; a tap on the box opens the sheet with
-  // the keys, in the same gesture; the pin and the box drag; ✕ closes it.
+test('on a phone a tap opens the composer on the keys, and the picture zooms to the pin', () => {
+  // 14 Oct 2026: a tap that opened the whole sheet put the keyboard over the
+  // page the person was still looking at, so a tap left a small box first
+  // and a second tap opened the sheet. 1 Dec 2026: the sheet is a composer
+  // of three rows now, and the picture zooms toward the pin above it, so the
+  // spot stays in sight and the step between the tap and the words is gone.
   const src = read('frontend/src/features/comment-pin/comment-pin.tsx');
-  assert.match(src, /const small = phone && !expanded && !!draft && draft\.active != null;/);
-  assert.match(src, /\{draft && target && smallComment \? \(/);
-  assert.match(src, /id="comment-pin-small"/);
-  // No keyboard until the sheet: on a phone the focus effect waits for it.
-  assert.match(src, /const writing = !phone \|\| expanded;/);
-  assert.match(src, /if \(!t \|\| !writing\) return;/);
-  // The field opens the sheet inside the tap: drawn first (flushSync), then
-  // focused, or iOS would not raise the keys.
-  assert.match(src, /flushSync\(\(\) => setExpanded\(true\)\);\s*const field = textRef\.current;\s*if \(!field\) return;\s*field\.focus\(\{ preventScroll: true \}\);/);
-  assert.match(src, /onClick=\{expand\}/);
-  // A new comment, the request's first or its next, starts small.
-  assert.equal((src.match(/setExpanded\(false\);\n\s+setDraft\(\{/g) || []).length, 2);
-  // A drag on the box or on the open pin moves the pin; a lift without one is a tap.
-  assert.match(src, /if \(Math\.hypot\(dx, dy\) <= 8\) return;/);
-  assert.match(src, /place\(onPicture\(\{ x: d\.from\.x \+ e\.clientX - d\.start\.x, y: d\.from\.y \+ e\.clientY - d\.start\.y \}\)\);/);
-  assert.match(src, /performance\.now\(\) - draggedAt\.current < 400/, 'the click a drag ends with is not a tap');
-  assert.match(src, /const handle = on && small;/);
-  assert.match(src, /onPointerDown=\{\(e\) => e\.stopPropagation\(\)\}\s*onClick=\{closeSmall\}/, 'its ✕ never starts a drag');
-  // With the sheet open, a press on the page above it folds it; the pin stays.
-  assert.match(src, /if \(phone && expanded && draft && draft\.active != null\) \{\s*if \(!draft\.sending\) setExpanded\(false\);\s*return;\s*\}/);
-  // The sheet's head: Minimize folds it, ✕ is a disc in a 44px target, and
-  // on a phone nothing in it hands over to the form (the bar's Form does).
+  assert.doesNotMatch(src, /comment-pin-small|comment-pin-write|setExpanded|closeSmall|onPinDragDown/);
+  // The composer is drawn inside the tap (flushSync), then focused, or iOS
+  // would not raise the keys.
+  assert.match(src, /if \(!phone\) \{ place\(at\); return; \}/);
+  assert.match(src, /flushSync\(\(\) => place\(at\)\);\s*const field = textRef\.current;\s*if \(!field\) return;\s*field\.focus\(\{ preventScroll: true \}\);/);
+  // The field holding the keyboard is what zooms the picture, and only on a
+  // phone, once the composer's place is known.
+  assert.match(src, /onFocus=\{\(\) => setFocused\(true\)\}\s*onBlur=\{\(\) => setFocused\(false\)\}/);
+  assert.match(src, /const zoomed = phone && !!inset && focused && !!boxPointPage && sheetTop > 0;/);
+  assert.match(src, /const frame = zoomed && inset && boxPointPage \? zoomFrame\(inset, size, boxPointPage, sheetTop, ZOOM\) : inset;/);
+  assert.match(src, /const ZOOM = 1\.3;/);
+  // The composer's place is its place in the layout: the slide it arrives
+  // with is a transform, and would read as a composer still off the screen.
+  assert.match(src, /sheet\.classList\.contains\('comment-sheet'\) \? Math\.round\(sheet\.offsetTop\) : 0;/);
+  // The picture zooms inside its own window, so nothing of it runs over the
+  // bar; pins, the hover outline and a press all map through the same frame.
+  assert.match(src, /className="comment-shot-zoom absolute start-0 top-0 max-w-none"/);
+  assert.match(src, /`translate\(\$\{frame\.x - inset\.x\}px, \$\{frame\.y - inset\.y\}px\) scale\(\$\{frame\.scale \/ Math\.max\(0\.0001, inset\.scale\)\}\)`/);
+  assert.match(src, /const page = toPage\(at, frame\);/);
+  assert.match(src, /const s = frame \? toScreen\(at, frame\) : at;/);
+  assert.doesNotMatch(src, /toScreen\([a-zA-Z]+, inset\)|toPage\([^)]*, inset\)/, 'nothing maps through the unzoomed frame');
+  // A posted marker the zoomed window no longer shows is not drawn over the bar.
+  assert.match(src, /if \(zoomed && inset && !inRect\(s, \{ x: inset\.x, y: inset\.y, width: size\.width \* inset\.scale, height: Math\.max\(0, sheetTop - inset\.y\) \}\)\) return null;/);
+  // The composer's ✕ is a disc in a 44px target, at the end of its first row.
   assert.match(src, /const PHONE_TOOL = 'grid h-11 w-11 /);
-  assert.match(src, /onClick=\{collapse\}\s*className=\{PHONE_TOOL\}/);
-  assert.match(src, /onClick=\{requestDiscard\}\s*className=\{PHONE_TOOL\}/);
-  const head = src.slice(src.indexOf('const head = discardAsk ?? (draft && target ? ('), src.indexOf('const small = phone'));
-  const phoneHead = head.slice(head.indexOf('{phone ? ('), head.indexOf(') : (\n        <>'));
-  assert.ok(phoneHead.includes('ChevronDownIcon'), 'the phone head is found');
-  assert.doesNotMatch(phoneHead, /toForm/);
-  assert.match(src, /<div ref=\{sheetHeadRef\} className="comment-sheet-head">\s*<div aria-hidden="true" className="comment-sheet-grabber" \/>/);
+  assert.match(src, /onClick=\{requestDiscard\}\s*className=\{phone\s*\? PHONE_TOOL/);
   const css = read('public/css/app.css');
-  assert.match(css, /#comment-pin-box\.comment-sheet \.comment-sheet-head \{\s*position: sticky;\s*top: -0\.75rem;/,
-    'the head stays at the top while the sheet scrolls under it');
-  assert.match(css, /\.comment-small-in \{ animation: comment-small-in 160ms ease-out; \}/);
-  assert.equal(message('devchat:commentPin.box.minimize'), 'Minimize');
-  assert.equal(message('devchat:commentPin.box.write'), 'Write your comment');
+  assert.match(css, /\.comment-shot-zoom \{ transform-origin: 0 0; transition: transform 240ms /);
+  assert.match(css, /\.comment-pin-move \{ transition: left 240ms [^;]*, top 240ms /);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.comment-shot-zoom,\s*\.comment-pin-move \{ transition: none; \}/);
+  assert.match(css, /:where\(html\[data-motion="reduce"\]\) \.comment-shot-zoom,/);
+  assert.doesNotMatch(css, /comment-small-in|comment-sheet-head|comment-sheet-grabber/);
   // The box keeps above the home indicator.
   assert.match(src, /style=\{\{ height: 'var\(--platform-safe-bottom, 0px\)' \}\}/);
   assert.match(src, /size\.height - \(inset \|\| barAt \? 0 : BAR_SPACE\) - safeBottom/);
 });
 
-test('the preview draws only the pins that fall inside it', () => {
-  // Two pins far apart on a phone's tall picture do not both fit the
-  // preview's 64x42 slice, and the one outside was drawn over the Title and
-  // Kudos rows (iPhone 17 Pro simulator, 14 Oct 2026).
+test('the box is three rows: the draft title, the words, one row of controls', () => {
+  // 1 Dec 2026: the box held a destination row with an expand button, the
+  // words, a boxed title, a screenshot thumbnail with remove and crop
+  // buttons and a sentence naming it, then a paperclip, "Add a comment" and
+  // Post. It asked for too much reading before a word was typed.
   const src = read('frontend/src/features/comment-pin/comment-pin.tsx');
-  assert.match(src, /\.filter\(\(\{ left, top \}\) => left >= 0 && left <= 64 && top >= 0 && top <= 42\)/);
+  const box = src.slice(src.indexOf('id="comment-pin-box"'), src.indexOf('{openPin && openRequest && openPoint ? ('));
+  assert.ok(box.indexOf('{head}') > 0 && box.indexOf('{head}') < box.indexOf('id="comment-pin-comments"'), 'the title row leads');
+  assert.ok(box.indexOf('id="comment-pin-comments"') < box.indexOf('{destination}'), 'then the words, then the controls');
+  assert.ok(box.indexOf('{destination}') < box.indexOf('id="comment-pin-send"'), 'Post ends the row');
+  // The title: its words and a pencil, or a grey line saying one is coming,
+  // so nothing moves when it arrives. No box round it, no "Suggested" badge.
+  const head = src.slice(src.indexOf('const head = discardAsk ?? (draft && target ? ('), src.indexOf('const imagesRow ='));
+  assert.match(head, /<div id="comment-pin-title" className="flex min-w-0 flex-1 items-center gap-2 text-\[13px\]">/);
+  assert.match(head, /words\.length >= TITLE_MIN \? t\('devchat:commentPin\.title\.namedOnPost'\) : t\('devchat:commentPin\.title\.asYouType'\)/);
+  assert.match(head, /\{closeButton\}\s*<\/div>/, 'the ✕ ends the row');
+  assert.match(head, /target === 'change' \? <span className="min-w-0 flex-1" \/> : \(/, 'a comment on a change has no title, and keeps its ✕');
+  assert.equal(message('devchat:commentPin.title.asYouType'), 'Suggested as you type');
+  assert.doesNotMatch(src, /SparklesIcon|commentPin\.title\.suggested|commentPin\.title\.updating/);
+  // Gone: the expand button (the bar's Form switch carries the words over),
+  // "Add a comment", and the page's picture repeated as a thumbnail.
+  assert.doesNotMatch(src, /commentPin\.box\.toForm|ArrowsPointingOutIcon|commentPin\.box\.addComment|addComment|nextPinRow|MAX_COMMENTS/);
+  assert.doesNotMatch(src, /pic\.thumb|coverCrop|commentPin\.shot\.attached|commentPin\.shot\.removeLabel|commentPin\.shot\.cropLabel/);
+  assert.match(src, /onValueChange=\{\(next\) => \{ if \(next === 'form'\) void toForm\(\); \}\}/, 'the bar\'s switch hands the request to the form');
+  // The person's own images still show, removable, and a picture that could
+  // not be drawn still says the words go without it.
+  assert.match(src, /const imagesRow = draft && draft\.images\.length \? \(/);
+  assert.match(src, /\{shotFailed \? \(\s*<p id="comment-pin-shot"[^>]*>\{t\('devchat:commentPin\.shot\.failed'\)\}<\/p>/);
+  // Where it goes is one chip that names it; a press shows the choices in its place.
+  assert.match(src, /id="comment-pin-to"\s+title=\{t\('devchat:commentPin\.target\.choose'\)\}/);
+  assert.match(src, /onClick=\{\(\) => setToOpen\(true\)\}/);
+  assert.match(src, /onClick=\{\(\) => \{ update\(draft\.key, \{ chosen: value \}\); setToOpen\(false\); \}\}/);
+  assert.match(src, /id=\{`comment-pin-to-\$\{value\}`\}/, 'the choices keep their ids');
+  assert.equal(message('devchat:commentPin.target.choose'), 'Change where it goes');
+  // One comment a request: Post is always Post.
+  assert.match(src, /\{draft\.sending \? t\('devchat:commentPin\.posting'\) : t\('devchat:commentPin\.post'\)\}/);
 });
 
-test('the close-up always zooms a full picture about its own pin', () => {
-  const closeUp = read('frontend/src/features/comment-pin/close-up.tsx');
-  // The stretched-thumbnail fallback, and its pin placed as a fraction of
-  // the box, are gone.
-  assert.doesNotMatch(closeUp, /\bown\?: |\{own \?/);
-  assert.doesNotMatch(closeUp, /object-cover/);
-  assert.match(closeUp, /export function CloseUp\(\{ view, pin, crop \}: \{ view: string; pin: Point; crop\?: Rect \| null \}\)/);
-  // A cut picture is shown whole: the kept part is framed where the zoom
-  // draws the picture, and the rest is dimmed (#5020).
-  assert.match(closeUp, /view2\.offset\.x \+ crop\.x \* view2\.size\.width/);
-  assert.match(closeUp, /view2\.offset\.y \+ crop\.y \* view2\.size\.height/);
-  assert.match(closeUp, /boxShadow: CROP_SHADE/);
-  // A picture already in memory can load before an effect runs: its size is
-  // kept with its own source rather than reset by one.
-  assert.match(closeUp, /const picture = loaded && loaded\.src === view \? loaded\.size : null;/);
-  assert.match(closeUp, /key=\{view\}/);
-  assert.doesNotMatch(closeUp, /setPicture\(null\)/);
-  assert.match(closeUp, /\{view \? \(\s*<img/, 'never an empty src');
-  // The comment's own picture is kept whole for it.
-  const src = read('frontend/src/features/comment-pin/comment-pin.tsx');
-  assert.match(src, /b\?\.canvas\.toBlob\(\(blob\) => \{[\s\S]*?land\(\{ url \}\);/);
-  // CropFrame and the reopened views (#5020) dim with the one shared shade.
-  assert.match(src, /height: rect\.height \* H, boxShadow: CROP_SHADE/,
-    'CropFrame dims with the shared shade, not its own literal');
-  assert.equal(picture.CROP_SHADE, '0 0 0 9999px rgba(0,0,0,0.45)');
-});
 
 test('the mode\'s frame comes in at once, and the first picture fills it (#4665, phone review #110)', () => {
   const src = read('frontend/src/features/comment-pin/comment-pin.tsx');
@@ -568,14 +523,16 @@ test('"Screenshot" leads the bar above the picture, never over the picture (#477
     'nothing is positioned over the picture\'s corner');
   assert.match(src, /const shotLabel = !!inset && !shotIntro;/);
   const bar = src.slice(src.indexOf('role="toolbar"'));
-  const label = bar.indexOf("{t('devchat:commentPin.view.chip')}");
+  const label = bar.indexOf("t('devchat:commentPin.view.chip')");
   assert.ok(label > 0, 'the word renders inside the toolbar');
-  // It leads every state of the bar — the crop frame's (#4977) first, then
-  // the question, then the usual one.
-  assert.ok(label < bar.indexOf('{cropping && cropView ? ('), 'it leads the bar, before each of its states');
+  // It leads every state of the bar: the question about leaving, then the usual one.
+  assert.ok(label < bar.indexOf("confirm === 'exit' ? ("), 'it leads the bar, before each of its states');
   assert.equal(src.split("t('devchat:commentPin.view.chip')").length - 1, 1, 'rendered once, in the bar');
-  assert.match(bar, /\{shotLabel \? \(\s*<>\s*\{\/\*[\s\S]*?\*\/\}\s*<span\s+aria-hidden="true"\s+className=\{`comment-shot-label-in min-w-0 truncate ps-1\.5 text-\[13px\] font-semibold text-zinc-500 dark:text-zinc-400\$\{confirm === 'exit' \? ' hidden sm:inline' : ''\}\$\{fingers \? ' sm:hidden' : ''\}`\}/,
+  assert.match(bar, /\{shotLabel \? \(\s*<>\s*\{\/\*[\s\S]*?\*\/\}\s*<span\s+aria-hidden="true"\s+className=\{`comment-shot-label-in min-w-0 truncate ps-1\.5 text-\[13px\] font-semibold text-zinc-500 dark:text-zinc-400\$\{confirm === 'exit' \|\| cropped \? ' hidden sm:inline' : ''\}\$\{fingers \? ' sm:hidden' : ''\}`\}/,
     'a muted label that truncates first, and stays while the bar asks its question on a computer: the picture is still there');
+  // Cropped, it says so, and Reset beside it brings the picture back whole.
+  assert.match(bar, /\{cropped \? t\('devchat:commentPin\.view\.chipCropped'\) : t\('devchat:commentPin\.view\.chip'\)\}/);
+  assert.equal(message('devchat:commentPin.view.chipCropped'), 'Screenshot, cropped');
   // On a touch screen wide enough for the instruction, the word steps aside
   // for it (phone review #78): beside each other neither fitted.
   // The same holds while the first picture draws and the bar says so (#5834).
@@ -696,20 +653,6 @@ test('a preview crop slides to the pins and puts them where the crop drew them',
   const wide = picture.coverCrop(box, { width: 2880, height: 1800 }, { x: 0.9, y: 0.5 });
   assert.equal(wide.height, 42);
   assert.ok(Math.abs(wide.x - (64 - wide.width)) < 1e-9);
-  // The chip draws the crop and its pins with it, never as fractions of the box.
-  // A cropped picture is shown whole now, the part kept framed and the rest
-  // dimmed (#5020), and only the pins the crop keeps are drawn.
-  const src = read('frontend/src/features/comment-pin/comment-pin.tsx');
-  assert.match(src, /const shown = pic\.size \|\| size;/);
-  assert.match(src, /const crop = coverCrop\(\{ width: 64, height: 42 \}, shown, focus\);/);
-  assert.match(src, /\(\{ c, left: crop\.x \+ at\.x \* crop\.width, top: crop\.y \+ at\.y \* crop\.height \}\)/);
-  assert.doesNotMatch(src, /left: `\$\{c\.pin\.x \* 100\}%`/);
-  assert.match(src, /<img\s+src=\{pic\.thumb\}/,
-    'the chip draws the full picture, never the crop\'s own thumb');
-  assert.match(src, /left: crop\.x \+ pic\.cut\.rect\.x \* crop\.width/,
-    'the frame sits over the kept part of the full picture');
-  assert.match(src, /boxShadow: CROP_SHADE/, 'the kept part is framed, the rest dimmed');
-  assert.match(src, /pinInCrop\(c\.pin, pic\.cut\.rect\) !== null/, 'a pin the crop cut away is not drawn');
 });
 
 // ── 1d. Cropping a screenshot by dragging its corners and edges (#4977) ─
@@ -791,43 +734,52 @@ test('cropPixels rounds a crop to whole pixels inside the picture, and isFullCro
   assert.equal(picture.isFullCrop({ x: 0.01, y: 0, width: 0.99, height: 1 }), false);
 });
 
-test('a cropped picture posts cropped: the frame is cut off the canvas and its pins remapped', () => {
+test('a cropped picture posts cropped: the frame is cut off the canvas and its pin remapped', () => {
   const src = read('frontend/src/features/comment-pin/comment-pin.tsx');
-  // The posted pins go through pinInCrop, and a pin the crop cuts away does
-  // not post — the part of the picture it was on is gone.
-  assert.match(src, /const pins = live\.map\(\(c, i\) => \(\{ c, i, at: pinInCrop\(c\.pin, pic\.cut\?\.rect \?\? null\) \}\)\)/,
-    'every comment\'s pin maps through pinInCrop');
-  assert.match(src, /\.filter\(\(\{ c, at \}\) => c\.picture === pic\.key && at\)/,
-    'a pin outside the crop does not post');
-  assert.match(src, /const canvas = pic\.cut \? cropCanvas\(base\.canvas, pic\.cut\.rect\) : base\.canvas;/,
+  // The crop is the one on show. It cuts a picture of the view on show, and
+  // never one whose pin it would leave out: the words always keep their pin.
+  assert.match(src, /const cutFor = \(pic: Picture\): Rect \| null => \(!isFullCrop\(crop\) && pic\.view === view\.current\s*&& live\.every\(\(c\) => c\.picture !== pic\.key \|\| pinInCrop\(c\.pin, crop\) !== null\) \? crop : null\);/);
+  assert.match(src, /const pins = live\.map\(\(c, i\) => \(\{ c, i, at: pinInCrop\(c\.pin, cutRect\) \}\)\)/,
+    'the pin maps through pinInCrop');
+  assert.match(src, /\.filter\(\(\{ c, at \}\) => c\.picture === pic\.key && at\)/);
+  assert.match(src, /const canvas = cutRect \? cropCanvas\(base\.canvas, cutRect\) : base\.canvas;/,
     'the posted picture is the crop cut off the full canvas');
   assert.match(src, /const blob = await encodeUnder\(canvas\);/,
     'the cropped canvas is what is encoded');
-  // Applying the crop: comments outside go, with a toast saying how many.
-  assert.match(src, /const dropped = onPic\.filter\(\(c\) => pinInCrop\(c\.pin, crop\.rect\) === null\);/);
-  assert.match(src, /t\('devchat:commentPin\.crop\.removed', \{ count: dropped\.length \}\)/);
-  // Crop opens at the saved rect, or the whole picture when there is none.
-  assert.match(src, /setCropping\(\{ picture: pic\.key, rect: pic\.cut\?\.rect \?\? FULL_CROP \}\)/);
 });
 
-test('the crop frame reads its words from the catalog, and the thumbnail gains a Crop button', () => {
+test('the picture is cropped on itself, by grips on its edges, with no crop mode', () => {
+  // 1 Dec 2026: cropping was a button on the box's thumbnail that opened a
+  // mode of its own, with Cancel, Reset and Apply on the bar. The picture on
+  // show is the screenshot, so its own edges are the handles now: before
+  // the first pin or after the words are written, and it posts as framed.
   const src = read('frontend/src/features/comment-pin/comment-pin.tsx');
-  assert.match(src, /aria-label=\{t\('devchat:commentPin\.shot\.cropLabel'\)\}/,
-    'the thumbnail\'s crop button is named for screen readers');
-  assert.match(src, /t\('devchat:commentPin\.crop\.title'\)/, 'the bar names the drag');
-  assert.match(src, /t\('devchat:commentPin\.crop\.keepOne'\)/, 'the bar says why Apply is off');
-  assert.match(src, /t\('devchat:commentPin\.crop\.dropping', \{ count: cropView\.dropped \}\)/,
-    'the bar counts what applying would remove');
-  assert.equal(message('devchat:commentPin.shot.crop'), 'Crop');
-  assert.equal(message('devchat:commentPin.shot.cropLabel'), 'Crop the screenshot');
-  assert.equal(message('devchat:commentPin.crop.title'), 'Drag the corners or edges to crop');
+  assert.match(src, /const \[crop, setCrop\] = useState<Rect>\(FULL_CROP\);/);
+  assert.doesNotMatch(src, /setCropping|cropping|applyCrop|CropFrame|commentPin\.crop\.apply|commentPin\.crop\.title/);
+  const grips = src.slice(src.indexOf('function CropGrips('), src.indexOf('function CommentMode('));
+  // An edge grip is there the whole time; the corners wait until something
+  // is cut, so they do not take presses meant for the page's own corners.
+  assert.match(grips, /const handles: CropHandle\[\] = cropped \? \['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'\] : \['n', 'e', 's', 'w'\];/);
+  assert.match(grips, /const HIT = phone \? 44 : 24;/, 'a finger\'s target on a phone');
+  // A drag moves the crop as it goes, through the pure rule, and stops at the open comment's pin.
+  assert.match(grips, /const next = dragCrop\(d\.from, d\.handle,/);
+  assert.match(grips, /if \(keep && pinInCrop\(keep, next\) === null\) return;\s*onRect\(next\);/);
+  assert.match(grips, /touchAction: 'none'/);
+  assert.match(grips, /data-comment-crop-grip=\{h\}/);
+  // What is left out is veiled in the ground's own grey, the part kept outlined.
+  assert.match(grips, /shadow-\[0_0_0_2px_#0a6ee0,0_0_0_9999px_rgba\(212,212,216,0\.86\)\]/);
+  // The grips sit on the unzoomed picture: they stand down while the phone's
+  // picture is zoomed, while the first picture draws and while the mode leaves.
+  assert.match(src, /\{inset && viewShot\?\.url && !shotIntro && !zoomed && !leaving \? \(\s*<CropGrips\s+rect=\{crop\}\s+onRect=\{setCrop\}\s+frame=\{inset\}/);
+  assert.match(src, /keep=\{draft && !draft\.sending \? \(boxComment\?\.pin \?\? null\) : null\}/);
+  // A new view of the page starts whole, and so does a pin put in the part left out.
+  assert.match(src, /\/\/ A new view of the page is a new picture, whole\.\s*setCrop\(FULL_CROP\);/);
+  assert.match(src, /if \(pinInCrop\(pin, crop\) === null\) setCrop\(FULL_CROP\);/);
+  // The bar's Reset: its word alone on a phone, where the glyph cut Done off.
+  assert.match(src, /id="comment-pin-crop-reset"\s+onClick=\{\(\) => setCrop\(FULL_CROP\)\}/);
+  assert.match(src, /<ArrowPathIcon className="hidden h-3\.5 w-3\.5 sm:block" \/>\s*<span className="sm:hidden">\{t\('devchat:commentPin\.crop\.resetCrop'\)\}<\/span>\s*<span className="hidden sm:inline">\{t\('devchat:commentPin\.crop\.reset'\)\}<\/span>/);
   assert.equal(message('devchat:commentPin.crop.reset'), 'Reset');
-  assert.equal(message('devchat:commentPin.crop.apply'), 'Apply');
-  assert.equal(message('devchat:commentPin.crop.keepOne'), 'Keep at least one pin inside');
-  assert.equal(message('devchat:commentPin.crop.dropping', { count: 1 }), '1 comment outside will be removed');
-  assert.equal(message('devchat:commentPin.crop.dropping', { count: 3 }), '3 comments outside will be removed');
-  assert.equal(message('devchat:commentPin.crop.removed', { count: 1 }), 'Removed 1 comment outside the crop.');
-  assert.equal(message('devchat:commentPin.crop.removed', { count: 2 }), 'Removed 2 comments outside the crop.');
+  assert.equal(message('devchat:commentPin.crop.resetCrop'), 'Reset crop');
 });
 
 // ── 1c. The retake when the picture lost what the pin is on (#4773) ────
@@ -1685,7 +1637,7 @@ test('comment mode opens on demand into a host of its own, once, and C asks it t
   // A comment on the same view shares the earlier picture; another view is
   // another picture, while there is room. A cropped picture is shared only
   // when the new pin's spot survived the crop (#4977).
-  assert.match(src, /const same = d\.pictures\.find\(\(pic\) => pic\.view === view\.current && pic\.screen === routeOf\(\)\s*&& pic\.base !== null && \(!pic\.cut \|\| pinInCrop\(pin, pic\.cut\.rect\) !== null\)\);/);
+  assert.match(src, /const same = d\.pictures\.find\(\(pic\) => pic\.view === view\.current && pic\.screen === routeOf\(\) && pic\.base !== null\);/);
   assert.match(src, /if \(inUse \+ d\.images\.length >= MAX_PICTURES\) return \{ pictures: d\.pictures, picture: null \};/);
   // Kudos is one line that says who it is for.
   assert.match(src, />\{t\('devchat:commentPin\.kudos\.label'\)\}</);
@@ -1706,25 +1658,26 @@ test('comment mode opens on demand into a host of its own, once, and C asks it t
   assert.match(src, /onDoubleClick=\{\(\) => \{ setBarAt\(null\); \}\}/);
   assert.doesNotMatch(src, /DUCK_AFTER_MS|ducked|onBarEnter/, 'resting the pointer on the bar never hides it');
   // One label that says what to do (#4541): not the mode's name plus a second hint.
-  assert.match(src, /: t\('devchat:commentPin\.hint\.start'\);/);
-  assert.equal(message('devchat:commentPin.hint.start'), 'Tap anywhere to suggest an improvement');
+  assert.match(src, /: \(fingers \? t\('devchat:commentPin\.hint\.startTouch'\) : t\('devchat:commentPin\.hint\.start'\)\);/);
+  assert.equal(message('devchat:commentPin.hint.start'), 'Click anywhere to suggest an improvement');
   assert.doesNotMatch(src, />Comment mode</);
   assert.doesNotMatch(src, />\{t\('devchat:commentPin\.bar\.label'\)\}</);
   assert.doesNotMatch(src, /Click anything to comment on it/);
   assert.doesNotMatch(read('frontend/locales/en/devchat.json'), /Click anything to comment on it/);
   assert.match(src, /aria-label=\{t\('devchat:commentPin\.bar\.label'\)\}/, 'the bar keeps its screen-reader name');
   assert.equal(message('devchat:commentPin.bar.label'), 'Comment mode');
-  // A first-use note, once per device, that says how it works and that the
-  // Form switch goes back to the form (#4541).
+  // A first-use note, once per device (#4541): one line saying a click
+  // leaves a comment, and one that the Form switch goes to the form. It was
+  // a heading and two sentences until 1 Dec 2026.
   assert.match(src, /const INTRO_KEY = 'usernode:comment-intro-seen';/);
-  assert.match(src, />\{t\('devchat:commentPin\.intro\.title'\)\}</);
-  assert.equal(message('devchat:commentPin.intro.title'), 'How comment mode works');
+  assert.match(src, />\{introTitle\}</);
+  assert.doesNotMatch(src, /commentPin\.intro\.tap/);
   assert.match(src, />\{t\('devchat:commentPin\.intro\.gotIt'\)\}</);
   assert.equal(message('devchat:commentPin.intro.gotIt'), 'Got it');
   assert.match(src, /<li>\{t\('devchat:commentPin\.intro\.form'\)\}<\/li>/);
-  assert.equal(message('devchat:commentPin.intro.form'), 'Prefer the form? Tap Form to switch back at any time.');
+  assert.equal(message('devchat:commentPin.intro.form'), 'Or switch to Form to write it out.');
   // A finger: a tap is a comment, a drag does nothing.
-  assert.match(src, /if \(!t\.moved\) place\(\{ x: e\.clientX, y: e\.clientY \}\);/);
+  assert.match(src, /if \(t\.moved\) return;\s*const at = \{ x: e\.clientX, y: e\.clientY \};/);
   // The form is called the form.
   assert.doesNotMatch(src, /Detailed/);
   assert.doesNotMatch(JSON.stringify(Object.entries(JSON.parse(read('frontend/locales/en/devchat.json')))
@@ -1755,7 +1708,7 @@ test('posting a comment shows a sent card on the screen (#5008), not only the to
   assert.match(src, /sentRequest\.title \? <p/);
   assert.match(src, /sentRequest\.href \? \(\s*<a\s+href=\{sentRequest\.href\}\s+onClick=\{\(\) => onClose\(\)\}/);
   assert.match(src, /devchat:commentPin\.card\.open/, 'the marker card\'s own words for the link');
-  assert.match(src, /sentRequest && !shotIntro && !cropping && !hasWords\(draft\) \? \(/, 'up while the next draft has no words');
+  assert.match(src, /sentRequest && !shotIntro && !hasWords\(draft\) \? \(/, 'up while the next draft has no words');
   const cardStart = src.indexOf('data-comment-pin-sent');
   const cardClass = src.slice(src.indexOf('className="', cardStart), src.indexOf('"', src.indexOf('className="', cardStart) + 12));
   assert.doesNotMatch(cardClass, /md:inline|hidden|sm:/, 'visible at every width');
@@ -1892,11 +1845,17 @@ test('on a touch screen the bar and the box speak to a finger (phone review #10,
   const src = read('frontend/src/features/comment-pin/comment-pin.tsx');
   assert.match(src, /window\.matchMedia\('\(pointer: coarse\)'\)/);
   // "Tap", and Post rather than Enter and Esc, which mean nothing without keys.
-  for (const id of ['hint.nextTouch', 'hint.writingTouch', 'hint.carryTouch', 'hint.anotherTouch', 'next.whereTouch']) {
+  for (const id of ['hint.startTouch', 'hint.writingTouch', 'hint.carryTouch', 'hint.anotherTouch', 'intro.titleTouch']) {
     assert.match(src, new RegExp(`t\\('devchat:commentPin\\.${id.replace('.', '\\.')}'\\)`), id);
   }
   assert.equal(message('devchat:commentPin.hint.writingTouch'), 'Post sends it.');
-  assert.equal(message('devchat:commentPin.hint.nextTouch'), 'Tap where the next comment goes');
+  // And with a mouse it says Click: the bar and the first-use note said Tap to everyone.
+  assert.equal(message('devchat:commentPin.hint.start'), 'Click anywhere to suggest an improvement');
+  assert.equal(message('devchat:commentPin.hint.startTouch'), 'Tap anywhere to suggest an improvement');
+  assert.equal(message('devchat:commentPin.intro.title'), 'Click anywhere to comment on it');
+  assert.equal(message('devchat:commentPin.intro.titleTouch'), 'Tap anywhere to comment on it');
+  assert.equal(message('devchat:commentPin.intro.form'), 'Or switch to Form to write it out.');
+  assert.match(src, /const introTitle = fingers \? t\('devchat:commentPin\.intro\.titleTouch'\) : t\('devchat:commentPin\.intro\.title'\);/);
   // No Esc keycap inside Done on a touch screen.
   assert.match(src, /\{fingers \? null : <kbd className="hidden rounded-\[5px\]/);
 });
@@ -1905,18 +1864,20 @@ test('discarding a request is asked in its box, in a word (phone review #48)', (
   const src = read('frontend/src/features/comment-pin/comment-pin.tsx');
   assert.equal(message('devchat:commentPin.box.confirmDiscard'), 'Discard?');
   assert.match(src, /const discardAsk = draft && confirm === 'discard' \? \(/);
-  assert.match(src, /const head = discardAsk \?\? \(draft && target \? \(/, 'in the box\'s head, beside its ✕');
-  assert.match(src, /\{discardAsk \? <div className="min-w-0 flex-1 ps-2"/, 'and in the phone\'s small box');
-  // The bar keeps only the question about leaving, and it wraps rather than
-  // being cut off beside its answers.
-  assert.match(src, /\) : confirm === 'exit' \? \(/);
+  assert.match(src, /const head = discardAsk \?\? \(draft && target \? \(/, 'in the box\'s first row, where its title and ✕ are');
+  // The bar keeps only the question about leaving: one line beside its two
+  // answers on a phone, where "Discard the comments you haven't posted?"
+  // wrapped to three (1 Dec 2026). It still wraps rather than cut off.
+  assert.match(src, /\{confirm === 'exit' \? \(/);
   assert.doesNotMatch(src, /commentPin\.bar\.confirmDiscard/);
-  assert.match(src, /min-w-0 whitespace-normal text-\[13px\] font-semibold leading-tight text-zinc-900 dark:text-white">\s*\{t\('devchat:commentPin\.bar\.confirmExit'\)\}/);
+  assert.match(src, /min-w-0 whitespace-normal ps-1\.5 text-\[13px\] font-semibold leading-tight text-zinc-900 dark:text-white">\s*\{t\('devchat:commentPin\.bar\.confirmExit'\)\}/);
+  assert.equal(message('devchat:commentPin.bar.confirmExit'), 'Discard your comment?');
+  assert.equal(message('devchat:commentPin.bar.keepWriting'), 'Keep');
 });
 
 test('the box grows with its words, and the popover stays above the keys (phone review #111, #10)', () => {
   const src = read('frontend/src/features/comment-pin/comment-pin.tsx');
-  assert.match(src, /block max-h-\[160px\] w-full min-w-0 flex-1 resize-none bg-transparent text-\[15px\] leading-snug text-zinc-900 outline-none \[field-sizing:content\]/);
+  assert.match(src, /block max-h-\[160px\] min-h-\[44px\] w-full min-w-0 resize-none bg-transparent text-\[15px\] leading-snug text-zinc-900 outline-none \[field-sizing:content\]/);
   // The visible page's foot is read off the visual viewport, re-read as the
   // keys move, and the box is placed and capped above it.
   assert.match(src, /return Math\.round\(vv\.offsetTop \+ vv\.height\);/);

@@ -3153,11 +3153,35 @@
   },
   "topic.change.gate.fix": {
     "text": "Fix it",
-    "description": "Main button on the Testing card of a change's page, and in its list of checks, when its automated checks failed, shown to the change's author: opens their chat with Homeroom bot about this change, where they can ask it to fix what failed. \"It\" is what failed."
+    "description": "Main button on the Testing card of a change's page, and in its list of checks, when its automated checks failed, shown to the change's author. For a change made in the author's own coding tool it writes a ready message to Homeroom bot in the page's reply box, asking it to fix what failed; for any other change it opens their chat with Homeroom bot about this change. \"It\" is what failed."
   },
   "topic.change.gate.fixNote": {
     "text": "Fix it opens your chat with Homeroom bot about this change, where you can ask it to fix what failed.",
-    "description": "Line under the Fix it button on the Testing card of a change's page, shown to the change's author. \"Homeroom bot\" is the name of Homeroom's assistant; keep it as it is. The \"it\" after \"ask\" is Homeroom bot."
+    "description": "Line under the Fix it button on the Testing card of a change's page, shown to the change's author when the change was made on Homeroom, where Fix it opens their private chat with Homeroom bot. \"Homeroom bot\" is the name of Homeroom's assistant; keep it as it is. The \"it\" after \"ask\" is Homeroom bot."
+  },
+  "topic.change.gate.fixNoteThread": {
+    "text": "Fix it writes a message to Homeroom bot in the reply box below. Send it, and Homeroom bot replies in this thread and updates your change.",
+    "description": "Line under the Fix it button on the Testing card of a change's page, shown to the change's author when they made the change in their own coding tool: Fix it puts a ready message to Homeroom bot in the page's reply box, which they send themselves. \"Homeroom bot\" is the name of Homeroom's assistant; keep it as it is."
+  },
+  "topic.change.gate.fixPrivately": {
+    "text": "Ask privately instead",
+    "description": "Quiet button under a change on its own page and on a request's page, shown to the change's author when its checks failed and its Fix it button writes a message to Homeroom bot in the page's thread: opens their private chat with Homeroom bot about this change instead."
+  },
+  "topic.change.gate.fixAsk": {
+    "text": "please fix what failed in PR {{number}}: {{test}}.",
+    "description": "The ready message Fix it writes in the reply box of a change's page, after an @ mention of Homeroom bot that stays in front of it. The person can edit it before sending. {{number}} is the change's pull request number; {{test}} is the name of the first test or check that failed, as written in the code."
+  },
+  "topic.change.gate.fixAskChecks": {
+    "text": "please fix the failing checks in PR {{number}}.",
+    "description": "The ready message Fix it writes in the reply box of a change's page, after an @ mention of Homeroom bot that stays in front of it, when no failing test is named. The person can edit it before sending. {{number}} is the change's pull request number."
+  },
+  "topic.change.gate.fixAskUnnumbered": {
+    "text": "please fix what failed in this change: {{test}}.",
+    "description": "The ready message Fix it writes in the reply box of a change's page, after an @ mention of Homeroom bot that stays in front of it, for a change with no pull request number yet. The person can edit it before sending. {{test}} is the name of the first test or check that failed, as written in the code."
+  },
+  "topic.change.gate.fixAskChecksUnnumbered": {
+    "text": "please fix the failing checks in this change.",
+    "description": "The ready message Fix it writes in the reply box of a change's page, after an @ mention of Homeroom bot that stays in front of it, for a change with no pull request number and no failing test named. The person can edit it before sending."
   },
   "topic.change.gate.closesHead_one": {
     "text": "Closes {{count}} request when it merges",
@@ -4838,10 +4862,6 @@
   "menu.settings.pencil": {
     "text": "Settings & rules for {{project}}",
     "description": "Tooltip and accessible name of the round pencil button on the first line of a project's task list head (the Workshop's list, or the Homeroom bot tab with one project picked). It opens that project's Settings & rules panel directly. {{project}} is the project's name."
-  },
-  "menu.settings.close": {
-    "text": "Close Settings & rules",
-    "description": "Accessible name of the heading button at the top of a project's Settings & rules panel when it was opened from the pencil button on a list's head: there is no menu behind it, so pressing it closes the panel."
   },
   "menu.settings.group.people": {
     "text": "People and rules",

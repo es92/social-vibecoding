@@ -972,22 +972,21 @@
       "expectText": "Whole-season standings"
     },
     {
-      "name": "Send Feedback: no kudos bounty (#964, #5249), up to three images (#3027), video (#3940) behind one paperclip (#4127)",
+      "name": "Send Feedback: no kudos bounty (#964, #5249), no line about images until one is attached (#3027, 1 Dec 2026), video (#3940) behind one paperclip (#4127)",
       "path": "/?shot=feedback",
-      "expectSelector": "#feedback-form:has(#feedback-screenshot-count:not(.hidden)):has(#feedback-attach-btn:not(.hidden,:disabled)+.hidden>#feedback-video-btn:not(.hidden)) #feedback-bounty-row.hidden #feedback-bounty-checkbox:not(:checked)",
-      "expectText": "You can attach up to 3 images."
+      "expectSelector": "#feedback-form:has(#feedback-screenshot-count.hidden:empty):has(#feedback-attach-btn:not(.hidden,:disabled)+.hidden>#feedback-video-btn:not(.hidden)) #feedback-bounty-row.hidden #feedback-bounty-checkbox:not(:checked)"
     },
     {
-      "name": "A first request is congratulated in a lasting confirmation (#1583, UI overhaul)",
+      "name": "A first request is told so in the one lasting confirmation (#1583, 1 Dec 2026)",
       "path": "/?shot=feedback-first#app/usernode-2d5619/dev",
-      "expectSelector": "body:has(#feedback-modal:not(.hidden)) #feedback-first-success:not(.hidden)",
-      "expectText": "Congratulations on your first request!"
+      "expectSelector": "body:has(#feedback-modal:not(.hidden)) #feedback-sent:not(.hidden) #feedback-sent-title",
+      "expectText": "Your first request is in!"
     },
     {
-      "name": "A first request offers Build it now, this app's board and Your requests (#1583, #3186)",
+      "name": "A posted request is answered with Done and View this request, and no other way on to choose between (#3186, #6897, 1 Dec 2026)",
       "path": "/?shot=feedback-first#app/usernode-2d5619/dev",
-      "expectSelector": "#feedback-first-success:not(.hidden):has(#feedback-first-fix:not(:disabled)) #feedback-first-board:not(:disabled) + #feedback-first-mine",
-      "expectText": "Build it now"
+      "expectSelector": "#feedback-sent:not(.hidden):not(:has(#feedback-sent-work, #feedback-sent-chat, #feedback-sent-mine, #feedback-sent-fix)) #feedback-sent-done + #feedback-sent-request:not(.hidden)",
+      "expectText": "View this request"
     },
     {
       "name": "With kudos parked, a spent allowance leaves Send Feedback's bounty row hidden and unpainted (#964, #5249)",
@@ -1031,10 +1030,9 @@
     },
     {
       "id": "feedback.destination-choice",
-      "name": "With an app open, the app is preselected as the destination and Post request is live (#5992)",
+      "name": "With an app open, the app is preselected as the destination, named on the one chip, and Post is live (#5992, 1 Dec 2026)",
       "path": "/?shot=feedback-choose",
-      "expectSelector": "body:has(#feedback-modal:not(.hidden)):has(#feedback-target-label + #feedback-target + #feedback-target-hint.hidden):has(#feedback-target-app[aria-checked=\"true\"]):has(#feedback-target-platform[aria-checked=\"false\"]) #feedback-submit:not(:disabled)",
-      "expectText": "Where should this go?",
+      "expectSelector": "body:has(#feedback-modal:not(.hidden)):has(#feedback-target-chip:not(.hidden) + #feedback-target-plain.hidden + #feedback-target.hidden):has(#feedback-target-hint.hidden):has(#feedback-target-app[aria-checked=\"true\"]):has(#feedback-target-platform[aria-checked=\"false\"]) #feedback-submit:not(:disabled)",
       "visual": true,
       "impact": [
         "frontend/src/features/dialogs/feedback.tsx",
@@ -1042,9 +1040,9 @@
       ]
     },
     {
-      "name": "With only one destination reachable it stays selected and Post request is live (#2707)",
+      "name": "With only one destination reachable it stays selected, named in plain words with no menu, and Post is live (#2707, 1 Dec 2026)",
       "path": "/?shot=feedback",
-      "expectSelector": "body:has(#feedback-modal:not(.hidden)):has(#feedback-target-platform[aria-checked=\"true\"]):has(#feedback-target-hint.hidden) #feedback-submit:not(:disabled)"
+      "expectSelector": "body:has(#feedback-modal:not(.hidden)):has(#feedback-target-platform[aria-checked=\"true\"]):has(#feedback-target-hint.hidden):has(#feedback-target-chip.hidden + #feedback-target-plain:not(.hidden)) #feedback-submit:not(:disabled)"
     },
     {
       "name": "Challenges: every unfinished Home poster draws its progress meter (#4563; posters since 20 Nov 2026)",

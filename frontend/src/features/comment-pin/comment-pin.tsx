@@ -9,50 +9,64 @@
  * mode", what to do next, how many are posted, the Form / Comment switch,
  * and Done. A click anywhere puts a pin there with a box beside it; Enter
  * posts the box as its own request and the pin stays, a marker the person
- * can open again, so they can go on to the next thing. "Add a comment" in
- * the box makes the next click the same request's next comment instead:
- * one request, its comments numbered, each with its own pin. A click
- * elsewhere moves the open comment's pin (the words stay). Esc closes what
- * is on top: an open marker, the wait for the next pin, the request (asking
- * first when it has words), then the mode. The page under the layer holds
- * still while the mode is up: a wheel turn or a finger drag does nothing;
- * a tap is a comment, as a click is.
+ * can open again, so they can go on to the next thing. A click elsewhere
+ * moves the open comment's pin (the words stay). Esc closes what is on top:
+ * an open marker, the request (asking first when it has words), then the
+ * mode. The page under the layer holds still while the mode is up: a wheel
+ * turn or a finger drag does nothing; a tap is a comment, as a click is.
  *
  * Over the inset picture the bar is that view's header: the picture leaves
  * a band for it at the top and it sits there, the picture's own width, so
  * nothing floats over the page. When the picture could not be taken, the
  * bar sits at the foot each time comment mode opens, until the person drags
  * its handle somewhere else (only for this visit). The first time comment
- * mode opens on a device, a short note says how it works, and that the Form
- * switch goes back to the form.
+ * mode opens on a device, a short note says a click leaves a comment, and
+ * that the Form switch goes to the form.
  *
  * ── The box ───────────────────────────────────────────────────────────
  *
- * The comments' words; the title the request will be posted with,
- * suggested from all of them as they are typed (the dialog's own POST
- * /api/feedback/title, with its rules: a pause, a dozen characters, a few
- * asks per request) and changed with a click; the page's screenshots,
- * removable, and the person's own images (the paperclip, a paste or a drop:
- * the server's three in all); Kudos for whoever solves it, the dialog's
- * bounty (#964); and where it goes. Its expand button hands it all to the
- * form instead.
+ * Three rows. The title the request will be posted with, suggested from
+ * the words as they are typed (the dialog's own POST /api/feedback/title,
+ * with its rules: a pause, a dozen characters, a few asks per request) and
+ * changed with a click; before there is one the row says one is coming.
+ * The comment's words. Then one row: the paperclip for the person's own
+ * images (also a paste or a drop: the server's three in all, the page's
+ * picture among them), where it goes, and Post. Kudos for whoever solves
+ * it, the dialog's bounty (#964), sits between while it is not parked. The
+ * bar's Form switch hands it all to the form instead.
+ *
+ * On a phone the box is a composer at the foot of the screen, on the keys
+ * from the tap that placed the pin, and the picture zooms toward the pin
+ * inside its own window (./picture.ts `zoomFrame`), so the spot stays in
+ * sight above it. There is no second picture and no step between the tap
+ * and the words.
+ *
+ * It was more: a row of the page's screenshots with remove and crop
+ * buttons and a sentence naming them, an expand button to the form, "Add a
+ * comment" for several comments in one request, and on a phone a chip
+ * under the pin that opened a sheet with a close-up in it. All of that is
+ * gone (1 Dec 2026): the box asked for too much reading before a word was
+ * typed.
  *
  * ── Where it goes ─────────────────────────────────────────────────────
  *
  * By default where the pin is: on the running app's frame, that app; on
- * Homeroom's own screens, Homeroom. The box shows both when the app can
- * take a request (the dialog's own rule: an open app with a GitHub repo
- * that is not the platform itself), so the person can switch.
+ * Homeroom's own screens, Homeroom. The box names it on one chip ("To Run
+ * Club") when the app can take a request (the dialog's own rule: an open
+ * app with a GitHub repo that is not the platform itself); a press on the
+ * chip shows the places it can go in the chip's place.
  *
  * ── The screenshot ────────────────────────────────────────────────────
  *
- * Drawn the moment a pin goes down (./picture.ts), previewed in the box with
- * the pins over it, and posted CLEAN: the pins are sent beside it as data
- * (#4482, ./pin-data.ts), and the request's page draws them over the
- * picture where they can be hidden. A comment pinned on the same view as an
- * earlier one (nothing scrolled since) shares its picture; another view is
- * another picture, while there is room. The markers are this layer's, and
- * the layer is never in a picture.
+ * Drawn the moment a pin goes down (./picture.ts) and posted CLEAN: the pin
+ * is sent beside it as data (#4482, ./pin-data.ts), and the request's page
+ * draws it over the picture where it can be hidden. The picture on show IS
+ * the preview: the box repeats none of it. It is cropped on itself, with a
+ * grip on each of its edges that drags inward, before the first pin or
+ * after the words are written; what is left out dims, the bar says it is
+ * cropped and offers Reset, and it posts as framed. A pin put in the part
+ * left out brings the whole picture back. The markers are this layer's,
+ * and the layer is never in a picture.
  *
  * Mounted on demand through the shell's portal registry
  * (lib/legacy-portals.tsx) into a host appended to <body>; nothing of it is
@@ -68,8 +82,8 @@ import { reducedMotion } from '../../lib/reduced-motion';
 
 import { Button } from '@/components/ui/button';
 import {
-  ArrowsPointingInIcon, ArrowsPointingOutIcon, ArrowPathIcon, CheckIcon, ChatIcon, ChevronDownIcon, DescriptionIcon, DraftEditIcon,
-  ArrowsMoveIcon, PaperclipIcon, PlusIcon, SparklesIcon, XIcon,
+  ArrowPathIcon, CheckIcon, ChatIcon, ChevronDownIcon, DescriptionIcon, DraftEditIcon,
+  ArrowsMoveIcon, PaperclipIcon, XIcon,
 } from '@/components/ui/icons';
 
 import { useMessages } from '../../lib/i18n/react';
@@ -86,14 +100,13 @@ import { platformSlug } from '../messages/channel-hub';
 import { KUDOS_PARKED } from '../leaderboard/kudos-parked';
 import {
   changesPicture, loadLibrary, outOfPicture, textsUnchanged,
-  closeUpView, coverCrop, cropCanvas, CROP_SHADE, dragCrop, encodeUnder, fitsUpload, FULL_CROP, inRect, insetFrame,
+  cropCanvas, dragCrop, encodeUnder, fitsUpload, FULL_CROP, inRect, insetFrame,
   isFullCrop, MAX_UPLOAD_BYTES, overlaysGone, pictureScale, pinInCrop, placeBeside,
-  takeBase, thumbnail, toPage, toScreen,
+  takeBase, toPage, toScreen, zoomFrame,
   type Base, type CropHandle, type Point, type Rect, type Size,
 } from './picture';
-import { CloseUp } from './close-up';
 import {
-  MAX_COMMENTS, MAX_PICTURES, changeLine, handOver, numberFromUrl, numberedWords, postComment,
+  MAX_PICTURES, changeLine, handOver, numberFromUrl, numberedWords, postComment,
   type CommentPost, type CommentShot, type Target,
 } from './post';
 
@@ -127,6 +140,9 @@ const HEADER_BAND = 60;
  *  resize of the page is still the keyboard's doing, not the person's (ms).
  *  iOS puts a pan back 50-80ms after the blur (ios-keyboard-timing). */
 const KEYBOARD_SETTLE_MS = 800;
+/** How far the phone's picture zooms toward the comment being written
+ *  (app.css `.comment-shot-zoom` eases it). */
+const ZOOM = 1.3;
 /** How long the mode takes to leave: the picture growing back over the page (app.css `.comment-mode-leaving`). */
 const LEAVE_MS = 200;
 /** Whether this screen is a phone: the same narrow-touch test the shell's
@@ -340,14 +356,6 @@ interface Picture {
   /** Drawn, null when it could not be, undefined while drawing. */
   base: Base | null | undefined;
   promise: Promise<Base | null>;
-  thumb: string;
-  /** The whole picture, for the close-up: an object URL once drawn, '' until then. */
-  url: string;
-  /** Its size in its own pixels, once drawn. */
-  size: Size | null;
-  /** The crop applied to it, when the person cropped it: the frame's rect as
-   *  fractions of the full picture, its own thumbnail and close-up, its size. */
-  cut: { rect: Rect; thumb: string; url: string; size: Size } | null;
   /** The view it shows: how many times the page had scrolled, and its route, when it was drawn. */
   view: number;
   screen: string;
@@ -378,11 +386,12 @@ interface Image { blob: Blob; url: string; name: string; n: number | null }
 
 type TitleState = 'none' | 'auto' | 'mine';
 
-/** A request being written: one comment, or several, each with its own pin. */
+/** A request being written: one comment and its pin. (`comments` is a list
+ *  because the post and the picture code take one; it holds one comment.) */
 interface Draft {
   key: number;
   comments: Comment[];
-  /** The comment being written; null while the next one waits for its click. */
+  /** The comment being written. */
   active: number | null;
   pictures: Picture[];
   keepShot: boolean;
@@ -413,7 +422,7 @@ interface Posted {
   kudos: boolean;
 }
 
-/** A posted comment's marker: its request, its number there when it has several. */
+/** A posted comment's marker and its request. */
 interface PostedPin { key: number; request: number; n: number | null; anchor: Anchor }
 
 interface Session {
@@ -460,37 +469,39 @@ function markIntroSeen(): void {
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
 
 /**
- * The crop over a picture: the picture full size in its frame, the frame's
- * rect cut out of it (the rest dimmed), corner and edge handles that drag
- * inward, and the request's pins on that picture — one outside the frame
- * drawn faded, on its way out with the part cut away.
+ * The crop, on the picture itself: a grip on each edge the whole time the
+ * picture is up, and on each corner once something is cut. A grip drags
+ * inward (and back out); what is left out dims, and the part kept is
+ * outlined. There is no crop mode: the picture posts as it is framed here.
+ * `keep` is the open comment's pin, as fractions of the picture: a drag
+ * that would cut it away stops at it.
  */
-function CropFrame({ pic, rect, onRect, frame, page, phone, draft, numbered }: {
-  pic: Picture;
+function CropGrips({ rect, onRect, frame, page, phone, keep }: {
   rect: Rect;
   onRect: (rect: Rect) => void;
   frame: { x: number; y: number; scale: number };
   page: Size;
   phone: boolean;
-  draft: Draft;
-  numbered: boolean;
+  keep: Point | null;
 }): ReactNode {
-  const rootRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ handle: CropHandle; start: Point; from: Rect } | null>(null);
   const W = page.width * frame.scale;
   const H = page.height * frame.scale;
   // Forty points of the picture, at least, on either axis.
   const min = { width: 40 / Math.max(1, page.width), height: 40 / Math.max(1, page.height) };
+  const cropped = !isFullCrop(rect);
   const onDown = (handle: CropHandle) => (e: ReactPointerEvent<HTMLDivElement>) => {
     e.preventDefault();
     drag.current = { handle, start: { x: e.clientX, y: e.clientY }, from: rect };
-    rootRef.current?.setPointerCapture?.(e.pointerId);
+    e.currentTarget.setPointerCapture?.(e.pointerId);
   };
   const onMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     const d = drag.current;
     if (!d) return;
-    onRect(dragCrop(d.from, d.handle,
-      { x: (e.clientX - d.start.x) / Math.max(1, W), y: (e.clientY - d.start.y) / Math.max(1, H) }, min));
+    const next = dragCrop(d.from, d.handle,
+      { x: (e.clientX - d.start.x) / Math.max(1, W), y: (e.clientY - d.start.y) / Math.max(1, H) }, min);
+    if (keep && pinInCrop(keep, next) === null) return;
+    onRect(next);
   };
   const onUp = () => { drag.current = null; };
   const cursorOf = (h: CropHandle) => (h === 'nw' || h === 'se'
@@ -498,75 +509,58 @@ function CropFrame({ pic, rect, onRect, frame, page, phone, draft, numbered }: {
     : h === 'ne' || h === 'sw'
       ? 'cursor-nesw-resize'
       : h === 'n' || h === 's' ? 'cursor-ns-resize' : 'cursor-ew-resize');
+  // What a finger or a pointer can catch, round a grip that is much smaller.
   const HIT = phone ? 44 : 24;
-  const CORNER = phone ? 18 : 14;
-  const EDGE = { w: 40, h: phone ? 10 : 8 };
-  const handles: CropHandle[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
-  // A handle's anchor, in screen pixels: its two named sides, or the middle of its one.
+  const LONG = phone ? 88 : 64;
+  const EDGE = { w: 44, h: 6 };
+  const CORNER = 18;
+  // The corners wait until something is cut: at rest they would take the
+  // presses meant for the page's own corners (its back button, its menu).
+  const handles: CropHandle[] = cropped ? ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] : ['n', 'e', 's', 'w'];
+  // A handle's anchor, in the picture's own pixels: its two named sides, or the middle of its one.
   const anchor = (h: CropHandle): Point => ({
     x: rect.x * W + (h.includes('e') ? rect.width * W : h.includes('w') ? 0 : (rect.width * W) / 2),
     y: rect.y * H + (h.includes('s') ? rect.height * H : h.includes('n') ? 0 : (rect.height * H) / 2),
   });
+  const grip = cropped
+    ? 'bg-violet-600'
+    : 'bg-white shadow-[0_0_0_1px_rgba(39,39,42,0.55),0_1px_3px_rgba(0,0,0,0.25)]';
   return (
-    <div ref={rootRef} className="fixed inset-0" style={{ touchAction: 'none' }} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
-      <div aria-hidden="true" className="absolute inset-0 bg-zinc-300 dark:bg-zinc-800" />
-      <div
-        className="absolute overflow-hidden rounded-2xl bg-white ring-1 ring-black/10 dark:bg-zinc-900 dark:ring-white/10"
-        style={{ left: frame.x, top: frame.y, width: W, height: H }}
-      >
-        <img
-          src={pic.url || pic.thumb}
-          alt=""
-          draggable={false}
-          className="pointer-events-none absolute start-0 top-0 max-w-none select-none"
-          style={{ width: W, height: H }}
-        />
-        {/* The part kept; what is outside it goes dark. */}
-        <div
-          aria-hidden="true"
-          className="absolute border-2 border-white"
-          style={{ left: rect.x * W, top: rect.y * H, width: rect.width * W, height: rect.height * H, boxShadow: CROP_SHADE }}
-        />
-        {/* Handles: a visible grip inside a bigger transparent hit box. */}
-        {handles.map((h) => {
-          const at = anchor(h);
-          const corner = h.length === 2;
-          return (
-            <div
-              key={h}
-              onPointerDown={onDown(h)}
-              className={`absolute grid place-items-center ${cursorOf(h)}`}
-              style={{ left: at.x - HIT / 2, top: at.y - HIT / 2, width: HIT, height: HIT, touchAction: 'none' }}
-            >
-              {corner ? (
-                <span aria-hidden="true" className="rounded-[3px] bg-white shadow-[0_1px_4px_rgba(0,0,0,0.35)]" style={{ width: CORNER, height: CORNER }} />
-              ) : (
-                <span
-                  aria-hidden="true"
-                  className="rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,0.35)]"
-                  style={h === 'n' || h === 's' ? { width: EDGE.w, height: EDGE.h } : { width: EDGE.h, height: EDGE.w }}
-                />
-              )}
-            </div>
-          );
-        })}
-        {/* The request's pins on this picture, numbered as the draft numbers them. */}
-        {draft.comments.map((c, i) => {
-          if (c.picture !== pic.key) return null;
-          const inside = pinInCrop(c.pin, rect) !== null;
-          const s = toScreen({ x: c.pin.x * page.width, y: c.pin.y * page.height }, frame);
-          return (
-            <span
-              key={c.key}
-              aria-hidden="true"
-              className={`absolute grid h-[30px] w-[30px] place-items-center ${PIN_SHAPE} bg-white text-[13px] font-extrabold text-violet-600 shadow-[0_0_0_2.5px_#0a6ee0,0_3px_10px_rgba(0,0,0,0.2)] dark:bg-zinc-900${inside ? '' : ' opacity-40'}`}
-              style={{ left: s.x, top: s.y - 30 }}
-            >
-              {numbered ? i + 1 : ''}
-            </span>
-          );
-        })}
-      </div>
+    <div data-comment-crop="" aria-hidden="true" className="pointer-events-none absolute" style={{ left: frame.x, top: frame.y, width: W, height: H }}>
+      {cropped ? (
+        /* The part kept, outlined; what is outside it is veiled in the ground's own grey. */
+        <div className="absolute inset-0 overflow-hidden rounded-2xl">
+          <div
+            className="absolute rounded-[3px] shadow-[0_0_0_2px_#0a6ee0,0_0_0_9999px_rgba(212,212,216,0.86)] dark:shadow-[0_0_0_2px_#0a6ee0,0_0_0_9999px_rgba(39,39,42,0.86)]"
+            style={{ left: rect.x * W, top: rect.y * H, width: rect.width * W, height: rect.height * H }}
+          />
+        </div>
+      ) : null}
+      {handles.map((h) => {
+        const at = anchor(h);
+        const corner = h.length === 2;
+        const across = h === 'n' || h === 's';
+        const w = corner ? HIT : across ? LONG : HIT;
+        const hgt = corner ? HIT : across ? HIT : LONG;
+        return (
+          <div
+            key={h}
+            data-comment-crop-grip={h}
+            onPointerDown={onDown(h)}
+            onPointerMove={onMove}
+            onPointerUp={onUp}
+            onPointerCancel={onUp}
+            className={`pointer-events-auto absolute grid place-items-center ${cursorOf(h)}`}
+            style={{ left: at.x - w / 2, top: at.y - hgt / 2, width: w, height: hgt, touchAction: 'none' }}
+          >
+            {corner ? (
+              <span className="rounded-[4px] bg-violet-600 shadow-[0_0_0_1.5px_#fff]" style={{ width: CORNER / 2, height: CORNER / 2 }} />
+            ) : (
+              <span className={`rounded-full ${grip}`} style={across ? { width: EDGE.w, height: EDGE.h } : { width: EDGE.h, height: EDGE.w }} />
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -594,21 +588,18 @@ function CommentMode({ session, onClose }: { session: Session; onClose: () => vo
   const [cardAt, setCardAt] = useState<Point>({ x: -9999, y: -9999 });
   const [barAt, setBarAt] = useState<Point | null>(null);
   const [barSize, setBarSize] = useState({ width: 0, height: 0 });
-  /** Cropping in progress: which picture, and the frame's rect as fractions of it. */
-  const [cropping, setCropping] = useState<{ picture: number; rect: Rect } | null>(null);
-  // On a phone a comment starts small: its pin, and beside it a box that
-  // looks like a field but is not one, so the keyboard stays down and the
-  // page stays in sight. A tap on that box opens the sheet with the
-  // keyboard; until then the comment can be dragged elsewhere or closed. A
-  // tap that opened the sheet straight away put the keys up over the page
-  // the person was still looking at (14 Oct 2026).
-  const [expanded, setExpanded] = useState(false);
-  /** The open comment's pin, on screen, while a finger drags it. */
-  const [dragAt, setDragAt] = useState<Point | null>(null);
-  const pinDrag = useRef<{ id: number; start: Point; from: Point; moved: boolean } | null>(null);
-  /** When a drag last ended: the click the lift may still send is not a tap. */
-  const draggedAt = useRef(-Infinity);
-  const bubbleRef = useRef<HTMLDivElement>(null);
+  // The crop of the picture on show, as fractions of it: the whole picture
+  // until a grip on one of its edges is dragged. It belongs to this view of
+  // the page: a new picture (the page scrolled or resized) starts whole.
+  const [crop, setCrop] = useState<Rect>(FULL_CROP);
+  // On a phone the comment's field has the keys from the tap that placed its
+  // pin, and the picture zooms toward the pin so the spot stays in sight
+  // above the composer (`zoomFrame`). `focused` is that field holding the
+  // keyboard; `sheetTop` is where the composer begins on the screen.
+  const [focused, setFocused] = useState(false);
+  const [sheetTop, setSheetTop] = useState(0);
+  /** Where it goes, shown as its choices instead of the one chip. */
+  const [toOpen, setToOpen] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
@@ -656,25 +647,21 @@ function CommentMode({ session, onClose }: { session: Session; onClose: () => vo
   const draftRef = useRef(draft);
   draftRef.current = draft;
   const [intro, setIntro] = useState(() => !introSeen());
-  // The phone's sheet rides the keyboard: its fields reveal inside it, and
-  // it moves with the keys the way the shell's own bottom sheets do.
-  // Its head and its foot stay put while the rest scrolls (app.css), so the
-  // comment's field is revealed between the two (#19): `sheetHead` is how
-  // much of the sheet's top its pinned head covers, measured below.
-  const sheetHeadRef = useRef<HTMLDivElement>(null);
-  const [sheetHead, setSheetHead] = useState(0);
-  useKeyboardSurface(boxRef, { ride: true, foot: '.comment-sheet-actions', head: sheetHead });
+  // The phone's composer rides the keyboard: its field reveals inside it,
+  // and it moves with the keys the way the shell's own bottom sheets do. Its
+  // foot stays put while the rest scrolls (app.css).
+  useKeyboardSurface(boxRef, { ride: true, foot: '.comment-sheet-actions', head: 0 });
 
   const update = useCallback((key: number, patch: Partial<Draft> | ((d: Draft) => Partial<Draft>)) => {
     setDraft((d) => (d && d.key === key ? { ...d, ...(typeof patch === 'function' ? patch(d) : patch) } : d));
   }, []);
 
-  // Cropping ends with its picture: if the picture goes while the frame is
-  // up (the screenshots removed, the draft discarded), the mode goes back
-  // to the page.
+  // A request gone (posted or discarded) takes its field with it, and the
+  // one chip stands for where the next one goes.
+  const hasDraft = !!draft;
   useEffect(() => {
-    if (cropping && (!draft || !draft.pictures.some((pic) => pic.key === cropping.picture))) setCropping(null);
-  }, [draft, cropping]);
+    if (!hasDraft) { setFocused(false); setToOpen(false); }
+  }, [hasDraft]);
   // The sent card stands down once the next comment has words. Clearing
   // here, not only in the render, means deleting the words afterwards does
   // not bring it back.
@@ -697,10 +684,11 @@ function CommentMode({ session, onClose }: { session: Session; onClose: () => vo
     const l = floatLeftRef.current?.offsetWidth || 0;
     const r = floatRightRef.current?.offsetWidth || 0;
     if (l !== side.left || r !== side.right) setSide({ left: l, right: r });
+    // Where the phone's composer begins: its place in the layout, which the
+    // slide it arrives with (a transform) does not move.
     const sheet = boxRef.current;
-    const pinned = sheetHeadRef.current;
-    const covered = sheet && pinned ? Math.max(0, Math.round(pinned.getBoundingClientRect().bottom - sheet.getBoundingClientRect().top)) : 0;
-    if (covered !== sheetHead) setSheetHead(covered);
+    const top = sheet && sheet.classList.contains('comment-sheet') ? Math.round(sheet.offsetTop) : 0;
+    if (top !== sheetTop) setSheetTop(top);
   });
   useEffect(() => {
     const vv = window.visualViewport;
@@ -835,6 +823,8 @@ function CommentMode({ session, onClose }: { session: Session; onClose: () => vo
       });
       return () => { live = false; };
     }
+    // A new view of the page is a new picture, whole.
+    setCrop(FULL_CROP);
     // While the box has the keyboard the picture stays as it is, and the
     // page's move is remembered for when the box is left.
     if (textFocused(document)) { shotPending.current = true; return; }
@@ -910,13 +900,16 @@ function CommentMode({ session, onClose }: { session: Session; onClose: () => vo
   // Words lead the bar (that word, or "Taking a screenshot…" before it): on
   // a phone the bar's glyphs step aside for them.
   const barWords = shotLabel || shotIntro;
-  // While cropping, the frame the crop happens over: the picture's own inset
-  // frame when there is one, else the frame the picture would sit in — a
-  // failed view keeps the mode over the live page, and the crop still works
-  // on the picture it took.
-  const cropFrame = cropping
-    ? (inset ?? insetFrame(size, phone ? INSET_MARGIN_PHONE : INSET_MARGIN, band, side))
-    : null;
+  // The comment being written, and where its pin is on the page.
+  const boxComment = draft ? activeComment(draft) || draft.comments[draft.comments.length - 1] || null : null;
+  const boxPointPage = boxComment ? (anchorPoint(boxComment.anchor, size) ?? boxComment.anchor.at) : null;
+  // The frame the page's points are drawn in: the inset picture's, or, on a
+  // phone while a comment has the keys, that picture zoomed toward the pin,
+  // so the spot stays in sight between the bar and the composer. Pins, the
+  // hover outline and a press on the picture all go through it.
+  const zoomed = phone && !!inset && focused && !!boxPointPage && sheetTop > 0;
+  const frame = zoomed && inset && boxPointPage ? zoomFrame(inset, size, boxPointPage, sheetTop, ZOOM) : inset;
+  const cropped = !isFullCrop(crop);
 
   // ── Leaving ─────────────────────────────────────────────────────────
   //
@@ -957,21 +950,8 @@ function CommentMode({ session, onClose }: { session: Session; onClose: () => vo
     const land = (patch: Partial<Picture>) => setDraft((d) => (d && d.key === draftKey
       ? { ...d, pictures: d.pictures.map((pic) => (pic.key === key && pic.promise === promise ? { ...pic, ...patch } : pic)) }
       : d));
-    promise.then((b) => {
-      let thumb = '';
-      if (b) {
-        try { thumb = thumbnail(b.canvas, 160); } catch { /* no preview, still attached */ }
-      }
-      land({ base: b, thumb, size: b ? { width: b.canvas.width, height: b.canvas.height } : null });
-      // The whole picture for the close-up, at its own size.
-      b?.canvas.toBlob((blob) => {
-        if (!blob) return;
-        const url = URL.createObjectURL(blob);
-        urls.current.add(url);
-        land({ url });
-      }, 'image/png');
-    }, () => land({ base: null, thumb: '' }));
-    return { key, base: undefined, promise, thumb: '', url: '', size: null, cut: null, view: view.current, screen: routeOf(), askedFor };
+    promise.then((b) => land({ base: b }), () => land({ base: null }));
+    return { key, base: undefined, promise, view: view.current, screen: routeOf(), askedFor };
   }, [host]);
 
   /**
@@ -980,40 +960,28 @@ function CommentMode({ session, onClose }: { session: Session; onClose: () => vo
    * room for it beside the others and the person's own images.
    */
   const pictureFor = useCallback((d: Draft, p: Point, commentKey: number): { pictures: Picture[]; picture: number | null } => {
-    // A cropped picture takes the pin only when the pin's spot survived the
-    // crop: otherwise a new picture of the same view is drawn, while there
-    // is room for one.
-    const pin = { x: p.x / Math.max(1, size.width), y: p.y / Math.max(1, size.height) };
-    const same = d.pictures.find((pic) => pic.view === view.current && pic.screen === routeOf()
-      && pic.base !== null && (!pic.cut || pinInCrop(pin, pic.cut.rect) !== null));
+    const same = d.pictures.find((pic) => pic.view === view.current && pic.screen === routeOf() && pic.base !== null);
     if (same) return { pictures: d.pictures, picture: same.key };
     const others = d.comments.filter((c) => c.key !== commentKey);
     const inUse = d.pictures.filter((pic) => others.some((c) => c.picture === pic.key)).length;
     if (inUse + d.images.length >= MAX_PICTURES) return { pictures: d.pictures, picture: null };
     const pic = drawPicture(d.key, p, commentKey);
     return { pictures: [...d.pictures, pic], picture: pic.key };
-  }, [drawPicture, size]);
+  }, [drawPicture]);
 
   /**
-   * A press on the page: the open comment's pin moved there, the request's
-   * next comment there (after "Add a comment"), or a new request there. On
-   * a phone with the sheet open it folds the sheet back to the small box.
+   * A press on the page: the open comment's pin moved there, or a new
+   * request there.
    */
   const place = useCallback((at: Point) => {
     if (open != null) { setOpen(null); return; }
-    // The page above the phone's sheet is out of the way of the sheet, not a
-    // new spot: a press there puts the keys down and leaves the pin where it
-    // is, as a tap outside any sheet closes it.
-    if (phone && expanded && draft && draft.active != null) {
-      if (!draft.sending) setExpanded(false);
-      return;
-    }
     // Over the inset picture the press is on the picture, not the page: back
-    // to page coordinates, and nothing where the picture is not.
+    // to page coordinates (through the zoom, when the picture is zoomed), and
+    // nothing where the picture is not.
     let where = at;
-    if (inset) {
+    if (inset && frame) {
       if (viewShot?.state === 'drawing') return;
-      const page = toPage(at, inset);
+      const page = toPage(at, frame);
       if (page.x < -1 || page.y < -1 || page.x > size.width || page.y > size.height) return;
       where = page;
     }
@@ -1026,31 +994,21 @@ function CommentMode({ session, onClose }: { session: Session; onClose: () => vo
     const pin = { x: p.x / Math.max(1, size.width), y: p.y / Math.max(1, size.height) };
     setConfirm(null);
     setIntro(false);
+    // A pin in the part the crop left out brings the whole picture back:
+    // the comment is about what is under it.
+    if (pinInCrop(pin, crop) === null) setCrop(FULL_CROP);
     if (draft) {
       if (draft.sending) return;
       const current = activeComment(draft);
-      if (current) {
-        // A click elsewhere moves the open comment's pin; its words stay.
-        const got = pictureFor(draft, p, current.key);
-        const comments = draft.comments.map((c) => (c.key === current.key
-          ? { ...c, anchor, inApp, preview, screen, picture: got.picture, pin } : c));
-        const pictures = prune(got.pictures, comments).map((pic) => (pic.key === got.picture && pic.askedFor === current.key && pic.key === current.picture
-          ? { ...pic, askedFor: null } : pic));
-        setDraft({ ...draft, comments, pictures, error: '' });
-        textRef.current?.focus({ preventScroll: true });
-        return;
-      }
-      if (draft.comments.length >= MAX_COMMENTS) return;
-      const key = ++keys.current;
-      const got = pictureFor(draft, p, key);
-      setExpanded(false);
-      setDraft({
-        ...draft,
-        pictures: got.pictures,
-        comments: [...draft.comments, { key, anchor, inApp, preview, screen, picture: got.picture, pin, text: '' }],
-        active: key,
-        error: '',
-      });
+      if (!current) return;
+      // A click elsewhere moves the open comment's pin; its words stay.
+      const got = pictureFor(draft, p, current.key);
+      const comments = draft.comments.map((c) => (c.key === current.key
+        ? { ...c, anchor, inApp, preview, screen, picture: got.picture, pin } : c));
+      const pictures = prune(got.pictures, comments).map((pic) => (pic.key === got.picture && pic.askedFor === current.key && pic.key === current.picture
+        ? { ...pic, askedFor: null } : pic));
+      setDraft({ ...draft, comments, pictures, error: '' });
+      textRef.current?.focus({ preventScroll: true });
       return;
     }
     const c = carry;
@@ -1081,14 +1039,13 @@ function CommentMode({ session, onClose }: { session: Session; onClose: () => vo
     };
     const key = ++keys.current;
     const got = pictureFor(empty, p, key);
-    setExpanded(false);
     setDraft({
       ...empty,
       pictures: got.pictures,
       comments: [{ key, anchor, inApp, preview, screen, picture: got.picture, pin, text: c?.text || '' }],
       active: key,
     });
-  }, [open, phone, expanded, host, draft, carry, pictureFor, inset, viewShot, size]);
+  }, [open, host, draft, carry, pictureFor, inset, frame, viewShot, size, crop]);
 
   /** A field that opens with the keyboard: focused without the pan `autoFocus` would cause. */
   const focusWithoutPan = useCallback((el: HTMLElement | null) => { el?.focus({ preventScroll: true }); }, []);
@@ -1097,17 +1054,18 @@ function CommentMode({ session, onClose }: { session: Session; onClose: () => vo
   // focused without a scroll: a plain focus() had iOS pan the whole page up
   // to reveal the field, the bar and the band with it, and left the sheet
   // over everything (iPhone 17 simulator, 12 Oct 2026). With no pan the
-  // sheet stands on the keys (`.platform-kb-sheet`) under the bar. On a
-  // phone that waits for the sheet: the small box has no field.
+  // composer stands on the keys (`.platform-kb-sheet`) under the bar. On a
+  // phone the tap that placed the pin focuses the field itself, inside the
+  // gesture (`onLayerPointerUp`): iOS raises no keyboard for a focus made
+  // after it.
   const draftKey = draft?.key;
   const activeKey = draft?.active ?? null;
-  const writing = !phone || expanded;
   useEffect(() => {
     const t = textRef.current;
-    if (!t || !writing) return;
+    if (!t) return;
     t.focus({ preventScroll: true });
     t.setSelectionRange(t.value.length, t.value.length);
-  }, [draftKey, activeKey, writing]);
+  }, [draftKey, activeKey]);
 
   // #556: the title, suggested from all the request's words after a pause.
   const words = draft ? draftWords(draft) : '';
@@ -1178,10 +1136,14 @@ function CommentMode({ session, onClose }: { session: Session; onClose: () => vo
     update(key, (d) => ({ images: d.images.filter((i) => i.url !== url) }));
   };
 
-  /** The request as a post: its words (numbered when there are several), each picture clean with its pins beside it. */
+  /** The request as a post: its words, its picture clean (cut to the crop on show) with its pin beside it. */
   const postFor = useCallback(async (d: Draft): Promise<CommentPost> => {
     const live = liveComments(d);
     const many = live.length > 1;
+    // The crop is of the view on show: a picture of an earlier view posts
+    // whole, and so does one whose pin the crop would leave out.
+    const cutFor = (pic: Picture): Rect | null => (!isFullCrop(crop) && pic.view === view.current
+      && live.every((c) => c.picture !== pic.key || pinInCrop(c.pin, crop) !== null) ? crop : null);
     const bases = new Map<number, Base | null>();
     for (const pic of d.pictures) {
       bases.set(pic.key, pic.base === undefined ? await pic.promise.catch(() => null) : pic.base);
@@ -1191,13 +1153,13 @@ function CommentMode({ session, onClose }: { session: Session; onClose: () => vo
       for (const pic of d.pictures) {
         const base = bases.get(pic.key);
         // A cropped picture posts cropped: the frame is cut off the full
-        // canvas, and each pin maps into the crop's own fractions — one
-        // outside the crop has gone with the part cut away.
-        const pins = live.map((c, i) => ({ c, i, at: pinInCrop(c.pin, pic.cut?.rect ?? null) }))
+        // canvas, and the pin maps into the crop's own fractions.
+        const cutRect = cutFor(pic);
+        const pins = live.map((c, i) => ({ c, i, at: pinInCrop(c.pin, cutRect) }))
           .filter(({ c, at }) => c.picture === pic.key && at)
           .map(({ c, i, at }) => ({ x: at!.x, y: at!.y, n: many ? i + 1 : null, note: c.text.trim() }));
         if (!base || !pins.length) continue;
-        const canvas = pic.cut ? cropCanvas(base.canvas, pic.cut.rect) : base.canvas;
+        const canvas = cutRect ? cropCanvas(base.canvas, cutRect) : base.canvas;
         try {
           const blob = await encodeUnder(canvas);
           if (blob) shots.push({ blob, pins });
@@ -1219,7 +1181,7 @@ function CommentMode({ session, onClose }: { session: Session; onClose: () => vo
       change: changeLine(live.find((c) => c.inApp && c.preview)?.preview ?? null, app?.slug ?? null),
       sessionId: live.find((c) => c.inApp && c.preview)?.preview ?? null,
     };
-  }, [app, budget.remaining]);
+  }, [app, budget.remaining, crop]);
 
   const send = useCallback(async () => {
     const d = draft;
@@ -1229,7 +1191,6 @@ function CommentMode({ session, onClose }: { session: Session; onClose: () => vo
     const outcome = await postComment(post);
     if (outcome.ok) {
       const live = liveComments(d);
-      const many = live.length > 1;
       const toChange = post.target === 'change' && !!app && !!post.sessionId;
       const changeNumber = previewChangeNumber();
       const name = toChange
@@ -1251,7 +1212,7 @@ function CommentMode({ session, onClose }: { session: Session; onClose: () => vo
         comments: live.length,
         kudos: !!outcome.bounty?.placed,
       }]);
-      setPostedPins((list) => [...list, ...live.map((c, i) => ({ key: c.key, request: d.key, n: many ? i + 1 : null, anchor: c.anchor }))]);
+      setPostedPins((list) => [...list, ...live.map((c) => ({ key: c.key, request: d.key, n: null, anchor: c.anchor }))]);
       setSent(d.key);
       setDraft(null);
       barRef.current?.focus({ preventScroll: true });
@@ -1262,13 +1223,9 @@ function CommentMode({ session, onClose }: { session: Session; onClose: () => vo
         ? (outcome.botWillBuild
           ? t('devchat:commentPin.toast.postedPicturesLostBuilding', { count: lost, place: name })
           : t('devchat:commentPin.toast.postedPicturesLost', { count: lost, place: name }))
-        : many
-          ? (outcome.botWillBuild
-            ? t('devchat:commentPin.toast.postedManyBuilding', { count: live.length, place: name })
-            : t('devchat:commentPin.toast.postedMany', { count: live.length, place: name }))
-          : (outcome.botWillBuild
-            ? t('devchat:commentPin.toast.postedBuilding', { place: name })
-            : t('devchat:commentPin.toast.posted', { place: name }));
+        : (outcome.botWillBuild
+          ? t('devchat:commentPin.toast.postedBuilding', { place: name })
+          : t('devchat:commentPin.toast.posted', { place: name }));
       let kudosLine = '';
       // #5249: parked, no kudos sentence, whatever the answer held.
       if (outcome.bounty && !KUDOS_PARKED) {
@@ -1324,85 +1281,12 @@ function CommentMode({ session, onClose }: { session: Session; onClose: () => vo
     leave();
   }, [draft, carry, leave]);
 
-  /** "Add a comment": the request's next comment goes where the next click is. */
-  const addComment = useCallback(() => {
-    const cur = activeComment(draft);
-    if (!draft || draft.sending || !cur || !cur.text.trim() || draft.comments.length >= MAX_COMMENTS) return;
-    update(draft.key, { active: null });
-    barRef.current?.focus({ preventScroll: true });
-  }, [draft, update]);
-
-  const openComment = useCallback((key: number) => {
-    if (!draft || draft.sending) return;
-    update(draft.key, { active: key });
-  }, [draft, update]);
-
-  const removeComment = useCallback((key: number) => {
-    if (!draft || draft.sending || draft.comments.length < 2) return;
-    const comments = draft.comments.filter((c) => c.key !== key);
-    setDraft({
-      ...draft,
-      comments,
-      pictures: prune(draft.pictures, comments),
-      active: draft.active === key || draft.active == null ? comments[comments.length - 1].key : draft.active,
-    });
-  }, [draft]);
-
-  /**
-   * Apply the crop: the comments whose pin fell outside the frame go, the
-   * picture carries its crop, and the frame closes. Reset (back to the full
-   * picture) takes the crop off again, but comments already dropped by an
-   * earlier apply do not come back.
-   */
-  const applyCrop = useCallback(() => {
-    const d = draft;
-    const crop = cropping;
-    if (!d || !crop || d.sending) return;
-    const pic = d.pictures.find((p) => p.key === crop.picture);
-    if (!pic || !pic.base) return;
-    const onPic = d.comments.filter((c) => c.picture === pic.key);
-    const dropped = onPic.filter((c) => pinInCrop(c.pin, crop.rect) === null);
-    // Every pin on this picture would go: the Apply button is disabled
-    // already, and this keeps a stale frame from cutting the last one.
-    if (onPic.length && dropped.length === onPic.length) return;
-    const droppedKeys = new Set(dropped.map((c) => c.key));
-    const comments = d.comments.filter((c) => !droppedKeys.has(c.key));
-    const active = droppedKeys.has(d.active ?? -1) || d.active == null
-      ? (comments.length ? comments[comments.length - 1].key : null)
-      : d.active;
-    if (pic.cut) { URL.revokeObjectURL(pic.cut.url); urls.current.delete(pic.cut.url); }
-    if (isFullCrop(crop.rect)) {
-      const pictures = prune(d.pictures.map((p) => (p.key === pic.key ? { ...p, cut: null } : p)), comments);
-      setDraft({ ...d, comments, pictures, active });
-    } else {
-      const canvas = cropCanvas(pic.base.canvas, crop.rect);
-      let thumb = '';
-      try { thumb = thumbnail(canvas, 160); } catch { /* no preview, still cropped */ }
-      const cut: NonNullable<Picture['cut']> = { rect: crop.rect, thumb, url: '', size: { width: canvas.width, height: canvas.height } };
-      const pictures = prune(d.pictures.map((p) => (p.key === pic.key ? { ...p, cut } : p)), comments);
-      setDraft({ ...d, comments, pictures, active });
-      canvas.toBlob((blob) => {
-        if (!blob) return;
-        const url = URL.createObjectURL(blob);
-        urls.current.add(url);
-        setDraft((next) => (next
-          ? { ...next, pictures: next.pictures.map((p) => (p.cut && p.cut.rect === crop.rect && !p.cut.url ? { ...p, cut: { ...p.cut, url } } : p)) }
-          : next));
-      }, 'image/png');
-    }
-    setCropping(null);
-    if (dropped.length) toast(t('devchat:commentPin.crop.removed', { count: dropped.length }));
-    requestAnimationFrame(() => { textRef.current?.focus({ preventScroll: true }); });
-  }, [draft, cropping, t]);
-
   const escape = useCallback(() => {
-    if (cropping) { setCropping(null); return; }
     if (open != null) { setOpen(null); return; }
     if (confirm) { setConfirm(null); return; }
-    if (draft && draft.active == null && draft.comments.length) { openComment(draft.comments[draft.comments.length - 1].key); return; }
     if (draft) { if (!draft.sending) requestDiscard(); return; }
     requestExit();
-  }, [cropping, open, confirm, draft, openComment, requestDiscard, requestExit]);
+  }, [open, confirm, draft, requestDiscard, requestExit]);
 
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
@@ -1478,26 +1362,15 @@ function CommentMode({ session, onClose }: { session: Session; onClose: () => vo
     width: size.width - side.right,
     height: Math.max(200, Math.min(size.height - (inset || barAt ? 0 : BAR_SPACE) - safeBottom, foot - 8)),
   });
-  const boxComment = draft ? activeComment(draft) || draft.comments[draft.comments.length - 1] || null : null;
   // Where the box and card go, in screen coordinates: the anchor reads the
-  // live element in page coordinates, so it follows scrolls, and the inset
-  // picture scales it back up.
-  const boxPointPage = boxComment ? (anchorPoint(boxComment.anchor, size) ?? boxComment.anchor.at) : null;
-  const boxPoint = dragAt ?? (boxPointPage ? (inset ? toScreen(boxPointPage, inset) : boxPointPage) : null);
+  // live element in page coordinates, so it follows scrolls, and the
+  // picture's frame scales it back up.
+  const boxPoint = boxPointPage ? (frame ? toScreen(boxPointPage, frame) : boxPointPage) : null;
   const openPin = open != null ? postedPins.find((p) => p.key === open) || null : null;
   const openRequest = openPin ? posted.find((r) => r.key === openPin.request) || null : null;
   const sentRequest = sent != null ? posted.find((r) => r.key === sent) || null : null;
   const openPointPage = openPin ? anchorPoint(openPin.anchor, size) : null;
-  const openPoint = openPointPage ? (inset ? toScreen(openPointPage, inset) : openPointPage) : null;
-  // The close-up at the top of the phone's sheet: the area around the open
-  // comment's pin, on the picture the pin was put on. That is the comment's
-  // own picture once it is drawn; until then the view picture stands in, if
-  // it still shows the same view, and otherwise the close-up waits.
-  const activePicture = draft && boxComment && boxComment.picture != null
-    ? draft.pictures.find((pic) => pic.key === boxComment.picture) || null
-    : null;
-  const viewDiffers = !!viewShot && !!activePicture && activePicture.view !== viewShot.view;
-  const closeUpSrc = activePicture?.url || (viewDiffers ? '' : viewShot?.url || '');
+  const openPoint = openPointPage ? (frame ? toScreen(openPointPage, frame) : openPointPage) : null;
   // Beside the marker where there is room for it; on a narrow screen, under
   // the point (or over the marker), never on top of the pin it belongs to.
   const besidePin = (p: Point, size: { width: number; height: number }): Point => {
@@ -1517,7 +1390,7 @@ function CommentMode({ session, onClose }: { session: Session; onClose: () => vo
     return inset ? { x: at.x, y: Math.max(at.y, band + 8) } : at;
   };
   useLayoutEffect(() => {
-    const box = boxRef.current ?? bubbleRef.current;
+    const box = boxRef.current;
     if (box && boxPoint) {
       const at = besidePin(boxPoint, { width: box.offsetWidth || BOX_WIDTH, height: box.offsetHeight || 200 });
       if (at.x !== boxAt.x || at.y !== boxAt.y) setBoxAt(at);
@@ -1530,7 +1403,7 @@ function CommentMode({ session, onClose }: { session: Session; onClose: () => vo
   });
 
   const onLayerMove = (e: { clientX: number; clientY: number }) => {
-    const p = inset ? toPage({ x: e.clientX, y: e.clientY }, inset) : { x: e.clientX, y: e.clientY };
+    const p = frame ? toPage({ x: e.clientX, y: e.clientY }, frame) : { x: e.clientX, y: e.clientY };
     if (hoverFrame.current) cancelAnimationFrame(hoverFrame.current);
     hoverFrame.current = requestAnimationFrame(() => {
       hoverFrame.current = 0;
@@ -1572,73 +1445,17 @@ function CommentMode({ session, onClose }: { session: Session; onClose: () => vo
     const t = touch.current;
     if (!t || e.pointerId !== t.id) return;
     touch.current = null;
-    if (!t.moved) place({ x: e.clientX, y: e.clientY });
-  };
-
-  // ── The phone's small box ───────────────────────────────────────────
-  //
-  // A tap on its field opens the sheet, and the field there has the keys at
-  // once: the sheet is drawn inside the tap (flushSync) and focused in it,
-  // since iOS raises the keyboard only for a focus made in the person's own
-  // gesture.
-  const expand = () => {
-    if (!draft || draft.sending || performance.now() - draggedAt.current < 400) return;
-    flushSync(() => setExpanded(true));
+    if (t.moved) return;
+    const at = { x: e.clientX, y: e.clientY };
+    if (!phone) { place(at); return; }
+    // The composer is drawn inside the tap (flushSync) and its field focused
+    // in it: iOS raises the keyboard only for a focus made in the person's
+    // own gesture.
+    flushSync(() => place(at));
     const field = textRef.current;
     if (!field) return;
     field.focus({ preventScroll: true });
     field.setSelectionRange(field.value.length, field.value.length);
-  };
-  /** The sheet folded back to the small box; the keys go with its field. */
-  const collapse = () => {
-    textRef.current?.blur();
-    setExpanded(false);
-  };
-  /** The small box's ✕: this comment off the request, or the request when it is the only one (asked first when it has words). */
-  const closeSmall = () => {
-    const cur = activeComment(draft);
-    if (!draft || draft.sending || !cur) return;
-    if (draft.comments.length > 1) removeComment(cur.key);
-    else requestDiscard();
-  };
-  /** A point kept on the picture (or on the screen, over the live page). */
-  const onPicture = (p: Point): Point => {
-    const left = inset ? inset.x : 0;
-    const top = inset ? inset.y : 0;
-    const right = left + size.width * (inset?.scale ?? 1);
-    const bottom = top + size.height * (inset?.scale ?? 1);
-    return { x: Math.max(left, Math.min(right, p.x)), y: Math.max(top, Math.min(bottom, p.y)) };
-  };
-  // A finger on the small box or on its pin drags the pin, and the box with
-  // it; a lift that did not move is a tap, left to the click.
-  const onPinDragDown = (e: ReactPointerEvent<HTMLElement>) => {
-    if (!draft || draft.sending || !boxPoint || e.pointerType === 'mouse') return;
-    pinDrag.current = { id: e.pointerId, start: { x: e.clientX, y: e.clientY }, from: boxPoint, moved: false };
-  };
-  const onPinDragMove = (e: ReactPointerEvent<HTMLElement>) => {
-    const d = pinDrag.current;
-    if (!d || e.pointerId !== d.id) return;
-    const dx = e.clientX - d.start.x;
-    const dy = e.clientY - d.start.y;
-    if (!d.moved) {
-      if (Math.hypot(dx, dy) <= 8) return;
-      d.moved = true;
-      e.currentTarget.setPointerCapture?.(e.pointerId);
-    }
-    setDragAt(onPicture({ x: d.from.x + dx, y: d.from.y + dy }));
-  };
-  const onPinDragUp = (e: ReactPointerEvent<HTMLElement>) => {
-    const d = pinDrag.current;
-    if (!d || e.pointerId !== d.id) return;
-    pinDrag.current = null;
-    if (!d.moved) return;
-    draggedAt.current = performance.now();
-    setDragAt(null);
-    place(onPicture({ x: d.from.x + e.clientX - d.start.x, y: d.from.y + e.clientY - d.start.y }));
-  };
-  const onPinDragCancel = () => {
-    pinDrag.current = null;
-    setDragAt(null);
   };
 
   const onBoxKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -1661,18 +1478,18 @@ function CommentMode({ session, onClose }: { session: Session; onClose: () => vo
   };
 
   const postedCount = posted.length;
+  // The first-use note's one line, in the pointer's own verb.
+  const introTitle = fingers ? t('devchat:commentPin.intro.titleTouch') : t('devchat:commentPin.intro.title');
   // On a touch screen the hints are a finger's: "Tap", and Post rather than
   // the keys (phone review #10). Enter and Esc mean nothing without a keyboard.
   const hint = shotIntro ? t('devchat:commentPin.hint.taking') : draft
     ? (viewShot?.state === 'drawing' ? t('devchat:commentPin.hint.taking')
-      : draft.active == null
-        ? (fingers ? t('devchat:commentPin.hint.nextTouch') : t('devchat:commentPin.hint.next'))
-        : (fingers ? t('devchat:commentPin.hint.writingTouch') : t('devchat:commentPin.hint.writing')))
+      : (fingers ? t('devchat:commentPin.hint.writingTouch') : t('devchat:commentPin.hint.writing')))
     : carry
       ? (fingers ? t('devchat:commentPin.hint.carryTouch') : t('devchat:commentPin.hint.carry'))
       : postedCount
         ? (fingers ? t('devchat:commentPin.hint.anotherTouch') : t('devchat:commentPin.hint.another'))
-        : t('devchat:commentPin.hint.start');
+        : (fingers ? t('devchat:commentPin.hint.startTouch') : t('devchat:commentPin.hint.start'));
 
   const first = draft ? draft.comments[0] : null;
   const inPreview = !!(app && first?.inApp && first.preview);
@@ -1684,20 +1501,13 @@ function CommentMode({ session, onClose }: { session: Session; onClose: () => vo
     : value === 'app' && app ? app.name : 'Homeroom');
   const count = draft ? pictureCount(draft) : 0;
   const live = draft ? liveComments(draft).length : 0;
-  const numbered = !!draft && (draft.comments.length > 1 || draft.active == null);
   const drawing = !!draft && draft.keepShot && draft.pictures.some((p) => p.base === undefined);
+  // The page could not be drawn for this comment: its words still go.
+  const shotFailed = !!draft && !drawing && !usedPictures(draft).length;
   const kudosOut = budget.remaining === 0;
   const kudosLeft = budget.remaining != null && budget.limit != null
     ? t('devchat:commentPin.kudos.costRemaining', { count: budget.remaining, limit: budget.limit })
     : t('devchat:commentPin.kudos.cost');
-  const shotLine = !draft ? '' : !draft.keepShot
-    ? t('devchat:commentPin.shot.none')
-    : drawing
-      ? t('devchat:commentPin.shot.taking')
-      : !usedPictures(draft).length && !draft.images.length
-        ? t('devchat:commentPin.shot.failed')
-        : count >= MAX_PICTURES ? t('devchat:commentPin.shot.full', { used: count, count: MAX_PICTURES })
-          : numbered ? t('devchat:commentPin.shot.attachedMany') : t('devchat:commentPin.shot.attached');
   // A posted request's place, as its marker and card say it: "#12 · Posted to Run Club".
   const placeOf = (r: Posted) => (r.number
     ? t('devchat:commentPin.posted.placeNumbered', { number: r.number, place: r.to })
@@ -1706,36 +1516,9 @@ function CommentMode({ session, onClose }: { session: Session; onClose: () => vo
   const imageName = (img: Image) => img.name
     || (img.n != null ? t('devchat:commentPin.image.numbered', { number: img.n }) : t('devchat:commentPin.image.pasted'));
   const quietTool = 'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[13px] font-semibold text-zinc-600 ring-1 ring-inset ring-zinc-300 hover:bg-zinc-100 hover:text-zinc-900 disabled:opacity-40 dark:text-zinc-300 dark:ring-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-white';
-  // What the crop in progress would do to the picture it is on: the picture
-  // itself, how many of its comments would go with the part cut away, and
-  // whether that would be all of them.
-  const cropView = cropping && draft ? (() => {
-    const pic = draft.pictures.find((p) => p.key === cropping.picture) ?? null;
-    const onPic = pic ? draft.comments.filter((c) => c.picture === pic.key) : [];
-    const dropped = onPic.filter((c) => pinInCrop(c.pin, cropping.rect) === null);
-    return { pic, dropped: dropped.length, keepOne: onPic.length > 0 && dropped.length === onPic.length };
-  })() : null;
-  // While cropping the bar rides the frame the crop happens over, the way
-  // it rides the picture's inset frame otherwise.
-  const barFrame = inset || cropFrame;
-  // The wait-for-the-next-pin row, as the box shows it and, on a phone, as
-  // the whole collapsed sheet while the wait is on.
-  const nextPinRow = draft && draft.active == null ? (
-    <div className="flex items-center gap-2 rounded-[10px] bg-violet-600/10 px-2 py-1.5 ring-1 ring-inset ring-violet-600/30">
-      <span aria-hidden="true" className={`grid h-[22px] w-[22px] shrink-0 place-items-center ${PIN_SHAPE} bg-white text-[11px] font-extrabold text-violet-600 ring-2 ring-inset ring-violet-600 dark:bg-zinc-900`}>{draft.comments.length + 1}</span>
-      <span className="min-w-0 flex-1 text-[13px] font-semibold text-violet-700 dark:text-violet-300">{fingers ? t('devchat:commentPin.next.whereTouch') : t('devchat:commentPin.next.where')}</span>
-      <button
-        type="button"
-        onClick={() => openComment(draft.comments[draft.comments.length - 1].key)}
-        className="shrink-0 rounded-md px-1.5 py-0.5 text-[13px] font-semibold text-violet-700 hover:underline dark:text-violet-300"
-      >
-        {t('core:common.cancel')}
-      </button>
-    </div>
-  ) : null;
-
-  // Where the request goes is one tab stop, and the arrow keys move the
-  // pick (#6510). Nothing moves while it is sending: its radios are disabled.
+  // Where the request goes is one chip until it is pressed; then its
+  // choices are one tab stop, and the arrow keys move the pick (#6510).
+  // Nothing moves while it is sending: its radios are disabled.
   const targetKeys = radioGroupKeys(targets, target, (value) => {
     if (draft && !draft.sending) update(draft.key, { chosen: value });
   });
@@ -1764,186 +1547,84 @@ function CommentMode({ session, onClose }: { session: Session; onClose: () => vo
     </div>
   ) : null;
 
-  // The box's head: where the request goes, then its controls.
+  // The ✕, at the end of the box's first row.
+  const closeButton = draft ? (
+    <button
+      type="button"
+      title={t('devchat:commentPin.box.discardTitle')}
+      aria-label={t('devchat:commentPin.box.discardLabel')}
+      disabled={draft.sending}
+      onClick={requestDiscard}
+      className={phone
+        ? PHONE_TOOL
+        : 'grid h-8 w-8 shrink-0 place-items-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white'}
+    >
+      {phone ? <span className={PHONE_DISC}><XIcon className="h-4 w-4" /></span> : <XIcon className="h-4 w-4" />}
+    </button>
+  ) : null;
+
+  // The box's head: the request's draft title, above its words, then the ✕.
+  // Before there is a title the row says one is coming, so nothing moves
+  // when it arrives. A comment on a change is a message in its thread: it
+  // has no title, and the row holds the ✕ alone.
   const head = discardAsk ?? (draft && target ? (
-    <div className={phone ? '-me-1.5 flex items-center gap-0.5' : 'flex min-h-[30px] items-center gap-1.5'}>
-      {app ? (
-        <div className="flex min-w-0 items-center gap-1 text-[13px]" role="radiogroup" aria-label={t('devchat:commentPin.target.groupLabel')} onKeyDown={targetKeys.onKeyDown}>
-          <span className="text-zinc-500 dark:text-zinc-400">{t('devchat:commentPin.target.to')}</span>
-          {targets.map((value) => [value, targetLabel(value)] as const).map(([value, label]) => (
+    <div className={phone ? '-me-1.5 -mt-1 flex min-h-[44px] items-center gap-1.5' : '-me-1 flex min-h-[32px] items-center gap-1.5'}>
+      {target === 'change' ? <span className="min-w-0 flex-1" /> : (
+        <div id="comment-pin-title" className="flex min-w-0 flex-1 items-center gap-2 text-[13px]">
+          <span className="shrink-0 font-semibold text-zinc-500 dark:text-zinc-400">{t('devchat:commentPin.title.label')}</span>
+          {draft.editingTitle ? (
+            <input
+              aria-label={t('devchat:commentPin.title.label')}
+              ref={focusWithoutPan}
+              maxLength={200}
+              defaultValue={draft.title}
+              placeholder={t('devchat:commentPin.title.placeholder')}
+              className="min-w-0 flex-1 rounded-md bg-white px-1.5 py-1 font-semibold text-zinc-900 outline-none ring-[1.5px] ring-violet-600 dark:bg-zinc-900 dark:text-white"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); }
+                if (e.key === 'Escape') { e.preventDefault(); update(draft.key, { editingTitle: false }); textRef.current?.focus({ preventScroll: true }); }
+              }}
+              onBlur={(e) => {
+                const value = e.currentTarget.value.trim();
+                // Cleared, the suggestion comes back (the dialog's rule).
+                update(draft.key, value
+                  ? { editingTitle: false, title: value, titleState: 'mine' }
+                  : { editingTitle: false, title: '', titleState: 'none', titleFor: '', titleAsks: 0 });
+              }}
+            />
+          ) : titleLoading && !draft.title ? (
+            <span className="min-w-0 flex-1 animate-pulse font-semibold text-zinc-400 motion-reduce:animate-none dark:text-zinc-500">{t('devchat:commentPin.title.writing')}</span>
+          ) : draft.title ? (
             <button
-              key={value}
               type="button"
-              role="radio"
-              aria-checked={target === value}
-              tabIndex={targetKeys.tabIndex(value)}
-              id={`comment-pin-to-${value}`}
+              title={t('devchat:commentPin.title.change')}
               disabled={draft.sending}
-              onClick={() => update(draft.key, { chosen: value })}
-              // The change keeps its whole name ("Change #34"); the others give way.
-              className={`${value === 'change' ? 'shrink-0 ' : ''}${target === value
-                ? 'max-w-[120px] truncate rounded-full bg-zinc-200 px-2.5 py-1 font-medium text-zinc-900 dark:bg-zinc-700 dark:text-white'
-                : 'max-w-[120px] truncate rounded-full px-2.5 py-1 text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'}`}
+              onClick={() => update(draft.key, { editingTitle: true })}
+              className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md py-1 text-start font-semibold text-zinc-900 hover:bg-zinc-100 dark:text-white dark:hover:bg-zinc-800"
             >
-              {label}
+              <span className="truncate">{draft.title}</span>
+              <DraftEditIcon className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
             </button>
-          ))}
+          ) : (
+            <button
+              type="button"
+              disabled={draft.sending}
+              onClick={() => update(draft.key, { editingTitle: true })}
+              className="min-w-0 flex-1 truncate rounded-md py-1 text-start text-zinc-400 hover:bg-zinc-100 dark:text-zinc-500 dark:hover:bg-zinc-800"
+            >
+              {words.length >= TITLE_MIN ? t('devchat:commentPin.title.namedOnPost') : t('devchat:commentPin.title.asYouType')}
+            </button>
+          )}
         </div>
-      ) : (
-        <span className="text-[13px] text-zinc-500 dark:text-zinc-400">{t('devchat:commentPin.target.toHomeroom')}</span>
       )}
-      <span className="min-w-0 flex-1" />
-      {phone ? (
-        /* On a phone the sheet folds back to the small box rather than
-           handing over to the form: its arrows read as "make this bigger"
-           and left comment mode instead (14 Oct 2026). The bar's Form
-           switch still hands over. */
-        <>
-          <button
-            type="button"
-            title={t('devchat:commentPin.box.minimize')}
-            aria-label={t('devchat:commentPin.box.minimize')}
-            disabled={draft.sending}
-            onClick={collapse}
-            className={PHONE_TOOL}
-          >
-            <span className={PHONE_DISC}><ChevronDownIcon className="h-[18px] w-[18px]" /></span>
-          </button>
-          <button
-            type="button"
-            title={t('devchat:commentPin.box.discardTitle')}
-            aria-label={t('devchat:commentPin.box.discardLabel')}
-            disabled={draft.sending}
-            onClick={requestDiscard}
-            className={PHONE_TOOL}
-          >
-            <span className={PHONE_DISC}><XIcon className="h-4 w-4" /></span>
-          </button>
-        </>
-      ) : (
-        <>
-          <button
-            type="button"
-            title={t('devchat:commentPin.box.toForm')}
-            aria-label={t('devchat:commentPin.box.toForm')}
-            disabled={draft.sending}
-            onClick={() => { void toForm(); }}
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white"
-          >
-            <ArrowsPointingOutIcon className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            title={t('devchat:commentPin.box.discardTitle')}
-            aria-label={t('devchat:commentPin.box.discardLabel')}
-            disabled={draft.sending}
-            onClick={requestDiscard}
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white"
-          >
-            <XIcon className="h-4 w-4" />
-          </button>
-        </>
-      )}
+      {closeButton}
     </div>
   ) : null);
-  // The pictures the request carries, removable and croppable, and the
-  // person's own images. On a phone this row is in the sheet's sticky foot
-  // with Post (phone review #19, 23 Nov 2026): scrolled under the foot with
-  // the keys up, it showed only the top of its remove badge, a dark half
-  // disc on the foot's divider, and the person could not see what they were
-  // sending. In the foot it is always in sight and nothing pokes out of it.
-  const attachRow = draft ? (
+
+  // The images the person added, removable. The page's own picture is not
+  // repeated here: it is the picture behind the box, cropped as it is framed.
+  const imagesRow = draft && draft.images.length ? (
     <div className="flex min-h-[44px] flex-wrap items-center gap-2.5">
-      {usedPictures(draft).map((pic) => {
-        // The preview is a crop of the picture around its pins (the
-        // middle of them), and the pins sit on the crop as it is drawn:
-        // a phone's tall picture in this wide box shows a third of its
-        // height at most, and a pin placed as a fraction of the box
-        // landed on another part of the page.
-        // A cropped picture is drawn whole, the part kept framed and
-        // the rest dimmed (#5020): the pins are fractions of the full
-        // picture and stay put on it — one the crop cut away is already
-        // gone from the request, so it is not drawn.
-        const shown = pic.size || size;
-        const pins = draft.comments
-          .filter((c) => c.picture === pic.key && (!pic.cut || pinInCrop(c.pin, pic.cut.rect) !== null))
-          .map((c) => ({ c, at: c.pin }));
-        const focus = pins.length
-          ? { x: pins.reduce((n, x) => n + x.at.x, 0) / pins.length, y: pins.reduce((n, x) => n + x.at.y, 0) / pins.length }
-          : pic.cut
-            ? { x: pic.cut.rect.x + pic.cut.rect.width / 2, y: pic.cut.rect.y + pic.cut.rect.height / 2 }
-            : { x: 0.5, y: 0 };
-        const crop = coverCrop({ width: 64, height: 42 }, shown, focus);
-        return (
-        <span key={pic.key} className="relative block h-[42px] w-[64px] shrink-0">
-          {pic.thumb ? (
-            <span className="block h-[42px] w-[64px] overflow-hidden rounded-lg ring-1 ring-black/10 dark:ring-white/10">
-              <img
-                src={pic.thumb}
-                alt=""
-                className="relative block max-w-none"
-                style={{ left: crop.x, top: crop.y, width: crop.width, height: crop.height }}
-              />
-              {pic.cut ? (
-                /* What was cropped away stays in sight, dimmed, the
-                   kept part framed in white. */
-                <span
-                  aria-hidden="true"
-                  className="absolute border border-white"
-                  style={{
-                    left: crop.x + pic.cut.rect.x * crop.width,
-                    top: crop.y + pic.cut.rect.y * crop.height,
-                    width: pic.cut.rect.width * crop.width,
-                    height: pic.cut.rect.height * crop.height,
-                    boxShadow: CROP_SHADE,
-                  }}
-                />
-              ) : null}
-            </span>
-          ) : (
-            <span className="block h-[42px] w-[64px] animate-pulse rounded-lg bg-zinc-100 motion-reduce:animate-none dark:bg-zinc-800" />
-          )}
-          {/* The pins over the preview: data beside the picture, as they are posted.
-              Only those inside it: two pins far apart on a phone's tall
-              picture do not both fit the preview's slice, and the one
-              outside was drawn over the Title and Kudos rows. */}
-          {pins.map(({ c, at }) => ({ c, left: crop.x + at.x * crop.width, top: crop.y + at.y * crop.height }))
-            .filter(({ left, top }) => left >= 0 && left <= 64 && top >= 0 && top <= 42)
-            .map(({ c, left, top }) => (
-              <span
-                key={c.key}
-                aria-hidden="true"
-                className={`absolute h-[10px] w-[10px] -translate-y-full ${PIN_SHAPE} bg-violet-600 shadow-[0_0_0_1.5px_#fff]`}
-                style={{ left, top }}
-              />
-            ))}
-          {pic.base ? (
-            <>
-              <button
-                type="button"
-                aria-label={t('devchat:commentPin.shot.removeLabel')}
-                title={t('devchat:commentPin.shot.remove')}
-                disabled={draft.sending}
-                onClick={() => update(draft.key, { keepShot: false })}
-                className="absolute -end-2 -top-2 grid h-5 w-5 place-items-center rounded-full bg-zinc-900 text-white ring-2 ring-white dark:bg-zinc-100 dark:text-zinc-900 dark:ring-zinc-900"
-              >
-                <XIcon className="h-3 w-3" />
-              </button>
-              <button
-                type="button"
-                aria-label={t('devchat:commentPin.shot.cropLabel')}
-                title={t('devchat:commentPin.shot.crop')}
-                disabled={draft.sending}
-                onClick={() => setCropping({ picture: pic.key, rect: pic.cut?.rect ?? FULL_CROP })}
-                className="absolute -bottom-2 -end-2 grid h-5 w-5 place-items-center rounded-full bg-zinc-900 text-white ring-2 ring-white dark:bg-zinc-100 dark:text-zinc-900 dark:ring-zinc-900"
-              >
-                <ArrowsPointingInIcon className="h-3 w-3" />
-              </button>
-            </>
-          ) : null}
-        </span>
-        );
-      })}
       {draft.images.map((img) => (
         <span key={img.url} className="relative block h-[42px] w-[64px] shrink-0">
           <img src={img.url} alt={imageName(img)} className="h-[42px] w-[64px] rounded-lg object-cover ring-1 ring-black/10 dark:ring-white/10" />
@@ -1963,36 +1644,53 @@ function CommentMode({ session, onClose }: { session: Session; onClose: () => vo
           </button>
         </span>
       ))}
-      <span id="comment-pin-shot" className="min-w-[90px] flex-1 text-xs leading-tight text-zinc-500 dark:text-zinc-400">
-        {shotLine}
-        {!draft.keepShot ? (
-          <button
-            type="button"
-            disabled={draft.sending || draft.images.length >= MAX_PICTURES}
-            onClick={() => update(draft.key, { keepShot: true })}
-            className="ms-1 font-semibold text-violet-700 hover:underline disabled:opacity-50 dark:text-violet-300"
-          >
-            {t('devchat:commentPin.shot.addBack')}
-          </button>
-        ) : null}
-      </span>
-      <input
-        ref={fileRef}
-        type="file"
-        accept="image/png,image/jpeg"
-        multiple
-        className="hidden"
-        tabIndex={-1}
-        aria-hidden="true"
-        onChange={(e) => { addImages(Array.from(e.target.files || [])); e.target.value = ''; }}
-      />
     </div>
   ) : null;
 
-  // The phone's small box: the open comment before the sheet.
-  const small = phone && !expanded && !!draft && draft.active != null;
-  const smallComment = small ? activeComment(draft) : null;
-  const smallIndex = draft && smallComment ? draft.comments.indexOf(smallComment) : -1;
+  // Where the request goes: one chip that names it, and its choices in the
+  // chip's place once it is pressed. With one place to go, just the words.
+  const destination = draft && target ? (app ? (toOpen ? (
+    <div className="flex min-w-0 flex-wrap items-center gap-1 text-[13px]" role="radiogroup" aria-label={t('devchat:commentPin.target.groupLabel')} onKeyDown={targetKeys.onKeyDown}>
+      <span className="text-zinc-500 dark:text-zinc-400">{t('devchat:commentPin.target.to')}</span>
+      {targets.map((value) => [value, targetLabel(value)] as const).map(([value, label]) => (
+        <button
+          key={value}
+          type="button"
+          role="radio"
+          aria-checked={target === value}
+          tabIndex={targetKeys.tabIndex(value)}
+          id={`comment-pin-to-${value}`}
+          disabled={draft.sending}
+          // The field keeps the keyboard through the press.
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => { update(draft.key, { chosen: value }); setToOpen(false); }}
+          // The change keeps its whole name ("Change #34"); the others give way.
+          className={`${value === 'change' ? 'shrink-0 ' : ''}${target === value
+            ? 'max-w-[120px] truncate rounded-full bg-zinc-200 px-2.5 py-1 font-medium text-zinc-900 dark:bg-zinc-700 dark:text-white'
+            : 'max-w-[120px] truncate rounded-full px-2.5 py-1 text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'}`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  ) : (
+    <button
+      type="button"
+      id="comment-pin-to"
+      title={t('devchat:commentPin.target.choose')}
+      aria-expanded={false}
+      disabled={draft.sending}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => setToOpen(true)}
+      className="inline-flex h-8 min-w-0 items-center gap-1 rounded-full bg-zinc-200 ps-2.5 pe-2 text-[13px] font-medium text-zinc-900 hover:bg-zinc-300 disabled:opacity-40 dark:bg-zinc-700 dark:text-white dark:hover:bg-zinc-600"
+    >
+      <span className="font-normal text-zinc-500 dark:text-zinc-400">{t('devchat:commentPin.target.to')}</span>
+      <span className="truncate">{targetLabel(target)}</span>
+      <ChevronDownIcon className="h-3.5 w-3.5 shrink-0" />
+    </button>
+  )) : (
+    <span className="text-[13px] text-zinc-500 dark:text-zinc-400">{t('devchat:commentPin.target.toHomeroom')}</span>
+  )) : null;
 
   return (
     <div
@@ -2056,17 +1754,32 @@ function CommentMode({ session, onClose }: { session: Session; onClose: () => vo
                 style={{ left: inset.x, top: inset.y, width: size.width * inset.scale, height: size.height * inset.scale }}
               />
             ) : viewShot.url ? (
-              <img
-                src={viewShot.url}
-                alt=""
+              /* The picture's window, at the inset frame; the picture itself
+                 fills it, and on a phone zooms inside it toward the comment
+                 being written (`frame`), so nothing of it runs over the bar
+                 or the ground. */
+              <div
                 aria-hidden="true"
-                draggable={false}
-                className={`pointer-events-none absolute rounded-2xl bg-white ring-1 ring-black/10 shadow-[0_8px_30px_rgba(0,0,0,0.18)] dark:bg-zinc-900 dark:ring-white/10 ${viewShot.state === 'drawing' ? 'opacity-60' : ''} ${inset.scale > 0 ? 'comment-shot-in comment-shot-fill' : ''}`}
+                className={`pointer-events-none absolute overflow-hidden rounded-2xl bg-white ring-1 ring-black/10 shadow-[0_8px_30px_rgba(0,0,0,0.18)] dark:bg-zinc-900 dark:ring-white/10 ${viewShot.state === 'drawing' ? 'opacity-60' : ''} ${inset.scale > 0 ? 'comment-shot-in comment-shot-fill' : ''}`}
                 style={{
                   left: inset.x, top: inset.y, width: size.width * inset.scale, height: size.height * inset.scale,
                   ...(inset.scale > 0 ? { ['--comment-shot-from' as string]: `translate(${-inset.x}px, ${-inset.y}px) scale(${1 / inset.scale})` } : {}),
                 }}
-              />
+              >
+                <img
+                  src={viewShot.url}
+                  alt=""
+                  draggable={false}
+                  className="comment-shot-zoom absolute start-0 top-0 max-w-none"
+                  style={{
+                    width: size.width * inset.scale,
+                    height: size.height * inset.scale,
+                    transform: zoomed && frame
+                      ? `translate(${frame.x - inset.x}px, ${frame.y - inset.y}px) scale(${frame.scale / Math.max(0.0001, inset.scale)})`
+                      : undefined,
+                  }}
+                />
+              </div>
             ) : null}
           </>
       ) : (
@@ -2077,9 +1790,23 @@ function CommentMode({ session, onClose }: { session: Session; onClose: () => vo
           aria-hidden="true"
           className="pointer-events-none absolute rounded-lg border-[1.5px] border-dashed border-violet-600 bg-violet-600/5"
           style={(() => {
-            const v = inset ? toScreen(hover, inset) : hover;
-            return { left: v.x - 3, top: v.y - 3, width: hover.width * (inset?.scale ?? 1) + 6, height: hover.height * (inset?.scale ?? 1) + 6 };
+            const v = frame ? toScreen(hover, frame) : hover;
+            return { left: v.x - 3, top: v.y - 3, width: hover.width * (frame?.scale ?? 1) + 6, height: hover.height * (frame?.scale ?? 1) + 6 };
           })()}
+        />
+      ) : null}
+
+      {/* The crop's grips, on the picture's own edges. They stand down while
+          the phone's picture is zoomed (its edges are not the picture's
+          then) and while the first picture draws. */}
+      {inset && viewShot?.url && !shotIntro && !zoomed && !leaving ? (
+        <CropGrips
+          rect={crop}
+          onRect={setCrop}
+          frame={inset}
+          page={size}
+          phone={phone}
+          keep={draft && !draft.sending ? (boxComment?.pin ?? null) : null}
         />
       ) : null}
 
@@ -2090,113 +1817,56 @@ function CommentMode({ session, onClose }: { session: Session; onClose: () => vo
         const at = anchorPoint(p.anchor, size);
         const request = posted.find((r) => r.key === p.request);
         if (!at || !request) return null;
-        const s = inset ? toScreen(at, inset) : at;
+        const s = frame ? toScreen(at, frame) : at;
+        // Zoomed, a marker the picture's window no longer shows is not drawn
+        // over the bar or the ground.
+        if (zoomed && inset && !inRect(s, { x: inset.x, y: inset.y, width: size.width * inset.scale, height: Math.max(0, sheetTop - inset.y) })) return null;
         return (
           <button
             key={p.key}
             type="button"
-            data-comment-pin-posted={p.n ?? ''}
-            aria-label={listText([
-              p.n ? t('devchat:commentPin.marker.numbered', { number: p.n }) : t('devchat:commentPin.marker.single'),
-              placeOf(request),
-            ])}
+            data-comment-pin-posted=""
+            aria-label={listText([t('devchat:commentPin.marker.single'), placeOf(request)])}
             aria-expanded={open === p.key}
             onClick={() => setOpen((o) => (o === p.key ? null : p.key))}
-            className={`absolute grid h-[30px] w-[30px] place-items-center ${PIN_SHAPE} bg-violet-600 text-[13px] font-extrabold text-white shadow-[0_0_0_2.5px_#fff,0_3px_10px_rgba(0,0,0,0.28)] hover:bg-violet-500`}
+            className={`comment-pin-move absolute grid h-[30px] w-[30px] place-items-center ${PIN_SHAPE} bg-violet-600 text-[13px] font-extrabold text-white shadow-[0_0_0_2.5px_#fff,0_3px_10px_rgba(0,0,0,0.28)] hover:bg-violet-500`}
             style={{ left: s.x, top: s.y - 30 }}
           >
-            {p.n ?? <ChatIcon className="h-4 w-4" />}
+            <ChatIcon className="h-4 w-4" />
           </button>
         );
       })}
 
-      {draft ? draft.comments.map((c, i) => {
+      {draft ? draft.comments.map((c) => {
         const at = anchorPoint(c.anchor, size) ?? (c.key === draft.active ? c.anchor.at : null);
         if (!at) return null;
-        const on = c.key === draft.active;
-        const s = on && dragAt ? dragAt : inset ? toScreen(at, inset) : at;
-        const handle = on && small;
+        const s = frame ? toScreen(at, frame) : at;
         return (
           <button
             key={c.key}
             type="button"
             data-comment-pin-dot=""
-            aria-label={listText([t('devchat:commentPin.draftPin.number', { number: i + 1 }), t('devchat:commentPin.draftPin.unposted')])}
+            aria-label={listText([t('devchat:commentPin.marker.single'), t('devchat:commentPin.draftPin.unposted')])}
             disabled={draft.sending}
-            onClick={() => openComment(c.key)}
-            onPointerDown={handle ? onPinDragDown : undefined}
-            onPointerMove={handle ? onPinDragMove : undefined}
-            onPointerUp={handle ? onPinDragUp : undefined}
-            onPointerCancel={handle ? onPinDragCancel : undefined}
-            className={(handle ? 'touch-none ' : '') + (on
-              ? `absolute grid h-[30px] w-[30px] place-items-center ${PIN_SHAPE} bg-white text-[13px] font-extrabold text-violet-600 shadow-[0_0_0_2.5px_#0a6ee0,0_3px_10px_rgba(0,0,0,0.2)] dark:bg-zinc-900`
-              : `absolute grid h-[30px] w-[30px] place-items-center ${PIN_SHAPE} bg-white/90 text-[13px] font-extrabold text-violet-600/80 shadow-[0_0_0_2px_rgba(10,110,224,0.55),0_2px_6px_rgba(0,0,0,0.15)] dark:bg-zinc-900/90`)}
+            onClick={() => textRef.current?.focus({ preventScroll: true })}
+            className={`comment-pin-move absolute grid h-[30px] w-[30px] place-items-center ${PIN_SHAPE} bg-white text-[13px] font-extrabold text-violet-600 shadow-[0_0_0_2.5px_#0a6ee0,0_3px_10px_rgba(0,0,0,0.2)] dark:bg-zinc-900`}
             style={{ left: s.x, top: s.y - 30 }}
-          >
-            {numbered ? i + 1 : ''}
-          </button>
+          />
         );
       }) : null}
 
-      {draft && target && smallComment ? (
-        /* On a phone, the comment before the sheet: beside its pin, a field
-           that is not one yet. A tap on it opens the sheet with the keys; a
-           drag on it, or on the pin, moves the pin; its ✕ closes it. */
-        <div
-          ref={bubbleRef}
-          id="comment-pin-small"
-          role="group"
-          aria-label={t('devchat:commentPin.box.label')}
-          className="comment-small-in absolute flex w-[300px] max-w-[calc(var(--platform-float-w)-24px)] touch-none select-none items-center gap-0.5 rounded-2xl bg-white p-1.5 shadow-[0_8px_30px_rgba(0,0,0,0.18)] ring-1 ring-black/10 dark:bg-zinc-900 dark:ring-white/10"
-          style={{ left: boxAt.x, top: boxAt.y }}
-          onPointerDown={onPinDragDown}
-          onPointerMove={onPinDragMove}
-          onPointerUp={onPinDragUp}
-          onPointerCancel={onPinDragCancel}
-        >
-          {discardAsk ? <div className="min-w-0 flex-1 ps-2" onPointerDown={(e) => e.stopPropagation()}>{discardAsk}</div> : (<>
-          <button
-            type="button"
-            id="comment-pin-write"
-            aria-label={smallComment.text.trim() ? undefined : t('devchat:commentPin.box.write')}
-            disabled={draft.sending}
-            onClick={expand}
-            className="flex h-11 min-w-0 flex-1 items-center rounded-xl bg-zinc-100 px-3 text-start text-[15px] dark:bg-zinc-800"
-          >
-            {smallComment.text.trim() ? (
-              <span className="truncate text-zinc-900 dark:text-zinc-100">{smallComment.text.trim()}</span>
-            ) : (
-              <span className="truncate text-zinc-400 dark:text-zinc-500">
-                {smallIndex > 0 ? t('devchat:commentPin.placeholderMore') : t('devchat:commentPin.placeholder')}
-              </span>
-            )}
-          </button>
-          <button
-            type="button"
-            aria-label={draft.comments.length > 1
-              ? t('devchat:commentPin.comment.removeLabel', { number: smallIndex + 1 })
-              : t('devchat:commentPin.box.discardLabel')}
-            disabled={draft.sending}
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={closeSmall}
-            className={PHONE_TOOL}
-          >
-            <span className={PHONE_DISC}><XIcon className="h-4 w-4" /></span>
-          </button>
-          </>)}
-        </div>
-      ) : draft && target ? (
+      {draft && target ? (
         <div
           ref={boxRef}
           id="comment-pin-box"
           role="dialog"
           aria-label={t('devchat:commentPin.box.label')}
           className={phone
-            ? /* On a phone the box is a bottom sheet: it slides up from the
-                 foot of the screen, clear of the keyboard, instead of a card
-                 beside the pin (which the sheet would cover anyway). */
-              `comment-sheet comment-sheet-in platform-kb-sheet absolute inset-x-0 bottom-0 flex flex-col gap-2 overflow-y-auto overscroll-contain rounded-t-[20px] ${PLANE_FILL} p-3 shadow-[inset_0_0_0_1px_var(--app-sheet-line)]`
-            : 'absolute flex w-[360px] max-w-[calc(var(--platform-float-w)-24px)] flex-col gap-2 rounded-2xl bg-white p-3 shadow-[0_8px_30px_rgba(0,0,0,0.18)] ring-1 ring-black/10 dark:bg-zinc-900 dark:ring-white/10'}
+            ? /* On a phone the box is a composer at the foot of the screen,
+                 standing on the keyboard, instead of a card beside the pin:
+                 the picture above it zooms to the pin instead. */
+              `comment-sheet comment-sheet-in platform-kb-sheet absolute inset-x-0 bottom-0 flex flex-col gap-1.5 overflow-y-auto overscroll-contain rounded-t-[20px] ${PLANE_FILL} px-3.5 pt-3 shadow-[inset_0_0_0_1px_var(--app-sheet-line)]`
+            : 'absolute flex w-[360px] max-w-[calc(var(--platform-float-w)-24px)] flex-col gap-1.5 rounded-2xl bg-white p-3 shadow-[0_8px_30px_rgba(0,0,0,0.18)] ring-1 ring-black/10 dark:bg-zinc-900 dark:ring-white/10'}
           style={phone ? undefined : {
             left: boxAt.x,
             top: boxAt.y,
@@ -2208,138 +1878,33 @@ function CommentMode({ session, onClose }: { session: Session; onClose: () => vo
           onDragOver={(e) => { if (Array.from(e.dataTransfer?.types || []).includes('Files')) e.preventDefault(); }}
           onDrop={onDrop}
         >
-          {phone ? (
-            /* The sheet's head stays at its top while the rest scrolls under
-               it, so its ✕ is where a sheet's ✕ is looked for and never
-               scrolled away with the keys up. */
-            <div ref={sheetHeadRef} className="comment-sheet-head">
-              <div aria-hidden="true" className="comment-sheet-grabber" />
-              {draft.active != null ? head : null}
-            </div>
-          ) : null}
-          {phone && draft.active == null ? (
-            /* Waiting for the next pin: the sheet holds just that, so most
-               of the page stays in sight to tap. */
-            nextPinRow
-          ) : (
-            <>
-              {phone ? (
-                <CloseUp
-                  view={closeUpSrc}
-                  pin={boxComment?.pin ?? { x: 0.5, y: 0.5 }}
-                  crop={activePicture?.cut?.rect ?? null}
-                />
-              ) : head}
+          {head}
           <div className="flex flex-col gap-1.5" id="comment-pin-comments">
-            {draft.comments.map((c, i) => (c.key === draft.active ? (
-              <div key={c.key} className="flex items-start gap-2">
-                {numbered ? (
-                  <span aria-hidden="true" className={`mt-0.5 grid h-[22px] w-[22px] shrink-0 place-items-center ${PIN_SHAPE} bg-white text-[11px] font-extrabold text-violet-600 ring-2 ring-inset ring-violet-600 dark:bg-zinc-900`}>{i + 1}</span>
-                ) : null}
-                <textarea
-                  ref={textRef}
-                  id="comment-pin-text"
-                  aria-label={numbered ? t('devchat:commentPin.textLabelNumbered', { number: i + 1 }) : t('devchat:commentPin.textLabel')}
-                  rows={numbered ? 2 : 3}
-                  value={c.text}
-                  readOnly={draft.sending}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    update(draft.key, (d) => ({ comments: d.comments.map((x) => (x.key === c.key ? { ...x, text: value } : x)) }));
-                  }}
-                  onKeyDown={onBoxKeyDown}
-                  onPaste={onPaste}
-                  placeholder={i ? t('devchat:commentPin.placeholderMore') : t('devchat:commentPin.placeholder')}
-                  // It grows with its words up to 160px, then scrolls
-                  // (phone review #111): a 7-line draft carried over from the
-                  // form showed two and a half lines in a fixed 62px window.
-                  className={`block max-h-[160px] w-full min-w-0 flex-1 resize-none bg-transparent text-[15px] leading-snug text-zinc-900 outline-none [field-sizing:content] placeholder:text-zinc-400 dark:text-zinc-100 dark:placeholder:text-zinc-500 ${numbered ? 'min-h-[44px]' : 'min-h-[62px]'}`}
-                />
-              </div>
-            ) : (
-              <div key={c.key} className="flex items-center gap-2">
-                <span aria-hidden="true" className={`grid h-[22px] w-[22px] shrink-0 place-items-center ${PIN_SHAPE} bg-zinc-100 text-[11px] font-extrabold text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400`}>{i + 1}</span>
-                <button
-                  type="button"
-                  title={t('devchat:commentPin.comment.change')}
-                  disabled={draft.sending}
-                  onClick={() => openComment(c.key)}
-                  className="min-w-0 flex-1 truncate rounded-lg px-1.5 py-0.5 text-start text-sm text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white"
-                >
-                  {c.text.trim() || t('devchat:commentPin.comment.empty')}
-                </button>
-                <button
-                  type="button"
-                  aria-label={t('devchat:commentPin.comment.removeLabel', { number: i + 1 })}
-                  title={t('devchat:commentPin.comment.removeTitle')}
-                  disabled={draft.sending}
-                  onClick={() => removeComment(c.key)}
-                  className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white"
-                >
-                  <XIcon className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            )))}
-            {nextPinRow}
-          </div>
-          {/* A comment on a change is a message in its thread: it has no title. */}
-          <div id="comment-pin-title" className={`${target === 'change' ? 'hidden' : 'flex'} min-h-[32px] items-center gap-2 rounded-[10px] bg-zinc-100 py-1 ps-2.5 pe-1 text-[13px] dark:bg-zinc-800`}>
-            <span className="shrink-0 font-semibold text-zinc-500 dark:text-zinc-400">{t('devchat:commentPin.title.label')}</span>
-            {draft.editingTitle ? (
-              <input
-                aria-label={t('devchat:commentPin.title.label')}
-                ref={focusWithoutPan}
-                maxLength={200}
-                defaultValue={draft.title}
-                placeholder={t('devchat:commentPin.title.placeholder')}
-                className="min-w-0 flex-1 rounded-md bg-white px-1.5 py-1 font-semibold text-zinc-900 outline-none ring-[1.5px] ring-violet-600 dark:bg-zinc-900 dark:text-white"
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); }
-                  if (e.key === 'Escape') { e.preventDefault(); update(draft.key, { editingTitle: false }); textRef.current?.focus({ preventScroll: true }); }
+            {draft.comments.map((c) => (c.key === draft.active ? (
+              <textarea
+                key={c.key}
+                ref={textRef}
+                id="comment-pin-text"
+                aria-label={t('devchat:commentPin.textLabel')}
+                rows={2}
+                value={c.text}
+                readOnly={draft.sending}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  update(draft.key, (d) => ({ comments: d.comments.map((x) => (x.key === c.key ? { ...x, text: value } : x)) }));
                 }}
-                onBlur={(e) => {
-                  const value = e.currentTarget.value.trim();
-                  // Cleared, the suggestion comes back (the dialog's rule).
-                  update(draft.key, value
-                    ? { editingTitle: false, title: value, titleState: 'mine' }
-                    : { editingTitle: false, title: '', titleState: 'none', titleFor: '', titleAsks: 0 });
-                }}
+                onFocus={() => setFocused(true)}
+                onBlur={() => setFocused(false)}
+                onKeyDown={onBoxKeyDown}
+                onPaste={onPaste}
+                placeholder={t('devchat:commentPin.placeholder')}
+                // It grows with its words up to 160px, then scrolls
+                // (phone review #111): a 7-line draft carried over from the
+                // form showed two and a half lines in a fixed 62px window.
+                className="block max-h-[160px] min-h-[44px] w-full min-w-0 resize-none bg-transparent text-[15px] leading-snug text-zinc-900 outline-none [field-sizing:content] placeholder:text-zinc-400 dark:text-zinc-100 dark:placeholder:text-zinc-500"
               />
-            ) : titleLoading && !draft.title ? (
-              <span className="min-w-0 flex-1 animate-pulse font-semibold text-zinc-400 motion-reduce:animate-none dark:text-zinc-500">{t('devchat:commentPin.title.writing')}</span>
-            ) : draft.title ? (
-              <>
-                <button
-                  type="button"
-                  title={t('devchat:commentPin.title.change')}
-                  disabled={draft.sending}
-                  onClick={() => update(draft.key, { editingTitle: true })}
-                  className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-1 py-1 text-start font-semibold text-zinc-900 hover:bg-zinc-200 dark:text-white dark:hover:bg-zinc-700"
-                >
-                  <span className="truncate">{draft.title}</span>
-                  <DraftEditIcon className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
-                </button>
-                {draft.titleState === 'auto' ? (
-                  <span className="inline-flex shrink-0 items-center gap-1 pe-1 text-xs text-zinc-500 dark:text-zinc-400">
-                    <SparklesIcon className="h-3.5 w-3.5 text-violet-600 dark:text-violet-400" />
-                    {titleLoading ? t('devchat:commentPin.title.updating') : t('devchat:commentPin.title.suggested')}
-                  </span>
-                ) : null}
-              </>
-            ) : (
-              <button
-                type="button"
-                disabled={draft.sending}
-                onClick={() => update(draft.key, { editingTitle: true })}
-                className="min-w-0 flex-1 truncate rounded-md px-1 py-1 text-start text-zinc-400 hover:bg-zinc-200 dark:text-zinc-500 dark:hover:bg-zinc-700"
-              >
-                {words.length >= TITLE_MIN ? t('devchat:commentPin.title.namedOnPost') : t('devchat:commentPin.title.asYouType')}
-              </button>
-            )}
+            ) : null))}
           </div>
-          {/* On a computer the pictures' row sits here; on a phone it rides in
-              the sheet's sticky foot, below. */}
-          {phone ? null : attachRow}
           {/* Kudos (#964): one line, a switch. What it costs is said on hover
               and to a screen reader; the line itself says what it is for.
               Not drawn while kudos is parked (#5249, ../leaderboard/kudos-parked.ts). */}
@@ -2374,55 +1939,56 @@ function CommentMode({ session, onClose }: { session: Session; onClose: () => vo
               />
             </span>
           </button>}
+          {shotFailed ? (
+            <p id="comment-pin-shot" className="text-xs leading-tight text-zinc-500 dark:text-zinc-400">{t('devchat:commentPin.shot.failed')}</p>
+          ) : null}
           {draft.error ? (
             <p id="comment-pin-error" role="alert" className="text-[13px] text-red-700 dark:text-red-400">{draft.error}</p>
           ) : null}
-          <div className={phone
-            ? 'comment-sheet-actions flex flex-col gap-2 border-t border-black/5 pt-3 dark:border-white/10'
-            : 'flex flex-col gap-2 border-t border-black/5 pt-2 dark:border-white/10'}
-          >
-          {phone ? attachRow : null}
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              title={t('devchat:commentPin.box.attachTitle')}
-              aria-label={t('devchat:commentPin.box.attachLabel')}
-              disabled={draft.sending || count >= MAX_PICTURES}
-              onClick={() => fileRef.current?.click()}
-              className={`${quietTool} w-8 justify-center px-0`}
-            >
-              <PaperclipIcon className="h-4 w-4" />
-            </button>
-            {draft.comments.length < MAX_COMMENTS ? (
+          {/* One row: attach, where it goes, Post. On a phone it is the
+              composer's sticky foot, the person's own images above it, so
+              what is being sent is always in sight (phone review #19). */}
+          <div className={phone ? 'comment-sheet-actions flex flex-col gap-2 pt-1' : 'flex flex-col gap-2 pt-0.5'}>
+            {imagesRow}
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                title={t('devchat:commentPin.box.addCommentTitle')}
-                disabled={draft.sending || draft.active == null || !activeComment(draft)?.text.trim()}
-                onClick={addComment}
-                className={quietTool}
+                title={t('devchat:commentPin.box.attachTitle')}
+                aria-label={t('devchat:commentPin.box.attachLabel')}
+                disabled={draft.sending || count >= MAX_PICTURES}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => fileRef.current?.click()}
+                className={`${quietTool} w-8 justify-center px-0`}
               >
-                <PlusIcon className="h-4 w-4" />
-                {t('devchat:commentPin.box.addComment')}
+                <PaperclipIcon className="h-4 w-4" />
               </button>
-            ) : null}
-            <span className="min-w-0 flex-1" />
-            <Button
-              type="button"
-              id="comment-pin-send"
-              variant="pillAccent"
-              size="sm"
-              ink="solid"
-              disabledStyle="block"
-              className="whitespace-nowrap"
-              disabled={draft.sending || !live}
-              onClick={() => { void send(); }}
-            >
-              {draft.sending ? t('devchat:commentPin.posting') : live > 1 ? t('devchat:commentPin.postMany', { count: live }) : t('devchat:commentPin.post')}
-            </Button>
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/png,image/jpeg"
+                multiple
+                className="hidden"
+                tabIndex={-1}
+                aria-hidden="true"
+                onChange={(e) => { addImages(Array.from(e.target.files || [])); e.target.value = ''; }}
+              />
+              {destination}
+              <span className="min-w-0 flex-1" />
+              <Button
+                type="button"
+                id="comment-pin-send"
+                variant="pillAccent"
+                size="sm"
+                ink="solid"
+                disabledStyle="block"
+                className="whitespace-nowrap"
+                disabled={draft.sending || !live}
+                onClick={() => { void send(); }}
+              >
+                {draft.sending ? t('devchat:commentPin.posting') : t('devchat:commentPin.post')}
+              </Button>
+            </div>
           </div>
-          </div>
-            </>
-          )}
         </div>
       ) : null}
 
@@ -2475,17 +2041,16 @@ function CommentMode({ session, onClose }: { session: Session; onClose: () => vo
       {intro && !confirm && !shotIntro ? (
         <div
           role="dialog"
-          aria-label={t('devchat:commentPin.intro.title')}
+          aria-label={introTitle}
           className={[
-            'absolute flex w-[340px] max-w-[calc(var(--platform-float-w)-24px)] -translate-x-1/2 flex-col gap-2 rounded-2xl bg-white p-3 shadow-[0_8px_30px_rgba(0,0,0,0.18)] ring-1 ring-black/10 dark:bg-zinc-900 dark:ring-white/10',
+            'absolute flex w-[300px] max-w-[calc(var(--platform-float-w)-24px)] -translate-x-1/2 flex-col gap-2 rounded-2xl bg-white p-3 shadow-[0_8px_30px_rgba(0,0,0,0.18)] ring-1 ring-black/10 dark:bg-zinc-900 dark:ring-white/10',
           ].join(' ')}
           style={inset ? { left: midX, top: band + 8 } : { left: midX, bottom: 'calc(76px + var(--platform-safe-bottom, 0px))' }}
         >
-          <p className="text-[15px] font-[650] leading-snug text-zinc-900 dark:text-white">{t('devchat:commentPin.intro.title')}</p>
+          <p className="text-[15px] font-[650] leading-snug text-zinc-900 dark:text-white">{introTitle}</p>
           <ul className="flex flex-col gap-1 text-[13px] text-zinc-600 dark:text-zinc-300">
-            <li>{t('devchat:commentPin.intro.tap')}</li>
-            {!inset ? <li>{t('devchat:commentPin.intro.drag')}</li> : null}
             <li>{t('devchat:commentPin.intro.form')}</li>
+            {!inset ? <li>{t('devchat:commentPin.intro.drag')}</li> : null}
           </ul>
           <div className="flex justify-end">
             <Button variant="pillAccent" size="sm" ink="solid" onClick={() => setIntro(false)}>{t('devchat:commentPin.intro.gotIt')}</Button>
@@ -2497,7 +2062,7 @@ function CommentMode({ session, onClose }: { session: Session; onClose: () => vo
           own chip never shows (a phone) and the toast has gone in a moment.
           Dressed like the posted marker's card. It stands down when the next
           comment has words, when it is closed, or when another is posted. */}
-      {sentRequest && !shotIntro && !cropping && !hasWords(draft) ? (
+      {sentRequest && !shotIntro && !hasWords(draft) ? (
         <div
           role="status"
           aria-live="polite"
@@ -2534,21 +2099,6 @@ function CommentMode({ session, onClose }: { session: Session; onClose: () => vo
         </div>
       ) : null}
 
-      {/* Cropping a picture: the frame over it, while the box, the pins and
-          the cards stand down. The bar above it becomes the crop's. */}
-      {cropping && draft && cropView?.pic && cropFrame ? (
-        <CropFrame
-          pic={cropView.pic}
-          rect={cropping.rect}
-          onRect={(r) => setCropping((c) => (c ? { ...c, rect: r } : c))}
-          frame={cropFrame}
-          page={size}
-          phone={phone}
-          draft={draft}
-          numbered={numbered}
-        />
-      ) : null}
-
       {/* Over the picture the bar is the view's header: same width as the
           picture, in the band above it, nothing floating over the page and
           no handle to drag it by. Over the live page it is the floating bar
@@ -2560,24 +2110,23 @@ function CommentMode({ session, onClose }: { session: Session; onClose: () => vo
         aria-label={t('devchat:commentPin.bar.label')}
         className={[
           'absolute flex max-w-[calc(var(--platform-float-w)-24px)] items-center gap-2 whitespace-nowrap rounded-full bg-white py-1.5 ps-1.5 pe-1.5 outline-none ring-1 ring-black/10 dark:bg-zinc-900 dark:ring-white/10 sm:gap-2.5',
-          barFrame
+          inset
             ? 'rounded-2xl shadow-[0_8px_30px_rgba(0,0,0,0.18)]'
             : 'shadow-[0_8px_30px_rgba(0,0,0,0.22)]',
-          !barFrame && !barPlace ? '-translate-x-1/2' : '',
+          !inset && !barPlace ? '-translate-x-1/2' : '',
           // It fades in with the frame, at once (#110), so the mode can
           // always be left.
           'comment-bar-in',
         ].filter(Boolean).join(' ')}
-        style={barFrame
+        style={inset
           ? {
-            left: barFrame.x,
+            left: inset.x,
             top: safeTop + Math.max(6, Math.round((HEADER_BAND - barSize.height) / 2)),
-            width: size.width * barFrame.scale,
+            width: size.width * inset.scale,
           }
           : barPlace ? { left: barPlace.left, top: barPlace.top } : { left: midX, bottom: 'calc(1rem + var(--platform-safe-bottom, 0px))' }}
       >
-        {/* The live-page fallback's handle: the crop bar has none, so the
-            grip stands down while the person crops. */}
+        {/* The live-page fallback's handle. */}
         {!inset ? (
           <button
             type="button"
@@ -2588,7 +2137,7 @@ function CommentMode({ session, onClose }: { session: Session; onClose: () => vo
             onPointerUp={onGripUp}
             onPointerCancel={onGripUp}
             onDoubleClick={() => { setBarAt(null); }}
-            className={`grid h-8 w-6 shrink-0 cursor-move touch-none place-items-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-300${cropping ? ' hidden' : ''}`}
+            className={`grid h-8 w-6 shrink-0 cursor-move touch-none place-items-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-300`}
           >
             <ArrowsMoveIcon className="h-4 w-4" />
           </button>
@@ -2603,59 +2152,35 @@ function CommentMode({ session, onClose }: { session: Session; onClose: () => vo
                 its question, which otherwise read "Discard t…". */}
             <span
               aria-hidden="true"
-              className={`comment-shot-label-in min-w-0 truncate ps-1.5 text-[13px] font-semibold text-zinc-500 dark:text-zinc-400${confirm === 'exit' ? ' hidden sm:inline' : ''}${fingers ? ' sm:hidden' : ''}`}
+              className={`comment-shot-label-in min-w-0 truncate ps-1.5 text-[13px] font-semibold text-zinc-500 dark:text-zinc-400${confirm === 'exit' || cropped ? ' hidden sm:inline' : ''}${fingers ? ' sm:hidden' : ''}`}
             >
-              {t('devchat:commentPin.view.chip')}
+              {cropped ? t('devchat:commentPin.view.chipCropped') : t('devchat:commentPin.view.chip')}
             </span>
+            {/* A cropped picture says so, and one press brings it back whole.
+                On a phone it takes the word's place: both do not fit. */}
+            {cropped && confirm !== 'exit' ? (
+              <button
+                type="button"
+                id="comment-pin-crop-reset"
+                onClick={() => setCrop(FULL_CROP)}
+                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-2 text-[13px] font-semibold text-violet-700 hover:bg-violet-600/10 dark:text-violet-300"
+              >
+                {/* No glyph on a phone: with it the bar ran 10px past the screen and cut Done. */}
+                <ArrowPathIcon className="hidden h-3.5 w-3.5 sm:block" />
+                <span className="sm:hidden">{t('devchat:commentPin.crop.resetCrop')}</span>
+                <span className="hidden sm:inline">{t('devchat:commentPin.crop.reset')}</span>
+              </button>
+            ) : null}
             <span aria-hidden="true" className={`comment-shot-label-in hidden h-4 w-px shrink-0 bg-zinc-200 dark:bg-zinc-700${fingers ? '' : ' sm:block'}`} />
           </>
         ) : null}
-        {cropping && cropView ? (
-          <>
-            <span className="hidden min-w-0 truncate text-[13px] font-semibold text-zinc-900 sm:inline dark:text-white">
-              {t('devchat:commentPin.crop.title')}
-            </span>
-            {cropView.keepOne ? (
-              <span className="shrink-0 whitespace-nowrap text-xs font-semibold text-violet-700 dark:text-violet-300">
-                {t('devchat:commentPin.crop.keepOne')}
-              </span>
-            ) : cropView.dropped ? (
-              <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
-                {t('devchat:commentPin.crop.dropping', { count: cropView.dropped })}
-              </span>
-            ) : null}
-            {barFrame ? <span className="min-w-0 flex-1" /> : null}
-            <button
-              type="button"
-              onClick={() => setCropping(null)}
-              className="h-[34px] shrink-0 rounded-full px-3 text-sm font-semibold text-zinc-900 hover:bg-zinc-100 dark:text-white dark:hover:bg-zinc-800"
-            >
-              {t('core:common.cancel')}
-            </button>
-            <button
-              type="button"
-              disabled={isFullCrop(cropping.rect)}
-              onClick={() => setCropping((c) => (c ? { ...c, rect: FULL_CROP } : c))}
-              className={quietTool}
-            >
-              <ArrowPathIcon className="h-4 w-4" />
-              {t('devchat:commentPin.crop.reset')}
-            </button>
-            <button
-              type="button"
-              disabled={cropView.keepOne}
-              onClick={applyCrop}
-              className="inline-flex h-[34px] shrink-0 items-center rounded-full bg-zinc-900 px-4 text-sm font-semibold text-white disabled:opacity-40 dark:bg-white dark:text-zinc-900"
-            >
-              {t('devchat:commentPin.crop.apply')}
-            </button>
-          </>
-        ) : confirm === 'exit' ? (
+        {confirm === 'exit' ? (
           <>
             {/* Leaving with unposted words is the bar's question, since Done
                 is on the bar; a request's own discard is asked in its box
-                (#48). It wraps rather than cut off beside its answers. */}
-            <span className="min-w-0 whitespace-normal text-[13px] font-semibold leading-tight text-zinc-900 dark:text-white">
+                (#48). Short enough for one line beside its two answers on a
+                phone; it wraps rather than cut off if a language's is not. */}
+            <span className="min-w-0 whitespace-normal ps-1.5 text-[13px] font-semibold leading-tight text-zinc-900 dark:text-white">
               {t('devchat:commentPin.bar.confirmExit')}
             </span>
             {inset ? <span className="min-w-0 flex-1" /> : null}

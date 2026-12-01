@@ -261,6 +261,10 @@ const STAGING_SEEDS = Object.freeze([
   // as one it closes, so that request's page shows "Change #N says it closes
   // this" and the requester can answer it. Obviously fake, staging only.
   stagingSeed('seedStagingChangeClaim', async (pool, config) => { await seedStagingChangeClaim(pool); }),
+  // Fix it in the thread's shots: a request whose page carries a change its
+  // requester made in Claude Code, whose checks failed, so their Fix it writes
+  // a message to Homeroom bot in that page's reply box. Staging only.
+  stagingSeed('seedStagingFixInThread', async (pool, config) => { await seedStagingFixInThread(pool); }),
   // #6306's shots: a request the bot read and found already works, so Needs
   // you says "Already works" with Propose to close and the request's page
   // says why. Staging has no model, so the bot's note is stored.
@@ -3546,6 +3550,49 @@ async function seedStagingBotWaitingRows(pool) {
     }
   } catch (err) {
     log.warn('db', 'Staging Homeroom bot waiting rows seeding failed', { message: err.message });
+  }
+}
+
+// Fix it in the thread's shots: request #9142, asked by the shots' member
+// (usernode-capture), whose page carries PR 9902: a change they made in
+// Claude Code whose checks failed. Its Fix it writes a ready message to
+// Homeroom bot in the request page's reply box, which sends it to the change's
+// own thread (frontend/src/features/dev-board/topic/failed-checks.ts). The
+// rows are the fixture's own and obviously fake; idempotent by the request's
+// and the change's numbers; a no-op outside staging. Nothing is sent.
+async function seedStagingFixInThread(pool) {
+  if (process.env.USERNODE_ENV !== 'staging') return;
+  try {
+    const apps = await pool.query('SELECT id FROM apps WHERE self_hosted = TRUE ORDER BY id ASC LIMIT 1');
+    const capture = await pool.query("SELECT id FROM users WHERE username = 'usernode-capture' LIMIT 1");
+    if (!apps.rows.length || !capture.rows.length) return seedSkipped('no self-hosted project or no shots member');
+    const appId = apps.rows[0].id;
+    const member = Number(capture.rows[0].id);
+    await pool.query(
+      `INSERT INTO requests (app_id, number, title, body, created_by, created_at, updated_at)
+       SELECT $1, 9142, 'Staging demo: show the meeting date on each book', 'Staging demo: obviously fake.', $2,
+              NOW() - INTERVAL '3 days', NOW() - INTERVAL '3 days'
+        WHERE NOT EXISTS (SELECT 1 FROM requests WHERE app_id = $1 AND number = 9142)`,
+      [appId, member],
+    );
+    await pool.query(
+      `INSERT INTO chat_sessions
+         (app_id, user_id, status, shared_at, promoted_at, linked_issues, pr_number, pr_title, pr_summary_md, branch_name,
+          external_agent, check_state, checks_checked_at, test_results, created_at)
+       SELECT $1, $2, 'promoted', NOW() - INTERVAL '2 days', NOW() - INTERVAL '1 day', '{9142}', 9902,
+              'Staging demo: the meeting date on each book',
+              'Each book shows when the club meets about it. Staging demo: obviously fake.',
+              'feature/staging-demo-meeting-date', 'claude-code', 'failing', NOW() - INTERVAL '1 day', $3::jsonb,
+              NOW() - INTERVAL '2 days'
+        WHERE NOT EXISTS (SELECT 1 FROM chat_sessions WHERE app_id = $1 AND pr_number = 9902)`,
+      [appId, member, JSON.stringify([
+        { name: 'Home loads', path: '/', status: 'pass', consoleErrors: [] },
+        { name: 'Each book shows its meeting date', path: '/', status: 'fail', advisory: false, consoleErrors: [],
+          failureReason: 'Expected text "Meets on" was not found on the page' },
+      ])],
+    );
+  } catch (err) {
+    log.warn('db', 'Staging Fix it in the thread seeding failed', { message: err.message });
   }
 }
 

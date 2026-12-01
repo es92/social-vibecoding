@@ -25,26 +25,19 @@ function element(id) {
 }
 function harness({ response = { firstFeedback: moment }, ok = true, patchResult, botDoor = { typicalMinutes: 8 } } = {}) {
   const els = new Map(), timers = new Map(), intervals = new Map(), calls = [], fixes = [], nav = [], toasts = [], closes = [];
-  const threads = [];
   let id = 0, queueHooks, failedReads = 0, clock = 0;
   const el = id => { if (!els.has(id)) els.set(id, element(id)); return els.get(id); };
   const sandbox = {
     // The binding the controller's i18n import gives it (the import line is stripped above).
     t: englishPlatformI18n().t,
+    // And `htmlRich`, from the same import: the destination chip's words ("To <name>") are one rich message.
+    htmlRich: englishPlatformI18n().htmlRich,
     // And its repo-link import: the shared repository-address rule (#6016).
     isRepoAddress: require('./lib/repo-link').repoLink.isRepoAddress,
     // The controller's KUDOS_PARKED import, stripped above too: these suites
     // drive the bounty row with the switch off (#5249). The parked state is
     // pinned in tests/feedback-bounty-ui.test.js.
     KUDOS_PARKED: false,
-    // And its thread-about import (lib/thread-about.ts, stripped too; its
-    // own suite is tests/work-with-bot.test.js): what it was asked to open.
-    openThreadAbout: async (slug, number, kind, { failed, after }) => {
-      threads.push({ slug, number, kind, failed });
-      sandbox.location.hash = `#homeroom-bot/thread/${900 + threads.length}`;
-      after?.();
-      return true;
-    },
     console, URLSearchParams, location: { search: '', hash: '', pathname: '/' },
     performance: { now: () => clock },
     document: { getElementById: el, querySelector: () => null, querySelectorAll: () => [], createElement: element, addEventListener() {}, body: { appendChild() {} } },
@@ -87,7 +80,7 @@ function harness({ response = { firstFeedback: moment }, ok = true, patchResult,
   });
   sandbox.App.openFeedbackModal();
   return {
-    sandbox, el, timers, calls, fixes, nav, toasts, closes, threads,
+    sandbox, el, timers, calls, fixes, nav, toasts, closes,
     failedReads: () => failedReads,
     advance(ms) { clock += ms; },
     // #5992: this harness opens with an app on screen, so the app is the
@@ -102,75 +95,69 @@ function harness({ response = { firstFeedback: moment }, ok = true, patchResult,
     async fireTimers(ms) { for (const [key, timer] of [...timers]) if (timer.ms === ms) { timers.delete(key); timer.fn(); } await settle(); },
     async fireIntervals(ms) { for (const timer of intervals.values()) if (timer.ms === ms) timer.fn(); await settle(); },
     flush(result = moment) { queueHooks.onFlushed({ sent: 1, filed: [{ target: 'platform', firstFeedback: result }] }); },
-    shown: () => !el('feedback-first-success').classList.contains('hidden'),
+    // Whether the confirmation is up and worded for a first request (it was
+    // a section of its own, #feedback-first-success, until 1 Dec 2026).
+    shown: () => !el('feedback-sent').classList.contains('hidden')
+      && el('feedback-sent-title').textContent === 'Your first request is in!',
   };
 }
 
-test('first feedback stays open, focuses the confirmation, and preserves bounty outcomes', async () => {
+// ── One confirmation (1 Dec 2026) ────────────────────────────────────────
+//
+// A posted request used to be answered by one of three screens: the plain
+// confirmation (#3186), a version of it for a request Homeroom bot builds
+// (B8: "Your idea is underway!", Open chat, Work on it with Homeroom bot,
+// Build it now), and the first request's own section (#1583), six actions
+// long. Each asked for a choice at the moment the person had just finished
+// one. It is ONE screen now: a heading that says where it went ("Your first
+// request is in!" the first time), one line saying what happens next, Done,
+// View this request and a small Edit request.
+const FIRST_TITLE = 'Your first request is in!';
+const BOARD_LINE = 'Your idea is on the board now.';
+const botLine = (n) => `Homeroom bot is building it now, usually about ${n} minutes. You'll get a message when it's ready to try.`;
+const BOT = { botWillBuild: true, typicalMinutes: 6, canFix: true, appSlug: 'filed-app', issueNumber: 41 };
+const GONE = ['feedback-first-success', 'feedback-first-fix', 'feedback-first-board', 'feedback-first-mine', 'feedback-first-work',
+  'feedback-first-done', 'feedback-first-edit', 'feedback-sent-work', 'feedback-sent-chat', 'feedback-sent-mine', 'feedback-sent-fix',
+  'feedback-sent-first', 'feedback-sent-first-line', 'feedback-form-mine'];
+const TSX = fs.readFileSync(path.join(__dirname, '../frontend/src/features/dialogs/feedback.tsx'), 'utf8');
+
+test('a first request stays open on the confirmation, says so, and preserves bounty outcomes', async () => {
   const h = harness({ response: { firstFeedback: moment, bounty: { placed: true, remaining: 4 } } });
   await h.submit();
   assert.ok(h.shown());
-  assert.ok(h.el('feedback-first-success').focused);
+  assert.ok(h.el('feedback-sent').focused, 'focus leaves the composer, so the keyboard comes down once');
   assert.ok(h.el('feedback-form').classList.contains('hidden'));
   for (const id of ['feedback-text', 'feedback-title']) {
     assert.equal(h.el(id).readOnly, true);
     assert.equal(h.el(id).disabled, false);
   }
-  assert.match(h.el('feedback-first-notice').textContent, /Pledged 1 kudos.*4 left/);
+  assert.equal(h.el('feedback-sent-title').textContent, FIRST_TITLE);
+  // #5757: this submits to Homeroom, so the line names Homeroom rather than
+  // the app that happened to be open; then what happens next.
+  assert.equal(h.el('feedback-sent-line').textContent, `You just helped shape Homeroom. ${BOARD_LINE}`);
+  assert.match(h.el('feedback-sent-notice').textContent, /Pledged 1 kudos.*4 left/);
   assert.equal([...h.timers.values()].filter(t => t.ms === 1500).length, 0);
   h.el('feedback-submit').click(); await settle();
   assert.equal(h.calls.filter(c => c.url === '/api/feedback').length, 1);
 });
-test('the board action uses the filed destination, not the currently open app', async () => {
-  const h = harness(); await h.submit();
-  h.el('feedback-first-board').click();
-  assert.equal(h.sandbox.location.hash, '#app/filed-app/board');
-  assert.ok(h.el('feedback-modal').classList.contains('hidden'));
-  assert.equal(h.fixes.length, 0);
-});
-test('try a fix opens the filed request and asks Homeroom bot to build it, once', async () => {
-  const h = harness(); await h.submit();
-  h.el('feedback-first-fix').click(); h.el('feedback-first-fix').click(); await settle();
-  assert.deepEqual(h.nav, [['filed-app', 'dev', 41, 'issues']]);
-  assert.deepEqual(h.fixes, [41]);
-});
-test('where Homeroom bot does not build requests, the fix opens the request and asks nothing', async () => {
-  // The request page's own-agent link is then the way to build it.
-  const h = harness({ botDoor: null }); await h.submit();
-  h.el('feedback-first-fix').click(); await settle();
-  assert.deepEqual(h.nav, [['filed-app', 'dev', 41, 'issues']]);
-  assert.deepEqual(h.fixes, []);
-});
-// #3683: closing spends the dialog's back-button record with a history.back()
-// that the browser queues, so it lands after an address written later in the
-// same click and undoes it: the viewer stays where they sent the request
-// from. Every way on writes its address FIRST, and the close then finds the
-// page already moved and leaves the record alone (lib/back-stack.ts).
-test('every way on from the first-request moment moves the address before the dialog closes', async () => {
-  const board = harness(); await board.submit();
-  board.el('feedback-first-board').click();
-  assert.deepEqual(board.closes, [{ hash: '#app/filed-app/board', navigations: 0 }]);
-  const fix = harness(); await fix.submit();
-  fix.el('feedback-first-fix').click(); await settle();
-  assert.deepEqual(fix.closes, [{ hash: '', navigations: 1 }], 'navigateToApp has written the address');
-  assert.deepEqual(fix.fixes, [41], 'and the fix still starts once the app is open');
-  const mine = harness(); await mine.submit();
-  mine.el('feedback-first-mine').click();
-  assert.deepEqual(mine.closes, [{ hash: '#homeroom-bot', navigations: 0 }]);
-});
-test('view-only access keeps the board usable and explains the disabled fix', async () => {
-  const h = harness({ response: { firstFeedback: { ...moment, canFix: false } } });
-  await h.submit();
-  assert.equal(h.el('feedback-first-fix').disabled, true);
-  assert.equal(h.el('feedback-first-board').disabled, false);
-  assert.match(h.el('feedback-first-fix-note').textContent, /collaborator access/);
-  h.el('feedback-first-fix').click(); await settle(); assert.equal(h.fixes.length, 0);
+test('the three old confirmations\' extra ways on are gone, from the markup, the controller and the catalog', () => {
+  for (const id of GONE) {
+    assert.ok(!TSX.includes(`id="${id}"`), `#${id} is not rendered`);
+    assert.ok(!source.includes(`'${id}'`), `and the controller does not look #${id} up`);
+  }
+  assert.doesNotMatch(source, /openThreadAbout|askBotToBuild|openBotRequest|#app\/\$\{[^}]+\}\/board/,
+    'no thread with the bot, no build and no board is started from here');
+  const catalog = JSON.parse(fs.readFileSync(path.join(__dirname, '../frontend/locales/en/dialogs.json'), 'utf8'));
+  for (const key of ['feedback.first.title', 'feedback.first.fix', 'feedback.first.board', 'feedback.first.mine', 'feedback.sent.botTitle',
+    'feedback.sent.chat', 'feedback.sent.workWithBot', 'feedback.sent.mine', 'feedback.sent.fix', 'feedback.sent.firstBot', 'feedback.form.mine']) {
+    assert.ok(!(key in catalog), `${key} left the catalog with what it named`);
+  }
 });
 // #3186: the ordinary confirmation used to close itself after 1.5 s, which
-// read as the report vanishing and left no time to reach "See your feedback".
-test('an ordinary posted request stays on its own confirmation, with the way to Your requests', async () => {
+// read as the report vanishing.
+test('an ordinary posted request stays on the confirmation until Done', async () => {
   const h = harness({ response: { bounty: { placed: true, remaining: 4 } } }); await h.submit();
-  assert.equal(h.shown(), false, 'not the first-feedback moment');
+  assert.equal(h.shown(), false, 'not a first request');
   const sent = h.el('feedback-sent');
   assert.equal(sent.classList.contains('hidden'), false);
   assert.ok(sent.focused, 'focus leaves the composer, so the keyboard comes down once');
@@ -179,16 +166,14 @@ test('an ordinary posted request stays on its own confirmation, with the way to 
   // happened, here the bounty. #3971: "Thanks!" leads it again, as it did
   // before the UI overhaul (#3400) took it out.
   assert.equal(h.el('feedback-sent-title').textContent, 'Thanks! Posted to Homeroom');
-  assert.equal(h.el('feedback-sent-line').textContent,
-    'Your idea is on the board now.');
+  assert.equal(h.el('feedback-sent-line').textContent, BOARD_LINE);
   assert.match(h.el('feedback-sent-notice').textContent, /^Pledged 1 kudos.*4 left/);
   assert.equal(h.el('feedback-sent-notice').classList.contains('hidden'), false);
   for (const id of ['feedback-text', 'feedback-title']) assert.equal(h.el(id).readOnly, true);
   await h.fireTimers(1500);
   assert.equal(h.el('feedback-modal').classList.contains('hidden'), false, 'no auto-close');
-  h.el('feedback-sent-mine').click();
+  h.el('feedback-sent-done').click();
   assert.ok(h.el('feedback-modal').classList.contains('hidden'));
-  assert.equal(h.sandbox.location.hash, '#homeroom-bot');
   // The next open is the form again, not the last confirmation.
   h.sandbox.App.openFeedbackModal();
   assert.ok(sent.classList.contains('hidden'));
@@ -207,65 +192,39 @@ test('?shot=feedback-sent poses the sent confirmation without filing anything', 
   const app = fs.readFileSync(path.join(__dirname, '../public/js/app.js'), 'utf8');
   assert.match(app, /shot !== 'feedback-sent' && shot !== 'feedback-bot'\) return;/, 'the shot names are accepted');
   assert.match(app, /App\._simulateFeedbackSent\?\.\(\);/);
+  // The other two poses are the same section, so each waits on it.
+  for (const hook of ['_simulateFirstFeedback', '_simulateFeedbackBot']) {
+    assert.match(app, new RegExp(`getElementById\\('feedback-sent'\\);\\s*if \\([a-z]+ && ![a-z]+\\.classList\\.contains\\('hidden'\\)\\) return;\\s*App\\.${hook}\\?\\.\\(\\);`));
+  }
 });
 // #5687: the sheet's one job is to confirm the request was posted, so Done
-// is the filled primary button and comes first; Open chat is the one neutral
-// button under it, and See your requests and Edit are quiet links under the
-// buttons.
-test('#5687: Done leads the sent confirmation as its filled primary button', () => {
-  const src = fs.readFileSync(path.join(__dirname, '../frontend/src/features/dialogs/feedback.tsx'), 'utf8');
-  const at = (id) => src.indexOf(`id="${id}"`);
-  const order = ['feedback-sent-done', 'feedback-sent-chat', 'feedback-sent-mine', 'feedback-sent-edit', 'feedback-sent-fix'].map(at);
+// is the filled primary button and comes first. #6897: the request's own page
+// is the one neutral button under it. Edit request is the quiet link under
+// them, hidden until the controller offers it.
+test('#5687: Done leads the confirmation as its filled primary button; the request, then Edit request, follow', () => {
+  const start = TSX.indexOf('<section id="feedback-sent"');
+  const sheet = TSX.slice(start, TSX.indexOf('</section>', start));
+  const at = (id) => sheet.indexOf(`id="${id}"`);
+  const order = ['feedback-sent-done', 'feedback-sent-request', 'feedback-sent-edit'].map(at);
   assert.ok(order.every((pos) => pos > 0), 'every action is there');
-  assert.deepEqual([...order].sort((a, b) => a - b), order, 'Done, then Open chat, See your requests, Edit and the small link');
-  assert.match(src, /<Button id="feedback-sent-done" className="min-h-\[44px\]">/, 'the filled, default variant');
-  assert.match(src, /<Button id="feedback-sent-chat" variant="neutral" ink="neutral"/, 'Open chat is a secondary button');
+  assert.deepEqual([...order].sort((a, b) => a - b), order, 'Done, then View this request, then Edit request');
+  assert.equal((sheet.match(/<Button\b|<button\b/g) || []).length, 3, 'and those three are all of them');
+  assert.match(sheet, /<Button id="feedback-sent-done" className="min-h-\[44px\]">/, 'the filled, default variant');
+  assert.match(sheet, /<Button id="feedback-sent-request" variant="neutral" ink="neutral" className="hidden min-h-\[44px\]">\{t\('dialogs:feedback\.sent\.request'\)\}<\/Button>/,
+    'the request is a secondary button, hidden until the post says where it went');
+  assert.match(sheet, /<Button id="feedback-sent-edit" type="button" variant="unstyled" size="inline" ink="none" className="hidden min-h-\[44px\] self-center px-2 text-zinc-500 underline underline-offset-2 dark:text-zinc-400">\{t\('dialogs:feedback\.edit\.button'\)\}<\/Button>/,
+    'Edit request is a quiet link with a 44px target, hidden until the controller offers it');
+  assert.equal(message('dialogs:feedback.sent.request'), 'View this request');
+  assert.equal(message('dialogs:feedback.edit.button'), 'Edit request');
 });
-// 1 Nov 2026 (threads, one loop: phase B): Done stays the filled primary
-// button; under it, quieter, "Work on it with Homeroom bot" opens a thread
-// only they can see about the request just filed, on the bot tab, where the
-// bot waits for their plan. No helper text.
-test('Work on it with Homeroom bot sits under Done, a neutral button with no helper text', () => {
-  const src = fs.readFileSync(path.join(__dirname, '../frontend/src/features/dialogs/feedback.tsx'), 'utf8');
-  const at = (id) => src.indexOf(`id="${id}"`);
-  assert.ok(at('feedback-sent-done') < at('feedback-sent-work') && at('feedback-sent-work') < at('feedback-sent-chat'), 'right under Done');
-  assert.match(src, /<Button id="feedback-sent-work" variant="neutral" ink="neutral" className="hidden min-h-\[44px\]">\{t\('dialogs:feedback\.sent\.workWithBot'\)\}<\/Button>/);
-  assert.match(src, /<Button id="feedback-first-work" variant="neutral" ink="neutral" className="hidden min-h-\[44px\]">\{t\('dialogs:feedback\.sent\.workWithBot'\)\}<\/Button>\s*<Button id="feedback-first-done"/,
-    'and above Done on the first-request moment');
-  assert.equal(message('dialogs:feedback.sent.workWithBot'), 'Work on it with Homeroom bot');
-});
-test('Work on it with Homeroom bot opens a thread about the request just filed, on the bot tab', async () => {
-  const filed = { appSlug: 'usernode-2d5619', issueNumber: 6071 };
-  const h = harness({ response: { filed } }); await h.submit();
-  const work = h.el('feedback-sent-work');
-  assert.equal(work.classList.contains('hidden'), false, 'the post said where it went');
-  work.click(); await settle();
-  assert.deepEqual(h.threads.map(({ slug, number, kind }) => ({ slug, number, kind })), [{ slug: 'usernode-2d5619', number: 6071, kind: 'request' }]);
-  assert.equal(h.threads[0].failed, 'The thread with Homeroom bot could not be started just now. Try again in a minute.');
-  assert.ok(h.el('feedback-modal').classList.contains('hidden'), 'the dialog closes');
-  assert.equal(h.sandbox.location.hash, '#homeroom-bot/thread/901');
-  assert.deepEqual(h.closes, [{ hash: '#homeroom-bot/thread/901', navigations: 0 }], 'once the address is written (#3683)');
-  // Where the bot builds it too, beside Open chat.
-  const bot = harness({ response: { filed, homeroomBot: { botWillBuild: true, typicalMinutes: 6 } } }); await bot.submit();
-  assert.equal(bot.el('feedback-sent-work').classList.contains('hidden'), false);
-  assert.equal(bot.el('feedback-sent-chat').classList.contains('hidden'), false);
-  // A post that does not say where it went (an older server) has no button,
-  // and neither does the private request's confirmation or a shot.
-  const bare = harness({ response: {} }); await bare.submit();
-  assert.ok(bare.el('feedback-sent-work').classList.contains('hidden'));
-  bare.sandbox.App._simulateFeedbackSent();
-  assert.ok(bare.el('feedback-sent-work').classList.contains('hidden'));
-  // The first-request moment carries it where the request has a board.
-  const first = harness(); await first.submit();
-  assert.equal(first.el('feedback-first-work').classList.contains('hidden'), false);
-  first.el('feedback-first-work').click(); await settle();
-  assert.deepEqual(first.threads.map(({ slug, number }) => [slug, number]), [['filed-app', 41]]);
-  const boardless = harness({ response: { firstFeedback: { ...moment, appSlug: null } } }); await boardless.submit();
-  assert.ok(boardless.el('feedback-first-work').classList.contains('hidden'));
-});
-// #6897: the confirmation names where the request went, so one quiet button
-// opens the request's own page, where its status, votes and replies are.
-test('#6897: Open this request opens the posted request\'s page', async () => {
+// #6897: the confirmation names where the request went, so one button opens
+// the request's own page, where its status, votes and replies are.
+// #3683: closing spends the dialog's back-button record with a history.back()
+// that the browser queues, so it lands after an address written later in the
+// same click and undoes it. The way on writes its address FIRST, and the
+// close then finds the page already moved and leaves the record alone
+// (lib/back-stack.ts).
+test('#6897: View this request opens the posted request\'s page, and moves the address before the dialog closes', async () => {
   const filed = { appSlug: 'usernode-2d5619', issueNumber: 6071 };
   const h = harness({ response: { filed } }); await h.submit();
   const open = h.el('feedback-sent-request');
@@ -275,11 +234,10 @@ test('#6897: Open this request opens the posted request\'s page', async () => {
   assert.deepEqual(h.closes, [{ hash: '', navigations: 1 }], 'the dialog closes once the navigation started');
   assert.ok(h.el('feedback-modal').classList.contains('hidden'));
   assert.deepEqual(h.fixes, [], 'it does not ask the bot to build anything');
-  // Where Homeroom bot builds it, it shows beside Open chat.
+  // Where Homeroom bot builds it, the same button.
   const bot = harness({ response: { filed, homeroomBot: { botWillBuild: true, typicalMinutes: 6 } } });
   await bot.submit();
   assert.equal(bot.el('feedback-sent-request').classList.contains('hidden'), false);
-  assert.equal(bot.el('feedback-sent-chat').classList.contains('hidden'), false);
   // A post that does not say where it went, a shot, and the private request
   // kept only for you (no page on the board) have no such button.
   const bare = harness({ response: {} }); await bare.submit();
@@ -291,68 +249,54 @@ test('#6897: Open this request opens the posted request\'s page', async () => {
   await priv.submit();
   assert.equal(priv.el('feedback-sent').classList.contains('hidden'), false, 'the private confirmation is up');
   assert.ok(priv.el('feedback-sent-request').classList.contains('hidden'));
-  // The markup: the same quiet button as Open chat, the last of the grey
-  // buttons, above the row of small links.
-  const src = fs.readFileSync(path.join(__dirname, '../frontend/src/features/dialogs/feedback.tsx'), 'utf8');
-  assert.match(src, /<Button id="feedback-sent-request" variant="neutral" ink="neutral" className="hidden min-h-\[44px\]">\{t\('dialogs:feedback\.sent\.request'\)\}<\/Button>/);
-  assert.ok(src.indexOf('id="feedback-sent-chat"') < src.indexOf('id="feedback-sent-request"')
-    && src.indexOf('id="feedback-sent-request"') < src.indexOf('id="feedback-sent-mine"'),
-  'after Open chat, before the links row');
-  assert.equal(message('dialogs:feedback.sent.request'), 'Open this request');
 });
-// Done, then quiet links: See your requests and Edit are one centred row of
-// muted, underlined text links ("See your requests · Edit") with 44px tap
-// targets. Nothing fills them, so Done is the only filled control on the sheet.
-test('See your requests and Edit are one row of quiet links, with a dot only between two shown links', () => {
-  const src = fs.readFileSync(path.join(__dirname, '../frontend/src/features/dialogs/feedback.tsx'), 'utf8');
-  const start = src.indexOf('<section id="feedback-sent"');
-  const sheet = src.slice(start, src.indexOf('</section>', start));
-  const QUIET = 'variant="unstyled" size="inline" ink="none" className="';
-  const LINK = 'min-h-[44px] px-2 text-zinc-500 underline underline-offset-2 dark:text-zinc-400"';
-  assert.ok(sheet.includes(`<Button id="feedback-sent-mine" type="button" ${QUIET}${LINK}>`), 'See your requests is a quiet link, shown by default');
-  assert.ok(sheet.includes(`<Button id="feedback-sent-edit" type="button" ${QUIET}hidden ${LINK}>`), 'Edit is a quiet link, hidden until the controller offers it');
-  const row = sheet.slice(sheet.lastIndexOf('<div', sheet.indexOf('id="feedback-sent-mine"')), sheet.indexOf('</div>', sheet.indexOf('id="feedback-sent-edit"')));
-  assert.match(row, /^<div className="flex items-center justify-center \[&:not\(:has\(>:not\(\.hidden\)\)\)\]:hidden">/, 'centred, and gone when neither link shows');
-  assert.match(row, /<span aria-hidden="true" className="hidden [^"]*\[:not\(\.hidden\)\+&:has\(\+:not\(\.hidden\)\)\]:inline">·<\/span>/, 'the dot shows only between two shown links');
-  assert.ok(row.indexOf('id="feedback-sent-mine"') < row.indexOf('·') && row.indexOf('·') < row.indexOf('id="feedback-sent-edit"'), 'See your requests · Edit');
-  assert.doesNotMatch(sheet, /id="feedback-sent-(mine|edit)"[^>]*variant="neutral"/, 'neither is a filled button any more');
-});
-test('Done closes the sent confirmation and goes nowhere', async () => {
+test('Done closes the confirmation and goes nowhere', async () => {
   const h = harness({ response: {} }); await h.submit();
   h.el('feedback-sent-done').click();
   assert.ok(h.el('feedback-modal').classList.contains('hidden'));
   assert.equal(h.sandbox.location.hash, '');
   assert.ok(h.el('feedback-sent').classList.contains('hidden'));
 });
-test('the first-request moment offers Your requests too, and replaces a sent confirmation', async () => {
-  const h = harness(); await h.submit();
-  h.el('feedback-first-mine').click();
-  assert.ok(h.el('feedback-modal').classList.contains('hidden'));
-  assert.equal(h.sandbox.location.hash, '#homeroom-bot');
+test('a first request sent from the outbox takes over a confirmation that is already up', async () => {
   const q = harness({ response: {} }); await q.submit();
+  assert.equal(q.shown(), false);
   q.flush();
-  assert.ok(q.shown());
-  assert.ok(q.el('feedback-sent').classList.contains('hidden'), 'one confirmation at a time');
+  assert.ok(q.shown(), 'the same section, now worded for the first request');
+  assert.equal(q.el('feedback-sent-notice').textContent, 'Your saved feedback has been sent.');
+  // The moment carries the app's address, not its name, and that app is not
+  // the one open here, so the line does not name it.
+  assert.equal(q.el('feedback-sent-line').textContent, `You just helped shape this app. ${BOARD_LINE}`);
+  // And its request is one press away, as any posted request's is.
+  assert.equal(q.el('feedback-sent-request').classList.contains('hidden'), false);
+  q.el('feedback-sent-request').click(); await settle();
+  assert.deepEqual(q.nav, [['filed-app', 'dev', 41, 'issues']]);
 });
-// #4680: the form carries the same way to Your requests, under the intro
-// line, so what is already asked for is readable before a new one is written.
-// The route is written before the close, the same as the confirmations' links.
-test('the form itself offers Your requests before anything is typed', async () => {
-  const h = harness();
-  h.sandbox.App.openFeedbackModal();
-  assert.equal(h.el('feedback-form').classList.contains('hidden'), false, 'the form, not a confirmation');
-  h.el('feedback-form-mine').click();
-  assert.ok(h.el('feedback-modal').classList.contains('hidden'));
-  assert.equal(h.sandbox.location.hash, '#homeroom-bot');
-  assert.deepEqual(h.calls.filter((c) => c.url === '/api/feedback').length, 0, 'nothing filed by the look');
+test('a queued first request for the app that is open names it; one with no board has no request to view', async () => {
+  const h = harness({ response: {} }); await h.submit();
+  h.flush({ ...moment, appSlug: 'other-app' });
+  assert.equal(h.el('feedback-sent-line').textContent, `You just helped shape Other App. ${BOARD_LINE}`);
+  const boardless = harness({ response: {} }); await boardless.submit();
+  boardless.flush({ ...moment, appSlug: null });
+  assert.ok(boardless.shown());
+  assert.ok(boardless.el('feedback-sent-request').classList.contains('hidden'));
+});
+// #4680 put a "See your requests" link on the form, under the intro line.
+// 1 Dec 2026: the form is the heading, one line, the switch, the title, the
+// words and one row of controls; the link went with what was only said.
+test('the form carries no link to Your requests any more', () => {
+  const start = TSX.indexOf('<div id="feedback-form"');
+  const form = TSX.slice(start, TSX.indexOf('<section id="feedback-edit"', start));
+  assert.doesNotMatch(form, /feedback-form-mine|feedback\.form\.mine/);
+  assert.doesNotMatch(source, /SEE_MINE_ROUTE|openMine/);
 });
 test('a rejected submission never congratulates the user', async () => {
   const h = harness({ ok: false, response: { error: 'Try again' } }); await h.submit();
   assert.equal(h.shown(), false);
+  assert.ok(h.el('feedback-sent').classList.contains('hidden'));
   assert.equal(h.el('feedback-status').textContent, 'Try again');
 });
-test('Done dismisses the moment and reopening restores the form', async () => {
-  const h = harness(); await h.submit(); h.el('feedback-first-done').click();
+test('Done dismisses a first request\'s confirmation and reopening restores the form', async () => {
+  const h = harness(); await h.submit(); h.el('feedback-sent-done').click();
   for (const id of ['feedback-text', 'feedback-title']) {
     assert.equal(h.el(id).readOnly, false);
     assert.equal(h.el(id).disabled, false);
@@ -371,12 +315,13 @@ test('Done dismisses the moment and reopening restores the form', async () => {
     assert.equal(h.el(id).disabled, false);
   }
 });
-test('queued success waits for an active draft to close before showing the moment', async () => {
+test('queued success waits for an active draft to close before showing the confirmation', async () => {
   const h = harness(); h.el('feedback-text').value = 'Still writing'; h.flush();
   assert.equal(h.shown(), false);
   assert.equal(h.el('feedback-text').value, 'Still writing');
   h.el('feedback-cancel').click(); await h.fireTimers(0);
   assert.ok(h.shown());
+  assert.equal(h.el('feedback-sent-notice').textContent, 'Your saved request has been posted.');
 });
 test('queued success cancels an existing auto-close timer', async () => {
   const h = harness({ response: {} }); await h.submit(); h.flush();
@@ -416,70 +361,58 @@ test('a stale submission does not overwrite a reopened draft', async () => {
   assert.equal(h.shown(), false); assert.equal(h.el('feedback-text').value, 'New draft');
 });
 
-// ── B8: Homeroom bot is on it ────────────────────────────────────────────
+// ── Where Homeroom bot builds it ─────────────────────────────────────────
 //
-// #3971: B8 answered with "Got it" / "Homeroom bot is on it, usually about N
-// minutes.", which the request called bland next to what it replaced. The
-// answer says the idea is underway and what happens next now, and a first
-// request says so inside it rather than being skipped.
-const BOT = { botWillBuild: true, typicalMinutes: 6, canFix: true, appSlug: 'filed-app', issueNumber: 41 };
-const BOT_TITLE = 'Your idea is underway!';
-const botLine = (n) => `Homeroom bot is building it now, usually about ${n} minutes. You'll get a message when it's ready to try.`;
-test('B8: a request Homeroom bot builds is answered with its idea underway, how long it takes and Open chat', async () => {
-  const opened = [];
-  const h = harness({ response: { homeroomBot: BOT } });
-  h.sandbox.UsernodeReact.messages = { openBot() { opened.push(true); } };
+// B8 gave the bot's answer its own heading and buttons; #3971 reworded it
+// ("Your idea is underway!") and put a first request's line in a box inside
+// it. Since 1 Dec 2026 it is the one confirmation, and the bot is what its
+// ONE line is about: how long a build usually takes and that a message comes
+// when it is ready.
+test('a request Homeroom bot builds is the same confirmation, its line saying how long the build takes', async () => {
+  const h = harness({ response: { homeroomBot: BOT, filed: { appSlug: 'filed-app', issueNumber: 41 } } });
+  let asked = 0;
+  h.sandbox.UsernodeReact.notifyAsk = { showSuggestion() { asked += 1; }, hideSuggestion() {} };
   await h.submit();
-  assert.equal(h.shown(), false, 'not the first-request moment: the bot is on it');
+  assert.equal(h.shown(), false, 'not a first request');
   assert.equal(h.el('feedback-sent').classList.contains('hidden'), false);
-  assert.equal(h.el('feedback-sent-title').textContent, BOT_TITLE);
+  assert.equal(h.el('feedback-sent-title').textContent, 'Thanks! Posted to Homeroom', 'the heading still says where it went');
   assert.equal(h.el('feedback-sent-line').textContent, botLine(6));
-  assert.ok(h.el('feedback-sent-first').classList.contains('hidden'), 'not a first request, so no first-request line');
-  assert.equal(h.el('feedback-sent-chat').classList.contains('hidden'), false, 'Open chat shows, under Done');
-  assert.ok(h.el('feedback-sent-mine').classList.contains('hidden'), 'the chat is where to find it');
-  assert.equal(h.el('feedback-sent-fix').classList.contains('hidden'), false, 'building it yourself is the small link');
-  h.el('feedback-sent-chat').click();
-  assert.deepEqual(opened, [true]);
-  assert.ok(h.el('feedback-modal').classList.contains('hidden'));
+  assert.equal(h.el('feedback-sent-request').classList.contains('hidden'), false);
+  assert.equal(asked, 1, 'and there is a "ready to try" to be told about, so the notification ask shows');
+  // Nothing is started from here: no chat opened, no build asked for.
+  assert.deepEqual(h.fixes, []);
+  assert.deepEqual(h.nav, []);
 });
-test('#3971: a first request the bot builds is the bot\'s answer, with the first-request line naming the app', async () => {
+test('#3971: a first request the bot builds says so in the heading, names the app, then says how long', async () => {
   const h = harness({ response: { firstFeedback: moment, homeroomBot: BOT } });
   await h.submit();
-  assert.equal(h.shown(), false, 'the moment\'s own next steps would compete with Open chat');
-  assert.equal(h.el('feedback-sent').classList.contains('hidden'), false);
-  assert.equal(h.el('feedback-sent-title').textContent, BOT_TITLE);
-  assert.equal(h.el('feedback-sent-line').textContent, botLine(6));
-  assert.equal(h.el('feedback-sent-first').classList.contains('hidden'), false, 'the first request says so');
-  // #5757: this submits to Homeroom, so the box names Homeroom rather than
+  assert.ok(h.shown());
+  // #5757: this submits to Homeroom, so the line names Homeroom rather than
   // the app that happened to be open.
-  assert.equal(h.el('feedback-sent-first-line').textContent, 'You just helped shape Homeroom.');
-  assert.equal(h.el('feedback-sent-chat').classList.contains('hidden'), false, 'Open chat is still there, under Done');
+  assert.equal(h.el('feedback-sent-line').textContent, `You just helped shape Homeroom. ${botLine(6)}`);
   // Another account's moment is not this person's first request.
   const other = harness({ response: { firstFeedback: { ...moment, userId: 8 }, homeroomBot: BOT } });
   await other.submit();
-  assert.ok(other.el('feedback-sent-first').classList.contains('hidden'));
+  assert.equal(other.shown(), false);
+  assert.equal(other.el('feedback-sent-line').textContent, botLine(6));
   // The next confirmation, a second request, does not carry it over.
   h.el('feedback-sent-done').click();
   h.sandbox.App.openFeedbackModal();
   h.sandbox.fetch = async () => ({ ok: true, json: async () => ({ homeroomBot: BOT }) });
   await h.submit();
-  assert.ok(h.el('feedback-sent-first').classList.contains('hidden'));
+  assert.equal(h.shown(), false);
+  assert.equal(h.el('feedback-sent-title').textContent, 'Thanks! Posted to Homeroom');
+  assert.equal(h.el('feedback-sent-line').textContent, botLine(6));
 });
-// #5757: the box names the place the request went to. A first request sent to
-// an app still names that app; and the box now says what the bot does next.
-test('#5757: a first request to an app names the app, and the box says the bot will look at it', async () => {
+// #5757: the line names the place the request went to.
+test('#5757: a first request to an app names the app', async () => {
   const h = harness({ response: { firstFeedback: moment, homeroomBot: BOT } });
   h.el('feedback-text').value = 'The board jumps.';
   h.el('feedback-target-app').click();
   h.el('feedback-submit').click();
   await settle();
-  assert.equal(h.el('feedback-sent-first-line').textContent, 'You just helped shape Other App.');
-  // The line is static React text, so the controller never writes into it.
-  const tsx = require('node:fs').readFileSync(require('node:path').join(__dirname, '../frontend/src/features/dialogs/feedback.tsx'), 'utf8');
-  const box = tsx.slice(tsx.indexOf('<div id="feedback-sent-first"'), tsx.indexOf('<div id="feedback-sent-first"') + 2000);
-  assert.match(box, /t\('dialogs:feedback\.sent\.firstBot'\)/);
-  assert.equal(message('dialogs:feedback.sent.firstBot'),
-    'Homeroom bot will pick up your request and look at it. It will message you in your chat with it: a question if something is unclear, a note if a person needs to decide, or a change to vote on if it can build it.');
+  assert.equal(h.el('feedback-sent-title').textContent, FIRST_TITLE);
+  assert.equal(h.el('feedback-sent-line').textContent, `You just helped shape Other App. ${botLine(6)}`);
 });
 test('#3971: the minutes fall back to 8 when the post does not say', async () => {
   const h = harness({ response: { homeroomBot: { ...BOT, typicalMinutes: null } } });
@@ -493,42 +426,40 @@ test('#3971: the group path is thanked and still says where it went', async () =
   h.el('feedback-submit').click();
   await settle();
   assert.equal(h.el('feedback-sent-title').textContent, "Thanks! Sent to Other App's group");
-  assert.equal(h.el('feedback-sent-line').textContent,
-    'Your idea is on the board now.');
-  assert.ok(h.el('feedback-sent-first').classList.contains('hidden'));
+  assert.equal(h.el('feedback-sent-line').textContent, BOARD_LINE);
 });
-test('B8: Build it now opens the request on the board and asks Homeroom bot to build it', async () => {
-  const h = harness({ response: { homeroomBot: BOT } });
-  await h.submit();
-  h.el('feedback-sent-fix').click(); await settle();
-  assert.deepEqual(h.nav, [['filed-app', 'dev', 41, 'issues']]);
-  assert.deepEqual(h.fixes, [41]);
+test('a request to an app is thanked by the app\'s name, whoever builds it', async () => {
+  for (const response of [{}, { homeroomBot: BOT }]) {
+    const h = harness({ response });
+    h.el('feedback-text').value = 'The board jumps.';
+    h.el('feedback-target-app').click();
+    h.el('feedback-submit').click();
+    await settle();
+    assert.equal(h.el('feedback-sent-title').textContent, 'Thanks! Posted to Other App');
+  }
 });
-test('B8: no link for somebody who could not build it, and the ordinary words when the bot is not on it', async () => {
-  const h = harness({ response: { homeroomBot: { ...BOT, canFix: false } } });
-  await h.submit();
-  assert.ok(h.el('feedback-sent-fix').classList.contains('hidden'));
-  const plain = harness({ response: {} });
-  await plain.submit();
-  assert.equal(plain.el('feedback-sent-line').textContent,
-    'Your idea is on the board now.');
-  assert.ok(plain.el('feedback-sent-chat').classList.contains('hidden'));
-  assert.equal(plain.el('feedback-sent-mine').classList.contains('hidden'), false);
-  // ?shot=feedback-bot poses it without filing anything.
-  const shot = harness({ response: {} });
-  shot.sandbox.App._simulateFeedbackBot();
-  assert.equal(shot.el('feedback-sent-title').textContent, BOT_TITLE);
-  assert.ok(shot.el('feedback-sent-first').classList.contains('hidden'));
-  assert.equal(shot.calls.filter((c) => c.url === '/api/feedback').length, 0);
+test('?shot=feedback-bot and ?shot=feedback-first pose the confirmation without filing anything', () => {
+  const bot = harness({ response: {} });
+  bot.sandbox.App._simulateFeedbackBot();
+  assert.equal(bot.el('feedback-sent-title').textContent, 'Thanks! Posted to Homeroom');
+  assert.equal(bot.el('feedback-sent-line').textContent, botLine(8));
+  assert.equal(bot.el('feedback-sent-request').classList.contains('hidden'), false);
+  const first = harness({ response: {} });
+  first.sandbox.App._simulateFirstFeedback();
+  assert.ok(first.shown());
+  assert.equal(first.el('feedback-sent-notice').textContent, '');
+  assert.equal(first.el('feedback-sent-request').classList.contains('hidden'), false, 'the declared check selects the request button there');
+  for (const h of [bot, first]) assert.equal(h.calls.filter((c) => c.url === '/api/feedback').length, 0);
 });
 
 // #4803: the actual controller, with network responses and a monotonic clock.
 const EDIT = { reportId: 12, version: 0, title: 'Original title', description: 'Original words', secondsLeft: 300 };
-test('a just-filed request offers the same editor on both confirmations; Cancel keeps the request', async () => {
+test('a just-filed request offers the editor, a first request too; Cancel keeps the request', async () => {
   for (const firstFeedback of [moment, undefined]) {
     const h = harness({ response: { firstFeedback, edit: EDIT } });
     await h.submit();
-    const button = firstFeedback ? 'feedback-first-edit' : 'feedback-sent-edit';
+    const button = 'feedback-sent-edit';
+    assert.equal(h.shown(), !!firstFeedback);
     assert.equal(h.el(button).classList.contains('hidden'), false);
     h.el(button).click();
     assert.equal(h.el('feedback-edit').classList.contains('hidden'), false);
@@ -537,6 +468,7 @@ test('a just-filed request offers the same editor on both confirmations; Cancel 
     h.el('feedback-edit-text').value = 'Unsent correction';
     h.el('feedback-edit-cancel').click();
     assert.equal(h.el('feedback-edit').classList.contains('hidden'), true);
+    assert.equal(h.shown(), !!firstFeedback, 'back on the confirmation it came from');
     assert.equal(h.calls.filter(c => c.options?.method === 'PATCH').length, 0);
     h.el(button).click();
     assert.equal(h.el('feedback-edit-text').value, EDIT.description);

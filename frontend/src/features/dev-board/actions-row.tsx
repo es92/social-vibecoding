@@ -151,6 +151,8 @@ export interface SettingsDirect {
   name: string;
   /** The project's record (`GET /api/apps/:slug`'s `app`), for the rows' gates. */
   app: any;
+  /** Name the project under the panel's title (the Homeroom bot tab, which is no project's page). */
+  showName?: boolean;
   /** Do a row's act, by its `data-plus` key, for the rows `_wirePlusMenu` binds on the ⋯. */
   run: (key: string) => void;
 }
@@ -334,12 +336,13 @@ export function DevPlusMenu({
   const [suggesting, setSuggesting] = useState(false);
   const [updating, setUpdating] = useState(false);
   // The pencil's copy, as it is attached (a ref, so before any effect can
-  // look an id up): its ids off, its back named for what it does here.
+  // look an id up): its ids off, and its holder deciding when it shows.
   const attachPanel = (panel: HTMLDivElement | null) => {
     panelRef.current = panel;
     if (!direct || !panel) return;
     for (const el of [panel, ...Array.from(panel.querySelectorAll('[id]'))]) el.removeAttribute('id');
-    panel.querySelector('[data-plus-back]')?.setAttribute('aria-label', t('project:menu.settings.close'));
+    // Shown or not by its holder: the hub's look rises on `:not(.hidden)`.
+    panel.classList.remove('hidden');
   };
   useEffect(() => {
     callAppView('_rewirePlusMenu');
@@ -644,6 +647,15 @@ export function DevPlusMenu({
             />
             </>)}
             <div id="dev-plus-settings" data-plus-settings="" className="dev-plus-settings">
+            {/* From the pencil: the panel's title in place of the back row
+                (app.css hides that), and the project's name under it where
+                the page may be another project's. */}
+            {direct ? (
+              <div data-plus-heading="">
+                <span data-plus-heading-title="">{t('project:menu.settings.heading')}</span>
+                {direct.showName ? <span data-plus-heading-sub="">{direct.name}</span> : null}
+              </div>
+            ) : null}
             <button
               type="button"
               data-plus-back=""

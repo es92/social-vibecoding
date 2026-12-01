@@ -115,7 +115,7 @@ test('the dialog states the offline situation on open, in the words dapp.json ch
   assert.match(feedbackJs, /const restingSubmitLabel = \(\) => \(isOfflineNow\(\) && !privateChosen\(\)\s*\? t\('dialogs:feedback\.submit\.saveForLater'\)\s*: t\('dialogs:feedback\.submit\.post'\)\);/);
   assert.match(feedbackJs, /if \(!submitBusy\) feedbackBtn\.textContent = restingSubmitLabel\(\);/);
   assert.deepEqual([message('dialogs:feedback.submit.saveForLater'), message('dialogs:feedback.submit.post')],
-    ['Save for later', 'Post request']);
+    ['Save for later', 'Post']);
 });
 
 test('the dialog repaints when connectivity changes under it', () => {

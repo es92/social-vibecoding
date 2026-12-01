@@ -196,7 +196,8 @@ test('the asset backend runs the platform image and is not mistaken for an app',
   t.after(() => { k8s._setClientsForTest(null); k8s._resetPlatformAssetBackendForTest(); });
 
   const config = { kubernetes: { appNamespace: 'social-apps', platformNamespace: 'social-platform',
-    platformDeployment: 'social-vibecoding', generatedAppServiceAccount: 'social-generated-app' } };
+    platformDeployment: 'social-vibecoding', generatedAppServiceAccount: 'social-generated-app',
+    previewDatabaseNamespace: 'database-ns', previewDatabaseCluster: 'writer-cluster' } };
   const name = await k8s._ensurePlatformAssetBackendForTest(config);
   assert.equal(name, k8s.PLATFORM_ASSET_NAME);
 
@@ -222,6 +223,23 @@ test('the asset backend runs the platform image and is not mistaken for an app',
   assert.deepEqual(container.args || [], []);
   assert.ok(deployment.spec.replicas >= 2, 'no single-replica restart gap on every app page load');
   assert.equal(deployment.spec.strategy.rollingUpdate.maxUnavailable, 0);
+  // The edge sends asset requests to the replicas in turn, so a replica in
+  // the other zone made every second asset 36 ms instead of 2 (1 Dec 2026):
+  // both prefer the apps' zone (the database primary's) and spread over hosts.
+  const pod = deployment.spec.template.spec;
+  assert.deepEqual(pod.affinity, { podAffinity: { preferredDuringSchedulingIgnoredDuringExecution: [{
+    weight: 100,
+    podAffinityTerm: {
+      namespaces: ['database-ns'],
+      labelSelector: { matchLabels: { 'cnpg.io/cluster': 'writer-cluster', 'cnpg.io/instanceRole': 'primary' } },
+      topologyKey: 'topology.kubernetes.io/zone',
+    },
+  }] } }, 'the apps’ zone, as a preference');
+  assert.deepEqual(pod.topologySpreadConstraints, [{
+    maxSkew: 1, topologyKey: 'kubernetes.io/hostname', whenUnsatisfiable: 'ScheduleAnyway',
+    nodeAffinityPolicy: 'Honor', nodeTaintsPolicy: 'Honor',
+    labelSelector: { matchLabels: deployment.spec.selector.matchLabels },
+  }], 'one replica per host, and no default spread across zones');
 
   // listStatusResources enumerates APP deployments by this label value; the
   // asset backend is not an app and must not appear there as a phantom one.

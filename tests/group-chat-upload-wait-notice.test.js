@@ -31,7 +31,7 @@ test('the strip says a file is uploading, and a landed file goes with the next s
   assert.match(BOX, /\{uploading \? <span className="dc-attach-uploading">\{t\('messages:composer\.uploading', \{ count: uploading \}\)\}<\/span> : null\}/);
   // The box hands its landed files to the chat's send, which puts their ids
   // on the message.
-  assert.match(GC, /controller\(\)\?\.send\?\.\(input\.content, posts, input\.attachmentIds\)/);
+  assert.match(GC, /controller\(\)\?\.send\?\.\(input\.content, target \|\| posts, input\.attachmentIds\)/);
 });
 
 test('no wait notice is left to take down', () => {

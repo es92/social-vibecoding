@@ -986,7 +986,7 @@ export function AiLists({
           </button>
           {/* 1 Dec 2026: with one project picked, its Settings & rules at
               once, right after the picker (../dev-board/settings-pencil.tsx). */}
-          {onlyPicked ? <SettingsPencil slug={onlyPicked.slug} name={onlyPicked.name || onlyPicked.slug} /> : null}
+          {onlyPicked ? <SettingsPencil slug={onlyPicked.slug} name={onlyPicked.name || onlyPicked.slug} showName /> : null}
           <span className="min-w-0 flex-1" aria-hidden="true" />
           {newChat}
         </section>

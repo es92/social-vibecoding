@@ -1,6 +1,7 @@
 'use strict';
 
-// The feedback dialog's pinned Cancel / Post request row must not cover the
+// The feedback dialog's pinned bottom row (where it goes, the two ways to
+// attach, Post; Cancel and Post request until 1 Dec 2026) must not cover the
 // field a person is typing in (#4542). The kit modal is the scroller, so
 // when the keyboard shrinks it and focus moves into `#feedback-text`, the
 // browser scrolls the field into view without knowing the row is sticky at
@@ -29,18 +30,24 @@ function ruleBody(selectorRe) {
 }
 
 test('a focused feedback field scrolls in above the pinned buttons, not under them', () => {
-  // 76px is the row (12px top padding, a 36px button, 20px foot) and an 8px
-  // gap, so a focused field never touches the hairline above the row.
+  // 84px is the row (12px top padding, its 44px controls, 20px foot) and an
+  // 8px gap, so a focused field never touches the hairline above the row.
   assert.match(
     ruleBody('\\.un-modal:has\\(#feedback-form\\)'),
-    /scroll-padding-bottom: 76px;/,
+    /scroll-padding-bottom: 84px;/,
     'the feedback dialog\'s scroller reserves the row\'s height as scroll padding');
 });
 
-test('the Cancel / Post row stays pinned exactly as #4033 left it', () => {
+test('the bottom row stays pinned as #4033 left it, at the card\'s own foot', () => {
   const body = ruleBody('\\.un-modal \\.feedback-actions');
   assert.match(body, /position: sticky;/);
-  assert.match(body, /bottom: 0;/);
+  // 1 Dec 2026: `bottom: -20px`, not 0. A sticky box is held inside the
+  // scroller's padding, so at 0 the row stood 20px above its place even with
+  // nothing to scroll and covered the last 20px of the form: on a computer
+  // the line counting images, and, once the description sat directly over
+  // the row, its "Please say what should change." The phone sheet's rule
+  // took the same fix in #5802.
+  assert.match(body, /bottom: -20px;/);
   assert.match(body, /margin-bottom: -20px;/);
   assert.match(body, /padding: 12px 0 20px;/);
   // Scroll padding changes only where scrolling lands; it adds no layout, so
