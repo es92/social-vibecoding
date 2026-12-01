@@ -4705,9 +4705,9 @@
       "expectText": "Waiting on you"
     },
     {
-      "name": "#6544 (#6019, #6160; one task list, 1 Dec 2026): the AI tab's Waiting on someone card holds what waits on someone else (other people's votes on a change, each ending in its grey state), and In progress, the card after it, your work under way (going live, being built)",
+      "name": "#6544 (#6019, #6160; one task list, 1 Dec 2026): the AI tab's Waiting on someone card holds what waits on another person (a request nobody has started, ending in its grey state), and In progress, the card after it, what is moving: a change up for a vote you cannot cast or have cast, being built, going live",
       "path": "/?demo=1&cards=others,progress#homeroom-bot",
-      "expectSelector": "#ai-screen:not(.hidden) [data-ai-sheet=\"others\"][data-board-card=\"open\"]:has([data-ai-line=\"up_for_vote\"] [data-ai-row-end=\"state\"]) + [data-ai-sheet=\"busy\"][data-board-card=\"open\"] [data-ai-list=\"busy\"]:has([data-ai-line=\"building\"]) [data-ai-line=\"going_live\"] [data-ai-row-end=\"state\"]",
+      "expectSelector": "#ai-screen:not(.hidden) [data-ai-sheet=\"others\"][data-board-card=\"open\"]:has([data-ai-line=\"reading\"] [data-ai-row-end=\"state\"]) + [data-ai-sheet=\"busy\"][data-board-card=\"open\"] [data-ai-list=\"busy\"]:has([data-ai-line=\"up_for_vote\"] [data-ai-row-end=\"state\"]):has([data-ai-line=\"building\"]) [data-ai-line=\"going_live\"] [data-ai-row-end=\"state\"]",
       "expectText": "Going live"
     },
     {
