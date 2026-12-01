@@ -112,26 +112,24 @@ test('one row picture per change, made once and read by both lists (PostgreSQL)'
       `SELECT s.*, a.slug AS app_slug FROM chat_sessions s JOIN apps a ON a.id = s.app_id WHERE s.id = $1`, [PENCIL]);
     const shots = (await shotsView.getForSessions(pool, sessions, null, { viewer: member })).get(PENCIL);
     assert.equal(shots.state, 'verified');
-    const theme = AppView.resolvedTheme;
-    try {
-      AppView.resolvedTheme = () => 'light';
-      assert.equal(AppView._briefPicture('session', { shots }),
-        `/api/apps/staging-demo-row-pictures/proposals/${PENCIL}/shots/${pencil.id}?size=row`);
-      AppView.resolvedTheme = () => 'dark';
-      assert.match(AppView._briefPicture('session', { shots }), /\?size=row$/);
-      assert.notEqual(AppView._briefPicture('session', { shots }),
-        `/api/apps/staging-demo-row-pictures/proposals/${PENCIL}/shots/${pencil.id}?size=row`, 'the dark copy on a dark page');
-    } finally {
-      AppView.resolvedTheme = theme;
-    }
+    // 1 Dec 2026: both modes at once, { light, dark }; the row picks live.
+    const pair = AppView._briefPicture('session', { shots });
+    assert.equal(pair.light, `/api/apps/staging-demo-row-pictures/proposals/${PENCIL}/shots/${pencil.id}?size=row`);
+    assert.match(pair.dark, /\?size=row$/);
+    assert.notEqual(pair.dark, pair.light, 'the dark copy for a dark page');
 
     // The Homeroom bot tab: the member's own request, its change's row picture.
     const aiWork = require('../src/services/ai-work');
     const threads = (await pool.query(aiWork.THREADS_SQL, [member.id, false, false, aiWork.THREADS_MAX, aiWork.LIVE_DAYS])).rows;
     const thread = threads.find((row) => Number(row.change_id) === PENCIL);
     assert.ok(thread, 'the change\'s thread is on the member\'s tab');
-    assert.equal(thread.shot_artifact, pencil.id);
-    assert.equal(thread.shot_row, true);
+    // 1 Dec 2026: the light pick and the same screen's dark copy, both row copies.
+    assert.equal(thread.shot_pick.light, pencil.id);
+    assert.equal(thread.shot_pick.lightRow, true);
+    assert.match(String(thread.shot_pick.dark), /^[0-9a-f]{32}$/);
+    assert.notEqual(thread.shot_pick.dark, pencil.id);
+    assert.equal(thread.shot_pick.darkRow, true);
+    assert.deepEqual(aiWork.pictureOf(thread), { light: pair.light, dark: pair.dark }, 'the tab and the Workshop hand the row the same pair');
 
     // A change verified before the copy existed: the pass makes it, once.
     await pool.query(
@@ -140,7 +138,8 @@ test('one row picture per change, made once and read by both lists (PostgreSQL)'
          FROM shot_runs r WHERE r.id = a.run_id AND r.session_id = $1`, [CHIPS]);
     const older = (await pool.query(aiWork.THREADS_SQL, [member.id, false, false, aiWork.THREADS_MAX, aiWork.LIVE_DAYS]))
       .rows.find((row) => Number(row.change_id) === CHIPS);
-    assert.equal(older.shot_row, false, 'until then the tab draws the small copy, as before');
+    assert.equal(older.shot_pick.lightRow, false, 'until then the tab draws the small copy, as before');
+    assert.equal(older.shot_pick.darkRow, false);
     assert.deepEqual(await rowPicture.sweep(pool), { looked: 1, made: 2, failed: 0 });
     assert.deepEqual(await rowPicture.sweep(pool), { looked: 0, made: 0, failed: 0 });
   } finally {
