@@ -1293,6 +1293,10 @@ export function nextWords(t: AiThread): Phrase {
  * stands, whether it is yours (you filed it, or you are building it), and,
  * up for a vote, its tally. Which card, which tag and which order are the
  * rules', so the tab and the Workshop's List say the same of the same row.
+ * The server's own grouping (`group`: next or waiting) is NOT read: a change
+ * the machine is working on (syncing with main, building, checking, its
+ * preview) waits on nobody, so it is In progress whichever list the server
+ * put it in, and Waiting on someone is only what waits on a person.
  *
  *   reading, line `waiting`   nobody has started it         notStarted
  *   stopped                   it began and stalled          stalled
@@ -1306,7 +1310,8 @@ export function threadTask(t: AiThread): TaskFacts {
   const yours = t.whoYou === true || t.by === 'you';
   if (stage === 'reading' && t.work.line?.code === 'waiting') return { stage: 'notStarted', yours };
   if (stage === 'stopped') return { stage: 'stalled', yours };
-  if (stage === 'waiting_for_you') return { stage: 'answer', yours, waitsOn: t.whoYou ? null : t.who || null };
+  // It waits on its requester: when that is you (you filed it), the move is yours (rule 2b).
+  if (stage === 'waiting_for_you') return { stage: 'answer', yours, yourMove: t.whoYou === true, waitsOn: t.whoYou ? null : t.who || null };
   if (stage === 'up_for_vote') {
     const v = t.votes || null;
     return { stage: 'approval', yours, vote: v ? { yes: v.yes, need: v.need, mine: t.myVote || null } : null };

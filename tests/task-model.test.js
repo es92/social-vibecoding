@@ -143,6 +143,20 @@ test('each list maps its own data into the facts: the tab\'s threads (threadTask
   assert.equal(m.threadTask(t('up_for_vote', { votes: { yes: 1, need: 2 } })).vote.need, 2);
   assert.equal(m.threadTask(t('checking')).stage, 'almost');
   assert.equal(m.threadTask(t('reading', { whoYou: true, work: { line: { code: 'waiting' } } })).yours, true);
+  // Live case (1 Dec 2026, PR 7335): a change syncing with main that the server
+  // grouped under Waiting is In progress, whatever its group; and the person's
+  // own request that nobody is moving (#6277) is Needs you, Take a look.
+  for (const stage of ['up_for_vote', 'building', 'checking', 'going_live']) {
+    assert.equal(r.cardOf(m.threadTask(t(stage, { group: 'waiting', work: { line: { code: 'syncing' } } }))), 'progress', stage);
+  }
+  for (const th of [
+    t('reading', { whoYou: true, group: 'waiting', work: { line: { code: 'waiting' } } }),
+    t('stopped', { whoYou: true, group: 'waiting' }),
+    t('waiting_for_you', { whoYou: true, group: 'waiting', work: { why: 'decide' } }),
+  ]) {
+    assert.equal(r.cardOf(m.threadTask(th)), 'needs', th.work.stage);
+    assert.equal(say(r.tagOf(m.threadTask(th))), message('messages:ai.pill.needsYou'));
+  }
 
   const l = loadTsx('frontend/src/features/dev-board/list/model.ts');
   const brief = (extra = {}) => ({ kind: 'request', noun: 'request', n: 9, by: '', mine: false, requested: false, category: '', replies: 0, linked: [], closed: [], stage: 'request', at: 0, ago: '', tags: [], vote: null, ...extra });
