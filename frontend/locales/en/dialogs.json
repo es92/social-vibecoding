@@ -743,6 +743,30 @@
     "text": "All conditions apply together.",
     "description": "Line under the heading of the board filters dialog: an item must match every filter that is set."
   },
+  "boardFilters.kind.label": {
+    "text": "Kind",
+    "description": "Label of a dropdown in the Filters dialog of a project's Workshop list (new Workshop on): narrows every card of the list to one kind of thing, as the Homeroom bot tab's Filters does."
+  },
+  "boardFilters.kind.any": {
+    "text": "Any kind",
+    "description": "Option of the Kind dropdown in the Filters dialog of a project's Workshop list: the list is not narrowed by kind."
+  },
+  "boardFilters.kind.change": {
+    "text": "Changes",
+    "description": "Option of the Kind dropdown in the Filters dialog of a project's Workshop list: only changes (code proposed for the project, being made, voted on or live)."
+  },
+  "boardFilters.kind.request": {
+    "text": "Requests",
+    "description": "Option of the Kind dropdown in the Filters dialog of a project's Workshop list: only requests (things people asked for)."
+  },
+  "boardFilters.kind.vote": {
+    "text": "Votes",
+    "description": "Option of the Kind dropdown in the Filters dialog of a project's Workshop list: only group decisions put to a vote (a rename, closing a request, and so on)."
+  },
+  "boardFilters.kind.solo": {
+    "text": "Only you",
+    "description": "Option of the Kind dropdown in the Filters dialog of a project's Workshop list: only the reader's own private work nobody else can see (the Homeroom bot tab's Filters say it the same way)."
+  },
   "boardFilters.priority.label": {
     "text": "Priority",
     "description": "Label of the drop-down in the board filters dialog that filters items by their priority."

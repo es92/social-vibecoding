@@ -90,8 +90,10 @@ function cleanShotResults(value) {
 // What the shots agent noticed broken on the after build besides the
 // declared changes: a handful of short notes, each where it shows (one of
 // this run's declared changes and a screen name), which after shot shows it
-// if one does, and whether the before build has it too. Advisory: shown
-// under "Also noticed" and nothing else reads them.
+// if one does, whether the before build has it too, and who wrote it
+// (`source`: 'agent', or 'diff' for the automated "something else changed"
+// one, which the viewer leaves out). Advisory: shown under "Also noticed"
+// and nothing else reads them.
 function cleanShotNotices(value, claims) {
   if (!Array.isArray(value)) return [];
   const ids = new Set((claims || []).map((claim) => claim.id));
@@ -103,6 +105,7 @@ function cleanShotNotices(value, claims) {
       screen: entry.screen,
       shot: entry.shot === 'screen' || entry.shot === 'element' ? entry.shot : null,
       alsoBefore: entry.alsoBefore === true || entry.alsoBefore === false ? entry.alsoBefore : 'unknown',
+      source: shotsFiles.noticeSource(entry),
     }));
 }
 

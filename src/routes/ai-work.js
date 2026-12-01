@@ -11,7 +11,7 @@ const threadMentions = require('../services/thread-mentions');
 const aiVisits = require('../services/ai-visits');
 const log = require('../services/logger');
 const { sameOriginBrowserOnly } = require('../middleware/same-site-browser');
-const { appChatReadLimiter, appChatLoadLimiter, userDirectoryLimiter } = require('../middleware/rate-limits');
+const { appChatReadLimiter, appChatLoadLimiter, appOpenMarkLimiter, userDirectoryLimiter } = require('../middleware/rate-limits');
 
 const IS_STAGING = process.env.USERNODE_ENV === 'staging';
 
@@ -294,6 +294,32 @@ function aiWorkRoutes(config = {}) {
     }
   });
 
+  // GET /api/apps/:slug/message-search?q= (1 Dec 2026, one task list): the
+  // messages in this project's threads that say q, for the new Workshop's
+  // List, which lists them under its cards as the Homeroom bot tab lists
+  // what was said in your chat with the bot (services/ai-search.js
+  // searchProject).
+  //   → { q, rows: [{ messageId, kind, ref, prNumber, threadTitle, who, mine,
+  //                   snippet, ranges: [start, end][], at }], more }
+  // Who may see the project is the app-access check's; reading is not taking
+  // part, so there is no join gate. A browser's read, limited as the tab's
+  // search is.
+  router.get('/api/apps/:slug/message-search', userDirectoryLimiter, sameOriginBrowserOnly, async (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    try {
+      const app = await appAccess.getAppForUser(
+        pool, req.params.slug, req.user, 'view', appAccess.ACCESS_COLUMNS
+      );
+      if (!app) return res.status(404).json({ error: 'App not found' });
+      const q = aiSearch.cleanQuery(req.query.q);
+      if (q.length < aiSearch.MIN_CHARS) return res.json({ q, rows: [], more: false });
+      return res.json(await aiSearch.searchProject(pool, { appId: app.id, userId: req.user?.id ?? null, q }));
+    } catch (err) {
+      log.error('ai-work', 'Failed to search a project\'s threads', { message: err.message });
+      return res.status(500).json({ error: 'Internal server error' });
+    }
+  });
+
   // GET /api/apps/:slug/threads/yours (5 Nov 2026): which of this project's
   // threads the viewer is in, by the Homeroom bot tab's own rule, for All
   // items' Yours filter (public/js/app-view.js _devCardIsYours).
@@ -371,7 +397,7 @@ function aiWorkRoutes(config = {}) {
     return app ? { appId: app.id } : null;
   };
 
-  router.post('/api/ai/visit', appChatReadLimiter, sameOriginBrowserOnly, async (req, res) => {
+  router.post('/api/ai/visit', appOpenMarkLimiter, sameOriginBrowserOnly, async (req, res) => {
     res.set('Cache-Control', 'private, no-store');
     try {
       if (!req.user?.id) return res.status(401).json({ error: 'Not authenticated' });
@@ -397,7 +423,7 @@ function aiWorkRoutes(config = {}) {
     }
   });
 
-  router.post('/api/ai/visit/seen', appChatReadLimiter, sameOriginBrowserOnly, async (req, res) => {
+  router.post('/api/ai/visit/seen', appOpenMarkLimiter, sameOriginBrowserOnly, async (req, res) => {
     res.set('Cache-Control', 'private, no-store');
     try {
       if (!req.user?.id) return res.status(401).json({ error: 'Not authenticated' });
@@ -416,7 +442,7 @@ function aiWorkRoutes(config = {}) {
     }
   });
 
-  router.post('/api/ai/visit/opened', appChatReadLimiter, sameOriginBrowserOnly, async (req, res) => {
+  router.post('/api/ai/visit/opened', appOpenMarkLimiter, sameOriginBrowserOnly, async (req, res) => {
     res.set('Cache-Control', 'private, no-store');
     try {
       if (!req.user?.id) return res.status(401).json({ error: 'Not authenticated' });
@@ -441,7 +467,7 @@ function aiWorkRoutes(config = {}) {
   // thread_ref }, where the type is 'issue' (a request's number), 'session'
   // (a chat_sessions id) or 'governance' (an issues id). Reading is not
   // taking part, so there is no join gate; the thread must be this app's.
-  router.post('/api/apps/:slug/threads/read', appChatReadLimiter, sameOriginBrowserOnly, async (req, res) => {
+  router.post('/api/apps/:slug/threads/read', appOpenMarkLimiter, sameOriginBrowserOnly, async (req, res) => {
     res.set('Cache-Control', 'private, no-store');
     try {
       if (!req.user?.id) return res.status(401).json({ error: 'Not authenticated' });

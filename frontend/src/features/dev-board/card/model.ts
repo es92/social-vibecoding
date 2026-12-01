@@ -540,14 +540,25 @@ export interface RowBrief {
    * list (../list/model.ts) reads it; the columns do not.
    */
   waits?: { why: string | null; who: string } | null;
+  /** 1 Dec 2026 (one task list): a request the viewer has claimed or is making (AppView._issueWorkState's `who`). */
+  claimedYou?: boolean;
+  /**
+   * 1 Dec 2026 (rule 15): an approved change held while its project's main
+   * has its tests run again after a first failure (AppView._mainPauseOf
+   * `confirming`): "Merging in a few minutes".
+   */
+  mergeHeld?: boolean;
   /** When it was made (epoch ms; 0 when unknown). */
   at: number;
   /**
    * 30 Nov 2026: the change's after still, for its row's picture on the
    * Workshop's list (AppView._briefPicture): a same-origin shots URL, or
    * null for a request, a decision or a change with no verified shots.
+   * 1 Dec 2026: a change's still as its light and dark pair (dark null where
+   * the run took none), drawn in the page's mode; a request's screenshot as
+   * one address (../list/task-model.ts RowPicture, pictureFor).
    */
-  pic?: string | null;
+  pic?: string | { light: string; dark?: string | null } | null;
   /**
    * The card's own age, as its meta line says it ("11h ago"), for the row's
    * line in words (#4486). '' when the card names no time.

@@ -87,7 +87,7 @@ function makeAppView() {
 
 // Default (empty) filters — the fast-path that must match everything.
 // #5369: `stage` (the Overview figures' filter) is part of the model too.
-const none = { q: '', priority: null, assignee: null, category: null, needsVote: false, theme: null, assignedToMe: false, yours: false, stage: null };
+const none = { q: '', priority: null, assignee: null, category: null, needsVote: false, theme: null, assignedToMe: false, yours: false, stage: null, kind: null };
 
 const issue = (over) => ({
   number: 42, title: 'Dark mode toggle resets', created_by_username: 'evan',
@@ -659,7 +659,7 @@ test('_saveKanbanFilters round-trips through _loadKanbanFilters under the slug',
   AppView._kanbanFilters = { q: 'dark', priority: 'high', assignee: 'sam', category: 'bug', needsVote: true };
   AppView._saveKanbanFilters('my-app');
   assert.deepEqual(plain(AppView._loadKanbanFilters('my-app')),
-    { q: 'dark', priority: 'high', assignee: 'sam', category: 'bug', needsVote: true, theme: null, assignedToMe: false, yours: false, stage: null });
+    { q: 'dark', priority: 'high', assignee: 'sam', category: 'bug', needsVote: true, theme: null, assignedToMe: false, yours: false, stage: null, kind: null });
 });
 
 test('_saveKanbanFilters clears the key when filters are at defaults', () => {
@@ -695,7 +695,7 @@ test('filters survive a second tab: localStorage is shared, a tab session is not
   // A second tab has its own empty sessionStorage but the same localStorage.
   const b = makeCtx({ localStorage: shared, sessionStorage: makeMemoryStore() }).__AppView;
   assert.deepEqual(plain(b._loadKanbanFilters('my-app')),
-    { q: 'dark', priority: 'high', assignee: null, category: null, needsVote: false, theme: null, assignedToMe: false, yours: false, stage: null });
+    { q: 'dark', priority: 'high', assignee: null, category: null, needsVote: false, theme: null, assignedToMe: false, yours: false, stage: null, kind: null });
   // The filters no longer live in the per-tab store at all.
   assert.equal(sandboxA.sessionStorage.getItem(`${a.KANBAN_FILTERS_KEY}:my-app`), null);
 });
@@ -753,7 +753,7 @@ test('_loadKanbanFilters merges over defaults for a partial stored object', () =
   store.setItem(`${AppView.KANBAN_FILTERS_KEY}:my-app`, JSON.stringify({ q: 'hi' }));
   // Missing fields fall back to their defaults rather than becoming undefined.
   assert.deepEqual(plain(AppView._loadKanbanFilters('my-app')),
-    { q: 'hi', priority: null, assignee: null, category: null, needsVote: false, theme: null, assignedToMe: false, yours: false, stage: null });
+    { q: 'hi', priority: null, assignee: null, category: null, needsVote: false, theme: null, assignedToMe: false, yours: false, stage: null, kind: null });
 });
 
 test('_loadKanbanFilters yields defaults on corrupt stored JSON', () => {
@@ -1458,6 +1458,13 @@ test('the defaults carry stage: null, and an unknown value is not a filter', () 
   assert.equal(AppView._kanbanStageValue('asked'), 'asked');
   assert.equal(AppView._kanbanStageValue('votes'), 'votes');
   assert.equal(AppView._kanbanStageValue('bogus'), null, 'an older tab\'s stored value degrades to null');
+  // 1 Dec 2026 (one task list): the kind, the new Workshop's alone, starts as every kind.
+  assert.equal(AppView._defaultKanbanFilters().kind, null);
+  assert.equal(AppView._devCardKind('issue', {}), 'request');
+  assert.equal(AppView._devCardKind('gov', {}), 'vote');
+  assert.equal(AppView._devCardKind('merged', { row_type: 'close_issue' }), 'vote');
+  assert.equal(AppView._devCardKind('my-session', {}), 'solo');
+  assert.equal(AppView._devCardKind('proposal', {}), 'change');
   assert.equal(AppView._kanbanStageValue(undefined), null);
 });
 

@@ -503,6 +503,22 @@
     "text": "Waiting on you",
     "description": "Chip above the Workshop board showing that only the proposals the viewer has not voted on yet are shown."
   },
+  "board.filterChip.kindChange": {
+    "text": "Changes",
+    "description": "Chip above a project's Workshop list showing that only changes are shown (picked as the Kind under Filters); pressing it removes the filter."
+  },
+  "board.filterChip.kindRequest": {
+    "text": "Requests",
+    "description": "Chip above a project's Workshop list showing that only requests are shown (picked as the Kind under Filters); pressing it removes the filter."
+  },
+  "board.filterChip.kindVote": {
+    "text": "Votes",
+    "description": "Chip above a project's Workshop list showing that only group decisions put to a vote are shown (picked as the Kind under Filters); pressing it removes the filter."
+  },
+  "board.filterChip.kindSolo": {
+    "text": "Only you",
+    "description": "Chip above a project's Workshop list showing that only the reader's own private work, nobody else's to see, is shown (picked as the Kind under Filters); pressing it removes the filter."
+  },
   "board.filterChip.assignedToYou": {
     "text": "Assigned to you",
     "description": "Chip above the Workshop board showing that only the cards assigned to the viewer are shown."

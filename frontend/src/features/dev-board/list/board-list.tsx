@@ -74,7 +74,7 @@ import { botNewAddress, botTabAddress } from '../../ai/door';
 import type { HistoryKind } from '../../ai/filter-address';
 import { useHistory, type HistoryRow } from '../../ai/history';
 import { BAND_FIRST, useAiLines, verbOf, type Glyph, type Line, type LineEnd } from '../../ai/lines';
-import { AiBands, Band, BandHead, BandNote, BandRows, BotHero, HeadCard, LoadingLines, NothingNeedsYou } from '../../ai/lists';
+import { AiBands, Band, BandHead, BandNote, BandRows, BotHero, FoundCards, HeadCard, LoadingLines, NothingNeedsYou, type BandMore } from '../../ai/lists';
 import { NewChatButton } from '../../ai/new-chat-button';
 import { useMessagesSnapshot } from '../../messages/store';
 import { postMentionDismiss } from '../../ai/mention-dismiss';
@@ -90,12 +90,14 @@ import { votedSide } from '../card/model';
 import { kanbanFiltersStore } from '../kanban-filters-store';
 import { codeWords, rowWords, type TopicRef } from '../workshop/work-row';
 import {
-  entriesOf, groupAll, needsTally, restOf, threadOfHref, waitsOn,
+  entriesOf, entryKind, entryTask, groupAll, restOf, threadOfHref,
   type Entry, type Item, type YourNeed,
 } from './model';
 import { WORKSHOP_CHAT_HOST } from './beside-chat';
 import { usePrefs } from './prefs';
-import { ListCard, type CardFact } from './list-card';
+import { TaskCards } from './task-cards';
+import { doneWords } from './task-model';
+import { useProjectSearch } from './project-search';
 import { setCardOpen, useOpenCards, type CardKey } from './open-cards';
 import { DoneWeeks, dayStartUtc, doneDays, doneRows, type DoneItem } from './done-weeks';
 import { useNewWorkshop } from '../../../lib/new-workshop';
@@ -176,6 +178,20 @@ const VOTE_KEY = /^need:(proposal|governance|ballot):/;
 function yoursPill(why: string | null): string {
   const kind = why === 'plan' ? 'plan' : why === 'decide' ? 'decide' : why === 'stopped' ? 'stopped' : 'detail';
   return verbOf({ id: NEED_PILLS[kind] || 'messages:ai.pill.needsYou' });
+}
+
+/** The line under each card with nothing in it. */
+const NONE_IDS = {
+  needs: 'project:boardList.card.needs.none',
+  others: 'project:boardList.card.others.none',
+  progress: 'project:boardList.card.progress.none',
+} as const;
+
+/** One of AppView's named actions (the board pager's), as ../card/footer.tsx presses them. */
+function callAppView(fn: string): void {
+  const av = typeof window !== 'undefined' ? (window as unknown as { AppView?: Record<string, unknown> }).AppView : null;
+  const go = av ? av[fn] : null;
+  if (typeof go === 'function') (go as () => void).call(av);
 }
 
 const WAITS: Readonly<Record<string, string>> = {
@@ -320,6 +336,10 @@ export function BoardList({ slug, openKey = null, openRef, openThread, onNewChat
     if (ref && openRef && openRef(ref)) return;
     if (href) window.location.hash = href;
   };
+  // 1 Dec 2026 (one task list, rule 9): with the new Workshop on, the search
+  // finds what was said in this project's threads too (./project-search.ts),
+  // listed under the cards; a message opens where a row does.
+  const found = useProjectSearch(slug, newWorkshop ? filters.q || '' : '', (href) => follow(href, null));
   // The row lit is what is open beside the list: an item's page, or a
   // private thread in the chat there (the tab's own key for it).
   const chat = useMessagesSnapshot().route;
@@ -371,8 +391,9 @@ export function BoardList({ slug, openKey = null, openRef, openThread, onNewChat
     const e = item.entry!;
     const b = e.row.brief!;
     const end = item.end;
-    if (end.kind === 'line') return item.line && item.line.end ? { kind: 'act', text: item.line.end.text } : null;
-    if (end.kind === 'vote') return { kind: 'act', text: tm('messages:ai.pill.vote') };
+    // A vote is a decision, its tag filled in the dark; any other ask is StateTag's `ask` tint (THE DARK INK CEILING).
+    if (end.kind === 'line') return item.line && item.line.end ? { kind: 'act', text: item.line.end.text, decision: item.line.end.decision } : null;
+    if (end.kind === 'vote') return { kind: 'act', text: tm('messages:ai.pill.vote'), decision: true };
     if (end.kind === 'yours') return { kind: 'act', text: tm(yoursPill(end.why)) };
     if (end.kind === 'waits') {
       return {
@@ -423,6 +444,13 @@ export function BoardList({ slug, openKey = null, openRef, openThread, onNewChat
     if (e.row.brief!.kind === 'request') return 'bubble';
     return e.col === 'inreview' ? 'clock' : 'code';
   };
+  // The viewer's own vote on a change up for one, off the card's vote specs.
+  const myVoteOf = (item: Item<Line>): 'yes' | 'no' | null => {
+    const e = item.entry;
+    if (!e || e.col !== 'inreview' || !e.row.brief?.vote) return null;
+    const specs = voteSpecs(e.row.card);
+    return specs ? (votedSide(specs.yes) || votedSide(specs.no)) : null;
+  };
   const entryLine = (item: Item<Line>): Line => {
     const e = item.entry!;
     const tab = item.line;
@@ -454,6 +482,14 @@ export function BoardList({ slug, openKey = null, openRef, openThread, onNewChat
       dismiss: tab?.dismiss ?? null,
       fresh: !!tab?.fresh,
       pic: newWorkshop ? b.pic || null : undefined,
+      // 1 Dec 2026 (one task list): on the new Workshop's cards, what the row
+      // is as the one set of rules reads it, when it was made (Needs you is
+      // newest first) and its kind.
+      ...(newWorkshop ? {
+        task: entryTask(item, myVoteOf(item)),
+        at: b.at ? new Date(b.at).toISOString() : null,
+        past: entryKind(b),
+      } : {}),
     };
   };
   // A row the tab lists that the board has no row for (a private thread, a
@@ -606,173 +642,144 @@ export function BoardList({ slug, openKey = null, openRef, openThread, onNewChat
   }
 
   // ── The new Workshop: the board's rows, a card a section, what needs you first
+  // 1 Dec 2026 (one task list): drawn by the Homeroom bot tab's own cards
+  // (./task-cards.tsx TaskCards) under the one set of rules (./task-model.ts):
+  // every open row carries its facts (./model.ts entryTask, set in
+  // entryLine above), and which card it is in, its card's facts, its tag and
+  // the order are the rules'. This adapter supplies the rows, Done (this
+  // week, then the earlier weeks), the search's messages and the notes.
   if (newWorkshop) {
-  const waitingNeeds = loading || !desk.settled;
   const doneCol = v.cols.find((c) => c.key === 'done') || null;
   const issuesCol = v.cols.find((c) => c.key === 'issues') || null;
-  const extras = restOf(v.cols, 'inprogress');
-  // Each band's rows with their marks, what is new since your last visit
-  // first (above). In progress: what is being made, then what waits for
-  // approval, each row's tag saying which. Only what moves.
-  const needLines = needsMarked;
-  const movingLines = movingMarked;
-  // Waiting on someone: what waits on a person's answer, then what nobody
-  // has started, last, each row tagged Not started. Both wait for somebody
-  // to move, as the Homeroom bot tab's "Not moving" says of either; its
-  // card's line says the two apart ("1 waiting on @jo · 67 not started"),
-  // so a long backlog does not bury the few somebody can unblock.
-  const answerLines = baseOthers.filter(([, as]) => as === 'others');
-  const backlogLines = baseOthers.filter(([, as]) => as === 'backlog');
-  const othersLines = othersMarked;
+  const rest = restOf(v.cols, 'inprogress');
   // Done: when each went live, for its weeks (./done-weeks.tsx), and the
   // viewer's own private threads about this project marked done this week,
   // Only you, in their place by day (1 Dec 2026, one task list).
   const doneItems: DoneItem[] = doneMarked;
   const doneLines = doneItems.map((item) => item.line);
-  const issuesFoot = issuesCol && issuesCol.footer ? <div className="board-list-foot"><FooterView f={issuesCol.footer} /></div> : null;
   // Yours narrows the rows as the filter bar does, but leaves the cards as they were.
   const narrowed = filtering || yoursOn;
-  const none = (key: string) => t(filtering ? 'project:boardList.card.filtered' : yoursOn ? 'project:boardList.card.yoursNone' : key);
+  const noneId = (key: string) => (filtering ? 'project:boardList.card.filtered' : yoursOn ? 'project:boardList.card.yoursNone' : key);
   const doneShown = doneRows(doneItems, narrowed, !!doneCol?.footer && doneCol.footer.kind === 'loadMerged', Date.now());
+  // Every open row, whichever band the board had it in, for the rules to place.
+  const openRows = [...needsMarked, ...othersMarked, ...movingMarked];
 
-  // Each card's one line: what it is made of, or why it is empty. Its facts,
-  // each with its number, are the parts of the bar under it (./list-card.tsx).
-  const factsOf = (parts: readonly (readonly [string, number])[]): CardFact[] => parts
-    .filter(([, n]) => n > 0).map(([text, n]) => ({ text, n }));
-  const sentence = (list: readonly CardFact[]) => facts(list.map((fact) => fact.text));
-  const tally = needsTally(groups.needs);
-  const needsFacts = factsOf([
-    [t('project:boardList.card.needs.votes', { count: tally.votes }), tally.votes],
-    [t('project:boardList.card.needs.plans', { count: tally.plans }), tally.plans],
-    [t('project:boardList.card.needs.replies', { count: tally.replies }), tally.replies],
-    [t('project:boardList.card.needs.other', { count: tally.other }), tally.other],
-  ]);
-  const needsLine = needLines.length ? sentence(needsFacts) : none('project:boardList.card.needs.none');
-  const who = waitsOn(groups.others);
-  const othersFacts = factsOf([
-    [who ? t('project:boardList.card.others.on', { count: answerLines.length, who }) : t('project:boardList.card.others.answer', { count: answerLines.length }), answerLines.length],
-    [t('project:boardList.waiting.notStarted', { count: backlogLines.length }), backlogLines.length],
-  ]);
-  const othersLine = othersLines.length ? sentence(othersFacts) : none('project:boardList.card.others.none');
-  const progressFacts = factsOf([
-    [t('project:boardList.card.progress.making', { count: groups.making.length }), groups.making.length],
-    [t('project:boardList.card.progress.review', { count: groups.review.length }), groups.review.length],
-  ]);
-  const progressLine = movingLines.length ? sentence(progressFacts) : none('project:boardList.card.progress.none');
-  // What is moving, beside each name: what is new since your last visit to
-  // this list (the tab's own tag, "2 new"), and what went live today.
-  const nowMs = Date.now();
-  const newNeeds = newCount(needLines);
-  const newOthers = newCount(othersLines);
-  const newMoving = newCount(movingLines);
-  const liveToday = doneItems.filter((item) => item.at >= dayStartUtc(nowMs)).length;
+  // RULE 14: what In progress held that was no row (an archived session,
+  // a note) is a picture row, pressed to restore it, or a quiet note; and
+  // the board's pager under the requests is the card's one Show more.
+  const archivedLines: Line[] = rest.flatMap((row) => (row.t === 'archived' ? row.rows : [])).map((r): Line => ({
+    key: `archived:${r.id}`,
+    kind: 'archived',
+    app,
+    glyph: 'code',
+    number: null,
+    title: r.label,
+    right: t('project:kanban.archived.unarchive'),
+    tooltip: t('project:kanban.archived.restoreTitle'),
+    why: null,
+    owe: false,
+    open: () => {
+      (window as unknown as { AppView?: { _unarchiveSession?: (id: number) => void } }).AppView?._unarchiveSession?.(r.id);
+    },
+    project: '',
+    ref: '',
+    sub: t('project:kanban.archived.state'),
+    end: { kind: 'word', text: t('project:kanban.archived.unarchive') },
+    pic: null,
+  }));
+  const notes = rest.filter((row) => row.t === 'note');
+  const progressExtra = archivedLines.length || notes.length ? (
+    <>
+      {archivedLines.length ? <BandRows lines={archivedLines} first={0} more={null} /> : null}
+      {notes.map((row) => (row.t === 'note' ? <BandNote key={row.key} data-board-list-note="">{row.text}</BandNote> : null))}
+    </>
+  ) : null;
+  const pager = issuesCol && issuesCol.footer ? issuesCol.footer : null;
+  const othersMore: BandMore | null = !pager ? null
+    : pager.kind === 'github' ? {
+      label: t('project:kanban.footer.moreRequests'),
+      onPress: () => { if (typeof window !== 'undefined') window.open(pager.href, '_blank', 'noopener'); },
+    }
+      : pager.kind === 'showAll' ? { onPress: () => callAppView('showAllDone') }
+        : pager.kind === 'loadMerged' ? { onPress: () => callAppView('loadMoreMerged'), busy: pager.loading }
+          : null;
+  const othersNote = pager && pager.kind === 'moreCompleted' ? <BandNote>{t('project:kanban.footer.moreCompleted', { count: pager.n })}</BandNote> : null;
+
   // Done's number is what went live this week (the Workshop's own count,
   // AppView's dashboard), its rows this week's and then each week before
   // it as one row (./done-weeks.tsx); while the list is narrowed, what
-  // matches, newest first.
+  // matches, newest first. With nothing live this week: "None this week ·
+  // N before" (./task-model.ts doneWords).
+  const nowMs = Date.now();
+  const liveToday = doneItems.filter((item) => item.at >= dayStartUtc(nowMs)).length;
   const total = doneCol ? doneCol.count : doneLines.length;
   const week = dashboard ? Math.max(0, Number(dashboard.shippedWeek) || 0) : null;
   const doneCount = narrowed ? doneLines.length : week ?? total;
+  const doneSaid = doneWords({ week, before: week ? 0 : total });
   const doneLine = narrowed
-    ? (doneLines.length ? t('project:boardList.card.done.live', { count: doneLines.length }) : none(''))
-    : !total ? tm('messages:ai.history.empty')
-      : week == null ? t('project:boardList.card.done.live', { count: total })
-        : week ? t('project:boardList.card.done.week', { count: week })
-          : t('project:boardList.card.done.quiet', { count: total });
-
+    ? (doneLines.length ? t('project:boardList.card.done.live', { count: doneLines.length }) : t(noneId('')))
+    : t(doneSaid.id, doneSaid.values);
   // Done's week, a bar a day, while the list is the whole project's.
   const doneWeek = !narrowed && doneShown.lines.length ? doneDays(doneItems, doneShown.more, nowMs) : null;
 
-  // A card's rows open and shut with it; while the filter bar narrows the
-  // list, every card with a match is open.
-  const toggle = (key: CardKey) => (next: boolean) => setCardOpen(key, next);
+  // RULE 12: a search that matches nothing, rows or messages: one note.
+  const q = (filters.q || '').trim();
+  const nothingMatches = !!q && !loading && desk.settled && found.settled
+    && !openRows.length && !doneLines.length && !found.foundLines.length;
+  const noMatches = nothingMatches ? (
+    <div className="rounded-[20px] bg-[color:var(--dc-sheet-solid)] px-4 py-3 shadow-[inset_0_0_0_1px_var(--app-sheet-line)]" data-ai-search-empty="" data-board-list-empty="">
+      <p className="m-0 text-sm text-zinc-500 dark:text-zinc-400">
+        {t(found.foundFailed ? 'project:boardList.search.noneRows' : 'project:boardList.search.none', { query: q })}
+      </p>
+    </div>
+  ) : null;
+
   return (
     <div id="dev-board-list" className="board-list" data-board-list="all" data-board-list-look="cards">
       <div className="ai-lists flex min-w-0 flex-col gap-3">
         {/* No head card: the Workshop's head ends its first line with New chat
             (../workshop/workshop.tsx `.dev-ws-newchat`), and the cards carry the counts. */}
-        <ListCard
-          id="needs"
-          list="work"
-          name={names.needs}
-          icon={<UserIcon />}
-          count={waitingNeeds ? null : needLines.length}
-          line={waitingNeeds ? reading(names.needs) : needsLine}
-          facts={waitingNeeds ? undefined : needsFacts}
-          badge={!waitingNeeds && newNeeds ? { text: t('project:boardList.card.fresh', { count: newNeeds }), state: 'needs' } : null}
-          owe
-          peeks={needLines}
-          open={opened.needs}
-          some={needLines.length > 0}
-          held={filtering}
-          onToggle={toggle('needs')}
-        >
-          <BandRows lines={needLines} first={first(BAND_FIRST.needs)} since={newSince} />
-        </ListCard>
-
-        <ListCard
-          id="others"
-          list="others"
-          name={names.others}
-          icon={<UserGroupIcon />}
-          count={loading ? null : othersLines.length}
-          line={loading ? reading(names.others) : othersLine}
-          facts={loading ? undefined : othersFacts}
-          badge={!loading && newOthers ? { text: t('project:boardList.card.fresh', { count: newOthers }), state: 'needs' } : null}
-          peeks={othersLines}
-          open={opened.others}
-          some={othersLines.length > 0 || !!issuesFoot}
-          held={filtering}
-          onToggle={toggle('others')}
-        >
-          {othersLines.length ? <BandRows lines={othersLines} first={first(BAND_FIRST.busy)} since={newSince} lift="moved" /> : null}
-          {issuesFoot}
-        </ListCard>
-
-        <ListCard
-          id="progress"
-          list="busy"
-          name={names.progress}
-          icon={<ClockIcon />}
-          count={loading ? null : movingLines.length}
-          line={loading ? reading(names.progress) : progressLine}
-          facts={loading ? undefined : progressFacts}
-          badge={!loading && newMoving ? { text: t('project:boardList.card.fresh', { count: newMoving }), state: 'needs' } : null}
-          peeks={movingLines}
-          open={opened.progress}
-          some={movingLines.length > 0 || extras.length > 0}
-          held={filtering}
-          onToggle={toggle('progress')}
-        >
-          {movingLines.length ? <BandRows lines={movingLines} first={first(BAND_FIRST.busy)} since={newSince} lift="moved" /> : null}
-          {extras.map((row) => <div key={row.key} className="board-list-extra"><ListRowView row={row} /></div>)}
-        </ListCard>
-
-        <ListCard
-          id="done"
-          list="done"
-          name={names.done}
-          icon={<CheckIcon strokeWidth="2.25" />}
-          count={loading || doneCol?.pending ? null : doneCount}
-          line={loading || doneCol?.pending ? reading(names.done) : doneLine}
-          days={loading || doneCol?.pending ? null : doneWeek}
-          badge={!loading && !doneCol?.pending && !narrowed && liveToday ? { text: t('project:boardList.card.today', { count: liveToday }), state: 'plain' } : null}
-          peeks={narrowed ? doneLines : doneShown.lines}
-          open={opened.done}
-          some={doneLines.length > 0 || !!doneCol?.footer || (!narrowed && weeks.some((w) => !w.live))}
-          held={filtering}
-          onToggle={toggle('done')}
-        >
-          <DoneWeeks
-            items={doneItems}
-            narrowed={narrowed}
-            footer={doneCol ? doneCol.footer : null}
-            weeks={weeks}
-            onWeek={onWeek}
-            onEarlier={onEarlier}
-            since={newSince}
-          />
-        </ListCard>
+        <TaskCards
+          rows={openRows}
+          ready={{ needs: !loading && desk.settled, others: !loading, progress: !loading }}
+          reading={(key) => reading(names[key])}
+          names={names}
+          lists={{ needs: 'work', others: 'others', progress: 'busy', done: 'done' }}
+          opened={opened}
+          onToggle={(key, next) => setCardOpen(key, next)}
+          narrowed={filtering}
+          none={(key) => t(noneId(NONE_IDS[key]))}
+          since={newSince}
+          extra={{ progress: progressExtra, others: othersNote }}
+          more={{ others: othersMore }}
+          // RULE 13: the tab's lists could not be read: the tab's card, with Try again.
+          failed={desk.settled ? desk.failed : null}
+          onRetry={desk.retry}
+          plane="rounded-[20px] bg-[color:var(--dc-sheet-solid)] shadow-[inset_0_0_0_1px_var(--app-sheet-line)]"
+          noMatches={noMatches}
+          found={<FoundCards lines={found} flush project onFoundRetry={found.retry} />}
+          done={{
+            count: loading || doneCol?.pending ? null : doneCount,
+            line: loading || doneCol?.pending ? reading(names.done) : doneLine,
+            days: loading || doneCol?.pending ? null : doneWeek,
+            badge: !loading && !doneCol?.pending && !narrowed && liveToday ? { text: t('project:boardList.card.today', { count: liveToday }), state: 'plain' } : null,
+            peeks: narrowed ? doneLines : doneShown.lines,
+            open: opened.done,
+            some: doneLines.length > 0 || !!doneCol?.footer || (!narrowed && weeks.some((w) => !w.live)),
+            onToggle: (next) => setCardOpen('done', next),
+            children: (
+              <DoneWeeks
+                items={doneItems}
+                narrowed={narrowed}
+                footer={doneCol ? doneCol.footer : null}
+                weeks={weeks}
+                onWeek={onWeek}
+                onEarlier={onEarlier}
+                since={newSince}
+              />
+            ),
+          }}
+        />
       </div>
     </div>
   );

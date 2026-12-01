@@ -31,6 +31,7 @@
 import { lineWords, normalizeWorkState, stageWords, standingOfPush, waitsForPlan, withoutClosedVote } from '../../lib/work-state';
 import type { WorkState, WorkStatePush } from '../../lib/work-state';
 import { dayKeyOf } from '../../lib/time-zone';
+import type { PicturePair, RowPicture, TaskFacts } from '../dev-board/list/task-model';
 
 export interface AiApp {
   slug: string;
@@ -154,9 +155,22 @@ export interface AiThread {
   /**
    * 1 Dec 2026 (one task list): its row's picture, a same-origin address:
    * its change's after still, else its request's own screenshot
-   * (services/ai-work.js pictureOf). Null or absent: none.
+   * (services/ai-work.js pictureOf): the still as its light and dark pair,
+   * the screenshot as one address. Null or absent: none.
    */
-  pic?: string | null;
+  pic?: RowPicture | null;
+  /**
+   * 1 Dec 2026 (one task list): up for a vote, its yes votes this round and
+   * how many it needs (null when the server has not fixed that yet), for its
+   * "Up for a vote · 2/3" tag (services/ai-work.js). Absent: not known.
+   */
+  votes?: { yes: number; need: number | null } | null;
+  /**
+   * 1 Dec 2026 (rule 15): approved, and its project's main is having its
+   * tests run again after a first failure, so its merge waits a few minutes
+   * (services/main-watch.js `confirming`). Absent from an older server.
+   */
+  mergeHeld?: boolean;
   /** 1 Dec 2026: who made it, for its row's "who · when": a username, Homeroom bot, or you. */
   who?: string | null;
   whoBot?: boolean;
@@ -321,8 +335,8 @@ export interface WorkRow {
    * Reply opens it at (null for an @ in a request's own text), and Dismiss.
    */
   named?: { messageId: number | null } | null;
-  /** 1 Dec 2026 (one task list): its picture (a change's after still, a request's screenshot), or none. */
-  pic?: string | null;
+  /** 1 Dec 2026 (one task list): its picture (a change's after still, light and dark; a request's screenshot), or none. */
+  pic?: RowPicture | null;
   /** 1 Dec 2026: who made it, for its row's "who · when"; absent when not known. */
   maker?: Maker | null;
   /**
@@ -357,20 +371,26 @@ const SHOT_URL = /^\/api\/apps\/[^/?#]+\/proposals\/-?\d+\/shots\/[0-9a-f]{32}(?
  * run saved one. Null for anything else. AppView._briefPicture chooses the
  * same still for the Workshop's rows.
  */
-export function shotsPicture(shots: unknown): string | null {
+export function shotsPicture(shots: unknown): PicturePair | null {
   if (!shots || typeof shots !== 'object') return null;
   const s = shots as { state?: unknown; claims?: unknown; artifacts?: unknown };
   if (s.state !== 'verified' || !Array.isArray(s.claims) || !Array.isArray(s.artifacts)) return null;
   for (const claim of s.claims as { id?: unknown; viewports?: unknown }[]) {
     if (!claim || typeof claim !== 'object') continue;
     const viewport = Array.isArray(claim.viewports) && claim.viewports[0] ? String(claim.viewports[0]) : 'desktop';
-    const art = (s.artifacts as Record<string, unknown>[]).find((a) => !!a && a.storyId === claim.id && a.viewport === viewport
-      && a.side === 'head' && a.variant === 'context' && a.media === 'png' && (a.theme || 'light') === 'light'
-      && SHOT_URL.test(String(a.url || '')));
-    if (!art) continue;
-    const sizes = Array.isArray(art.sizes) ? art.sizes as { size?: unknown; url?: unknown }[] : [];
-    const thumb = sizes.find((copy) => !!copy && copy.size === 'thumb' && SHOT_URL.test(String(copy.url || '')));
-    return thumb ? String(thumb.url) : String(art.url);
+    // 1 Dec 2026: the same screen in each mode, its dark copy where the run took one.
+    const still = (theme: 'light' | 'dark'): string | null => {
+      const art = (s.artifacts as Record<string, unknown>[]).find((a) => !!a && a.storyId === claim.id && a.viewport === viewport
+        && a.side === 'head' && a.variant === 'context' && a.media === 'png' && (a.theme || 'light') === theme
+        && SHOT_URL.test(String(a.url || '')));
+      if (!art) return null;
+      const sizes = Array.isArray(art.sizes) ? art.sizes as { size?: unknown; url?: unknown }[] : [];
+      const thumb = sizes.find((copy) => !!copy && copy.size === 'thumb' && SHOT_URL.test(String(copy.url || '')));
+      return thumb ? String(thumb.url) : String(art.url);
+    };
+    const light = still('light');
+    if (!light) continue;
+    return { light, dark: still('dark') };
   }
   return null;
 }
@@ -1279,6 +1299,40 @@ function stageLine(t: AiThread): Phrase {
 export function nextWords(t: AiThread): Phrase {
   const words = stageLine(t);
   return changeOnGithub(t) ? { ...words, id: prWord(words.id, true) } : words;
+}
+
+/**
+ * Pure (1 Dec 2026, one task list): a thread of In progress or Waiting as
+ * the one set of rules reads it (../dev-board/list/task-model.ts): where it
+ * stands, whether it is yours (you filed it, or you are building it), and,
+ * up for a vote, its tally. Which card, which tag and which order are the
+ * rules', so the tab and the Workshop's List say the same of the same row.
+ * The server's own grouping (`group`: next or waiting) is NOT read: a change
+ * the machine is working on (syncing with main, building, checking, its
+ * preview) waits on nobody, so it is In progress whichever list the server
+ * put it in, and Waiting on someone is only what waits on a person.
+ *
+ *   reading, line `waiting`   nobody has started it         notStarted
+ *   stopped                   it began and stalled          stalled
+ *   waiting_for_you           waits on its requester's answer   answer
+ *   up_for_vote               the group's vote (yours is cast, or not yours)   approval
+ *   checking, going_live      almost live; held while main is re-run: merging
+ *   anything else             being made                    making
+ */
+export function threadTask(t: AiThread): TaskFacts {
+  const stage = t.work.stage;
+  const yours = t.whoYou === true || t.by === 'you';
+  if (stage === 'reading' && t.work.line?.code === 'waiting') return { stage: 'notStarted', yours };
+  if (stage === 'stopped') return { stage: 'stalled', yours };
+  // It waits on its requester: when that is you (you filed it), the move is yours (rule 2b).
+  if (stage === 'waiting_for_you') return { stage: 'answer', yours, yourMove: t.whoYou === true, waitsOn: t.whoYou ? null : t.who || null };
+  if (stage === 'up_for_vote') {
+    const v = t.votes || null;
+    return { stage: 'approval', yours, vote: v ? { yes: v.yes, need: v.need, mine: t.myVote || null } : null };
+  }
+  if (t.mergeHeld) return { stage: 'merging', yours };
+  if (stage === 'checking' || stage === 'going_live') return { stage: 'almost', yours };
+  return { stage: 'making', yours };
 }
 
 /**

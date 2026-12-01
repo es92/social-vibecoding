@@ -239,7 +239,79 @@ async function searchFor(pool, { user, q, deps = {} }) {
   return out;
 }
 
+// ── A project's own threads (1 Dec 2026, one task list) ─────────────────
+//
+// The new Workshop's List searches, as the Homeroom bot tab does, what was
+// said as well as the rows' titles: the messages in this project's threads,
+// its requests', changes' and decisions' discussions (chat_messages by
+// thread_type and thread_ref, the pairs chat.js writes; the board search's
+// own reading, routes/issues.js board-search). People's messages only, not
+// a deleted or moderated one. Each hit names its thread as the list names
+// its row (the request's, the change's or the decision's title) and the
+// page it opens: `kind` and `ref` are the Workshop's own (`issue` by its
+// number, `session` by its change's id, `governance` by its decision's id).
+// $1 the app, $2 the LIKE pattern, $3 how many.
+const PROJECT_SEARCH_SQL = `
+SELECT m.id, m.user_id, m.content, m.created_at, m.thread_type, m.thread_ref,
+       u.username,
+       CASE m.thread_type
+         WHEN 'issue' THEN (SELECT r.title FROM requests r WHERE r.app_id = m.app_id AND r.number = m.thread_ref LIMIT 1)
+         WHEN 'session' THEN (SELECT COALESCE(NULLIF(cs.pr_title, ''), NULLIF(cs.session_title, ''))
+                                FROM chat_sessions cs WHERE cs.id = m.thread_ref AND cs.app_id = m.app_id)
+         WHEN 'governance' THEN (SELECT g.title FROM issues g WHERE g.id = m.thread_ref AND g.app_id = m.app_id)
+       END AS thread_title,
+       (SELECT cs.pr_number FROM chat_sessions cs
+         WHERE m.thread_type = 'session' AND cs.id = m.thread_ref AND cs.app_id = m.app_id) AS pr_number
+  FROM chat_messages m
+  LEFT JOIN users u ON u.id = m.user_id
+ WHERE m.app_id = $1
+   AND m.msg_type = 'message'
+   AND m.thread_type IN ('issue', 'session', 'governance')
+   AND m.thread_ref IS NOT NULL
+   AND m.deleted_at IS NULL
+   AND m.moderation_hidden_at IS NULL
+   AND m.content ILIKE $2 ESCAPE '\\'
+ ORDER BY m.id DESC
+ LIMIT $3`;
+
+/** Pure: one match in a project's threads as the Workshop's List draws it, or null for one with no words to show. */
+function shapeProjectHit(row, q, userId) {
+  const { snippet, ranges } = snippetOf(row.content, q);
+  if (!snippet) return null;
+  const ref = Number(row.thread_ref);
+  if (!Number.isInteger(ref) || ref <= 0) return null;
+  return {
+    messageId: Number(row.id),
+    kind: row.thread_type,
+    ref,
+    prNumber: row.pr_number == null ? null : Number(row.pr_number),
+    threadTitle: row.thread_title || null,
+    who: row.username || null,
+    mine: userId != null && Number(row.user_id) === Number(userId),
+    snippet,
+    ranges,
+    at: row.created_at ? new Date(row.created_at).toISOString() : null,
+  };
+}
+
+/**
+ * The messages in one project's threads that say `q` (already cleaned:
+ * cleanQuery). → { q, rows, more }: the newest MAX_HITS, as searchFor
+ * answers for the tab. Who may read the project is the caller's check.
+ */
+async function searchProject(pool, { appId, userId = null, q }) {
+  const out = { q, rows: [], more: false };
+  if (!appId || q.length < MIN_CHARS) return out;
+  const { rows } = await pool.query(PROJECT_SEARCH_SQL, [appId, likePattern(q), MAX_HITS + 1]);
+  out.more = rows.length > MAX_HITS;
+  out.rows = rows.slice(0, MAX_HITS).map((row) => shapeProjectHit(row, q, userId)).filter(Boolean);
+  return out;
+}
+
 module.exports = {
+  PROJECT_SEARCH_SQL,
+  shapeProjectHit,
+  searchProject,
   MIN_CHARS,
   MAX_CHARS,
   MAX_HITS,

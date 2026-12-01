@@ -1904,7 +1904,11 @@ export function DevWorkshop(): ReactNode {
   useEffect(() => {
     let live = true;
     const take = () => {
-      if (!v.slug || tab !== 'workshop' || !sideWide || !pageShown) return;
+      // 1 Dec 2026: with the new Workshop on, the Workshop place draws
+      // All items, its List (canonicalTab), so the item left for it is taken
+      // there. Before, it waited for a 'workshop' tab that never came, and
+      // the column's Open in Workshop landed on the List with nothing open.
+      if (!v.slug || tab !== canonicalTab('workshop', newWorkshop) || !sideWide || !pageShown) return;
       const slug = v.slug;
       void takeWorkshopPanelItem(slug).then((ref) => {
         if (live && ref && slug === v.slug) setSideItem(ref);
@@ -1926,7 +1930,7 @@ export function DevWorkshop(): ReactNode {
       window.clearTimeout(timer);
       window.removeEventListener('usernode:workshop-panel-target', onTarget);
     };
-  }, [v.slug, tab, sideWide, pageShown]);
+  }, [v.slug, tab, sideWide, pageShown, newWorkshop]);
   // A deep link that names a row (the ?shot= captures): open its theme and
   // unfold it once, on the publish that carries it.
   const autoKey = v.autoExpand ? `${v.autoExpand.theme}:${v.autoExpand.key}` : null;

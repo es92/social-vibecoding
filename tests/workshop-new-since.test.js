@@ -95,11 +95,14 @@ test('the list as wired: a visit per project while it is on screen, the tab\'s m
   assert.match(ws, /const listOnScreen = pageShown && screen === 'app-view';/, 'and leaves when the person goes to another screen');
   // Every band: new first, the tab's line, its count.
   for (const band of ['needsMarked', 'othersMarked', 'movingMarked']) assert.match(list, new RegExp(`const ${band} = newFirst\\(`));
-  assert.equal((list.match(/since=\{newSince\}/g) || []).length, 8, 'four bands on each Workshop, Done\'s through its weeks');
-  assert.match(list, /const newOthers = newCount\(othersLines\);/);
-  assert.match(list, /const newMoving = newCount\(movingLines\);/);
-  assert.match(list, /const newNeeds = newCount\(needLines\);/);
-  assert.equal((list.match(/text: t\('project:boardList\.card\.fresh', \{ count: new(Needs|Others|Moving) \}\)/g) || []).length, 3, 'the cards\' tags');
+  // The old Workshop's four bands, then the new one's cards: their line and
+  // tags are the shared cards' (1 Dec 2026, one task list, task-cards.tsx),
+  // and Done's runs through its weeks.
+  assert.equal((list.match(/since=\{newSince\}/g) || []).length, 6, 'four bands on the old Workshop, the cards and Done\'s weeks on the new');
+  const shared = read('frontend/src/features/dev-board/list/task-cards.tsx');
+  assert.equal((shared.match(/since=\{since\}/g) || []).length, 3, 'each open card\'s rows');
+  assert.match(shared, /const fresh = newCount\(lines\);/);
+  assert.match(shared, /badge=\{settled && fresh \? \{ text: tp\('project:boardList\.card\.fresh', \{ count: fresh \}\), state: 'needs' \} : null\}/, 'the cards\' tags');
   assert.match(list, /news=\{newCount\(othersLines\)\}/);
   assert.match(list, /waitingNeeds \? 0 : newCount\(needLines\)\)/);
   // Only your work's bands are the tab's, marked against the same visit.

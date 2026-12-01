@@ -7455,6 +7455,58 @@
     "text": "You said no · {{yes}}/{{need}}",
     "description": "Tag at the end of a change's row under In progress in the List view of a project's All items page: the reader has voted no and it waits on other people's votes. {{yes}} is how many yes votes it has and {{need}} how many it needs."
   },
+  "boardList.vote.openBare": {
+    "text": "Up for a vote",
+    "description": "Tag at the end of a change's row under In progress, on a project's Workshop list and on the Homeroom bot tab: the group is voting on it and nothing more is asked of the reader, and how many votes it has is not known here."
+  },
+  "boardList.vote.openYes_one": {
+    "text": "Up for a vote · {{count}} yes",
+    "description": "Tag at the end of a change's row under In progress, on a project's Workshop list and on the Homeroom bot tab: the group is voting on it and nothing more is asked of the reader. {{count}} is how many yes votes it has; how many it needs is not known here."
+  },
+  "boardList.vote.openYes_other": {
+    "text": "Up for a vote · {{count}} yes",
+    "description": "Tag at the end of a change's row under In progress, on a project's Workshop list and on the Homeroom bot tab: the group is voting on it and nothing more is asked of the reader. {{count}} is how many yes votes it has; how many it needs is not known here."
+  },
+  "boardList.mergingSoon": {
+    "text": "Merging in a few minutes",
+    "description": "Working tag at the end of a change's row under In progress, on a project's Workshop list and on the Homeroom bot tab: the change is approved and waits to merge while the project's tests are run once more after a first failure, which takes a few minutes."
+  },
+  "boardList.search.title": {
+    "text": "In this project's messages",
+    "description": "Name of the card under the cards of a project's Workshop list (new Workshop on) while a search is on: the messages people wrote in the project's requests, changes and decisions that contain what was searched for."
+  },
+  "boardList.search.count_one": {
+    "text": "In this project's messages · {{count}}",
+    "description": "Spoken name of the card of messages a search found on a project's Workshop list (new Workshop on). {{count}} is how many it lists."
+  },
+  "boardList.search.count_other": {
+    "text": "In this project's messages · {{count}}",
+    "description": "Spoken name of the card of messages a search found on a project's Workshop list (new Workshop on). {{count}} is how many it lists."
+  },
+  "boardList.search.row": {
+    "text": "{{who}}: {{snippet}} · {{place}} · {{date}}",
+    "description": "Accessible name and tooltip of one message a search found on a project's Workshop list: who wrote it, the words round the match, the request, change or decision it was written in, and its day."
+  },
+  "boardList.search.untitled": {
+    "text": "A thread",
+    "description": "Where a message a search found on a project's Workshop list was written, when its request, change or decision has no title to name it by."
+  },
+  "boardList.search.someone": {
+    "text": "Someone",
+    "description": "Who wrote a message a search found on a project's Workshop list, when the account is gone or unnamed."
+  },
+  "boardList.search.failed": {
+    "text": "This project's messages could not be searched.",
+    "description": "Note under the cards of a project's Workshop list when searching the messages people wrote in it failed; a Try again button follows."
+  },
+  "boardList.search.none": {
+    "text": "Nothing in this project or its messages matches “{{query}}”",
+    "description": "The one note in place of the cards of a project's Workshop list when neither a row nor a message matches the search. {{query}} is what was typed."
+  },
+  "boardList.search.noneRows": {
+    "text": "No requests or changes match “{{query}}”",
+    "description": "The one note in place of the cards of a project's Workshop list when no row matches the search and its messages could not be searched. {{query}} is what was typed."
+  },
   "boardList.card.needs.votes_one": {
     "text": "{{count}} vote",
     "description": "With the new Workshop on (Settings > Experimental), on a project's Workshop, the one line under a section's name on its card in the list view (Needs you): how many of the things that need the person are votes. Joined to the other facts with a middle dot, as in \"2 votes · 1 plan\"."
@@ -7546,6 +7598,14 @@
   "boardList.card.done.quiet_other": {
     "text": "None this week · {{count}} before",
     "description": "With the new Workshop on (Settings > Experimental), on a project's Workshop, the one line under a section's name on its card in the list view (Done), when nothing went live this week: the big number is 0, and {{count}} is how many went live before."
+  },
+  "boardList.card.done.quietMore_one": {
+    "text": "None this week · {{count}}+ before",
+    "description": "On the Homeroom bot tab, the one line under Done's name on its card, when nothing went live this week: the big number is 0, and {{count}} is how many finished before as far as the list has read; the + says there are more, older ones."
+  },
+  "boardList.card.done.quietMore_other": {
+    "text": "None this week · {{count}}+ before",
+    "description": "On the Homeroom bot tab, the one line under Done's name on its card, when nothing went live this week: the big number is 0, and {{count}} is how many finished before as far as the list has read; the + says there are more, older ones."
   },
   "boardList.card.done.live_one": {
     "text": "went live",

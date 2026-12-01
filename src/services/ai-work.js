@@ -166,6 +166,11 @@ SELECT t.id, t.app_id, mine.own, mine.wrote, t.number, t.kind, t.title AS thread
        ch.id AS change_id, ch.pr_number, ch.status AS change_status, ch.user_id AS change_user,
        ch.title AS change_title, ch.promoted_at, ch.merged_at, ch.live_at, ch.last_activity_at,
        ch.voted, ch.my_vote, ch.check_state, ch.needs_fix,
+       -- 1 Dec 2026 (one task list): its tally while it is up for a vote,
+       -- for the row's "Up for a vote · 2/3"; and whether its project's main
+       -- is having its tests run again after a first failure, which holds an
+       -- approved change's merge for a few minutes (main-watch.js).
+       ch.yes_votes, ch.votes_required, a.main_check_state,
        -- #6282: an update on its way holds the vote the change would ask for.
        -- #6600: and why a takeover's last attempt failed, when it did.
        ch.update_coming, ch.update_ask, ch.update_failed,
@@ -176,7 +181,7 @@ SELECT t.id, t.app_id, mine.own, mine.wrote, t.number, t.kind, t.title AS thread
        -- screenshot (AppView._briefPicture reads the same two for the
        -- Workshop's rows).
        ch.author AS change_author, req.author AS request_author, req.created_by AS request_user,
-       ch.shot_artifact, ch.shot_row, req.image_id AS request_image,
+       ch.shot_pick, req.image_id AS request_image,
        COALESCE(ch.live_at, ch.merged_at, ch.promoted_at, req.updated_at, t.created_at) AS sort_at,
        -- 1 Nov 2026: their own private thread about its request holds the
        -- bot: it waits for their plan (rules/bot-loop.ts planHoldActiveSql).
@@ -216,18 +221,24 @@ SELECT t.id, t.app_id, mine.own, mine.wrote, t.number, t.kind, t.title AS thread
            -- declared change's after screen, light, with its small copy.
            -- 1 Dec 2026: its row picture first, the one the Workshop's rows
            -- read too (services/shots-row-picture.js), else that small copy.
-           (SELECT a.id FROM shot_artifacts a
-             WHERE cs.shots_state = 'verified' AND a.run_id = cs.shots_run_id
-               AND a.side = 'head' AND a.variant = 'context' AND a.media = 'png'
-               AND a.theme = 'light' AND (a.thumb_width IS NOT NULL OR a.row_width IS NOT NULL)
-             ORDER BY (a.row_width IS NOT NULL) DESC, a.story_id, a.viewport
-             LIMIT 1) AS shot_artifact,
-           (SELECT a.row_width IS NOT NULL FROM shot_artifacts a
-             WHERE cs.shots_state = 'verified' AND a.run_id = cs.shots_run_id
-               AND a.side = 'head' AND a.variant = 'context' AND a.media = 'png'
-               AND a.theme = 'light' AND (a.thumb_width IS NOT NULL OR a.row_width IS NOT NULL)
-             ORDER BY (a.row_width IS NOT NULL) DESC, a.story_id, a.viewport
-             LIMIT 1) AS shot_row,
+           -- 1 Dec 2026: and the same screen's dark copy (same story and
+           -- viewport), where the run took one, so the row is drawn in the
+           -- page's mode (pictureOf; the client picks, live).
+           (SELECT json_build_object('light', l.id, 'lightRow', l.row_width IS NOT NULL,
+                                     'dark', d.id, 'darkRow', d.row_width IS NOT NULL)
+              FROM (SELECT a.id, a.row_width, a.story_id, a.viewport FROM shot_artifacts a
+                     WHERE cs.shots_state = 'verified' AND a.run_id = cs.shots_run_id
+                       AND a.side = 'head' AND a.variant = 'context' AND a.media = 'png'
+                       AND a.theme = 'light' AND (a.thumb_width IS NOT NULL OR a.row_width IS NOT NULL)
+                     ORDER BY (a.row_width IS NOT NULL) DESC, a.story_id, a.viewport
+                     LIMIT 1) l
+              LEFT JOIN LATERAL (
+                SELECT a.id, a.row_width FROM shot_artifacts a
+                 WHERE a.run_id = cs.shots_run_id AND a.story_id = l.story_id AND a.viewport = l.viewport
+                   AND a.side = 'head' AND a.variant = 'context' AND a.media = 'png'
+                   AND a.theme = 'dark' AND (a.thumb_width IS NOT NULL OR a.row_width IS NOT NULL)
+                 ORDER BY (a.row_width IS NOT NULL) DESC
+                 LIMIT 1) d ON TRUE) AS shot_pick,
            EXISTS (SELECT 1 FROM pr_votes v
                     WHERE v.session_id = cs.id AND v.user_id = $1
                       AND v.approval_epoch IS NOT DISTINCT FROM cs.approval_epoch) AS voted,
@@ -235,6 +246,10 @@ SELECT t.id, t.app_id, mine.own, mine.wrote, t.number, t.kind, t.title AS thread
              WHERE v.session_id = cs.id AND v.user_id = $1
                AND v.approval_epoch IS NOT DISTINCT FROM cs.approval_epoch
              LIMIT 1) AS my_vote,
+           (SELECT COUNT(*) FROM pr_votes v
+             WHERE v.session_id = cs.id AND v.vote = 'yes'
+               AND v.approval_epoch IS NOT DISTINCT FROM cs.approval_epoch)::int AS yes_votes,
+           cs.votes_required,
            -- Waits on its author for a fix, as the Workshop's Waiting on you
            -- read it (AppView._workshopNeedsFix): its checks failed, its
            -- preview did not build, or a merge attempt hit a conflict that
@@ -601,6 +616,18 @@ function standing(row, viewerId, now = new Date(), botId = null, work = null, vi
   // "Syncing with main · You said yes", the same words its page draws, and a
   // push that retired their yes (another approval epoch) has none to show.
   if (row.my_vote === 'yes' || row.my_vote === 'no') out.myVote = row.my_vote;
+  // 1 Dec 2026 (one task list): up for a vote, its tally, for the row's
+  // "Up for a vote · 2/3"; how many it needs only once the server has fixed
+  // it (votes_required), else the row says its yes votes alone.
+  if (state.stage === 'up_for_vote' && row.yes_votes != null) {
+    const need = Number(row.votes_required);
+    out.votes = { yes: Number(row.yes_votes) || 0, need: Number.isInteger(need) && need > 0 ? need : null };
+  }
+  // Rule 15: approved and waiting to merge while main's tests are run again
+  // after a first failure (main-watch.js 'confirming'): "Merging in a few
+  // minutes" on its row.
+  if (status === 'promoted' && row.main_check_state === 'confirming'
+      && (state.stage === 'going_live' || code === 'approved_checking')) out.mergeHeld = true;
   // #6282: what was asked for, on an update on its way.
   if ((state.line?.code === 'revising' || state.line?.code === 'update_queued') && row.update_ask) out.ask = clip(row.update_ask);
   // A request nobody has started on for a week says how long.
@@ -647,10 +674,19 @@ const botKey = (slug, number) => `${slug}#${Number(number)}`;
 // none (the row then shows what it is). Both are same-origin addresses.
 // 1 Dec 2026: the change's row picture where it has one (`?size=row`,
 // services/shots-row-picture.js), the same one the Workshop's rows read.
+// 1 Dec 2026: a change's still is the pair { light, dark } (dark null where
+// the run took none), and the row draws the one in the page's mode
+// (frontend/src/features/dev-board/list/task-model.ts pictureFor). A
+// request's screenshot exists in one mode, so it stays one address.
 const SHOT_ID_RE = /^[0-9a-f]{32}$/;
 function pictureOf(row) {
-  if (row.slug && row.change_id && SHOT_ID_RE.test(String(row.shot_artifact || ''))) {
-    return `/api/apps/${encodeURIComponent(row.slug)}/proposals/${Number(row.change_id)}/shots/${row.shot_artifact}?size=${row.shot_row === true ? 'row' : 'thumb'}`;
+  const pick = row.shot_pick && typeof row.shot_pick === 'object' ? row.shot_pick : null;
+  if (row.slug && row.change_id && pick && SHOT_ID_RE.test(String(pick.light || ''))) {
+    const shot = (id, rowCopy) => `/api/apps/${encodeURIComponent(row.slug)}/proposals/${Number(row.change_id)}/shots/${id}?size=${rowCopy === true ? 'row' : 'thumb'}`;
+    return {
+      light: shot(pick.light, pick.lightRow),
+      dark: SHOT_ID_RE.test(String(pick.dark || '')) ? shot(pick.dark, pick.darkRow) : null,
+    };
   }
   const image = String(row.request_image || '');
   return /^[0-9]{1,12}$/.test(image) ? `/issue-images/${image}` : null;

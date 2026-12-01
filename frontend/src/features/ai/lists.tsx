@@ -77,10 +77,11 @@ import { HISTORY_KINDS, type HistoryKind } from './filter-address';
 import type { HistoryRow, HistoryState } from './history';
 import type { Found } from './search';
 import { BOT_AVATAR } from '../messages/format';
-import { FiltersButton, KIND_WORDS } from './filters-menu';
-import { ListCard, type CardFact } from '../dev-board/list/list-card';
+import { FiltersButton, KIND_WORDS, WHO_WORDS } from './filters-menu';
 import { botTabCards, type CardKey } from '../dev-board/list/open-cards';
-import { needsTally } from '../dev-board/list/model';
+import { TaskCards } from '../dev-board/list/task-cards';
+import { doneWords, pictureFor, type RowPicture } from '../dev-board/list/task-model';
+import { usePageDark } from '../../lib/page-theme';
 import { dayStartUtc, doneDays, weekStartUtc } from '../dev-board/list/done-weeks';
 
 // The plane a list stands on, as GroupedList draws one: the sheet's solid
@@ -133,6 +134,8 @@ function RowEnd({ line }: { line: Line }): ReactNode {
   // decision is filled in the dark: any other ask is the `ask` tint there.
   if (end.kind === 'act') return <StateTag state="needs" ask={!end.decision} data-ai-row-end="act">{end.text}</StateTag>;
   if (end.kind === 'state') return <StateTag data-ai-row-end="state">{end.text}</StateTag>;
+  // 1 Dec 2026: something under way ("Merging in a few minutes"), its spinner beside its words.
+  if (end.kind === 'work') return <StateTag state="working" data-ai-row-end="work">{end.text}</StateTag>;
   if (end.kind === 'tick') {
     // A finished thing gets no fill: the tick alone, its word for a screen reader.
     return (
@@ -146,14 +149,18 @@ function RowEnd({ line }: { line: Line }): ReactNode {
 }
 
 /** A row's tile: its project's, or a lock for a private thread in no project. */
-function RowTile({ app, pic, glyph }: { app: AiApp | null; pic?: string | null; glyph: Line['glyph'] }): ReactNode {
+function RowTile({ app, pic, glyph }: { app: AiApp | null; pic?: RowPicture | null; glyph: Line['glyph'] }): ReactNode {
   // 30 Nov 2026: a picture row (the new Workshop's list, ./lines.ts `pic`):
   // the change's after still, or what the row is (its glyph, ./glyph-tile.tsx)
   // framed where a picture would be. app.css gives the frame its picture's shape.
+  // 1 Dec 2026: the still in the page's mode, following a switch live
+  // (task-model.ts pictureFor; both lists hand it the light and dark pair).
+  const dark = usePageDark();
   if (pic !== undefined) {
+    const src = pictureFor(pic, dark);
     return (
-      <span className="ai-row-pic shrink-0 overflow-hidden" aria-hidden="true" data-ai-row-pic={pic ? 'shot' : 'glyph'}>
-        {pic ? <img src={pic} alt="" loading="lazy" decoding="async" /> : <GlyphTile glyph={glyph} />}
+      <span className="ai-row-pic shrink-0 overflow-hidden" aria-hidden="true" data-ai-row-pic={src ? 'shot' : 'glyph'}>
+        {src ? <img src={src} alt="" loading="lazy" decoding="async" /> : <GlyphTile glyph={glyph} />}
       </span>
     );
   }
@@ -389,7 +396,19 @@ function RowsWithLine({ lines, before, since }: { lines: Line[]; before: string 
  * behind Show more, so the band keeps its default length.
  * Opened, the rows that were in sight stay where they were (openRows).
  */
-export function BandRows({ lines, first, since = '', lift = true }: { lines: Line[]; first: number; since?: string; lift?: boolean | 'moved' }): ReactNode {
+export function BandRows({ lines, first, since = '', lift = true, more = null }: {
+  lines: Line[];
+  first: number;
+  since?: string;
+  lift?: boolean | 'moved';
+  /**
+   * 1 Dec 2026 (one task list, rule 14): what reads further once every row
+   * here is shown (the Workshop's board pager). Its press is the band's one
+   * Show more: while rows are folded, Show more opens them; once they are
+   * all in sight, Show more is this, and there is no Show less beside it.
+   */
+  more?: BandMore | null;
+}): ReactNode {
   const t = useMessages('messages');
   // The rows in sight when Show more was pressed, by key: open while kept.
   const [kept, setKept] = useState<string[] | null>(null);
@@ -400,10 +419,28 @@ export function BandRows({ lines, first, since = '', lift = true }: { lines: Lin
   // Mobile polish 05: the line goes before the first seen row after the last
   // new one, in whichever part it is: under Show more, it opens with it.
   const before = lineBefore(items);
+  // Every row in sight (none folded, or the fold open): the next Show more reads further.
+  const further = !!more && (!hidden || open);
   return (
     <>
       <RowsWithLine lines={visible} before={before} since={since} />
-      {hidden ? (
+      {further ? (
+        <>
+          {hidden ? <RowsWithLine lines={folded} before={before} since={since} /> : null}
+          <button
+            type="button"
+            className={MORE}
+            disabled={more!.busy}
+            onClick={more!.onPress}
+            data-ai-group-more=""
+            data-board-list-more=""
+          >
+            {more!.label || t('messages:ai.band.showMore')}
+            <ChevronDownIcon className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </>
+      ) : null}
+      {!further && hidden ? (
         <div
           className={`grid motion-reduce:transition-none ${open ? FOLD_OPEN : FOLD_SHUT}`}
           aria-hidden={open ? undefined : true}
@@ -415,7 +452,7 @@ export function BandRows({ lines, first, since = '', lift = true }: { lines: Lin
           </div>
         </div>
       ) : null}
-      {hidden ? (
+      {!further && hidden ? (
         <button
           type="button"
           className={MORE}
@@ -431,6 +468,13 @@ export function BandRows({ lines, first, since = '', lift = true }: { lines: Lin
   );
 }
 
+/** A band's one Show more past its own rows (BandRows `more`): its words, its press, and whether it is reading. */
+export interface BandMore {
+  label?: string;
+  onPress: () => void;
+  busy?: boolean;
+}
+
 /**
  * #6245: while the pointer is over Needs you or a row in it has keyboard
  * focus, keep the order it was drawn in, so a live refresh cannot slide a row
@@ -438,7 +482,7 @@ export function BandRows({ lines, first, since = '', lift = true }: { lines: Lin
  * the drawn ones; anything that left drops out at once. On release the band
  * settles into the incoming order.
  */
-function useHeld(lines: Line[]) {
+export function useHeld(lines: Line[]) {
   const ref = useRef<HTMLElement | null>(null);
   const drawn = useRef<string[] | null>(null);
   const [holding, setHolding] = useState(false);
@@ -692,7 +736,16 @@ function FoundRow({ line }: { line: FoundLine }): ReactNode {
       className={FOUND_ROW}
       title={line.name}
       aria-label={line.name}
-      onClick={(e) => followFound(e, line.href, { messageId: line.messageId, q: line.q })}
+      onClick={(e) => {
+        // 1 Dec 2026: a project's own message opens where its list opens a row.
+        if (line.go) {
+          if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+          e.preventDefault();
+          line.go();
+          return;
+        }
+        followFound(e, line.href, { messageId: line.messageId, q: line.q });
+      }}
       data-ai-found={line.thread ? 'thread' : 'chat'}
     >
       <span className="flex shrink-0 text-zinc-400 dark:text-zinc-500" aria-hidden="true"><ChatIcon className="h-[18px] w-[18px]" /></span>
@@ -908,11 +961,9 @@ export function AiLists({
   const filterWords = !picked.length
     ? t('messages:ai.filter.allProjects')
     : onlyPicked ? onlyPicked.name || onlyPicked.slug : t('messages:ai.filter.someProjects', { count: picked.length });
-  // A kind picked under Filters narrows Done, so Done opens to show it.
-  const pickKind = (kind: HistoryKind | null) => {
-    if (kind) botTabCards.openCard('done');
-    onHistoryKind?.(kind);
-  };
+  // 1 Dec 2026 (one task list): what Filters picks narrows every card.
+  const pickKind = (kind: HistoryKind | null) => { onHistoryKind?.(kind); };
+  const [assignee, setAssignee] = useState<Assignee | null>(null);
   return (
     <div className="ai-lists flex flex-col gap-3 pt-4" data-ai-lists="" data-ai-look="cards">
       {/* THE HEAD (1 Dec 2026, one task list): one card. Its first line is
@@ -949,7 +1000,7 @@ export function AiLists({
             holds History's kinds (./filters-menu.tsx). */}
         <div className="flex items-center gap-2 px-4 pt-3" data-ai-tools="">
           {search}
-          <FiltersButton kind={historyKind} onKind={pickKind} />
+          <FiltersButton kind={historyKind} onKind={pickKind} who={assignee} onWho={setAssignee} />
         </div>
       </HeadCard>
       {more ? (
@@ -981,6 +1032,8 @@ export function AiLists({
         progressOpen={progressOpen}
         onCloseProgress={onCloseProgress}
         openCards={openCards}
+        assignee={assignee}
+        onAssignee={setAssignee}
       />
     </div>
   );
@@ -1038,6 +1091,9 @@ export interface AiBandsProps {
    * page's tests) opens a card this way, as `?cards=` does in a browser.
    */
   openCards?: Partial<Record<CardKey, boolean>>;
+  /** 1 Dec 2026 (one task list, rule 10): who the rows are assigned to, picked under the head's Filters (AiCards). */
+  assignee?: Assignee | null;
+  onAssignee?: (who: Assignee | null) => void;
 }
 
 export function AiBands({
@@ -1368,8 +1424,15 @@ export function DoneBody({ lines, ready, empty, history, loading, can, onMore, l
 }
 
 /** The messages a search found (13 Nov 2026), under the lists: their card, and the note when they could not be searched. */
-export function FoundCards({ lines, flush = false, onFoundRetry }: { lines: AiLines; flush?: boolean; onFoundRetry?: () => void }): ReactNode {
+export function FoundCards({ lines, flush = false, onFoundRetry, project = false }: {
+  lines: Pick<AiLines, 'foundLines' | 'foundMore' | 'foundFailed'>;
+  flush?: boolean;
+  onFoundRetry?: () => void;
+  /** 1 Dec 2026 (one task list): the messages are a project's own (the Workshop's List), and are named so. */
+  project?: boolean;
+}): ReactNode {
   const t = useMessages('messages');
+  const tp = useMessages('project');
   const { foundLines, foundMore, foundFailed } = lines;
   const plane = flush ? PLANE_FLUSH : PLANE;
   return (
@@ -1385,9 +1448,9 @@ export function FoundCards({ lines, flush = false, onFoundRetry }: { lines: AiLi
           head={(
             <BandHead
               icon={<ChatIcon />}
-              name={t('messages:ai.search.messagesTitle')}
+              name={project ? tp('project:boardList.search.title') : t('messages:ai.search.messagesTitle')}
               count={foundLines.length}
-              spoken={t('messages:ai.search.messages', { count: foundLines.length })}
+              spoken={project ? tp('project:boardList.search.count', { count: foundLines.length }) : t('messages:ai.search.messages', { count: foundLines.length })}
             />
           )}
         >
@@ -1401,7 +1464,7 @@ export function FoundCards({ lines, flush = false, onFoundRetry }: { lines: AiLi
           again, as a list that could not be read says it (ListsFailed). */}
       {foundFailed ? (
         <div className={`${plane} px-4 py-3`} data-ai-search-failed="" role="status">
-          <p className="m-0 text-sm text-zinc-500 dark:text-zinc-400">{t('messages:ai.search.failed')}</p>
+          <p className="m-0 text-sm text-zinc-500 dark:text-zinc-400">{project ? tp('project:boardList.search.failed') : t('messages:ai.search.failed')}</p>
           <button
             type="button"
             className={`mt-1 inline-flex min-h-[44px] md:min-h-0 items-center rounded-md py-1 text-[13px] font-semibold text-violet-700 hover:text-violet-800 dark:text-violet-300 dark:hover:text-violet-200 ${FOCUS}`}
@@ -1418,31 +1481,47 @@ export function FoundCards({ lines, flush = false, onFoundRetry }: { lines: AiLi
 
 // ── The cards ────────────────────────────────────────────────────────────
 
+/** Who a row is assigned to, as the head's Filters narrows every card to it (./filters-menu.tsx). */
+export type Assignee = 'you' | 'bot';
+
+/**
+ * Pure (1 Dec 2026, one task list, rule 10): whether a row passes the head's
+ * Filters, a kind and who it is assigned to, on every card alike. A row's
+ * kind is History's (`past`); its assignee who is making it (`by`). A row
+ * that says neither does not pass a filter that asks for one.
+ */
+export function passesFilters(line: Pick<Line, 'past' | 'by'>, kind: HistoryKind | null, who: Assignee | null): boolean {
+  if (kind && line.past !== kind) return false;
+  if (who && line.by !== who) return false;
+  return true;
+}
+
 /**
  * ONE TASK LIST (1 Dec 2026): this tab, for everyone, is the list the new
  * Workshop draws (../dev-board/list/board-list.tsx), scoped to all of your
- * threads: four cards of the Workshop's own (../dev-board/list/list-card.tsx
- * ListCard: a number, a name over what it is made of with its dots and bar,
- * a deck of up to eight pictures, and ›), each opening in place.
+ * threads, and both are drawn by one component with one set of rules
+ * (../dev-board/list/task-cards.tsx TaskCards, ./task-model.ts): which card
+ * a row is in, its card's facts, its tag and the order are decided there,
+ * off the facts each row carries (`Line.task`: ./model.ts threadTask for a
+ * thread, the feed's own ask for a row of Needs you). This is the tab's
+ * adapter: its rows, its Done and its notes.
  *
  *   ┌ 4  👤 Needs you   ● 2 votes ● 1 plan ● 1 more     ▫▫▫  Show less ⌃ ┐
  *   │  [pic] Homeroom  Rework challenges      (Review plan)              │
  *   │        #6277     @jo · Sunday                                      │
  *   └────────────────────────────────────────────────────────────────────┘
- *   ┌ 3  👥 Waiting on someone   ● 1 waiting for approval ● 2 not moving ›┐
- *   ┌ 2  🕒 In progress          ● 1 being made ● 1 going live          › ┐
+ *   ┌ 3  👥 Waiting on someone   ● 1 waiting on @jo ● 2 not moving    › ┐
+ *   ┌ 2  🕒 In progress  ● 1 being made ● 1 waiting for approval       › ┐
  *   ┌ 5  ✓ Done  2 today         M T W T F S S                       ›   ┐
  *
  * NEEDS YOU starts open, the others shut; what the viewer opens and shuts
  * is kept in this browser under the tab's own key (botTabCards,
  * `aiTabCardsOpen`), and `?cards=` opens cards for one visit, as on the
- * Workshop. WAITING ON SOMEONE is what waits on somebody else: Waiting, and
- * the threads nobody is moving (Not moving), split out of In progress. DONE
- * is this week with its day bar, then Show more runs on into History, as the
- * bands' Done did: History reads every project at once and has no page for
- * one week of them, so there are no Earlier weeks rows here. History's kind
- * chips are options under the head's Filters (./filters-menu.tsx); a kind
- * picked is said on Done's open card, with a way to clear it.
+ * Workshop. DONE is this week with its day bar, then Show more runs on into
+ * History, as the bands' Done did; with nothing live this week it says
+ * "None this week · N before". The head's Filters (./filters-menu.tsx), a
+ * kind and who it is assigned to, narrow every card (passesFilters); a kind
+ * picked is said on Done's open card too, with a way to clear it.
  *
  * Rows are picture rows (./lines.ts `pictures`): the change's after still,
  * the request's screenshot, else what the row is (its glyph; a private
@@ -1450,26 +1529,24 @@ export function FoundCards({ lines, flush = false, onFoundRetry }: { lines: AiLi
  * a private thread) and who made it and when under the title. Under 520px of
  * list the row is this tab's narrow row, a small picture in the tile's place
  * (app.css). The cards keep the bands' sheet names (open, others, busy,
- * live), which the page's checks find them by. While a search narrows the
- * list, every card with a match is open (`held`). Waiting on you and In
- * progress (#homeroom-bot/waiting, /progress) still draw their own card
- * (AiBands).
+ * live), which the page's checks find them by. While a search or a filter
+ * narrows the list, every card with a match is open (`held`). Waiting on you
+ * and In progress (#homeroom-bot/waiting, /progress) still draw their own
+ * card (AiBands).
  */
 export function AiCards(props: AiBandsProps): ReactNode {
   const {
     lines, ready, failed = null, onRetry, query = '', onQueryClear, onFoundRetry, history = null, historyKind = null,
     onHistoryKind, historyRef, doneOpen = 0, waitingOpen = false, progressOpen = false, flush = false, openCards,
+    assignee = null, onAssignee,
   } = props;
   const t = useMessages('messages');
   const tp = useMessages('project');
   const {
-    searching, needLines, makingLines, othersLines, doneLines, liveBehind, onlyApp, nothingHere,
-    noMatches, noneWords, weekCount, needNew, newSince,
+    searching, needLines, progressLines, doneLines, liveBehind, onlyApp, nothingHere,
+    noMatches, noneWords, weekCount, newSince,
   } = lines;
   const plane = flush ? PLANE_FLUSH : PLANE;
-  // Mobile polish 05: what is new since your last visit, on each card's tag ("2 new").
-  const othersNew = newCount(othersLines);
-  const makingNew = newCount(makingLines);
   const kept = botTabCards.useOpenCards();
   const opened = openCards ? { ...kept, ...openCards } : kept;
   // #homeroom-bot/history opens Done, past its first rows: drawn open from
@@ -1480,204 +1557,150 @@ export function AiCards(props: AiBandsProps): ReactNode {
     setDoneAsked(doneOpen);
     botTabCards.openCard('done');
   }, [doneOpen]);
-  const needs = useHeld(newFirst(newestFirst(needLines)));
-  const paging = useDonePaging({ history, doneLines, searching, doneOpen });
+  // Done narrowed by who it is assigned to as well (its kind is narrowed already, ./lines.ts).
+  const doneShown = assignee ? doneLines.filter((line) => passesFilters(line, null, assignee)) : doneLines;
+  const paging = useDonePaging({ history, doneLines: doneShown, searching, doneOpen });
 
   if (waitingOpen || progressOpen) return <AiBands {...props} />;
 
   // Counts once the lists are read (or a read failed and what arrived is drawn).
   const settled = ready || !!failed;
-  const facts = (list: readonly CardFact[]) => list.map((fact) => fact.text)
-    .reduce((so, next) => (so ? tp('project:facts.pair', { first: so, second: next }) : next), '');
-  const factsOf = (parts: readonly (readonly [string, number])[]): CardFact[] => parts
-    .filter(([, n]) => n > 0).map(([text, n]) => ({ text, n }));
-  const none = (id: string) => (searching ? tp('project:boardList.card.filtered') : tp(id));
+  const narrowed = searching || !!historyKind || !!assignee;
+  // Every open row, Needs you's and every thread under way or waiting, for
+  // the one set of rules to place, narrowed by the head's Filters.
+  const rows = [...needLines, ...progressLines].filter((line) => passesFilters(line, historyKind, assignee));
+  const none = (id: string) => (narrowed ? tp('project:boardList.card.filtered') : tp(id));
+  const NONE = {
+    needs: 'project:boardList.card.needs.none',
+    others: 'project:boardList.card.others.none',
+    progress: 'project:boardList.card.progress.none',
+  } as const;
 
-  // NEEDS YOU: what each row asks, by its key (../dev-board/list/model.ts needsTally).
-  const tally = needsTally(needLines.map((line) => ({ key: line.key, entry: null, line: null, end: { kind: 'line' as const } })));
-  const needsFacts = factsOf([
-    [tp('project:boardList.card.needs.votes', { count: tally.votes }), tally.votes],
-    [tp('project:boardList.card.needs.plans', { count: tally.plans }), tally.plans],
-    [tp('project:boardList.card.needs.replies', { count: tally.replies }), tally.replies],
-    [tp('project:boardList.card.needs.other', { count: tally.other }), tally.other],
-  ]);
-  // WAITING ON SOMEONE: up for others' votes, nobody moving it, the rest waiting its turn.
-  const votes = othersLines.filter((line) => line.kind === 'up_for_vote' && !line.still).length;
-  const still = othersLines.filter((line) => line.still).length;
-  const turn = othersLines.length - votes - still;
-  const othersFacts = factsOf([
-    [tp('project:boardList.card.progress.review', { count: votes }), votes],
-    [t('messages:ai.cards.others.turn', { count: turn }), turn],
-    [t('messages:ai.cards.others.still', { count: still }), still],
-  ]);
-  // IN PROGRESS: being made, then almost there (being checked, going live).
-  const finishing = makingLines.filter((line) => line.kind === 'going_live' || line.kind === 'checking').length;
-  const making = makingLines.length - finishing;
-  const progressFacts = factsOf([
-    [tp('project:boardList.card.progress.making', { count: making }), making],
-    [t('messages:ai.cards.progress.finishing', { count: finishing }), finishing],
-  ]);
   // DONE: this week's days and what went live today, from the rows read.
   const nowMs = Date.now();
-  const doneItems = doneLines.map((line) => ({ line, at: Date.parse(String(line.at || '')) || 0 }));
+  const doneItems = doneShown.map((line) => ({ line, at: Date.parse(String(line.at || '')) || 0 }));
   const weekStart = weekStartUtc(nowMs);
   const today = doneItems.filter((item) => item.line.end?.kind === 'tick' && item.at >= dayStartUtc(nowMs)).length;
   const days = !searching && doneItems.some((item) => item.at >= weekStart) ? doneDays(doneItems.filter((item) => item.line.end?.kind === 'tick'), false, nowMs) : null;
+  const week = assignee ? doneItems.filter((item) => item.line.end?.kind === 'tick' && item.at >= weekStart).length : weekCount;
+  const before = doneItems.filter((item) => item.at < weekStart).length;
+  const doneWordsNow = doneWords({ week: narrowed && !week ? null : week, before: narrowed && !week ? doneShown.length : before, more: !!history?.next });
   const doneLine = searching
-    ? (doneLines.length ? tp('project:boardList.card.done.live', { count: doneLines.length }) : tp('project:boardList.card.filtered'))
-    : weekCount ? tp('project:boardList.card.done.week', { count: weekCount })
-      : doneLines.length ? t('messages:ai.cards.done.quiet') : t('messages:ai.history.empty');
+    ? (doneShown.length ? tp('project:boardList.card.done.live', { count: doneShown.length }) : tp('project:boardList.card.filtered'))
+    : tp(doneWordsNow.id, doneWordsNow.values);
   // Something to open beyond its rows: History still being read, more of it, or a read that failed (its Try again).
   const doneMoreThere = !!history && (!history.ready || !!history.next || history.failed);
-  const toggle = (key: CardKey) => (next: boolean) => botTabCards.setCardOpen(key, next);
 
-  // #6398: nothing on the page matched the search: one short note in place of the cards.
-  if (noMatches) {
-    return (
-      <>
+  return (
+    <TaskCards
+      rows={rows}
+      ready={{ needs: settled, others: settled, progress: settled }}
+      reading={() => t('messages:ai.work.loading')}
+      names={{
+        needs: t('messages:ai.work.title'),
+        others: tp('project:boardList.group.others'),
+        progress: t('messages:ai.band.progress'),
+        done: t('messages:ai.band.done'),
+      }}
+      sheets={{ needs: 'open', others: 'others', progress: 'busy', done: 'live' }}
+      lists={{ needs: 'work', others: 'others', progress: 'busy', done: 'live' }}
+      opened={opened}
+      onToggle={(key, next) => botTabCards.setCardOpen(key, next)}
+      narrowed={narrowed}
+      none={(key) => none(NONE[key])}
+      since={newSince}
+      failed={failed}
+      onRetry={onRetry}
+      plane={plane}
+      // #6398: nothing on the page matched the search: one short note in place of the cards.
+      noMatches={noMatches ? (
         <div className={`${plane} px-4 py-3`} data-ai-search-empty="">
           <p className="m-0 text-sm text-zinc-500 dark:text-zinc-400">{noneWords}</p>
         </div>
-        <FoundCards lines={lines} flush={flush} onFoundRetry={onFoundRetry} />
-      </>
-    );
-  }
-  return (
-    <>
-      {failed ? <div className={plane} data-ai-sheet="failed"><ListsFailed failed={failed} onRetry={() => onRetry?.()} /></div> : null}
-      {ready && nothingHere && !doneLines.length && onlyApp ? (
+      ) : null}
+      top={ready && nothingHere && !doneLines.length && onlyApp ? (
         <div className={`${plane} px-4 py-3`} data-ai-empty="project">
           <p className="m-0 text-sm text-zinc-500 dark:text-zinc-400">{t('messages:ai.filter.emptyProject', { project: onlyApp.name || onlyApp.slug })}</p>
         </div>
       ) : null}
-
-      <ListCard
-        id="needs"
-        sheet="open"
-        list="work"
-        name={t('messages:ai.work.title')}
-        icon={<UserIcon />}
-        count={settled ? needLines.length : null}
-        line={settled ? (needLines.length ? facts(needsFacts) : none('project:boardList.card.needs.none')) : t('messages:ai.work.loading')}
-        facts={settled ? needsFacts : undefined}
-        badge={settled && needNew ? { text: tp('project:boardList.card.fresh', { count: needNew }), state: 'needs' } : null}
-        owe
-        peeks={needs.held}
-        open={opened.needs}
-        some={needLines.length > 0}
-        held={searching}
-        onToggle={toggle('needs')}
-      >
-        <div ref={needs.ref as React.Ref<HTMLDivElement>} {...needs.handlers}>
-          <BandRows lines={needs.held} first={searching ? Infinity : BAND_FIRST.needs} since={newSince} />
-        </div>
-      </ListCard>
-
-      <ListCard
-        id="others"
-        sheet="others"
-        list="others"
-        name={tp('project:boardList.group.others')}
-        icon={<UserGroupIcon />}
-        count={settled ? othersLines.length : null}
-        line={settled ? (othersLines.length ? facts(othersFacts) : none('project:boardList.card.others.none')) : t('messages:ai.work.loading')}
-        facts={settled ? othersFacts : undefined}
-        badge={settled && othersNew ? { text: tp('project:boardList.card.fresh', { count: othersNew }), state: 'needs' } : null}
-        peeks={othersLines}
-        open={opened.others}
-        some={othersLines.length > 0}
-        held={searching}
-        onToggle={toggle('others')}
-      >
-        <BandRows lines={othersLines} first={searching ? Infinity : BAND_FIRST.busy} since={newSince} lift="moved" />
-      </ListCard>
-
-      <ListCard
-        id="progress"
-        sheet="busy"
-        list="busy"
-        name={t('messages:ai.band.progress')}
-        icon={<ClockIcon />}
-        count={settled ? makingLines.length : null}
-        line={settled ? (makingLines.length ? facts(progressFacts) : none('project:boardList.card.progress.none')) : t('messages:ai.work.loading')}
-        facts={settled ? progressFacts : undefined}
-        badge={settled && makingNew ? { text: tp('project:boardList.card.fresh', { count: makingNew }), state: 'needs' } : null}
-        peeks={makingLines}
-        open={opened.progress}
-        some={makingLines.length > 0}
-        held={searching}
-        onToggle={toggle('progress')}
-      >
-        <BandRows lines={makingLines} first={searching ? Infinity : BAND_FIRST.busy} since={newSince} lift="moved" />
-      </ListCard>
-
-      <ListCard
-          id="done"
-          cardRef={historyRef}
-          sheet="live"
-          list="live"
-          name={t('messages:ai.band.done')}
-          icon={<CheckIcon strokeWidth="2.25" />}
-          count={settled ? weekCount : null}
-          line={settled ? doneLine : t('messages:ai.history.loading')}
-          days={settled ? days : null}
-          badge={settled && today && !searching ? { text: tp('project:boardList.card.today', { count: today }), state: 'plain' } : null}
-          peeks={doneLines}
-          open={opened.done || doneAsked > 0}
-          some={doneLines.length > 0 || doneMoreThere}
-          held={searching}
-          onToggle={(next) => { setDoneAsked(0); botTabCards.setCardOpen('done', next); }}
-        >
-          {/* What narrows Done, said where it is narrowed, each with a way to
-              end it: a kind picked under Filters, and a search. */}
-          {historyKind || (searching && onQueryClear) ? (
-            <div className="flex flex-wrap items-center gap-1.5 px-1.5 pb-1 pt-1" data-ai-done-narrowed="">
-              {historyKind ? (
-                <Chip
-                  size="bar"
-                  selected
-                  aria-pressed={undefined}
-                  className="h-8 min-w-0 gap-1.5 ps-3 pe-2 text-[13px] [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:shrink-0"
-                  aria-label={t('messages:ai.filters.clearKind', { kind: t(KIND_WORDS[historyKind]) })}
-                  onClick={() => onHistoryKind?.(null)}
-                  data-ai-done-kind={historyKind}
-                >
-                  <span className="min-w-0 truncate">{t(KIND_WORDS[historyKind])}</span>
-                  <XIcon aria-hidden="true" strokeWidth="2.25" />
-                </Chip>
-              ) : null}
-              {searching && onQueryClear ? (
-                <Chip
-                  size="bar"
-                  selected
-                  aria-pressed={undefined}
-                  className="h-8 min-w-0 max-w-[60%] gap-1.5 ps-2.5 pe-2 text-[13px] [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:shrink-0"
-                  aria-label={t('messages:ai.history.searching.clear', { query: query.trim() })}
-                  title={t('messages:ai.history.searching.clear', { query: query.trim() })}
-                  onClick={onQueryClear}
-                  data-ai-history-search=""
-                >
-                  <SearchIcon aria-hidden="true" />
-                  <span className="min-w-0 truncate">{t('messages:ai.history.searching.chip', { query: query.trim() })}</span>
-                  <XIcon aria-hidden="true" strokeWidth="2.25" />
-                </Chip>
-              ) : null}
-            </div>
-          ) : null}
-          <DoneBody
-            lines={paging.doneDrawn}
-            ready={ready}
-            empty={!doneLines.length}
-            history={history}
-            loading={paging.doneLoading}
-            can={paging.doneCan}
-            onMore={paging.showDoneMore}
-            liveBehind={liveBehind}
-            since={newSince}
-          />
-        </ListCard>
-
-      <FoundCards lines={lines} flush={flush} onFoundRetry={onFoundRetry} />
-    </>
+      found={<FoundCards lines={lines} flush={flush} onFoundRetry={onFoundRetry} />}
+      done={{
+        cardRef: historyRef,
+        count: settled ? week : null,
+        line: settled ? doneLine : t('messages:ai.history.loading'),
+        days: settled ? days : null,
+        badge: settled && today && !searching ? { text: tp('project:boardList.card.today', { count: today }), state: 'plain' } : null,
+        peeks: doneShown,
+        open: opened.done || doneAsked > 0,
+        some: doneShown.length > 0 || doneMoreThere,
+        onToggle: (next) => { setDoneAsked(0); botTabCards.setCardOpen('done', next); },
+        children: (
+          <>
+            {/* What narrows Done, said where it is narrowed, each with a way to
+                end it: a kind and who it is assigned to, picked under Filters,
+                and a search. */}
+            {historyKind || assignee || (searching && onQueryClear) ? (
+              <div className="flex flex-wrap items-center gap-1.5 px-1.5 pb-1 pt-1" data-ai-done-narrowed="">
+                {historyKind ? (
+                  <Chip
+                    size="bar"
+                    selected
+                    aria-pressed={undefined}
+                    className="h-8 min-w-0 gap-1.5 ps-3 pe-2 text-[13px] [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:shrink-0"
+                    aria-label={t('messages:ai.filters.clearKind', { kind: t(KIND_WORDS[historyKind]) })}
+                    onClick={() => onHistoryKind?.(null)}
+                    data-ai-done-kind={historyKind}
+                  >
+                    <span className="min-w-0 truncate">{t(KIND_WORDS[historyKind])}</span>
+                    <XIcon aria-hidden="true" strokeWidth="2.25" />
+                  </Chip>
+                ) : null}
+                {assignee ? (
+                  <Chip
+                    size="bar"
+                    selected
+                    aria-pressed={undefined}
+                    className="h-8 min-w-0 gap-1.5 ps-3 pe-2 text-[13px] [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:shrink-0"
+                    aria-label={t('messages:ai.filters.clearWho', { who: t(WHO_WORDS[assignee]) })}
+                    onClick={() => onAssignee?.(null)}
+                    data-ai-done-who={assignee}
+                  >
+                    <span className="min-w-0 truncate">{t(WHO_WORDS[assignee])}</span>
+                    <XIcon aria-hidden="true" strokeWidth="2.25" />
+                  </Chip>
+                ) : null}
+                {searching && onQueryClear ? (
+                  <Chip
+                    size="bar"
+                    selected
+                    aria-pressed={undefined}
+                    className="h-8 min-w-0 max-w-[60%] gap-1.5 ps-2.5 pe-2 text-[13px] [&>svg]:h-3.5 [&>svg]:w-3.5 [&>svg]:shrink-0"
+                    aria-label={t('messages:ai.history.searching.clear', { query: query.trim() })}
+                    title={t('messages:ai.history.searching.clear', { query: query.trim() })}
+                    onClick={onQueryClear}
+                    data-ai-history-search=""
+                  >
+                    <SearchIcon aria-hidden="true" />
+                    <span className="min-w-0 truncate">{t('messages:ai.history.searching.chip', { query: query.trim() })}</span>
+                    <XIcon aria-hidden="true" strokeWidth="2.25" />
+                  </Chip>
+                ) : null}
+              </div>
+            ) : null}
+            <DoneBody
+              lines={paging.doneDrawn}
+              ready={ready}
+              empty={!doneShown.length}
+              history={history}
+              loading={paging.doneLoading}
+              can={paging.doneCan}
+              onMore={paging.showDoneMore}
+              liveBehind={liveBehind}
+              since={newSince}
+            />
+          </>
+        ),
+      }}
+    />
   );
 }

@@ -36,6 +36,7 @@ import { ChangeTag, IllustrationPreviewRow } from '../card/dev-card';
 import type { StatusPillState } from '../card/model';
 import { Roster } from './topic-head';
 import { TopicBack } from './topic-back';
+import { ThreadExits, ThreadShowList } from './thread-exits';
 import { governanceView, outcomeLine, type GovernanceView } from './governance-model';
 import { GovVote } from './thread-changes';
 
@@ -60,6 +61,12 @@ export function GovernanceBar({ g }: { g: GovernanceView }): ReactNode {
   const pill = g.votes.open ? (g.pill as StatusPillState | null) : endedPill(g, translate);
   return (
     <header className="messages-thread-header">
+      {/* 1 Dec 2026: in the Workshop's panel the bar ends in ↗ and × as a
+          request's and a change's pill does (./thread-exits.tsx), where the
+          Homeroom bot tab's column has its ⋯ and ×, instead of the panel's
+          own bar over the page. app.css shows them only in a panel, and the
+          column draws its own head over a decision, so it shows neither. */}
+      <ThreadShowList />
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-2">
           <div className="messages-thread-kicker min-w-0" data-gov-kicker="">{t(g.kicker.id, g.kicker.values)}</div>
@@ -79,6 +86,7 @@ export function GovernanceBar({ g }: { g: GovernanceView }): ReactNode {
           <EllipsisHorizontalIcon aria-hidden="true" />
         </button>
       ) : null}
+      <ThreadExits />
     </header>
   );
 }

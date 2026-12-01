@@ -47,6 +47,12 @@ export interface BoardFilterValues {
    */
   assignedToMe: boolean;
   yours: boolean;
+  /**
+   * 1 Dec 2026 (one task list): the Homeroom bot tab's kinds (change,
+   * request, vote, solo), offered with the new Workshop on, so the two
+   * lists' Filters ask the same things. null: every kind.
+   */
+  kind?: string | null;
 }
 
 export interface BoardFiltersPayload {
@@ -84,6 +90,7 @@ export function BoardFiltersDialog() {
   const [categories, setCategories] = useState<Array<{ value: string; label: string }>>([]);
   const [assignees, setAssignees] = useState<string[]>([]);
   const [unassigned, setUnassigned] = useState(' __unassigned__');
+  const [kind, setKind] = useState('');
 
   const dialog = useDialog<BoardFiltersPayload>('boardFilters', {
     onOpen: (payload) => {
@@ -94,6 +101,7 @@ export function BoardFiltersDialog() {
       setNeedsVote(!!payload.filters.needsVote);
       setAssignedToMe(!!payload.filters.assignedToMe);
       setYours(!!payload.filters.yours);
+      setKind(payload.filters.kind || '');
       setQuick(!!payload.quick);
       setCategories(payload.categories || []);
       setAssignees(payload.assignees || []);
@@ -112,6 +120,7 @@ export function BoardFiltersDialog() {
       needsVote,
       assignedToMe,
       yours,
+      kind: kind || null,
     });
     dialog.close();
   }
@@ -130,6 +139,26 @@ export function BoardFiltersDialog() {
           {t('dialogs:boardFilters.subtitle')}
         </p>
         <div className="space-y-4">
+          {/* 1 Dec 2026 (one task list): with the new Workshop on, the
+              kinds the Homeroom bot tab's Filters offers, first. */}
+          {oneYours ? (
+            <div>
+              <label htmlFor="board-filters-kind" className={FIELD_LABEL_CLS}>
+                {t('dialogs:boardFilters.kind.label')}
+              </label>
+              <Select
+                id="board-filters-kind"
+                value={kind}
+                onChange={(event) => setKind(event.target.value)}
+              >
+                <option value="">{t('dialogs:boardFilters.kind.any')}</option>
+                <option value="change">{t('dialogs:boardFilters.kind.change')}</option>
+                <option value="request">{t('dialogs:boardFilters.kind.request')}</option>
+                <option value="vote">{t('dialogs:boardFilters.kind.vote')}</option>
+                <option value="solo">{t('dialogs:boardFilters.kind.solo')}</option>
+              </Select>
+            </div>
+          ) : null}
           <div>
             <label htmlFor="board-filters-priority" className={FIELD_LABEL_CLS}>
               {t('dialogs:boardFilters.priority.label')}

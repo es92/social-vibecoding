@@ -2977,8 +2977,11 @@ function registerTools(server, ctx) {
       text: z.string(), change: z.string(), screen: z.string(),
       shot: z.enum(['screen', 'element']).nullable(),
       alsoBefore: z.union([z.boolean(), z.literal('unknown')]),
+      source: z.enum(['agent', 'diff']).optional(),
     })).optional().describe('Problems the shots agent noticed on the after build besides the declared changes, '
-      + 'where each shows, and whether the before build has it too (alsoBefore). Advisory: they change no result.'),
+      + 'where each shows, and whether the before build has it too (alsoBefore). source "agent" is the shots '
+      + 'agent\'s own; "diff" is Homeroom\'s automated note that an area outside every change differs, which '
+      + 'nothing checked against the before build and the change page does not show. Advisory: they change no result.'),
     // #7172: demo-data seeds that wrote nothing on a copy, with the reason.
     // A claim that named a seeded row the copies never got is skipped with
     // one of these named, rather than reported only as "does not exist".

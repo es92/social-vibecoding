@@ -926,12 +926,15 @@ test('#6158: a Waiting row says what it waits on, and a row nobody is moving say
     waiting: [thread(1, 71, 'queued', { work: { line: { code: 'queued', place: 2 } } }), thread(2, 72, 'not_read'), thread(3, 73, 'operator')],
   });
   assert.doesNotMatch(html, /data-ai-still/, 'no fold of its own');
-  // 1 Dec 2026 (one task list): what waits is Waiting on someone's card, split out of In progress.
-  assert.match(html, /data-ai-sheet="others"[\s\S]*?data-board-card-n="">3</, 'its card counts every row');
-  assert.match(html, new RegExp(`data-ai-sheet="others"[\\s\\S]*?${message('messages:ai.cards.others.still', { count: 2 })}`), 'its line says how many are not moving');
-  assert.equal((html.match(new RegExp(`data-ai-row-end="state">${message('messages:ai.state.notMoving')}<`, 'g')) || []).length, 2,
-    'the two nobody is moving say so');
-  assert.match(html, /data-ai-row-end="state">Not started yet</, 'the one in line keeps its stage');
+  // 1 Dec 2026 (one task list): what waits on another person is Waiting on
+  // someone's card; nobody has started those two, so each says Not started
+  // (rule 4: Not moving is for what began and stalled). The one waiting its
+  // turn to be read is In progress's, keeping its stage.
+  assert.match(html, /data-ai-sheet="others"[\s\S]*?data-board-card-n="">2</, 'its card counts what waits on a person');
+  assert.match(html, new RegExp(`data-ai-sheet="others"[\\s\\S]*?${message('project:boardList.waiting.notStarted', { count: 2 })}`), 'its line says how many nobody has started');
+  assert.equal((html.match(new RegExp(`data-ai-row-end="state">${message('project:boardList.notStarted')}<`, 'g')) || []).length, 2,
+    'the two nobody has started say so');
+  assert.match(html, /data-ai-sheet="busy"[\s\S]*?data-ai-row-end="state">Not started yet</, 'the one in line keeps its stage, in In progress');
   assert.match(html, /Number 2 in line/, 'with its second line');
   assert.equal(message('messages:ai.state.notMoving'), 'Not moving');
 });
@@ -1440,7 +1443,7 @@ test('the screen renders as the prerender does: hidden, the bot\'s name, New cha
   // key named (the device is not known until after mount).
   assert.doesNotMatch(html, /data-ai-main-row|data-ai-sheet="main"|Main Chat/);
   assert.match(html, /<button type="button" title="New chat" data-bot-new-thread="" data-ai-new-chat="" class="[^"]*bg-violet-600[^"]*"><svg[^>]*>.*?<\/svg><span>New chat<\/span><\/button><\/section><div class="[^"]*" data-ai-tools="">/s);
-  assert.match(html, /data-ai-tools=""><label[^>]*data-ai-search-box=""><svg[^>]*>[\s\S]*?<\/svg><input type="search"[^>]*placeholder="Search threads…"[^>]*data-ai-search=""[^>]*\/><\/label>/);
+  assert.match(html, /data-ai-tools=""><label[^>]*data-ai-search-box=""><svg[^>]*>[\s\S]*?<\/svg><input type="search"[^>]*placeholder="Search requests, changes, comments or #"[^>]*data-ai-search=""[^>]*\/><\/label>/);
   assert.doesNotMatch(html, /data-ai-search-key|data-ai-search-toggle/, 'no key named, no toggle');
   // 1 Dec 2026 (one task list): the head's first line is the project
   // picker, then New chat at its end; no mark and no counts (the cards say them).
@@ -1555,19 +1558,23 @@ test('#6160: In progress is a card of its own between Needs you and Done, every 
   assert.doesNotMatch(openSheet, /data-ai-line="going_live"/);
   assert.match(openSheet, /data-board-card="[a-z]+"[^>]*>[\s\S]*?data-ai-list="work"/, 'Needs you is a card of its own');
 
-  // Waiting on someone: every waiting thread, the ones nobody is moving
-  // among them, each ending in its quiet grey state; its first five, then Show 1 more.
+  // 1 Dec 2026 (one task list): Waiting on someone is what waits on another
+  // person: here the two nobody has started, each ending in its quiet state.
   const othersSheet = html.slice(others, busy);
-  assert.match(othersSheet, /data-board-card-n="">6</, 'its number');
-  assert.equal((othersSheet.match(/data-ai-row-end="state"/g) || []).length, 6, 'every row ends in its state');
+  assert.match(othersSheet, /data-board-card-n="">2</, 'its number');
+  assert.equal((othersSheet.match(/data-ai-row-end="state"/g) || []).length, 2, 'every row ends in its state');
   assert.doesNotMatch(othersSheet, /data-ai-row-end="act"/, 'none asks anything of you');
-  assert.match(othersSheet, new RegExp(message('messages:ai.work.showMore', { count: 1 })));
-  // In progress: what is being made, only.
+  // In progress: what is being made (a build held for a slot and a read in
+  // line among it), the vote that is not yours to cast (rule 1), and what is
+  // almost live; its first five, then Show 1 more.
   const busySheet = html.slice(busy, liveAt);
-  assert.match(busySheet, /data-board-card-n="">2</);
-  assert.equal((busySheet.match(/data-ai-row-end="state"/g) || []).length, 2);
-  assert.match(busySheet, new RegExp(message('project:boardList.card.progress.making', { count: 1 })), 'its line: one being made');
-  assert.match(busySheet, new RegExp(message('messages:ai.cards.progress.finishing', { count: 1 })), 'and one almost live');
+  assert.match(busySheet, /data-board-card-n="">6</);
+  assert.equal((busySheet.match(/data-ai-row-end="state"/g) || []).length, 6, 'every row ends in its state');
+  assert.match(busySheet, new RegExp(message('project:boardList.card.progress.making', { count: 3 })), 'its line: three being made');
+  assert.match(busySheet, new RegExp(message('project:boardList.card.progress.review', { count: 1 })), 'one waiting for approval');
+  assert.match(busySheet, new RegExp(message('messages:ai.cards.progress.finishing', { count: 2 })), 'and two almost live');
+  assert.match(busySheet, new RegExp(message('messages:ai.work.showMore', { count: 1 })));
+  assert.match(busySheet, new RegExp(`data-ai-row-end="state">${message('project:boardList.vote.openBare')}<`), 'a vote with no tally read says it is up for one');
   assert.doesNotMatch(busySheet, /data-ai-group=|data-ai-still/);
 
   // Nothing under way or waiting: each card stays, its number 0 and its line
@@ -2548,7 +2555,9 @@ test('#6398: the search narrows every list by title, number or project, and says
   assert.match(box, /<SearchIcon className="h-4 w-4 shrink-0" aria-hidden="true" \/>/);
   assert.match(box, /placeholder=\{t\('messages:ai\.search\.placeholder'\)\}\s+aria-label=\{t\('messages:ai\.search\.label'\)\}/, 'named for what it does');
   assert.match(box, /data-ai-search=""/);
-  assert.equal(message('messages:ai.search.placeholder'), 'Search threads…');
+  // 1 Dec 2026 (one task list, rule 9): one placeholder, the Workshop list's.
+  assert.equal(message('messages:ai.search.placeholder'), 'Search requests, changes, comments or #');
+  assert.equal(message('messages:ai.search.placeholder'), message('project:filters.search.placeholder'));
   // On a computer it names Ctrl+K (⌘K on a Mac), which puts the cursor in it
   // while the tab is showing (./search-shortcut.ts); never in the prerender.
   assert.match(box, /searchHint === 'none' \? null : \(\s+<kbd className="ai-search-key /);
@@ -2717,7 +2726,7 @@ test('#6738: the words a result was opened by stay marked in the message it open
 
   // The list hands the row's message and query to that press.
   for (const face of ['frontend/src/features/ai/lists.tsx']) {
-    assert.match(read(face), /onClick=\{\(e\) => followFound\(e, line\.href, \{ messageId: line\.messageId, q: line\.q \}\)\}/, face);
+    assert.match(read(face), /\n {8}followFound\(e, line\.href, \{ messageId: line\.messageId, q: line\.q \}\);\n {6}\}\}/, face);
   }
   assert.match(read('frontend/src/features/ai/lines.ts'), /messageId: row\.messageId,\s*q: found\.q,/,
     'the line carries the message its link opens, and the query the answer was for');

@@ -1,0 +1,269 @@
+/**
+ * ONE TASK LIST, ONE SET OF RULES (1 Dec 2026). The Homeroom bot tab's cards
+ * (../../ai/lists.tsx AiCards: your threads across projects) and the new
+ * Workshop's List (./board-list.tsx: everything in one project) used to work
+ * out their sections, facts, tags and order each on its own, so they drifted.
+ * Both now hand every open row to this module, as the facts below, and draw
+ * what it decides through one component (./task-cards.tsx TaskCards).
+ *
+ * Each list maps its own data into the facts (../../ai/model.ts threadTask
+ * for a thread, ./model.ts entryTask for a board row); nothing here knows
+ * where a row came from.
+ *
+ *   WHICH CARD (cardOf)
+ *     Needs you          it asks you for something its source already
+ *                        decided (a vote you can still cast, a plan, a
+ *                        reply, a fix); or it is yours (you filed or claimed
+ *                        it) and nobody has started it, or it stalled with
+ *                        the next move yours
+ *     Waiting on someone it waits on a person who is not you: an answer,
+ *                        nobody has started it, or it began and stalled
+ *     In progress        being made; up for a vote you have voted on or that
+ *                        is not yours to vote on (your own change); being
+ *                        checked or going live; merging once main is green
+ *     Done               it went live, or was marked done
+ *
+ *   ITS FACTS (factsOf), each said only above zero
+ *     Needs you          N votes · N plans · N replies · N more to look at
+ *     Waiting on someone N waiting on @jo (or for an answer) · N not started
+ *                        · N not moving
+ *     In progress        N being made · N waiting for approval · N almost live
+ *
+ *   A ROW'S TAG (tagOf), by what it means; null keeps the list's own words
+ *     Take a look        yours, in Needs you by the rule above
+ *     Not started        nobody has begun it
+ *     Not moving         it began and stalled
+ *     Up for a vote · 2/3  waiting for approval (You said yes · 2/3 once you
+ *                        have)
+ *     Merging in a few minutes  approved, while main's tests are run again
+ *                        after a first failure (a working tag)
+ *
+ *   THE ORDER (orderOf)
+ *     Needs you          new since your visit first, then newest first
+ *     Waiting on someone what waits on an answer, then what stalled, then
+ *                        what nobody has started; new since your visit first
+ *     In progress        a row that moved since your visit at the top, then
+ *                        the list's own order
+ *
+ * Pure; no React, no catalog: a fact or a tag is a message id and its values.
+ */
+
+import type { CardKey } from './open-cards';
+
+/** What a row of Needs you asks for, by its kind. */
+export type TaskAsk = 'vote' | 'plan' | 'reply' | 'other';
+
+/** Where a row's work stands. */
+export type TaskStage =
+  /** Nobody has begun it. */
+  | 'notStarted'
+  /** It began and stopped: nobody is moving it. */
+  | 'stalled'
+  /** It waits on somebody's answer (a question, a plan to OK, a decision). */
+  | 'answer'
+  /** Being made: planned, built, updated. */
+  | 'making'
+  /** Up for a vote. */
+  | 'approval'
+  /** Being checked, or going live. */
+  | 'almost'
+  /** Approved, and held while main's tests are run again (rule 15). */
+  | 'merging'
+  /** Live, or marked done. */
+  | 'done';
+
+export interface TaskFacts {
+  stage: TaskStage;
+  /** It asks the viewer for something, by its source's own word: Needs you, whatever its stage. */
+  asks?: TaskAsk | null;
+  /** The viewer filed it or claimed it. */
+  yours?: boolean;
+  /** The next move is the viewer's (what it waits on is their answer). */
+  yourMove?: boolean;
+  /** Who it waits on, by username, where one person is named. */
+  waitsOn?: string | null;
+  /** Up for a vote: yes so far, how many it needs (null when not known), and the viewer's own vote. */
+  vote?: { yes: number; need: number | null; mine?: 'yes' | 'no' | null } | null;
+}
+
+/** A message of the catalog and its values. */
+export interface TaskWords {
+  id: string;
+  values?: Record<string, string | number>;
+}
+
+/** A row's tag: what it says, and how (`act` asks for you, `state` says where it stands, `work` is under way). */
+export interface TaskTag extends TaskWords {
+  kind: 'act' | 'state' | 'work';
+}
+
+/** One fact of a card's line: its words and its number (a part of the bar under it). */
+export interface TaskFact extends TaskWords {
+  n: number;
+}
+
+const WAITING: ReadonlySet<TaskStage> = new Set(['notStarted', 'stalled', 'answer']);
+
+/** Pure: whether a row is yours to move although nothing asked you (rule 2b). */
+export function yoursToMove(f: TaskFacts): boolean {
+  if (f.asks) return false;
+  if (f.yourMove && WAITING.has(f.stage)) return true;
+  return !!f.yours && (f.stage === 'notStarted' || f.stage === 'stalled');
+}
+
+/** Pure: the card a row is in. */
+export function cardOf(f: TaskFacts): CardKey {
+  if (f.stage === 'done') return 'done';
+  if (f.asks) return 'needs';
+  if (yoursToMove(f)) return 'needs';
+  if (WAITING.has(f.stage)) return 'others';
+  return 'progress';
+}
+
+/** Pure: what a row of Needs you asks for, by its key as the two lists name their rows (the feed's, the bot's plans, an @). */
+export function askOfKey(key: string): TaskAsk {
+  if (/^need:(proposal|governance|ballot):/.test(key)) return 'vote';
+  if (/^plan:/.test(key)) return 'plan';
+  if (/^named:/.test(key)) return 'reply';
+  return 'other';
+}
+
+/** Pure: a row's tag by what it means, or null where the list's own words stand. */
+export function tagOf(f: TaskFacts): TaskTag | null {
+  if (cardOf(f) === 'needs') return yoursToMove(f) ? { kind: 'act', id: 'messages:ai.pill.needsYou' } : null;
+  switch (f.stage) {
+    case 'notStarted': return { kind: 'state', id: 'project:boardList.notStarted' };
+    case 'stalled': return { kind: 'state', id: 'messages:ai.state.notMoving' };
+    case 'merging': return { kind: 'work', id: 'project:boardList.mergingSoon' };
+    case 'approval': {
+      const v = f.vote;
+      if (!v) return { kind: 'state', id: 'project:boardList.vote.openBare' };
+      if (v.need == null) return { kind: 'state', id: 'project:boardList.vote.openYes', values: { count: v.yes } };
+      const tally = { yes: v.yes, need: v.need };
+      if (v.mine === 'yes') return { kind: 'state', id: 'project:boardList.vote.saidYes', values: tally };
+      if (v.mine === 'no') return { kind: 'state', id: 'project:boardList.vote.saidNo', values: tally };
+      return { kind: 'state', id: 'project:boardList.vote.open', values: tally };
+    }
+    default: return null;
+  }
+}
+
+const fact = (id: string, n: number, values: Record<string, string | number> = {}): TaskFact => ({ id, n, values: { count: n, ...values } });
+
+/** Pure: a card's facts, in order, each only above zero. `facts` are its rows'. */
+export function factsOf(card: CardKey, facts: readonly TaskFacts[]): TaskFact[] {
+  const count = (test: (f: TaskFacts) => boolean) => facts.filter(test).length;
+  let out: TaskFact[] = [];
+  if (card === 'needs') {
+    out = [
+      fact('project:boardList.card.needs.votes', count((f) => f.asks === 'vote')),
+      fact('project:boardList.card.needs.plans', count((f) => f.asks === 'plan')),
+      fact('project:boardList.card.needs.replies', count((f) => f.asks === 'reply')),
+      fact('project:boardList.card.needs.other', count((f) => f.asks === 'other' || (!f.asks && yoursToMove(f)))),
+    ];
+  } else if (card === 'others') {
+    const answers = facts.filter((f) => f.stage === 'answer');
+    const who = new Set(answers.map((f) => f.waitsOn || ''));
+    const one = who.size === 1 && !who.has('') ? [...who][0] : null;
+    out = [
+      one
+        ? fact('project:boardList.card.others.on', answers.length, { who: one })
+        : fact('project:boardList.card.others.answer', answers.length),
+      fact('project:boardList.waiting.notStarted', count((f) => f.stage === 'notStarted')),
+      fact('messages:ai.cards.others.still', count((f) => f.stage === 'stalled')),
+    ];
+  } else if (card === 'progress') {
+    out = [
+      fact('project:boardList.card.progress.making', count((f) => f.stage === 'making')),
+      fact('project:boardList.card.progress.review', count((f) => f.stage === 'approval')),
+      fact('messages:ai.cards.progress.finishing', count((f) => f.stage === 'almost' || f.stage === 'merging')),
+    ];
+  }
+  return out.filter((f) => f.n > 0);
+}
+
+/** What the order reads off a row. */
+export interface Ordered {
+  key: string;
+  task?: TaskFacts;
+  isNew?: boolean;
+  at?: string | null;
+}
+
+const atOf = (row: Ordered) => new Date(String(row.at || '')).getTime();
+
+/** Pure: rows newest first by `at`; a row with no readable time keeps its place after the rest. */
+function newest<T extends Ordered>(rows: readonly T[]): T[] {
+  return rows
+    .map((row, i) => ({ row, i, at: atOf(row) }))
+    .sort((a, b) => {
+      const ha = Number.isFinite(a.at);
+      const hb = Number.isFinite(b.at);
+      if (ha !== hb) return ha ? -1 : 1;
+      return ha && hb && a.at !== b.at ? b.at - a.at : a.i - b.i;
+    })
+    .map(({ row }) => row);
+}
+
+const fresh = <T extends Ordered>(rows: readonly T[]): T[] => [...rows.filter((r) => r.isNew), ...rows.filter((r) => !r.isNew)];
+
+const WAIT_RANK: Readonly<Partial<Record<TaskStage, number>>> = { answer: 0, stalled: 1, notStarted: 2 };
+
+/** Pure: a card's rows in the card's order (above). Stable: rows that tie keep the list's own order. */
+export function orderOf<T extends Ordered>(card: CardKey, rows: readonly T[]): T[] {
+  if (card === 'needs') return fresh(newest(rows));
+  if (card === 'others') {
+    const ranked = rows
+      .map((row, i) => ({ row, i, r: WAIT_RANK[row.task?.stage || 'notStarted'] ?? 3 }))
+      .sort((a, b) => a.r - b.r || a.i - b.i)
+      .map(({ row }) => row);
+    return fresh(ranked);
+  }
+  if (card === 'progress') return fresh(rows);
+  return [...rows];
+}
+
+/** Pure: every row in its card, each card in its order. Rows with no facts are left out (a list draws Done itself). */
+export function placeRows<T extends Ordered>(rows: readonly T[]): Record<Exclude<CardKey, 'done'>, T[]> & { done: T[] } {
+  const out: Record<CardKey, T[]> = { needs: [], others: [], progress: [], done: [] };
+  for (const row of rows) if (row.task) out[cardOf(row.task)].push(row);
+  return { needs: orderOf('needs', out.needs), others: orderOf('others', out.others), progress: orderOf('progress', out.progress), done: out.done };
+}
+
+/**
+ * Pure: Done's line (rule 5). `week` is what went live this week, `before`
+ * how many finished earlier as far as the list knows, and `more` that there
+ * are older ones it has not read. Null `week`: the list cannot count a week.
+ */
+export function doneWords({ week, before, more = false }: { week: number | null; before: number; more?: boolean }): TaskWords {
+  if (week) return { id: 'project:boardList.card.done.week', values: { count: week } };
+  if (week == null && before) return { id: 'project:boardList.card.done.live', values: { count: before } };
+  if (before) return { id: more ? 'project:boardList.card.done.quietMore' : 'project:boardList.card.done.quiet', values: { count: before } };
+  return { id: 'messages:ai.history.empty' };
+}
+
+/**
+ * 1 Dec 2026 (one task list): A ROW'S PICTURE, IN THE PAGE'S MODE. A change's
+ * picture is its after still, which its before & after run took in light and,
+ * mostly, in dark too (services/shots-row-picture.js cuts a row copy from
+ * each). Both lists hand their rows the pair, the tab from the server
+ * (services/ai-work.js pictureOf), the Workshop from AppView._briefPicture,
+ * and the one row (../../ai/lists.tsx RowTile) and the cards' peek deck
+ * (./list-card.tsx) pick with this, by the page's mode as it is now
+ * (lib/page-theme.ts usePageDark, which follows a switch without a reload).
+ * A plain address is a picture that exists in one mode only (a request's own
+ * screenshot, /issue-images): it is drawn in both.
+ */
+export interface PicturePair {
+  light: string;
+  /** Its dark copy, where the run took one; absent or null: the light one in both modes. */
+  dark?: string | null;
+}
+export type RowPicture = string | PicturePair;
+
+/** Pure: the address to draw for a row's picture in the page's mode, or null for none. */
+export function pictureFor(pic: RowPicture | null | undefined, dark: boolean): string | null {
+  if (!pic) return null;
+  if (typeof pic === 'string') return pic;
+  return (dark && pic.dark) || pic.light || null;
+}

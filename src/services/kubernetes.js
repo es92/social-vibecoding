@@ -1728,7 +1728,10 @@ async function restorePreviewAttempt(config, name, attempt, servingN, claim = 0)
 // reaches its database only through the data service. Both live in the app
 // namespace, made here the way the app gate is: by the platform, from images
 // pinned by digest (KUBERNETES_WASM_RUNNER_IMAGE, _DATA_IMAGE), only on a
-// deploy with WASM_PREVIEWS=on.
+// deploy with WASM_PREVIEWS=on. The newest build applies them when it starts
+// (the `wasm-backends` clock job, src/workflow/clock/services.ts), so a
+// release's runner reaches the twins already up; a twin build applies them
+// too if that has not run yet in its process.
 //
 //   runners       managed-by social-vibecoding-wasm (WASM_MANAGED_BY): the
 //                 gate and the platform reach them on 3000; they reach the

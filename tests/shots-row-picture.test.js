@@ -133,7 +133,7 @@ test('the shots view lists the row copy beside the still, never among the sizes 
   assert.equal(AppView._shotSrcSet(one).includes('size=row'), false);
 });
 
-test('the Workshop\'s rows prefer the row copy, in the page\'s mode, and fall back to today\'s choice', () => {
+test('the Workshop\'s rows prefer the row copy, in both modes, and fall back to today\'s choice', () => {
   const url = (id, size) => `/api/apps/demo/proposals/7/shots/${id}${size ? `?size=${size}` : ''}`;
   const L = '1'.repeat(32);
   const D = '2'.repeat(32);
@@ -143,29 +143,25 @@ test('the Workshop\'s rows prefer the row copy, in the page\'s mode, and fall ba
     url: url(id), sizes: [{ size: 'thumb', url: url(id, 'thumb'), width: 600, height: 375 }],
     row: rowCopy ? { url: url(id, 'row'), width: 192, height: 120 } : null,
   });
-  const shots = (rows) => ({
+  const shots = (rows, dark = true) => ({
     state: 'verified', claims: [{ id: 'pencil', viewports: ['desktop'] }], screens: [],
-    artifacts: [still(B, 'base', 'light', false), still(L, 'head', 'light', rows), still(D, 'head', 'dark', rows)],
+    artifacts: [still(B, 'base', 'light', false), still(L, 'head', 'light', rows), ...(dark ? [still(D, 'head', 'dark', rows)] : [])],
   });
-  const theme = AppView.resolvedTheme;
-  try {
-    AppView.resolvedTheme = () => 'light';
-    assert.equal(AppView._briefPicture('session', { shots: shots(true) }), url(L, 'row'));
-    AppView.resolvedTheme = () => 'dark';
-    assert.equal(AppView._briefPicture('session', { shots: shots(true) }), url(D, 'row'));
-    // Without one: today's pick, the after still's small copy.
-    AppView.resolvedTheme = () => 'light';
-    assert.equal(AppView._briefPicture('session', { shots: shots(false) }), url(L, 'thumb'));
-    assert.equal(AppView._rowPicture({ ...shots(true), state: 'pending' }), null);
-  } finally {
-    AppView.resolvedTheme = theme;
-  }
+  // 1 Dec 2026: the pair { light, dark }, whatever the page's mode now: the
+  // one row both lists draw picks between them live (task-model.ts pictureFor).
+  assert.deepEqual({ ...AppView._briefPicture('session', { shots: shots(true) }) }, { light: url(L, 'row'), dark: url(D, 'row') });
+  // Without a row copy: today's pick, the after still's small copy, in each mode.
+  assert.deepEqual({ ...AppView._briefPicture('session', { shots: shots(false) }) }, { light: url(L, 'thumb'), dark: url(D, 'thumb') });
+  assert.deepEqual({ ...AppView._briefPicture('session', { shots: shots(true, false) }) }, { light: url(L, 'row'), dark: null }, 'no dark copy: light in both');
+  assert.equal(AppView._rowPictures({ ...shots(true), state: 'pending' }), null);
 });
 
-test('the Homeroom bot tab reads the same row copy, else the small copy', () => {
+test('the Homeroom bot tab reads the same row copy, else the small copy, light and dark', () => {
   const source = fs.readFileSync(path.join(__dirname, '../src/services/ai-work.js'), 'utf8');
   assert.match(source, /ORDER BY \(a\.row_width IS NOT NULL\) DESC, a\.story_id, a\.viewport/);
-  assert.match(source, /\?size=\$\{row\.shot_row === true \? 'row' : 'thumb'\}/);
+  assert.match(source, /\?size=\$\{rowCopy === true \? 'row' : 'thumb'\}/);
+  assert.match(source, /light: shot\(pick\.light, pick\.lightRow\)/);
+  assert.match(source, /shot\(pick\.dark, pick\.darkRow\)/);
 });
 
 test('the shots route serves ?size=row like ?size=thumb', () => {

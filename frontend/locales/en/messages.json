@@ -5868,8 +5868,8 @@
     "description": "The Homeroom bot tab's thread list, drawn as three bands: Needs you (what asks something of the person), In progress (being built, checked or waiting on somebody else) and Done (everything finished). Accessible name of the project filter at the top of the list. {{shown}} is what it says on screen: All projects, a project's name, or how many are picked."
   },
   "ai.search.placeholder": {
-    "text": "Search threads…",
-    "description": "The Homeroom bot tab's thread list, drawn as three bands: Needs you (what asks something of the person), In progress (being built, checked or waiting on somebody else) and Done (everything finished). Placeholder inside the search field at the top of the list. It finds threads by title, number or project, and the messages in them."
+    "text": "Search requests, changes, comments or #",
+    "description": "Placeholder inside the search field at the top of the Homeroom bot tab's list, the same words as the search on a project's Workshop list. It finds threads by title, number or project, and the messages in them; '#' means an item's number can be typed."
   },
   "ai.search.keyMac": {
     "text": "⌘K",
@@ -6797,27 +6797,55 @@
   },
   "ai.filters.button": {
     "text": "Filters",
-    "description": "The Filters button on the Homeroom bot tab's head, beside the search: opens a menu that narrows the Done card to one kind of finished thing."
+    "description": "The Filters button on the Homeroom bot tab's head, beside the search: opens a menu that narrows every card of the list to one kind of thing, or to what one person or Homeroom bot is doing."
   },
   "ai.filters.picked": {
     "text": "Filters: {{kind}}",
-    "description": "The Filters button on the Homeroom bot tab's head while it narrows Done to one kind. {{kind}} is that kind, such as \"Changes\" or \"Votes\"."
+    "description": "The Filters button on the Homeroom bot tab's head while it narrows the list to one pick. {{kind}} is that pick, such as \"Changes\", \"Votes\" or \"Homeroom bot\"."
   },
   "ai.filters.buttonPicked": {
-    "text": "Filters, showing only {{kind}} in Done",
-    "description": "Accessible name of the Filters button on the Homeroom bot tab while Done is narrowed to one kind. {{kind}} is that kind, such as \"Changes\"."
+    "text": "Filters, showing only {{kind}}",
+    "description": "Accessible name of the Filters button on the Homeroom bot tab while the list is narrowed to one pick. {{kind}} is that pick, such as \"Changes\" or \"Homeroom bot\"."
   },
   "ai.filters.label": {
     "text": "Filters",
     "description": "Accessible name of the menu the Homeroom bot tab's Filters button opens."
   },
-  "ai.filters.doneHeading": {
-    "text": "Show in Done",
-    "description": "Small heading over the options in the Homeroom bot tab's Filters menu: All, Changes, Requests, Votes, Private threads. Picking one narrows the Done card to it."
+  "ai.filters.kindHeading": {
+    "text": "Kind",
+    "description": "Small heading over the first group of options in the Homeroom bot tab's Filters menu: All, Changes, Requests, Votes, Private threads. Picking one narrows every card of the list to it."
+  },
+  "ai.filters.whoHeading": {
+    "text": "Assigned to",
+    "description": "Small heading over the second group of options in the Homeroom bot tab's Filters menu: Anyone, You, Homeroom bot. Picking one narrows every card of the list to what that one is making."
+  },
+  "ai.filters.who.anyone": {
+    "text": "Anyone",
+    "description": "Option in the Homeroom bot tab's Filters menu, under Assigned to: show what anybody is making, the list not narrowed by who."
+  },
+  "ai.filters.who.you": {
+    "text": "You",
+    "description": "Option in the Homeroom bot tab's Filters menu, under Assigned to: show only what the reader is making themselves. Also the chip on Done's open card while it is picked."
+  },
+  "ai.filters.who.bot": {
+    "text": "Homeroom bot",
+    "description": "Option in the Homeroom bot tab's Filters menu, under Assigned to: show only what Homeroom bot (the platform's AI builder) is making. Also the chip on Done's open card while it is picked."
+  },
+  "ai.filters.clearWho": {
+    "text": "Show what anyone is making, not only {{who}}",
+    "description": "Accessible name of the chip on the Homeroom bot tab's open Done card that says who the list is narrowed to; pressing it shows everyone's again. {{who}} is \"You\" or \"Homeroom bot\"."
+  },
+  "ai.filters.pickedTwo": {
+    "text": "Filters · 2",
+    "description": "The Filters button on the Homeroom bot tab's head while two picks narrow the list, a kind and who it is assigned to. 2 is that count, written as a numeral."
+  },
+  "ai.filters.buttonPickedTwo": {
+    "text": "Filters, showing only {{kind}} assigned to {{who}}",
+    "description": "Accessible name of the Filters button on the Homeroom bot tab while the list is narrowed to a kind and to who it is assigned to. {{kind}} is the kind, such as \"Changes\"; {{who}} is \"You\" or \"Homeroom bot\"."
   },
   "ai.filters.clearKind": {
-    "text": "Show everything in Done, not only {{kind}}",
-    "description": "Accessible name of the chip on the Homeroom bot tab's open Done card that says which kind it is narrowed to; pressing it shows every kind again. {{kind}} is that kind, such as \"Changes\"."
+    "text": "Show every kind, not only {{kind}}",
+    "description": "Accessible name of the chip on the Homeroom bot tab's open Done card that says which kind the list is narrowed to; pressing it shows every kind again. {{kind}} is that kind, such as \"Changes\"."
   },
   "ai.cards.others.turn_one": {
     "text": "{{count}} waiting its turn",

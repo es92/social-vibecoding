@@ -163,7 +163,9 @@ test('the connector lists each change\'s result and counts the window\'s current
       verified: 2, failed: 1, notRequired: 0, overridden: 0, cancelled: 0, stale: 0, inFlight: 0, none: 1,
     });
     assert.deepEqual(week.changes, { declared: 4, ready: 1, unchanged: 1, skipped: 1, failed: 0 });
-    assert.deepEqual(week.notices, { total: 3, alsoBefore: 1, notBefore: 1, unknown: 1 });
+    // The Also noticed fixture's automated "something else changed" note is
+    // one of the unknown ones: nothing checks it against the before build.
+    assert.deepEqual(week.notices, { total: 4, alsoBefore: 1, notBefore: 1, unknown: 2 });
     assert.deepEqual(week.failureCodes, { shots_agent_failed: 1 });
 
     // By the app's id, over a longer window, and across every app.

@@ -192,9 +192,12 @@ function shotsRoutes(config, { store = mediaStore.getStore(config) } = {}) {
           ? run.hard_verdict.stories.map((story) => (story?.status === 'ready'
             ? { ...story, status: shots.resultStatus(story) } : story))
           : [],
-        // What the shots agent noticed broken on the after build, as stored.
+        // What the shots agent noticed broken on the after build, as stored,
+        // each with who wrote it (`source`): the viewer leaves out the
+        // automated 'diff' one.
         shotNotices: shots.isShotsVerdict(run.hard_verdict) && Array.isArray(run.hard_verdict.notices)
-          ? run.hard_verdict.notices : [],
+          ? run.hard_verdict.notices.map((entry) => (entry && typeof entry === 'object'
+            ? { ...entry, source: shots.noticeSource(entry) } : entry)) : [],
         // #7172: the demo-data seeds that wrote nothing on each copy.
         seedNotes: shots.isShotsVerdict(run.hard_verdict)
           ? view.cleanSeedNotes(run.hard_verdict.seeds) : [],

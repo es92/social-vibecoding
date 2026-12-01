@@ -238,4 +238,8 @@ test('in the dark only a decision is a filled tag: any other ask is the ask tint
   }
   assert.match(lines, /decision: DECISION_VERBS\.has\(verbOf\(row\.pill\)\)/);
   assert.match(read('frontend/src/features/ai/lists.tsx'), /<StateTag state="needs" ask=\{!end\.decision\} data-ai-row-end="act">/);
+  // The Workshop's list hands its row ends to the same row: a vote stays a decision there too.
+  const board = read('frontend/src/features/dev-board/list/board-list.tsx');
+  assert.match(board, /if \(end\.kind === 'vote'\) return \{ kind: 'act', text: tm\('messages:ai\.pill\.vote'\), decision: true \};/);
+  assert.match(board, /\{ kind: 'act', text: item\.line\.end\.text, decision: item\.line\.end\.decision \}/);
 });

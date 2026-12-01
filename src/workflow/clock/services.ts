@@ -735,6 +735,20 @@ export const JOBS: readonly Job[] = Object.freeze([
       : { off: true }),
   },
   {
+    // The Wasm previews' runners and data service take this build's images
+    // when it starts (services/kubernetes.js ensureWasmBackends, once per
+    // process), not at the next twin build: a release that changes the
+    // runner reaches the twins already up. An image this release did not
+    // change keeps its digest, so its pods are left alone. Nothing where
+    // Wasm previews are off. The newest build's images, as for the gate.
+    name: 'wasm-backends', everyMs: 10 * MIN, newestOnly: true, leaseMs: 5 * MIN,
+    run: async (_ctx: WorkContext, { config }: JobDeps) => {
+      if (legacy('services/application-runtime').mode(config) !== 'kubernetes') return { off: true };
+      const applied = await legacy('services/kubernetes').ensureWasmBackends(config);
+      return applied ? { applied: applied.runner } : { off: true };
+    },
+  },
+  {
     // Apps moving to another domain (USERNODE_LEGACY_APPS_DOMAIN,
     // services/apps-domain-move.js): every production app Ingress still on
     // the old domain moves to the apps domain. Previews move on their next

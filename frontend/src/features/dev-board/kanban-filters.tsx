@@ -50,6 +50,7 @@ import { useMessages } from '../../lib/i18n/react';
 import { useStoreState } from '../../lib/use-store-state';
 import { useNewWorkshop } from '../../lib/new-workshop';
 import { useMediaMatch } from '../../lib/use-narrow';
+import { BOT_SEARCH_SHORTCUT_KEYS, installBotSearchShortcut } from '../ai/search-shortcut';
 
 function controller(): any {
   return (typeof window !== 'undefined' ? (window as any).AppView : null) || null;
@@ -254,6 +255,14 @@ export function KanbanFiltersView({
   // view, so on a phone it stays on the strip, its word beside Filters.
   const oneYours = useNewWorkshop();
   const fits = measuredFits && (oneYours || !phone);
+  // 1 Dec 2026 (one task list, rule 9): with the new Workshop on, Ctrl+K
+  // (⌘K) puts the cursor in this search while it is on screen, as it does in
+  // the Homeroom bot tab's (../ai/search-shortcut.ts, the same listener).
+  // A listener, not a decision about what is drawn: installed from a layout
+  // effect only because this file keeps to those (no passive effect here).
+  useLayoutEffect(() => (oneYours && mounted
+    ? installBotSearchShortcut(() => document.getElementById('dev-kanban-search') as HTMLInputElement | null)
+    : undefined), [oneYours, mounted]);
   // The decision is the board's, not this component's: the dialog's payload,
   // the `Filters (n)` count and the chip row all turn on it, and all three are
   // built in app-view.js. Reported from a layout effect so the publish it
@@ -272,6 +281,7 @@ export function KanbanFiltersView({
       placeholder={t('project:filters.search.placeholder')}
       defaultValue={q}
       aria-label={t('project:filters.search.label')}
+      aria-keyshortcuts={oneYours ? BOT_SEARCH_SHORTCUT_KEYS : undefined}
       className={oneYours ? 'dev-ws-search-input' : SEARCH_CLS}
       onChange={() => controller()?._onKanbanSearchInput?.()}
     />

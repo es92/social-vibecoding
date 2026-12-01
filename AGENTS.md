@@ -259,15 +259,30 @@ is no replay plan to write and nothing to verify locally.
   (`frontend/src/features/ai/`) is the lists, and from 1 Dec 2026 (one
   task list) the **Homeroom bot tab is the new Workshop's list** for
   everyone, scoped to all your threads (`lists.tsx` `AiCards`): one head
-  card (the project picker, then **New chat** at the end of its line; the
-  search and **Filters**, which holds History's kinds,
-  `filters-menu.tsx`, under it; no counts), then the Workshop's four cards
-  (`ListCard`): Needs you (open by default), Waiting on someone (what waits,
-  and what nobody is moving), In progress and Done (this week and its day
-  bar, then Show more on into History: History spans every project and has
-  no page for one week, so no Earlier weeks), what is open kept under the
-  tab's own key (`open-cards.ts` `botTabCards`). The cards keep the bands'
-  sheet names (`open`, `others`, `busy`, `live`), which checks select on.
+  card, pinned from 768px on a strip of the page's ground and scrolling away
+  on a phone (the project picker, then **New chat** at the end of its line;
+  the search, which finds messages too and takes ⌘K, and **Filters**: a kind
+  and who it is assigned to, `filters-menu.tsx`, narrowing every card; no
+  counts), then the Workshop's four cards, what is open kept under the tab's
+  own key (`open-cards.ts` `botTabCards`). The cards keep the bands' sheet
+  names (`open`, `others`, `busy`, `live`), which checks select on.
+  **Both lists are drawn by one component with one set of rules**
+  (`features/dev-board/list/task-cards.tsx` `TaskCards`,
+  `task-model.ts`): which card a row is in, its card's facts, its tag and the
+  cards' order are decided there, off the facts each row carries
+  (`Line.task`: `ai/model.ts` `threadTask` for a thread, `list/model.ts`
+  `entryTask` for a Workshop row). Change a rule there, never in an adapter.
+  Needs you is what asks you (a vote you can still cast, a plan, a reply, a
+  fix) and what is yours (filed or claimed) that nobody started or that
+  stalled with the move yours ("Take a look"), new since your visit first,
+  then newest, held still under the pointer. Waiting on someone is what
+  waits on another person ("N waiting on @jo", "N not started", "N not
+  moving"). In progress is being made, waiting for approval (a vote you cast
+  or that is not yours to cast, "Up for a vote · 2/3") and almost live
+  ("Merging in a few minutes" while main is re-run), a row that moved since
+  your visit on top. Done with nothing live this week says "None this week ·
+  N before"; on the tab it runs on into History, which spans every project
+  and has no page for one week, so no Earlier weeks there.
   Then from 768px a column beside them
   holding one private thread or a new chat, alone under its own head; on a
   phone the two are one drawer, Messages' own strip (`phone-drawer.tsx`):
@@ -419,7 +434,12 @@ is no replay plan to write and nothing to verify locally.
   `features/ai/glyph-tile.tsx`), Done this week's rows with one Show more
   and then the earlier weeks, each opening its week's page (`done-weeks.tsx`),
   and the filters' Yours as the one switch for your own work, which narrows
-  the cards and leaves them as they were. Off, everything below holds. **All
+  the cards and leaves them as they were. Its cards are the tab's own
+  (`TaskCards`, the same rules): its search also lists what was said in the
+  project's threads (`list/project-search.ts`,
+  `GET /api/apps/:slug/message-search`), its Filters add the tab's kinds, a
+  search with no match anywhere is one note, a failed read the tab's card
+  with Try again, and an archived session is a picture row. Off, everything below holds. **All
   items** is a page under the Workshop (its "See all"), with a way back, and
   the Workshop stays lit in the list while it is up. It reads two ways,
   the viewer's choice and kept in their browser: **Board**, the four

@@ -191,8 +191,11 @@ test('app.css: the head floats over the scroller, the panels draw no sheet, the 
   assert.match(block, /\.dev-request:has\(\.dev-thread-card\) \.dev-thread-kicker \{ display: none; \}/);
   assert.match(block, /:is\(\.dev-ws-side, html\.in-side-panel\.side-panel-beside-ai\) \.dev-thread-exits,\n:is\(#ai-screen, #dev-ws-chat\) \.dev-private-thread \.dev-thread-exits \{ display: inline-flex; \}/,
     'the discs show only in a panel, and in the bot tab\'s column');
-  assert.match(block, /html:root \.dev-ws-side \{\s+background: transparent;\s+box-shadow: none;/);
-  assert.match(block, /\.dev-ws-side:has\(\.dev-thread-card\) > \.dev-ws-side-bar \{ display: none; \}/);
+  // 1 Dec 2026: a decision's page keeps its sheet there, as in the bot
+  // tab's column, and its own bar's ↗ and × put the panel's bar away too.
+  assert.match(block, /html:root \.dev-ws-side:not\(:has\(\.dev-decision\)\) \{\s+background: transparent;\s+box-shadow: none;/);
+  assert.match(block, /\.dev-ws-side:has\(\.dev-thread-card, \.dev-decision\) > \.dev-ws-side-bar \{ display: none; \}/);
+  assert.match(block, /html:root \.dev-ws-side:not\(:has\(\.dev-decision\)\) :is\(\.dev-ws-side-body, \.dev-ws-side-page, \.dev-request-sheet\) \{ background: transparent !important; \}/);
 });
 
 test('app.css: the cards go under the pill and under the reply box, and no further', () => {

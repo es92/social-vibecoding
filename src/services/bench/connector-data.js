@@ -11,7 +11,7 @@
 // the console's own writeSettings (saveSettings).
 
 const log = require('../logger');
-const { RESULT_STATUSES } = require('../shots-files');
+const { RESULT_STATUSES, noticeSource } = require('../shots-files');
 
 const clipText = (value, max) => {
   const s = String(value == null ? '' : value);
@@ -765,6 +765,8 @@ async function recentShots(pool, query = {}, deps = {}) {
           screen: n?.screen != null ? String(n.screen).slice(0, 32) : null,
           shot: n?.shot === 'screen' || n?.shot === 'element' ? n.shot : null,
           alsoBefore: n?.alsoBefore === true || n?.alsoBefore === false ? n.alsoBefore : 'unknown',
+          // 'diff' for Homeroom's automated "something else changed" note.
+          source: noticeSource(n),
         })),
         failureCode: shots.failureCode ? String(shots.failureCode).slice(0, 64) : null,
         failure: shots.failureReason ? clipText(shots.failureReason, MAX_SHOT_FAILURE) : null,

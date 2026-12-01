@@ -510,7 +510,7 @@ test('something sizeable that changed outside every frame raises one notice; ant
   assert.deepEqual(diff.elsewhereNotices(shown([area(615, 12), area(671, 12)])), []);
   const card = area(300, 120);
   assert.deepEqual(diff.elsewhereNotices(shown([card])), [{
-    text: diff.ELSEWHERE_TEXT, change: 'bar', screen: 'desktop', shot: 'screen', alsoBefore: 'unknown',
+    text: diff.ELSEWHERE_TEXT, change: 'bar', screen: 'desktop', shot: 'screen', alsoBefore: 'unknown', source: 'diff',
   }]);
   // Inside the frame it is the change itself; with no frame there is nothing
   // to be outside of; a block that only moved is not something else.

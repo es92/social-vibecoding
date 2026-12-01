@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const view = require('../src/services/shots-view');
+const shotsFiles = require('../src/services/shots-files');
 
 const BASE = 'a'.repeat(40);
 const HEAD = 'b'.repeat(40);
@@ -292,8 +293,8 @@ test('problems the shots agent noticed reach the view only for the verified run 
   assert.deepEqual(summary.shotNotices, notices, 'the stored summary keeps them as the verdict has them');
   const current = view.serialize(summary, session(), 'demo', HEAD);
   assert.deepEqual(current.shotNotices, [
-    { text: 'The "Newest" sort control overlaps the Done heading.', change: 'dialog', screen: 'desktop', shot: 'screen', alsoBefore: true },
-    { text: 'The table is cut off.', change: 'dialog', screen: 'phone', shot: null, alsoBefore: false },
+    { text: 'The "Newest" sort control overlaps the Done heading.', change: 'dialog', screen: 'desktop', shot: 'screen', alsoBefore: true, source: 'agent' },
+    { text: 'The table is cut off.', change: 'dialog', screen: 'phone', shot: null, alsoBefore: false, source: 'agent' },
   ]);
   assert.deepEqual(current.shotResults, [{ id: 'dialog', status: 'ready', reason: null, note: null }],
     'the results do not carry them');
@@ -348,7 +349,17 @@ test('noticed problems are cleaned before they reach any reviewer surface', () =
   assert.equal(cleaned[0].shot, null, 'only a screen or an element shot');
   assert.equal(cleaned[0].alsoBefore, 'unknown', 'only true, false or unknown');
   assert.equal(cleaned[1].alsoBefore, false);
-  for (const entry of cleaned) assert.deepEqual(Object.keys(entry).sort(), ['alsoBefore', 'change', 'screen', 'shot', 'text']);
+  for (const entry of cleaned) assert.deepEqual(Object.keys(entry).sort(), ['alsoBefore', 'change', 'screen', 'shot', 'source', 'text']);
+  assert.deepEqual(cleaned.map((entry) => entry.source), ['agent', 'agent'], "the shots agent's own");
+  // Homeroom's automated "something else changed" note is marked as such,
+  // whether the verdict says so or (stored before the field) only its words do.
+  const automated = view.cleanShotNotices([
+    { text: shotsFiles.DIFF_NOTICE_TEXT, change: 'dialog', screen: 'desktop', shot: 'screen', alsoBefore: 'unknown', source: 'diff' },
+    { text: shotsFiles.DIFF_NOTICE_TEXT, change: 'dialog', screen: 'phone', shot: 'screen', alsoBefore: 'unknown' },
+    { text: shotsFiles.DIFF_NOTICE_TEXT, change: 'dialog', screen: 'phone', shot: null, alsoBefore: true },
+  ], claims);
+  assert.deepEqual(automated.map((entry) => entry.source), ['diff', 'diff', 'agent'],
+    'the same words with alsoBefore answered are the agent looking, not the comparison');
   const many = Array.from({ length: 8 }, (_, i) => ({ text: `Problem ${i}.`, change: 'dialog', screen: 'desktop' }));
   assert.equal(view.cleanShotNotices(many, claims).length, 5);
 });

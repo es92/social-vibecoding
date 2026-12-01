@@ -29,8 +29,9 @@
  * Pure; no React, no catalog. The component words what this decides.
  */
 
-import type { ListRow } from '../card/model';
+import type { ListRow, RowBrief } from '../card/model';
 import { topicRef, type CardRow, type TopicRef } from '../workshop/work-row';
+import { askOfKey, type TaskFacts } from './task-model';
 
 export type BoardCol = 'issues' | 'inprogress' | 'inreview' | 'done';
 export const BOARD_COLS: readonly BoardCol[] = ['issues', 'inprogress', 'inreview', 'done'];
@@ -269,4 +270,54 @@ export function waitsOn<L>(items: readonly Item<L>[]): string | null {
   const who = new Set<string>();
   for (const item of items) if (item.end.kind === 'waits' && item.end.who) who.add(item.end.who);
   return who.size === 1 ? [...who][0] : null;
+}
+
+/* ── One task list (1 Dec 2026, ./task-model.ts) ─────────────────────── */
+
+/**
+ * Pure: a row of the Workshop's List as the one set of rules reads it
+ * (./task-model.ts), so the new Workshop's cards and the Homeroom bot tab
+ * place, tag and order the same row the same way. `myVote` is the viewer's
+ * own vote on a change up for one (the board's vote specs, which this file
+ * does not read).
+ *
+ *   a row of the tab's Needs you   asks what its key says
+ *   a vote the board says you can cast   asks a vote
+ *   a request handed to its requester (`waits`)   stalled when the bot
+ *                         stopped on it, else waits on that answer; the move
+ *                         is the viewer's when they filed it
+ *   a request nobody has taken (Requests)   not started; claimed, being made
+ *   up for a vote you cannot or did not cast   waiting for approval
+ *   approved, held while main is re-run   merging
+ *   up for review with no vote (merging, going live)   almost live
+ *   being made (Underway)   being made
+ *   Done                    done
+ */
+export function entryTask<L>(item: Item<L>, myVote: 'yes' | 'no' | null = null): TaskFacts {
+  const end = item.end;
+  if (end.kind === 'line') return { stage: 'making', asks: askOfKey(item.key) };
+  if (end.kind === 'vote') return { stage: 'approval', asks: 'vote' };
+  if (end.kind === 'tick' || !item.entry) return { stage: 'done' };
+  const e = item.entry;
+  const b = e.row.brief!;
+  const yours = !!(b.mine || b.claimedYou);
+  if (b.kind === 'request' && b.waits) {
+    if (b.waits.why === 'stopped') return { stage: 'stalled', yours, yourMove: !!b.mine };
+    return { stage: 'answer', yours, yourMove: !!b.mine, waitsOn: b.waits.who || null };
+  }
+  if (e.col === 'done') return { stage: 'done' };
+  if (b.mergeHeld) return { stage: 'merging', yours };
+  if (e.col === 'issues') return b.unclaimed === false && b.kind === 'request' ? { stage: 'making', yours } : { stage: 'notStarted', yours };
+  if (e.col === 'inreview') {
+    if (b.vote) return { stage: 'approval', yours, vote: { yes: b.vote.yes, need: b.vote.need || null, mine: myVote } };
+    return { stage: 'almost', yours };
+  }
+  return { stage: 'making', yours };
+}
+
+/** Pure: a board row's kind, as the Filters name kinds (History's): a request, a vote, else a change. */
+export function entryKind(b: Pick<RowBrief, 'kind' | 'noun'>): 'request' | 'vote' | 'change' {
+  if (b.kind === 'request') return 'request';
+  if (b.kind === 'vote' || b.noun === 'vote') return 'vote';
+  return 'change';
 }

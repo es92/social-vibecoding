@@ -101,9 +101,11 @@ test('a staging preview has a published run whose card lists what the shots agen
     const shots = await shotsView.getForSession(pool, row, row.app_slug);
     assert.equal(shots.state, 'verified');
     assert.deepEqual(shots.shotResults, [{ id: 'board-sort', status: 'ready', reason: null, note: null }]);
-    assert.deepEqual(shots.shotNotices.map((entry) => [entry.screen, entry.shot, entry.alsoBefore]),
-      [['desktop', 'screen', true], ['phone', 'screen', false]]);
-    for (const entry of shots.shotNotices) assert.match(entry.text, /^Staging demo: /);
+    assert.deepEqual(shots.shotNotices.map((entry) => [entry.screen, entry.shot, entry.alsoBefore, entry.source]),
+      [['desktop', 'screen', true, 'agent'], ['phone', 'screen', false, 'agent'], ['desktop', 'screen', 'unknown', 'diff']],
+      'the automated "something else changed" note stays in what agents read, marked as such');
+    for (const entry of shots.shotNotices.slice(0, 2)) assert.match(entry.text, /^Staging demo: /);
+    assert.equal(shots.shotNotices[2].text, require('../src/services/shots-files').DIFF_NOTICE_TEXT);
     assert.equal(shots.artifacts.length, 8);
     // #4459: every screen also has a dark copy beside its light one, so the
     // card's theme flip is reachable on a preview.
@@ -126,6 +128,8 @@ test('a staging preview has a published run whose card lists what the shots agen
     assert.match(card, /<h3 class="shots-noticed-head">Also noticed<\/h3>/);
     assert.match(card, /Desktop · Also on the before build/);
     assert.match(card, /Phone · Not on the before build/);
+    assert.match(card, /data-shots-noticed="2"/, 'the card lists the shots agent\'s own two');
+    assert.doesNotMatch(card, /Something else on this screen changed too/);
     // A desktop and a phone screen, each a tile, in either mode; between the
     // two modes every one of the eight stills is drawn.
     const stills = new Set();
@@ -162,10 +166,11 @@ test('a staging preview has a published run whose card lists what the shots agen
     // The admin Screenshot gallery and the connector's list_recent_shots list it.
     const page = await require('../src/routes/gallery').listProposals(pool, {});
     const listed = page.proposals.find((proposal) => proposal.id === SESSION_ID);
-    assert.equal(listed.shots.shotNotices.length, 2);
+    assert.equal(listed.shots.shotNotices.length, 3, 'the automated note included, as stored');
     const recent = await require('../src/services/bench/connector-data').recentShots(pool, {});
     const shown = recent.proposals.find((proposal) => proposal.sessionId === SESSION_ID);
-    assert.deepEqual(shown.shots.shotNotices.map((entry) => entry.alsoBefore), [true, false]);
+    assert.deepEqual(shown.shots.shotNotices.map((entry) => [entry.alsoBefore, entry.source]),
+      [[true, 'agent'], [false, 'agent'], ['unknown', 'diff']]);
     assert.equal(shown.shots.images, 8);
   } finally {
     if (server) await new Promise((resolve) => server.close(resolve));
