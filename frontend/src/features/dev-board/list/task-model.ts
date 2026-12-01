@@ -241,3 +241,29 @@ export function doneWords({ week, before, more = false }: { week: number | null;
   if (before) return { id: more ? 'project:boardList.card.done.quietMore' : 'project:boardList.card.done.quiet', values: { count: before } };
   return { id: 'messages:ai.history.empty' };
 }
+
+/**
+ * 1 Dec 2026 (one task list): A ROW'S PICTURE, IN THE PAGE'S MODE. A change's
+ * picture is its after still, which its before & after run took in light and,
+ * mostly, in dark too (services/shots-row-picture.js cuts a row copy from
+ * each). Both lists hand their rows the pair, the tab from the server
+ * (services/ai-work.js pictureOf), the Workshop from AppView._briefPicture,
+ * and the one row (../../ai/lists.tsx RowTile) and the cards' peek deck
+ * (./list-card.tsx) pick with this, by the page's mode as it is now
+ * (lib/page-theme.ts usePageDark, which follows a switch without a reload).
+ * A plain address is a picture that exists in one mode only (a request's own
+ * screenshot, /issue-images): it is drawn in both.
+ */
+export interface PicturePair {
+  light: string;
+  /** Its dark copy, where the run took one; absent or null: the light one in both modes. */
+  dark?: string | null;
+}
+export type RowPicture = string | PicturePair;
+
+/** Pure: the address to draw for a row's picture in the page's mode, or null for none. */
+export function pictureFor(pic: RowPicture | null | undefined, dark: boolean): string | null {
+  if (!pic) return null;
+  if (typeof pic === 'string') return pic;
+  return (dark && pic.dark) || pic.light || null;
+}

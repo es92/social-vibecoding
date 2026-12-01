@@ -80,7 +80,8 @@ import { BOT_AVATAR } from '../messages/format';
 import { FiltersButton, KIND_WORDS, WHO_WORDS } from './filters-menu';
 import { botTabCards, type CardKey } from '../dev-board/list/open-cards';
 import { TaskCards } from '../dev-board/list/task-cards';
-import { doneWords } from '../dev-board/list/task-model';
+import { doneWords, pictureFor, type RowPicture } from '../dev-board/list/task-model';
+import { usePageDark } from '../../lib/page-theme';
 import { dayStartUtc, doneDays, weekStartUtc } from '../dev-board/list/done-weeks';
 
 // The plane a list stands on, as GroupedList draws one: the sheet's solid
@@ -147,14 +148,18 @@ function RowEnd({ line }: { line: Line }): ReactNode {
 }
 
 /** A row's tile: its project's, or a lock for a private thread in no project. */
-function RowTile({ app, pic, glyph }: { app: AiApp | null; pic?: string | null; glyph: Line['glyph'] }): ReactNode {
+function RowTile({ app, pic, glyph }: { app: AiApp | null; pic?: RowPicture | null; glyph: Line['glyph'] }): ReactNode {
   // 30 Nov 2026: a picture row (the new Workshop's list, ./lines.ts `pic`):
   // the change's after still, or what the row is (its glyph, ./glyph-tile.tsx)
   // framed where a picture would be. app.css gives the frame its picture's shape.
+  // 1 Dec 2026: the still in the page's mode, following a switch live
+  // (task-model.ts pictureFor; both lists hand it the light and dark pair).
+  const dark = usePageDark();
   if (pic !== undefined) {
+    const src = pictureFor(pic, dark);
     return (
-      <span className="ai-row-pic shrink-0 overflow-hidden" aria-hidden="true" data-ai-row-pic={pic ? 'shot' : 'glyph'}>
-        {pic ? <img src={pic} alt="" loading="lazy" decoding="async" /> : <GlyphTile glyph={glyph} />}
+      <span className="ai-row-pic shrink-0 overflow-hidden" aria-hidden="true" data-ai-row-pic={src ? 'shot' : 'glyph'}>
+        {src ? <img src={src} alt="" loading="lazy" decoding="async" /> : <GlyphTile glyph={glyph} />}
       </span>
     );
   }

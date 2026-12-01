@@ -554,8 +554,11 @@ export interface RowBrief {
    * 30 Nov 2026: the change's after still, for its row's picture on the
    * Workshop's list (AppView._briefPicture): a same-origin shots URL, or
    * null for a request, a decision or a change with no verified shots.
+   * 1 Dec 2026: a change's still as its light and dark pair (dark null where
+   * the run took none), drawn in the page's mode; a request's screenshot as
+   * one address (../list/task-model.ts RowPicture, pictureFor).
    */
-  pic?: string | null;
+  pic?: string | { light: string; dark?: string | null } | null;
   /**
    * The card's own age, as its meta line says it ("11h ago"), for the row's
    * line in words (#4486). '' when the card names no time.

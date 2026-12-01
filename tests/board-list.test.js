@@ -643,7 +643,7 @@ test('the new Workshop\'s follow-ups: one Show more in Done, its earlier weeks, 
 
   // A row with no picture frames its glyph, and the peek puts pictures first.
   const lists = read('frontend/src/features/ai/lists.tsx');
-  assert.match(lists, /\{pic \? <img src=\{pic\} alt="" loading="lazy" decoding="async" \/> : <GlyphTile glyph=\{glyph\} \/>\}/);
+  assert.match(lists, /\{src \? <img src=\{src\} alt="" loading="lazy" decoding="async" \/> : <GlyphTile glyph=\{glyph\} \/>\}/);
   const card = loadTsx('frontend/src/features/dev-board/list/list-card.tsx');
   assert.deepEqual(card.peekLines([{ key: 'a' }, { key: 'b', pic: '/x' }, { key: 'c' }, { key: 'd', pic: '/y' }]).map((l) => l.key), ['b', 'd', 'a']);
   assert.match(list, /glyph: newWorkshop \? entryGlyph\(item\) : 'code',/);
@@ -783,7 +783,8 @@ test('the shut card\'s pictures are a deck: a solitaire cascade of up to eight, 
   assert.ok(card.deckCard(7).veil > card.deckCard(3).veil && card.deckCard(3).veil > card.deckCard(1).veil, 'darker the further back');
   const src = read('frontend/src/features/dev-board/list/list-card.tsx');
   assert.match(src, /const n = Math\.min\(lines\.length, DECK_MAX\);/, 'a card for each thing, up to eight');
-  assert.match(src, /data-board-card-peek-one=\{card\.line \? \(card\.line\.pic \? 'shot' : 'glyph'\) : 'back'\}/, 'the top three are the things, the rest plain backs');
+  // 1 Dec 2026: each in the page's mode (task-model.ts pictureFor, pinned in task-model.test.js).
+  assert.match(src, /data-board-card-peek-one=\{card\.line \? \(card\.src \? 'shot' : 'glyph'\) : 'back'\}/, 'the top three are the things, the rest plain backs');
   assert.match(src, /data-cast=\{card\.i < n - 1 \? '' : undefined\}/, 'each card casts onto the one behind it');
   const css = read('public/css/app.css');
   assert.match(css, /border-radius: 10px; overflow: hidden; background: var\(--one-surface\); transform-origin: 0% 50%;/, 'shrunk about its own start edge, so its slice stays in view');

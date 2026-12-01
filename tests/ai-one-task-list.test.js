@@ -163,7 +163,10 @@ test('Needs you cards and threads carry their picture and who made them', () => 
       { storyId: 'c1', viewport: 'phone', side: 'head', variant: 'context', media: 'png', url: url(a), sizes: [{ size: 'thumb', url: url(a, 'thumb') }] },
     ],
   };
-  assert.equal(m.shotsPicture(shots), url(a, 'thumb'), 'the after screen, light, its small copy');
+  // 1 Dec 2026: the after screen in both modes: light in its small copy, and
+  // the same screen's dark one (no small copy, so the still itself).
+  assert.deepEqual(m.shotsPicture(shots), { light: url(a, 'thumb'), dark: url(b) }, 'the after screen, light and dark');
+  assert.deepEqual(m.shotsPicture({ ...shots, artifacts: [shots.artifacts[0], shots.artifacts[2]] }), { light: url(a, 'thumb'), dark: null }, 'no dark copy: light only');
   assert.equal(m.shotsPicture({ ...shots, state: 'pending' }), null, 'only verified shots');
   assert.equal(m.shotsPicture({ ...shots, artifacts: [{ ...shots.artifacts[2], url: 'https://elsewhere.example/x.png', sizes: [] }] }), null, 'never another origin');
   assert.deepEqual(m.cardMaker('homeroom_bot'), { bot: true });
@@ -173,7 +176,7 @@ test('Needs you cards and threads carry their picture and who made them', () => 
   const rows = m.needsYou([{ kind: 'proposal', id: 7, title: 'With shots', app: garden, author: 'jo', shots }], {
     private: [], needs: [thread(8, 'waiting_for_you', { pic: '/issue-images/12', whoBot: true })], next: [], waiting: [], live: [],
   });
-  assert.equal(rows[0].pic, url(a, 'thumb'));
+  assert.deepEqual(rows[0].pic, { light: url(a, 'thumb'), dark: url(b) });
   assert.deepEqual(rows[0].maker, { name: 'jo' });
   assert.equal(rows[1].pic, '/issue-images/12');
   assert.deepEqual(rows[1].maker, { bot: true });
@@ -182,12 +185,19 @@ test('Needs you cards and threads carry their picture and who made them', () => 
 test('the server\'s pictures are same-origin, and its makers say the bot and you apart', () => {
   const w = require('../src/services/ai-work');
   const id = 'c'.repeat(32);
-  assert.equal(w.pictureOf({ slug: 'garden', change_id: 7, shot_artifact: id, request_image: '12' }),
-    `/api/apps/garden/proposals/7/shots/${id}?size=thumb`, 'the change\'s after still first');
-  assert.equal(w.pictureOf({ slug: 'garden', change_id: 7, shot_artifact: id, shot_row: true, request_image: '12' }),
-    `/api/apps/garden/proposals/7/shots/${id}?size=row`, 'its row picture where it has one');
-  assert.equal(w.pictureOf({ slug: 'garden', change_id: null, request_image: '12' }), '/issue-images/12', 'else the request\'s screenshot');
-  assert.equal(w.pictureOf({ slug: 'garden', change_id: 7, shot_artifact: 'not-an-id', request_image: 'x' }), null, 'nothing that is not an id');
+  const dk = 'd'.repeat(32);
+  const shot = (sid, size) => `/api/apps/garden/proposals/7/shots/${sid}?size=${size}`;
+  // 1 Dec 2026: a change's still is its light and dark pair, the row picks by the page's mode.
+  assert.deepEqual(w.pictureOf({ slug: 'garden', change_id: 7, shot_pick: { light: id, lightRow: false, dark: null, darkRow: false }, request_image: '12' }),
+    { light: shot(id, 'thumb'), dark: null }, 'the change\'s after still first; no dark copy, light in both modes');
+  assert.deepEqual(w.pictureOf({ slug: 'garden', change_id: 7, shot_pick: { light: id, lightRow: true, dark: dk, darkRow: true }, request_image: '12' }),
+    { light: shot(id, 'row'), dark: shot(dk, 'row') }, 'its row pictures, light and dark, where it has them');
+  assert.deepEqual(w.pictureOf({ slug: 'garden', change_id: 7, shot_pick: { light: id, lightRow: true, dark: dk, darkRow: false } }),
+    { light: shot(id, 'row'), dark: shot(dk, 'thumb') }, 'each mode in its own best copy');
+  assert.deepEqual(w.pictureOf({ slug: 'garden', change_id: 7, shot_pick: { light: id, lightRow: true, dark: 'nope', darkRow: true } }),
+    { light: shot(id, 'row'), dark: null }, 'a dark id that is not one is left out');
+  assert.equal(w.pictureOf({ slug: 'garden', change_id: null, request_image: '12' }), '/issue-images/12', 'else the request\'s screenshot, one address in both modes');
+  assert.equal(w.pictureOf({ slug: 'garden', change_id: 7, shot_pick: { light: 'not-an-id' }, request_image: 'x' }), null, 'nothing that is not an id');
   assert.deepEqual(w.whoOf({ change_id: 7, change_user: 3, change_author: 'homeroom_bot' }, 1, 3), { whoBot: true });
   assert.deepEqual(w.whoOf({ change_id: null, request_user: 1, request_author: 'me' }, 1, 3), { whoYou: true });
   assert.deepEqual(w.whoOf({ change_id: null, request_user: 5, request_author: 'jo' }, 1, 3), { who: 'jo' });
@@ -195,6 +205,8 @@ test('the server\'s pictures are same-origin, and its makers say the bot and you
   // The SQL reads both, from the same places the Workshop's rows read them.
   // 1 Dec 2026: its row picture first (services/shots-row-picture.js), else its small copy.
   assert.match(w.THREADS_SQL, /a\.side = 'head' AND a\.variant = 'context' AND a\.media = 'png'\s+AND a\.theme = 'light' AND \(a\.thumb_width IS NOT NULL OR a\.row_width IS NOT NULL\)\s+ORDER BY \(a\.row_width IS NOT NULL\) DESC/);
+  // 1 Dec 2026: and the dark copy of the same screen (same story and viewport).
+  assert.match(w.THREADS_SQL, /a\.story_id = l\.story_id AND a\.viewport = l\.viewport\s+AND a\.side = 'head' AND a\.variant = 'context' AND a\.media = 'png'\s+AND a\.theme = 'dark'/);
   assert.match(w.THREADS_SQL, /regexp_match\(r\.body, '[^']*issue-images/);
 });
 

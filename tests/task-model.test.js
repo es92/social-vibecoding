@@ -270,3 +270,48 @@ test('rules 8 to 14: the heads, the search, one Filters, one note, a failed read
   assert.match(ws, /more=\{\{ others: othersMore \}\}/);
   assert.match(read('frontend/src/features/ai/lists.tsx'), /const further = !!more && \(!hidden \|\| open\);/);
 });
+
+// 1 Dec 2026: a row's picture is drawn in the page's mode, in both lists. A
+// change's after still comes as its light and dark pair (the tab's server,
+// services/ai-work.js pictureOf; the Workshop's AppView._briefPicture), and
+// the one row (lists.tsx RowTile) and the cards' peek deck pick with
+// pictureFor by the page's mode as it is now (lib/page-theme.ts usePageDark,
+// which follows a switch live). A request's screenshot is one address.
+test('a row\'s picture: the pair from both lists, drawn in the page\'s mode by the one row', () => {
+  const light = '/api/apps/garden/proposals/7/shots/' + 'a'.repeat(32) + '?size=row';
+  const dark = '/api/apps/garden/proposals/7/shots/' + 'b'.repeat(32) + '?size=row';
+  assert.equal(r.pictureFor({ light, dark }, false), light);
+  assert.equal(r.pictureFor({ light, dark }, true), dark);
+  assert.equal(r.pictureFor({ light, dark: null }, true), light, 'no dark copy: the light one in dark mode too');
+  assert.equal(r.pictureFor('/issue-images/12', true), '/issue-images/12', 'a request\'s screenshot is one address in both modes');
+  assert.equal(r.pictureFor(null, true), null);
+  assert.equal(r.pictureFor(undefined, false), null);
+
+  // The one row and the peek deck pick by the live mode; neither list picks on its own.
+  const lists = read('frontend/src/features/ai/lists.tsx');
+  assert.match(lists, /function RowTile\([^)]*pic\?: RowPicture \| null[^)]*\)[^{]*\{[\s\S]{0,400}const dark = usePageDark\(\);\s*if \(pic !== undefined\) \{\s*const src = pictureFor\(pic, dark\);/);
+  const deck = read('frontend/src/features/dev-board/list/list-card.tsx');
+  assert.match(deck, /const dark = usePageDark\(\);[\s\S]{0,400}src: card\.line \? pictureFor\(card\.line\.pic, dark\) : null/);
+  assert.doesNotMatch(deck, /src=\{card\.line\.pic\}/);
+  assert.match(read('frontend/src/lib/page-theme.ts'), /window\.Theme\?\.onChange\?\./, 'the mode is followed live, not read once');
+
+  // The Workshop's adapter hands the row the same pair: the light row picture,
+  // and the dark copy of the same screen where the run took one.
+  const { loadAppView } = require('./lib/app-view-vm');
+  const AppView = loadAppView();
+  const row = (id, theme, extra = {}) => ({ storyId: 's1', viewport: 'desktop', side: 'head', variant: 'context', media: 'png', theme,
+    url: `/api/apps/garden/proposals/7/shots/${id}`, row: { url: `/api/apps/garden/proposals/7/shots/${id}?size=row` }, ...extra });
+  const a = 'a'.repeat(32);
+  const b = 'b'.repeat(32);
+  const c = 'c'.repeat(32);
+  const shots = (artifacts) => ({ state: 'verified', claims: [{ id: 's1', viewports: ['desktop'] }], artifacts });
+  assert.deepEqual({ ...AppView._briefPicture('proposal', { shots: shots([row(b, 'dark'), row(a, 'light')]) }) },
+    { light: `/api/apps/garden/proposals/7/shots/${a}?size=row`, dark: `/api/apps/garden/proposals/7/shots/${b}?size=row` });
+  assert.deepEqual({ ...AppView._briefPicture('proposal', { shots: shots([row(a, 'light')]) }) },
+    { light: `/api/apps/garden/proposals/7/shots/${a}?size=row`, dark: null }, 'no dark copy: null, and the row draws light');
+  assert.deepEqual({ ...AppView._briefPicture('proposal', { shots: shots([row(c, 'dark', { viewport: 'phone' }), row(a, 'light')]) }) },
+    { light: `/api/apps/garden/proposals/7/shots/${a}?size=row`, dark: null }, 'the dark copy is the same screen\'s, never another viewport\'s');
+  assert.equal(AppView._briefPicture('issue', { body: '![Screenshot](https://h/issue-images/9)' }), '/issue-images/9', 'a request keeps its one screenshot');
+  // The tab's server sends the pair too (services/ai-work.js pictureOf, pinned in ai-one-task-list.test.js).
+  assert.match(read('src/services/ai-work.js'), /'dark', d\.id, 'darkRow', d\.row_width IS NOT NULL/);
+});

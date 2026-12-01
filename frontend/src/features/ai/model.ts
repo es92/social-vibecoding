@@ -31,7 +31,7 @@
 import { lineWords, normalizeWorkState, stageWords, standingOfPush, waitsForPlan, withoutClosedVote } from '../../lib/work-state';
 import type { WorkState, WorkStatePush } from '../../lib/work-state';
 import { dayKeyOf } from '../../lib/time-zone';
-import type { TaskFacts } from '../dev-board/list/task-model';
+import type { PicturePair, RowPicture, TaskFacts } from '../dev-board/list/task-model';
 
 export interface AiApp {
   slug: string;
@@ -155,9 +155,10 @@ export interface AiThread {
   /**
    * 1 Dec 2026 (one task list): its row's picture, a same-origin address:
    * its change's after still, else its request's own screenshot
-   * (services/ai-work.js pictureOf). Null or absent: none.
+   * (services/ai-work.js pictureOf): the still as its light and dark pair,
+   * the screenshot as one address. Null or absent: none.
    */
-  pic?: string | null;
+  pic?: RowPicture | null;
   /**
    * 1 Dec 2026 (one task list): up for a vote, its yes votes this round and
    * how many it needs (null when the server has not fixed that yet), for its
@@ -334,8 +335,8 @@ export interface WorkRow {
    * Reply opens it at (null for an @ in a request's own text), and Dismiss.
    */
   named?: { messageId: number | null } | null;
-  /** 1 Dec 2026 (one task list): its picture (a change's after still, a request's screenshot), or none. */
-  pic?: string | null;
+  /** 1 Dec 2026 (one task list): its picture (a change's after still, light and dark; a request's screenshot), or none. */
+  pic?: RowPicture | null;
   /** 1 Dec 2026: who made it, for its row's "who · when"; absent when not known. */
   maker?: Maker | null;
   /**
@@ -370,20 +371,26 @@ const SHOT_URL = /^\/api\/apps\/[^/?#]+\/proposals\/-?\d+\/shots\/[0-9a-f]{32}(?
  * run saved one. Null for anything else. AppView._briefPicture chooses the
  * same still for the Workshop's rows.
  */
-export function shotsPicture(shots: unknown): string | null {
+export function shotsPicture(shots: unknown): PicturePair | null {
   if (!shots || typeof shots !== 'object') return null;
   const s = shots as { state?: unknown; claims?: unknown; artifacts?: unknown };
   if (s.state !== 'verified' || !Array.isArray(s.claims) || !Array.isArray(s.artifacts)) return null;
   for (const claim of s.claims as { id?: unknown; viewports?: unknown }[]) {
     if (!claim || typeof claim !== 'object') continue;
     const viewport = Array.isArray(claim.viewports) && claim.viewports[0] ? String(claim.viewports[0]) : 'desktop';
-    const art = (s.artifacts as Record<string, unknown>[]).find((a) => !!a && a.storyId === claim.id && a.viewport === viewport
-      && a.side === 'head' && a.variant === 'context' && a.media === 'png' && (a.theme || 'light') === 'light'
-      && SHOT_URL.test(String(a.url || '')));
-    if (!art) continue;
-    const sizes = Array.isArray(art.sizes) ? art.sizes as { size?: unknown; url?: unknown }[] : [];
-    const thumb = sizes.find((copy) => !!copy && copy.size === 'thumb' && SHOT_URL.test(String(copy.url || '')));
-    return thumb ? String(thumb.url) : String(art.url);
+    // 1 Dec 2026: the same screen in each mode, its dark copy where the run took one.
+    const still = (theme: 'light' | 'dark'): string | null => {
+      const art = (s.artifacts as Record<string, unknown>[]).find((a) => !!a && a.storyId === claim.id && a.viewport === viewport
+        && a.side === 'head' && a.variant === 'context' && a.media === 'png' && (a.theme || 'light') === theme
+        && SHOT_URL.test(String(a.url || '')));
+      if (!art) return null;
+      const sizes = Array.isArray(art.sizes) ? art.sizes as { size?: unknown; url?: unknown }[] : [];
+      const thumb = sizes.find((copy) => !!copy && copy.size === 'thumb' && SHOT_URL.test(String(copy.url || '')));
+      return thumb ? String(thumb.url) : String(art.url);
+    };
+    const light = still('light');
+    if (!light) continue;
+    return { light, dark: still('dark') };
   }
   return null;
 }

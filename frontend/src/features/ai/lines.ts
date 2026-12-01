@@ -22,7 +22,7 @@ import {
   changeOnGithub, threadTask, freshByProject, freshCount, makerOf, nextWords, notMoving, prWord, railProjects, rankProjects, shortWords, threadWhy, whyOf, withProjects,
   type AiApp, type AiThread, type Maker, type Phrase, type WorkRow,
 } from './model';
-import { askOfKey, type TaskFacts } from '../dev-board/list/task-model';
+import { askOfKey, type RowPicture, type TaskFacts } from '../dev-board/list/task-model';
 import { cleanQuery, foundDay, markParts, type Found, type MarkPart } from './search';
 import {
   arrivedInDone, arrivedInNeeds, movedInProgress, newCount, newFirst, sinceWords, threadIdentity, type LastVisit,
@@ -113,9 +113,11 @@ export interface Line {
    * ../dev-board/list/board-list.tsx): the row's change's after still,
    * drawn in the tile's place, or null for a picture row with no picture
    * yet, whose project's tile is framed in the picture's place. Left out
-   * (the tab's own rows), the row has its plain tile.
+   * (the tab's own rows), the row has its plain tile. A change's still is
+   * its light and dark pair, drawn in the page's mode (task-model.ts
+   * pictureFor); a request's screenshot is one address.
    */
-  pic?: string | null;
+  pic?: RowPicture | null;
   /**
    * 1 Dec 2026 (one task list): what the row is, as the one set of rules
    * reads it (../dev-board/list/task-model.ts): which card it is in, its tag

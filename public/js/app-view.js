@@ -13377,30 +13377,40 @@ const AppView = {
     // 1 Dec 2026: ONE row picture per change, made on the server once its
     // shots are verified (services/shots-row-picture.js): the after screen
     // cut around the first change's own element, 192 x 120. The Homeroom bot
-    // tab reads the same one (services/ai-work.js). In the page's mode, as
-    // _workshopVisuals picks: dark where the run took one, else light.
-    const row = AppView._rowPicture(it.shots);
+    // tab reads the same one (services/ai-work.js).
+    // 1 Dec 2026: in BOTH modes, { light, dark } (dark null where the run
+    // took none), the same pair the tab's server sends: the one row both
+    // lists draw (frontend/src/features/ai/lists.tsx RowTile) picks by the
+    // page's mode as it is now, and follows a switch without a reload.
+    const row = AppView._rowPictures(it.shots);
     if (row) return row;
-    const pictures = AppView._workshopVisuals(null, it.shots);
-    if (!pictures || !pictures.protected || !pictures.after) return null;
-    const art = (Array.isArray(it.shots.artifacts) ? it.shots.artifacts : []).find((a) => a && a.url === pictures.after);
-    const thumb = (art && Array.isArray(art.sizes) ? art.sizes : [])
-      .find((copy) => copy && /^\/api\/apps\/[^/?#]+\/proposals\/\d+\/shots\/[0-9a-f]{32}\?size=thumb$/.test(String(copy.url || '')));
-    return thumb ? thumb.url : pictures.after;
+    const still = (theme) => {
+      const pictures = AppView._workshopVisuals(null, it.shots, theme);
+      if (!pictures || !pictures.protected || !pictures.after) return null;
+      const art = (Array.isArray(it.shots.artifacts) ? it.shots.artifacts : []).find((a) => a && a.url === pictures.after);
+      if (theme === 'dark' && (!art || art.theme !== 'dark')) return null;
+      const thumb = (art && Array.isArray(art.sizes) ? art.sizes : [])
+        .find((copy) => copy && /^\/api\/apps\/[^/?#]+\/proposals\/\d+\/shots\/[0-9a-f]{32}\?size=thumb$/.test(String(copy.url || '')));
+      return thumb ? thumb.url : pictures.after;
+    };
+    const light = still('light');
+    return light ? { light, dark: still('dark') } : null;
   },
-  // A change's row picture's address (`?size=row`), or null while it has
-  // none: a change verified before the copy existed until the background
-  // pass reaches it, or one with nothing to cut it from.
-  _rowPicture(shots, theme = null) {
+  // 1 Dec 2026: a change's row pictures in both modes, { light, dark }: the
+  // light one, and the dark copy of the same screen (story and viewport)
+  // where the run took one, else null. Null while it has no light one.
+  _rowPictures(shots) {
+    const light = AppView._rowArtifact(shots, 'light');
+    if (!light) return null;
+    const dark = AppView._rowArtifact(shots, 'dark', light);
+    return { light: light.row.url, dark: dark ? dark.row.url : null };
+  },
+  _rowArtifact(shots, theme, like = null) {
     if (!shots || typeof shots !== 'object' || shots.state !== 'verified') return null;
     const ok = (a) => a && a.side === 'head' && a.variant === 'context' && a.media === 'png' && a.row
       && /^\/api\/apps\/[^/?#]+\/proposals\/\d+\/shots\/[0-9a-f]{32}\?size=row$/.test(String(a.row.url || ''));
-    const rows = (Array.isArray(shots.artifacts) ? shots.artifacts : []).filter(ok);
-    if (!rows.length) return null;
-    const mode = theme === 'dark' || theme === 'light' ? theme : AppView.resolvedTheme();
-    const pick = (mode === 'dark' && rows.find((a) => a.theme === 'dark'))
-      || rows.find((a) => (a.theme || 'light') === 'light');
-    return pick ? pick.row.url : null;
+    return (Array.isArray(shots.artifacts) ? shots.artifacts : []).find((a) => ok(a) && (a.theme || 'light') === theme
+      && (!like || (a.storyId === like.storyId && a.viewport === like.viewport))) || null;
   },
   _requestPicture(it) {
     const body = it && typeof it.body === 'string' ? it.body : '';
