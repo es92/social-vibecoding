@@ -4731,7 +4731,7 @@
       "id": "workshop.new.cards",
       "name": "With the new Workshop on (?newWorkshop=1, Settings › Experimental), a project's Workshop opens on its list: no way back and no Only your work box, Needs you, Waiting on someone, In progress and Done as cards, Done resting shut with its number, its line and its first pictures (30 Nov 2026)",
       "path": "/?demo=1&newWorkshop=1#app/usernode-2d5619/workshop",
-      "expectSelector": "#dev-workshop .dev-ws[data-ws-tab=\"all\"][data-ws-new][data-ws-view=\"list\"]:not(:has([data-ws-page-back], [data-board-yours])):has([data-ai-sheet=\"needs\"] [data-ai-line=\"private\"] > [data-ai-row-pic=\"glyph\"]) #dev-board-list[data-board-list-look=\"cards\"] > .ai-lists > [data-board-card][data-ai-sheet=\"needs\"] ~ [data-board-card][data-ai-sheet=\"others\"] ~ [data-board-card][data-ai-sheet=\"progress\"] ~ [data-board-card=\"shut\"][data-ai-sheet=\"done\"]:has([data-board-card-peek]) [data-board-card-line]",
+      "expectSelector": "#dev-workshop .dev-ws[data-ws-tab=\"all\"][data-ws-new][data-ws-view=\"list\"]:not(:has([data-ws-page-back], [data-board-yours])) #dev-board-list[data-board-list-look=\"cards\"] > .ai-lists > [data-board-card][data-ai-sheet=\"needs\"] ~ [data-board-card][data-ai-sheet=\"others\"] ~ [data-board-card][data-ai-sheet=\"progress\"] ~ [data-board-card=\"shut\"][data-ai-sheet=\"done\"]:has([data-board-card-peek]) [data-board-card-line]",
       "expectText": "Waiting on someone",
       "visual": true,
       "impact": [
@@ -4742,9 +4742,9 @@
     },
     {
       "id": "workshop.new.open-card",
-      "name": "With the new Workshop on, a card opens in place (In progress, by ?cards=), each row led by its change's picture or what it is, the filters offer Yours alone, and the search is the app's own field, its glyph in a pill (30 Nov 2026)",
-      "path": "/?demo=1&newWorkshop=1&cards=progress#app/usernode-2d5619/workshop",
-      "expectSelector": "body:has(#dev-filter-row [data-quick-filter=\"yours\"]):has(#dev-filter-row > label.dev-ws-search[data-kanban-search-box] > #dev-kanban-search):not(:has([data-quick-filter=\"assignedToMe\"])) #dev-board-list[data-board-list-look=\"cards\"] [data-board-card=\"open\"][data-ai-sheet=\"progress\"] > [data-board-list-group=\"progress\"] > [data-board-card-body] [data-ai-row] [data-ai-line] > [data-ai-row-pic] ~ [data-ai-row-project] > [data-ai-line-number]",
+      "name": "With the new Workshop on, a card opens in place (In progress, by ?cards=), each row led by its change's picture or what it is, the filters offer Yours alone, and the search is the app's own field, its glyph in a pill (30 Nov 2026; one task list, 1 Dec 2026: with Needs you open too, your own private thread about the project is one of its rows, its lock in the picture's place)",
+      "path": "/?demo=1&newWorkshop=1&cards=needs,progress#app/usernode-2d5619/workshop",
+      "expectSelector": "body:has(#dev-filter-row [data-quick-filter=\"yours\"]):has(#dev-filter-row > label.dev-ws-search[data-kanban-search-box] > #dev-kanban-search):not(:has([data-quick-filter=\"assignedToMe\"])) #dev-board-list[data-board-list-look=\"cards\"]:has([data-ai-line=\"private\"] > [data-ai-row-pic=\"glyph\"]) [data-board-card=\"open\"][data-ai-sheet=\"progress\"] > [data-board-list-group=\"progress\"] > [data-board-card-body] [data-ai-row] [data-ai-line] > [data-ai-row-pic] ~ [data-ai-row-project] > [data-ai-line-number]",
       "expectText": "Show less",
       "impact": [
         "frontend/src/features/dev-board/list/**",
