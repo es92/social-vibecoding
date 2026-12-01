@@ -132,7 +132,7 @@ function rowCrop(frame, screen) {
   w *= fit;
   h *= fit;
   const cx = fx + fw / 2;
-  const top = tall ? fy - Math.min(padX, padY) : fy + fh / 2 - h / 2;
+  const top = tall ? fy - padX : fy + fh / 2 - h / 2;
   const x = Math.min(Math.max(cx - w / 2, 0), width - w);
   const y = Math.min(Math.max(top, 0), height - h);
   const rx = Math.max(0, Math.round(x));
