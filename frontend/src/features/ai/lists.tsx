@@ -130,8 +130,9 @@ function RowEnd({ line }: { line: Line }): ReactNode {
   if (!end || !end.text) return null;
   // The row is what you tap, so its word is the one tag (@/components/ui/
   // state-tag): what asks for you ("Vote", "Read", "Review plan") in its
-  // needs-you state, where a thing stands ("Up for a vote") plain.
-  if (end.kind === 'act') return <StateTag state="needs" data-ai-row-end="act">{end.text}</StateTag>;
+  // needs-you state, where a thing stands ("Up for a vote") plain. Only a
+  // decision is filled in the dark: any other ask is the `ask` tint there.
+  if (end.kind === 'act') return <StateTag state="needs" ask={!end.decision} data-ai-row-end="act">{end.text}</StateTag>;
   if (end.kind === 'state') return <StateTag data-ai-row-end="state">{end.text}</StateTag>;
   // 1 Dec 2026: something under way ("Merging in a few minutes"), its spinner beside its words.
   if (end.kind === 'work') return <StateTag state="working" data-ai-row-end="work">{end.text}</StateTag>;
@@ -1571,7 +1572,6 @@ export function AiCards(props: AiBandsProps): ReactNode {
   const none = (id: string) => (narrowed ? tp('project:boardList.card.filtered') : tp(id));
   const NONE = {
     needs: 'project:boardList.card.needs.none',
-    others: 'project:boardList.card.others.none',
     progress: 'project:boardList.card.progress.none',
   } as const;
 

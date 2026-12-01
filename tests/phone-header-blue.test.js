@@ -47,10 +47,11 @@ test('the bar is the tab bar\'s token, flat and white-inked, on a phone only', (
   for (const decl of [
     '--platform-header-solid: var(--wip-nav-bg);',
     'background-color: var(--wip-nav-bg);',
-    '--brand-ink: #fff;',
-    '--text-primary: #fff;',
-    '--lit-ink: #fff;',
-    'color: #fff;',
+    // The tab bar's own strong ink: white, and in the dark THE DARK INK CEILING's panel ink.
+    '--brand-ink: var(--wip-nav-ink-strong);',
+    '--text-primary: var(--wip-nav-ink-strong);',
+    '--lit-ink: var(--wip-nav-ink-strong);',
+    'color: var(--wip-nav-ink-strong);',
     'clip-path: inset(0);',
     'border-end-start-radius: 0;',
     'border-end-end-radius: 0;',
@@ -59,7 +60,7 @@ test('the bar is the tab bar\'s token, flat and white-inked, on a phone only', (
   assert.doesNotMatch(b.slice(b.indexOf('@media')), /#3c7bd8|#122a52/i, 'the token, not its hex');
   // The token's two values are the tab bar's, light and dark.
   assert.match(CSS, /html:root \{[\s\S]*?--wip-nav-bg: #3c7bd8;/);
-  assert.match(CSS, /html:root\.dark \{\n  --wip-nav-bg: #122a52;\n\}/);
+  assert.match(CSS, /html:root\.dark \{\n  --wip-nav-bg: #122a52;\n/);
 });
 
 test('it covers the glass bar\'s routes, and a project page the platform draws only without its tint', () => {
@@ -94,5 +95,8 @@ test('the row is centred in the same 52px, except under the Duo\'s top band', ()
 test('the phone drawer\'s untint is the same blue, with the same white ink', () => {
   const b = block();
   assert.match(b, /html:root:not\(\[data-side-strip\]\) \.nav-drawer-untint \{\n    background: var\(--wip-nav-bg\);\n  \}/);
-  assert.match(b, /html:root:not\(\[data-side-strip\]\)\[data-nav-drawer\] body \{\n    --nav-brand-ink: #fff;[\s\S]*?--nav-ink: #fff;\n  \}/);
+  assert.match(b, /html:root:not\(\[data-side-strip\]\)\[data-nav-drawer\] body \{\n    --nav-brand-ink: var\(--wip-nav-ink-strong\);[\s\S]*?--nav-ink: var\(--wip-nav-ink-strong\);\n  \}/);
+  // The tab bar's strong ink is white in light and THE DARK INK CEILING's panel ink in the dark.
+  assert.match(CSS, /--wip-nav-ink-strong: #ffffff;/);
+  assert.match(CSS, /html:root\.dark \{\n  --wip-nav-bg: #122a52;\n[^}]*--wip-nav-ink-strong: var\(--dark-nav-ink\);/);
 });

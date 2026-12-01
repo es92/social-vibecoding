@@ -15,6 +15,7 @@
  *   failed read      the tab's card, with Try again, over the cards
  *   a search with no match anywhere   one note in place of the cards
  *   a search         every card with a match open (`held`), every row shown
+ *   Waiting on someone   drawn only with something in it (cardShown)
  *   Needs you        holds still while the pointer is on it (useHeld)
  *   In progress, Waiting on someone   a row that moved stays above Show more
  *
@@ -33,7 +34,7 @@ import { newCount } from '../../ai/visit';
 import { ListCard, type CardFact } from './list-card';
 import type { DayBar } from './done-weeks';
 import type { CardKey, OpenCards } from './open-cards';
-import { factsOf, placeRows, tagOf, type TaskWords } from './task-model';
+import { cardShown, factsOf, placeRows, tagOf, type TaskWords } from './task-model';
 
 type OpenKey = Exclude<CardKey, 'done'>;
 
@@ -66,8 +67,8 @@ export interface TaskCardsProps {
   onToggle: (key: CardKey, next: boolean) => void;
   /** A search or a filter narrows the list: every card with a match is open, every row shown. */
   narrowed: boolean;
-  /** The line under a card with nothing in it. */
-  none: (key: OpenKey) => string;
+  /** The line under a card with nothing in it (Waiting on someone is not drawn then: cardShown). */
+  none: (key: Exclude<OpenKey, 'others'>) => string;
   /** "New since 9:40": the line under the rows new since your last visit. */
   since?: string;
   /** Drawn under a card's rows (a note the list has for it). */
@@ -133,7 +134,7 @@ export function TaskCards({
         name={names[key]}
         icon={icon}
         count={settled ? lines.length : null}
-        line={settled ? (lines.length ? sentence(list) : none(key)) : reading(key)}
+        line={settled ? (lines.length ? sentence(list) : key === 'others' ? '' : none(key)) : reading(key)}
         facts={settled ? list : undefined}
         badge={settled && fresh ? { text: tp('project:boardList.card.fresh', { count: fresh }), state: 'needs' } : null}
         owe={key === 'needs'}
@@ -158,9 +159,11 @@ export function TaskCards({
           <BandRows lines={needs.held} first={first(BAND_FIRST.needs)} since={since} more={more.needs || null} />
         </div>
       ))}
-      {card('others', <UserGroupIcon />, placed.others, placed.others.length || more.others
-        ? <BandRows lines={placed.others} first={first(BAND_FIRST.busy)} since={since} lift="moved" more={more.others || null} />
-        : null)}
+      {cardShown('others', placed.others.length, !!more.others || !!extra.others, ready.others)
+        ? card('others', <UserGroupIcon />, placed.others, placed.others.length || more.others
+          ? <BandRows lines={placed.others} first={first(BAND_FIRST.busy)} since={since} lift="moved" more={more.others || null} />
+          : null)
+        : null}
       {card('progress', <ClockIcon />, placed.progress, placed.progress.length || more.progress
         ? <BandRows lines={placed.progress} first={first(BAND_FIRST.busy)} since={since} lift="moved" more={more.progress || null} />
         : null)}

@@ -667,8 +667,10 @@ const ACTIONS = {
       from: TEAM,
       trigger: 'Their first change is waiting on votes.',
       timing: '1 day after they suggest it, at 11 AM in their time zone. About the project the change was suggested in.',
-      skip: 'It already shipped, or its vote closed without passing.',
+      skip: 'It already shipped, or its vote closed without passing. Not sent once the change is a week old.',
       nudge: true,
+      // services/drip-mail.js sends it, once its template is put live.
+      sending: true,
     },
     placeholders: DRIP_PLACEHOLDERS,
     required: BOTH('unsubscribeUrl'),
@@ -684,8 +686,10 @@ const ACTIONS = {
       from: TEAM,
       trigger: 'The vote on their first change closes without it passing, under that group\'s own voting rules. A single no vote does not trigger it.',
       timing: 'The next morning, at 11 AM in their time zone.',
-      skip: 'They have already suggested another change.',
+      skip: 'They have already suggested another change. Not sent more than 3 days after the vote closed.',
       nudge: true,
+      // services/drip-mail.js sends it, once its template is put live.
+      sending: true,
     },
     placeholders: DRIP_PLACEHOLDERS,
     required: BOTH('unsubscribeUrl'),
@@ -701,15 +705,19 @@ const ACTIONS = {
       from: EVAN,
       trigger: 'A change of theirs goes live more than 3 days after they signed up.',
       timing: 'Right away.',
-      skip: 'Any of their changes shipped in their first 3 days. Once per person.',
+      skip: 'Any of their changes shipped in their first 3 days, or it is a project\'s first version. Once per person. Not sent more than 3 days after it went live.',
       nudge: true,
+      // services/drip-mail.js sends it, once its template is put live.
+      sending: true,
     },
     placeholders: DRIP_PLACEHOLDERS,
     required: BOTH('unsubscribeUrl'),
     englishOnly: false,
-    sample: { firstName: 'Maya', appName: 'Run Club', appSlug: 'run-club', url: 'https://app.onhomeroom.com/#app/run-club', unsubscribeUrl: 'https://app.onhomeroom.com/mail/unsubscribe?sample=1' },
+    sample: { firstName: 'Maya', appName: 'Run Club', appSlug: 'run-club', url: 'https://app.onhomeroom.com/#app/run-club', unsubscribeUrl: 'https://app.onhomeroom.com/mail/unsubscribe?sample=1', replyTo: 'evan@onhomeroom.com' },
     values: dripValues,
     headers: activityHeaders,
+    // Evan's: a reply goes to his inbox (config.mailEvanReplyTo).
+    replyTo: (payload) => replyAddress(payload.replyTo),
   },
 
   drip_alone: {

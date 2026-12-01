@@ -86,6 +86,10 @@ const RULES = {
   // The drip's welcome (services/drip-mail.js): once an account, ever, by a
   // stamp of its own. This is the backstop behind the stamp.
   drip_welcome: { minGapMs: DAY_MS, perWindow: 1, windowMs: DAY_MS },
+  // The drip's change emails: each once a person, ever, by its own stamp.
+  drip_change_vote: { minGapMs: DAY_MS, perWindow: 1, windowMs: DAY_MS },
+  drip_change_failed: { minGapMs: DAY_MS, perWindow: 1, windowMs: DAY_MS },
+  drip_change_live: { minGapMs: DAY_MS, perWindow: 1, windowMs: DAY_MS },
 };
 
 const DEFAULT_MAX_PER_HOUR = 300;
@@ -108,7 +112,7 @@ const REMINDER_MAX_PER_HOUR = 60;
 // a clock sends them to everybody owed one, and that must never be what stops
 // a sign-in code. Its clock sends fewer an hour than this (drip-mail.js
 // PER_RUN), and one the cap refuses is owed again, not lost.
-const DRIP_KINDS = new Set(['drip_welcome']);
+const DRIP_KINDS = new Set(['drip_welcome', 'drip_change_vote', 'drip_change_failed', 'drip_change_live']);
 const DRIP_MAX_PER_HOUR = 100;
 
 // Every kind with a budget of its own; the rest share the global cap.

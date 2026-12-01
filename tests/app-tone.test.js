@@ -307,9 +307,10 @@ test('app.css keys the wallpaper and the bar\'s tokens off the tone beside .dark
   assert.doesNotMatch(css, /\[data-app-tone="dark"\]:not\(\.dark\)\s*\{/, 'nothing is set on <html> itself');
   // The body's own ink is `text-zinc-900 dark:text-zinc-100`, a utility keyed
   // on .dark rather than a token, so it cannot ride the ramp — the tone
-  // re-inks it by hand with the literal the theme resolves to, exactly as it
-  // does the chip's subtitle.
-  assert.match(toneDark.slice(0, 400), /\n  color: #eaeaea;/, 'the dark tone carries the body\'s dark ink');
+  // re-inks it by hand with what the theme resolves it to, exactly as it
+  // does the chip's subtitle. Since THE DARK INK CEILING (Dec 2026) the dark
+  // shell draws that utility as --dark-ink, so the tone names the token.
+  assert.match(toneDark.slice(0, 400), /\n  color: var\(--dark-ink\);/, 'the dark tone carries the body\'s dark ink');
   assert.match(toneLight.slice(0, 400), /\n  color: #1c1c1e;/, 'the light tone carries the body\'s light ink');
   // .app-icon-tile is the one surface dark mode moves with a CLASS rule
   // (--bg-primary is near-black, so the tile steps UP to --bg-secondary and

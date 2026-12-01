@@ -819,6 +819,19 @@ carry most of them.
   A finished progress bar may be green (`--state-ok`, with a green check and
   figure, as a change page's Votes and Testing cards are): there the end is
   the good news, while a bar still moving is drawn in `--lit-ink`.
+- **In the dark, light ink stops near APCA Lc 90 and a large light fill
+  under Lc 85** (THE DARK INK CEILING, `public/css/app.css`, Dec 2026). On
+  a near-black page a light thing is a light source: `#fff`, `#f5f5f7`, the
+  brand's `#fffeea` and the sun `#ffee6f` measured Lc 94 to 106 there and
+  glared, and WCAG 2 has no upper limit to catch it. A dark rule names a
+  `--dark-*` token (`--dark-ink`, `--dark-cream-ink`, `--dark-cream-fill`,
+  `--dark-sun`, …) rather than a literal; `dark:text-zinc-100`, `-zinc-50`
+  and `-white` are remapped to `--dark-ink` there, so read the hex, not the
+  key. More contrast sets every token back to the value it replaced. In the
+  dark only a decision (Vote, Approve, Choose a version) is a filled tag;
+  any other ask is `StateTag`'s `ask` tint. Light mode is unchanged.
+  `tests/dark-ink-ceiling.test.js` measures the tokens and fails on a
+  bright literal in a dark rule.
 - **Say it in words or a very obvious glyph, and let zero say nothing.** A
   count on a row is a phrase ("2 in progress · 3 to vote") or a number
   beside a glyph so obvious that nobody needs a legend to read it, like

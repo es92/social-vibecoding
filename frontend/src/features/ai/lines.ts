@@ -44,6 +44,8 @@ export interface LineEnd {
   /** 1 Dec 2026: `work`, a tag for something under way (a working tag, ../dev-board/list/task-model.ts). */
   kind: 'act' | 'state' | 'tick' | 'word' | 'work';
   text: string;
+  /** An `act` that is a decision (Vote, Approve, Choose a version): the one filled tag in the dark. */
+  decision?: boolean;
 }
 
 export interface Line {
@@ -215,6 +217,17 @@ const VERBS: Readonly<Record<string, string>> = {
   // Mobile 04: somebody named you with @.
   'messages:ai.pill.named': 'messages:ai.pill.reply',
 };
+
+/**
+ * The verbs that are a decision: a vote, an approval, a pick between
+ * versions. Their tag stays filled in the dark; any other ask (Reply, Read,
+ * Fix it) is StateTag's `ask` tint there (app.css, THE DARK INK CEILING).
+ */
+export const DECISION_VERBS: ReadonlySet<string> = new Set([
+  'messages:ai.pill.vote',
+  'messages:ai.pill.approve',
+  'messages:ai.pill.pick',
+]);
 
 /** A Needs you row's verb: its pill's (VERBS where that is no verb), or Read for a private thread. */
 export function verbOf(pill: Phrase | null): string {
@@ -471,7 +484,7 @@ export function useAiLines({
       ref: refOf(number, pr, !!row.rootId, row.app),
       sub: whoWhen(row.rootId ? { you: true } : row.maker, row.at)
         || lineOf(say(needReason(row)), dayWord(row.at, t, locale, false), dayWord(row.at, t, locale, true)),
-      end: { kind: 'act', text: t(verbOf(row.pill)) },
+      end: { kind: 'act', text: t(verbOf(row.pill)), decision: DECISION_VERBS.has(verbOf(row.pill)) },
       ...(pictures ? { pic: row.rootId ? null : row.pic ?? null } : {}),
       // One task list: a row of the Needs you feed asks for what its key says.
       task: { stage: 'making', asks: askOfKey(row.key) },

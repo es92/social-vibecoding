@@ -66,6 +66,14 @@
  *   it. An old claim, an assignee alone, or only closed or stalled sessions
  *   is not started.
  *
+ *   WHICH CARDS ARE DRAWN (cardShown)
+ *     Needs you, In progress and Done are always drawn, a zero included: a
+ *     zero there says something. Waiting on someone is drawn only with
+ *     something in it (a row, or a Show more that reads further): once its
+ *     rows are read and it is empty, whether nothing waits or a search or
+ *     filter left nothing, it is gone. While they are read it stands, its
+ *     number to come, as the prerendered page draws it.
+ *
  *   THE ORDER (orderOf)
  *     Needs you          new since your visit first, then newest first
  *     Waiting on someone what waits on an answer, then what stalled, then
@@ -174,6 +182,16 @@ export function cardOf(f: TaskFacts): CardKey {
   if (yoursToMove(f)) return 'needs';
   if (WAITING.has(f.stage)) return 'others';
   return 'progress';
+}
+
+/**
+ * Pure: whether a card is drawn (above). `rows` is how many it holds as
+ * drawn (after a search or filter), `more` that it has more to read or a
+ * note of its own under its rows, `ready` that its rows have been read.
+ */
+export function cardShown(card: CardKey, rows: number, more = false, ready = true): boolean {
+  if (card !== 'others') return true;
+  return !ready || rows > 0 || more;
 }
 
 /** Pure: what a row of Needs you asks for, by its key as the two lists name their rows (the feed's, the bot's plans, an @). */

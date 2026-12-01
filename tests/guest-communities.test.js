@@ -324,8 +324,10 @@ test('drawn in the website\'s look: the hero frame, the green, a soft sky, and e
     assert.ok(dark[0].includes(`${name}:`), `${name} has a dark value`);
   }
   // Sun keeps its ink words in the dark shell too, and so do the green and
-  // the soft sky, which are the same picture in both modes.
-  assert.doesNotMatch(dark[0], /--site-sun:|--site-on-sun:|--site-on-band:/);
+  // the soft sky, which are the same picture in both modes. The sun itself is
+  // the shell's dark sun there, a shade deeper (THE DARK INK CEILING, Dec 2026).
+  assert.doesNotMatch(dark[0], /--site-on-sun:|--site-on-band:/);
+  assert.match(dark[0], /--site-sun: var\(--dark-sun\);/);
   assert.match(css, /--site-on-band: #000000;/);
   assert.match(css, /html:root #auth-landing-screen:has\(:is\(\[data-guest-discover\], \[data-guest-groups\]\)\) \{\s+background: var\(--site-ground\);/);
   // THE WALK-THROUGH IS A PICTURE OF THE APP: one palette of its own, which

@@ -1382,6 +1382,48 @@
       "preview": "`SELECT ${require('./app-access').nonSecretAppColumnList()} FROM apps WHERE id = $1`"
     },
     {
+      "source": "src/services/drip-mail.js",
+      "kind": "runtime-built-identifier",
+      "fingerprint": "06fcb7e3b6d20f7aad71",
+      "count": 1,
+      "preview": "OWED_CHANGE_LIVE_SQL"
+    },
+    {
+      "source": "src/services/drip-mail.js",
+      "kind": "runtime-built-identifier",
+      "fingerprint": "0f85f9b7eb80d787ca93",
+      "count": 1,
+      "preview": "CLAIM_CHANGE_FAILED_SQL"
+    },
+    {
+      "source": "src/services/drip-mail.js",
+      "kind": "runtime-built-identifier",
+      "fingerprint": "387652f892aaefea5a83",
+      "count": 1,
+      "preview": "CLAIM_CHANGE_LIVE_SQL"
+    },
+    {
+      "source": "src/services/drip-mail.js",
+      "kind": "runtime-built-identifier",
+      "fingerprint": "bfbf289d32ec3f258387",
+      "count": 1,
+      "preview": "CLAIM_CHANGE_VOTE_SQL"
+    },
+    {
+      "source": "src/services/drip-mail.js",
+      "kind": "runtime-built-identifier",
+      "fingerprint": "d88db06257c1f137768b",
+      "count": 1,
+      "preview": "OWED_CHANGE_VOTE_SQL"
+    },
+    {
+      "source": "src/services/drip-mail.js",
+      "kind": "runtime-built-identifier",
+      "fingerprint": "de55f25585c2ef842cf7",
+      "count": 1,
+      "preview": "OWED_CHANGE_FAILED_SQL"
+    },
+    {
       "source": "src/services/earlier-chat.js",
       "kind": "runtime-built-identifier",
       "fingerprint": "1bfb384a37dc329650ef",

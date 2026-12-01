@@ -1584,11 +1584,12 @@ test('#6160: In progress is a card of its own between Needs you and Done, every 
   assert.match(busySheet, new RegExp(`data-ai-row-end="state">${message('project:boardList.vote.openBare')}<`), 'a vote with no tally read says it is up for one');
   assert.doesNotMatch(busySheet, /data-ai-group=|data-ai-still/);
 
-  // Nothing under way or waiting: each card stays, its number 0 and its line
-  // saying so, with nothing to open.
+  // Nothing under way or waiting: In progress stays, its number 0 and its
+  // line saying so, with nothing to open; Waiting on someone, empty, is gone.
   const empty = renderComponent(LISTS, 'AiLists', { openCards: ALL_CARDS_OPEN, ...props() });
   assert.match(empty, new RegExp(`data-ai-sheet="busy"[^>]*data-empty=""[\\s\\S]*?${message('project:boardList.card.progress.none')}`));
-  assert.match(empty, new RegExp(`data-ai-sheet="others"[^>]*data-empty=""[\\s\\S]*?${message('project:boardList.card.others.none')}`));
+  assert.doesNotMatch(empty, /data-ai-sheet="others"/, 'an empty Waiting on someone is not drawn');
+  assert.match(empty, /data-ai-sheet="open"/, 'Needs you is, at 0');
 });
 
 // #6680 (15 Nov 2026): #6153 folded a design thread filed as a request into
@@ -2650,10 +2651,12 @@ test('the search lists the messages that match under the threads, each a link to
   assert.doesNotMatch(card, /data-ai-found-more/, 'nothing about more matches when these are all');
 
   // Only messages match: no thread row (1 Dec 2026: each card stays, empty,
-  // as the Workshop's do), no "nothing matches" note.
+  // as the Workshop's do, but Waiting on someone, which is gone empty), no
+  // "nothing matches" note.
   const onlyMessages = html({ query: 'my app', found: answered('my app', [hit({ ranges: [[18, 24]] })]) });
   assert.doesNotMatch(onlyMessages, /data-ai-line="(?!found)/, 'no thread row');
-  for (const sheet of ['open', 'others', 'busy', 'live']) assert.match(onlyMessages, new RegExp(`data-ai-sheet="${sheet}"[^>]*data-empty=""`));
+  for (const sheet of ['open', 'busy', 'live']) assert.match(onlyMessages, new RegExp(`data-ai-sheet="${sheet}"[^>]*data-empty=""`));
+  assert.doesNotMatch(onlyMessages, /data-ai-sheet="others"/, 'the search left Waiting on someone empty: gone');
   assert.doesNotMatch(onlyMessages, /data-ai-search-empty/, 'a message matched, so the page does not say nothing did');
   assert.match(onlyMessages, /data-ai-list="found"/);
 
@@ -2883,7 +2886,8 @@ test('#6838: the list scrolls up and down only; a row never pushes past its band
   assert.doesNotMatch(lists, /overflow-x-auto/, 'nothing of the list\'s own scrolls sideways');
   // The row's word is the one tag now (@/components/ui/state-tag, app.css
   // `.one-tag`), which never wraps: `white-space: nowrap` on the shared part.
-  assert.match(lists, /<StateTag state="needs" data-ai-row-end="act">/);
+  // Dec 2026: an ask that is not a decision wears its `ask` tint in the dark.
+  assert.match(lists, /<StateTag state="needs" ask=\{!end\.decision\} data-ai-row-end="act">/);
   assert.match(css, /html:root \.one-tag \{[^}]*flex: none;[^}]*white-space: nowrap;/);
   assert.match(lists, /className=\{`ai-row-title block truncate /);
   // 30 Nov 2026: the same rule draws a project's All items, Only your work (AiBands in #dev-board-list).

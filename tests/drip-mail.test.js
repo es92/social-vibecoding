@@ -25,12 +25,11 @@ test('the welcome\'s timing is the same in its constants and its SQL', () => {
   assert.match(drip.WELCOME_DUE_SQL, new RegExp(`NOW\\(\\) - INTERVAL '${drip.WELCOME_WITHIN_HOURS} hours'`));
 });
 
-test('only the welcome has its sending: every other drip email stays a draft', () => {
-  assert.equal(isDrip('drip_welcome'), true);
-  assert.equal(isUnsent('drip_welcome'), false);
+test('the drip emails with their sending built may go live; every other stays a draft', () => {
+  const SENT = ['drip_welcome', 'drip_change_vote', 'drip_change_failed', 'drip_change_live'];
+  assert.deepEqual([...drip.KINDS], SENT);
   for (const kind of Object.keys(ACTIONS).filter(isDrip)) {
-    if (kind === 'drip_welcome') continue;
-    assert.equal(isUnsent(kind), true, kind);
+    assert.equal(isUnsent(kind), !SENT.includes(kind), kind);
   }
   assert.equal(isUnsent('otp'), false, 'an email outside the drip is not held back');
   const store = fs.readFileSync(path.join(ROOT, 'src/services/mail/template-store.js'), 'utf8');
@@ -38,8 +37,7 @@ test('only the welcome has its sending: every other drip email stays a draft', (
     'saving live and putting a version live both refuse an email nothing sends');
 });
 
-test('the drip sends only what it knows: the welcome, and only while its template is live', () => {
-  assert.deepEqual(drip.KINDS, ['drip_welcome']);
+test('the drip sends only what it knows, and only while its template is live', () => {
   assert.match(drip.LIVE_SQL, /status = 'live' AND deleted_at IS NULL/);
   assert.match(drip.REACHABLE_SQL, /u\.email_confirmed IS TRUE/);
   assert.match(drip.REACHABLE_SQL, /u\.activity_email IS NOT FALSE/);
@@ -57,8 +55,11 @@ test('a throttled send is owed again only when the hourly budget refused it', ()
 
 test('the drip spends a mail budget of its own, which its clock stays under', () => {
   const budget = rateLimit.budgetOf('drip_welcome');
-  assert.deepEqual(budget, { kinds: ['drip_welcome'], maxPerHour: rateLimit.DRIP_MAX_PER_HOUR });
-  assert.ok(rateLimit.OWN_BUDGET_KINDS.includes('drip_welcome'));
+  assert.deepEqual(budget, { kinds: [...drip.KINDS], maxPerHour: rateLimit.DRIP_MAX_PER_HOUR });
+  for (const kind of drip.KINDS) {
+    assert.ok(rateLimit.OWN_BUDGET_KINDS.includes(kind), kind);
+    assert.deepEqual(rateLimit.budgetOf(kind), budget, kind);
+  }
   const runsAnHour = (60 * 60 * 1000) / drip.EVERY_MS;
   assert.ok(runsAnHour * drip.PER_RUN < rateLimit.DRIP_MAX_PER_HOUR);
 });
@@ -89,4 +90,36 @@ test('a first sign-in is recorded by a trigger on sessions, and accounts from be
   assert.match(sql, /INSERT INTO account_first_sign_ins \(user_id, signed_in_at\)\nSELECT u\.id/);
   assert.match(sql, /COMMENT ON TABLE account_first_sign_ins IS 'staging:private';/);
   assert.match(sql, /COMMENT ON TABLE drip_mail_sends IS 'staging:private';/);
+});
+
+test('the nudges: which they are, their limits and their hour, the same in the constants, the actions and the SQL', () => {
+  assert.deepEqual([...drip.NUDGES], drip.KINDS.filter((kind) => ACTIONS[kind].drip.nudge));
+  const listed = `n.kind IN (${drip.NUDGES.map((k) => `'${k}'`).join(', ')})`;
+  assert.equal(drip.NUDGE_ROOM_SQL.split(listed).length - 1, 2, 'both limits count the same kinds');
+  assert.match(drip.NUDGE_ROOM_SQL, new RegExp(`INTERVAL '1 day'\\)\\n`));
+  assert.match(drip.NUDGE_ROOM_SQL, new RegExp(`INTERVAL '7 days'\\) < ${drip.NUDGES_A_WEEK}$`));
+  assert.equal(drip.NUDGES_A_DAY, 1, 'one a day is NOT EXISTS in the last day');
+  assert.match(drip.AT_SEND_HOUR_SQL, new RegExp(`\\) = ${drip.SEND_HOUR}$`));
+  for (const sql of [drip.ELIGIBLE_CHANGE_VOTE_SQL, drip.ELIGIBLE_CHANGE_FAILED_SQL, drip.ELIGIBLE_CHANGE_LIVE_SQL]) {
+    assert.ok(sql.includes(drip.NUDGE_ROOM_SQL));
+  }
+  assert.ok(drip.ELIGIBLE_CHANGE_VOTE_SQL.includes(drip.AT_SEND_HOUR_SQL));
+  assert.ok(drip.ELIGIBLE_CHANGE_FAILED_SQL.includes(drip.AT_SEND_HOUR_SQL));
+  assert.ok(!drip.ELIGIBLE_CHANGE_LIVE_SQL.includes(drip.AT_SEND_HOUR_SQL), 'live goes right away');
+  assert.match(drip.ELIGIBLE_CHANGE_FAILED_SQL, /cs\.close_reason = 'auto-rejected'/);
+});
+
+test('each change email goes where its button says', () => {
+  const config = { sessionSecret: 'k', mailEvanReplyTo: 'evan@onhomeroom.com' };
+  const claimed = { user_id: 3, session_id: 40, pr_number: 12, app_slug: 'run-club', app_name: 'Run Club', display_name: ' Maya ' };
+  const vote = drip.payloadOf(config, 'drip_change_vote', claimed);
+  assert.equal(vote.url, 'https://app.onhomeroom.com/app/run-club/dev/changes/12');
+  assert.equal(vote.firstName, 'Maya');
+  assert.equal(vote.appName, 'Run Club');
+  assert.equal(vote.replyTo, undefined, 'the team\'s, not Evan\'s');
+  assert.equal(drip.payloadOf(config, 'drip_change_failed', claimed).url, 'https://app.onhomeroom.com/app/run-club/workshop');
+  const live = drip.payloadOf(config, 'drip_change_live', claimed);
+  assert.equal(live.url, vote.url);
+  assert.equal(live.replyTo, 'evan@onhomeroom.com');
+  assert.match(live.unsubscribeUrl, /\/mail\/unsubscribe\?u=3&t=/);
 });

@@ -6701,9 +6701,20 @@ const AppView = {
   // #6680: the viewer's own private thread that filed this request (or posted
   // its plan there), which the page links back to. The server fills it for
   // the thread's owner only; absent from an older server.
+  // 1 Dec 2026: with the design the plan was made from, when it says so
+  // (`designVersion`, and `artifactId` for a thread's later artifact), so the
+  // card's "Open design v…" door (request-head.tsx) has what it reads.
+  // Keeping the root alone left the door undrawn on every surface.
   _fromThreadOf(issue) {
-    const rootId = Number(issue?.fromThread?.rootId);
-    return Number.isSafeInteger(rootId) && rootId > 0 ? { rootId } : null;
+    const from = issue?.fromThread;
+    const rootId = Number(from?.rootId);
+    if (!Number.isSafeInteger(rootId) || rootId <= 0) return null;
+    const out = { rootId };
+    const version = Number(from.designVersion);
+    if (Number.isSafeInteger(version) && version > 0) out.designVersion = version;
+    const artifact = Number(from.artifactId);
+    if (Number.isSafeInteger(artifact) && artifact > 0) out.artifactId = artifact;
+    return out;
   },
 
   // 1 Dec 2026: the request's own read (`_fetchIssueByNumber`, held in
