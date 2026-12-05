@@ -102,19 +102,17 @@ test('09: the heading reads DMs & groups', () => {
   assert.match(SCREEN, /<span className="messages-section-name">\{t\('messages:inbox\.section\.people'\)\}<\/span>/);
 });
 
-test('10: Jump to bottom, and on a desktop the list fades out to its bottom edge while it is up', () => {
+test('10: Jump to bottom, an opaque pill that floats on the list, which is not masked for it', () => {
   assert.equal(message('messages:inbox.toEnd.label'), 'Jump to bottom');
   assert.equal(message('messages:inbox.toEnd.name'), 'Jump to the bottom of the list');
-  const sel = '.messages-list-scroll:has(+ [data-inbox-to-end] button:not([inert]))';
-  const phone = rule(sel);
-  assert.match(phone, /#000 calc\(100% - var\(--inbox-foot\)\)\)/, 'a phone keeps the band under its tab bar solid');
-  const at = CSS.indexOf(`@media (min-width: 768px) {\n  ${sel} {`);
-  assert.ok(at > 0, 'a desktop rule follows it');
-  const desk = rule(`  ${sel}`, at);
-  for (const prop of ['-webkit-mask-image', 'mask-image']) {
-    assert.ok(desk.includes(`${prop}: linear-gradient(to bottom, #000 calc(100% - var(--inbox-foot) - 72px), transparent calc(100% - var(--inbox-foot) - 48px));`),
-      `${prop} ends transparent, with no solid band under the pill`);
-  }
+  // 5 Dec 2026: the list faded out around the pill (and on a folded Duo came
+  // back under it). It is a button on top of the rows now, at every width.
+  const css = CSS.replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.ok(!css.includes('.messages-list-scroll:has(+ [data-inbox-to-end]'), 'no rule masks the list while the pill is up');
+  assert.ok(!css.includes('--inbox-foot'), 'the mask\'s own measure went with it');
+  const pill = read('frontend/src/features/messages/inbox-to-end.tsx');
+  assert.match(pill, /rounded-full bg-white [^"`]*dark:bg-zinc-800/, 'the pill has a ground of its own in both modes');
+  assert.match(pill, /className="relative z-10 shrink-0" data-inbox-to-end=""/, 'and stands over the list');
 });
 
 test('11: a continuation line of theirs puts its bar on the bubble', () => {

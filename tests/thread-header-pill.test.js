@@ -212,8 +212,11 @@ test('app.css: the cards go under the pill and under the reply box, and no furth
   // timeline's column is a third layer, shown whole: it rises to the head's
   // top line beside it.
   assert.match(block, /--cards-x: calc\(var\(--composer-end, 0px\) \* \(1 - var\(--rtl-sign\)\) \/ 2\);/);
-  assert.match(block, /\bmask-size: calc\(100% - var\(--composer-end, 0px\)\) calc\(100% - var\(--composer-tuck, 0px\)\), calc\(100% - var\(--composer-end, 0px\)\) var\(--composer-tuck, 0px\), var\(--composer-end, 0px\) 100%;/);
-  assert.match(block, /\bmask-position: var\(--cards-x\) 0, var\(--cards-x\) 100%, calc\(\(1 \+ var\(--rtl-sign\)\) \* 50%\) 0;/);
+  // 5 Dec 2026: every layer stops short of what the scroller runs on out of
+  // sight past the tuck (`--composer-reach`, nothing unless a rule sets it),
+  // and the tuck's strip stands that far over the scroller's bottom.
+  assert.match(block, /\bmask-size: calc\(100% - var\(--composer-end, 0px\)\) calc\(100% - var\(--composer-tuck, 0px\) - var\(--composer-reach, 0px\)\), calc\(100% - var\(--composer-end, 0px\)\) var\(--composer-tuck, 0px\), var\(--composer-end, 0px\) calc\(100% - var\(--composer-reach, 0px\)\);/);
+  assert.match(block, /\bmask-position: var\(--cards-x\) 0, left var\(--cards-x\) bottom var\(--composer-reach, 0px\), calc\(\(1 \+ var\(--rtl-sign\)\) \* 50%\) 0;/);
   // The reply box is as wide as the cards over it: the bar has no side padding.
   assert.match(block, /:is\(#dev-topic-thread, #ai-screen, #dev-ws-chat\) \.dev-request:has\(\.dev-thread-card\) \.dev-request-sheet > \.messages-composer \{ padding-inline: var\(--thread-gutter, 0px\); \}/);
   // The scroller runs on under the card by its corner radius.
@@ -242,7 +245,7 @@ test("app.css: the reply box is the discussion card's foot, in all four places t
   // Workshop's chat's.
   const where = ':is\\(#dev-topic-thread, #ai-screen, #dev-ws-chat\\) \\.dev-request';
   // The card squares its lower corners and leaves its lower hairline to the foot.
-  assert.match(block, /#dev-topic-thread#dev-topic-thread \.dev-request:is\(\[data-thread-page="request"\], \[data-thread-page="change"\]\):has\(\.dev-thread-card\) #gc-thread-messages,\nhtml:root :is\(#ai-screen, #dev-ws-chat\) \.dev-request\.dev-private-thread:has\(\.dev-thread-card\) \.dev-request-scroll > \[data-thread-page-replies\] \{\n  padding-bottom: calc\(12px \+ var\(--composer-tuck, 0px\)\);\n  border-end-start-radius: 0;\n  border-end-end-radius: 0;\n  box-shadow: inset 1px 0 0 var\(--foot-line\), inset -1px 0 0 var\(--foot-line\), inset 0 1px 0 var\(--foot-line\);\n\}/);
+  assert.match(block, /#dev-topic-thread#dev-topic-thread \.dev-request:is\(\[data-thread-page="request"\], \[data-thread-page="change"\]\):has\(\.dev-thread-card\) #gc-thread-messages,\nhtml:root :is\(#ai-screen, #dev-ws-chat\) \.dev-request\.dev-private-thread:has\(\.dev-thread-card\) \.dev-request-scroll > \[data-thread-page-replies\] \{\n  padding-bottom: calc\(12px \+ var\(--composer-tuck, 0px\) \+ var\(--composer-reach, 0px\)\);\n  border-end-start-radius: 0;\n  border-end-end-radius: 0;\n  box-shadow: inset 1px 0 0 var\(--foot-line\), inset -1px 0 0 var\(--foot-line\), inset 0 1px 0 var\(--foot-line\);\n\}/);
   // The box (or the notice in its place) paints the rest of the same card:
   // its plane, its sides and foot, its lower corners and the card's 16px at
   // its sides; the tab bar's clearance is a margin under it. Nothing is drawn
@@ -513,70 +516,24 @@ test('a private thread with the bot is drawn on the public thread\'s page, from 
   assert.match(CSS, /\.dev-request-bar \.messages-thread-action\.dev-thread-head-text \{\n  width: auto;\n  padding-inline: 14px;/);
 });
 
-// THE END OF A THREAD DOES NOT BOUNCE (5 Dec 2026). The reply box is the
-// discussion card's foot and stands outside the scroller, so an iPhone's
-// pull past the end lifted the card off it and the page showed between the
-// two. The scroller says when it is at or near its end
-// (features/group-chat/foot-hold.ts) and that end holds; the top still bounces.
-test('a thread\'s scroller holds its end, so the card cannot be pulled off the reply box', () => {
-  const MODULE = 'frontend/src/features/group-chat/foot-hold.ts';
-  const { FOOT_HOLD_PX, FOOT_HELD_ATTR, footHeld } = loadTsx(MODULE);
-  assert.equal(FOOT_HELD_ATTR, 'data-foot-held');
-  const box = (scrollTop, scrollHeight = 4000, clientHeight = 500) => ({ scrollTop, scrollHeight, clientHeight });
-  assert.equal(footHeld(box(3500)), true, 'at the end');
-  assert.equal(footHeld(box(3500 - FOOT_HOLD_PX)), true, 'within the allowance: a flick arrives before a late mark would');
-  assert.equal(footHeld(box(3500 - FOOT_HOLD_PX - 1)), false, 'further up the end is let go');
-  assert.equal(footHeld(box(0)), false, 'at the top of a long thread, which bounces');
-  assert.equal(footHeld(box(0, 500, 500)), false, 'nothing to scroll, nothing to hold');
-  // A short thread holds within half its range, so its top still bounces.
-  assert.equal(footHeld(box(0, 600, 500)), false);
-  assert.equal(footHeld(box(49, 600, 500)), false);
-  assert.equal(footHeld(box(50, 600, 500)), true);
-  assert.equal(footHeld(box(100, 600, 500)), true);
-
-  // The hook: the attribute follows the scroller, and is taken off with it.
-  const listeners = new Map();
-  const attrs = new Set();
-  const observed = [];
-  let disconnected = 0;
-  const child = { nodeType: 1 };
-  const el = {
-    scrollTop: 3500, scrollHeight: 4000, clientHeight: 500, children: [child],
-    addEventListener(type, fn) { listeners.set(type, fn); },
-    removeEventListener(type, fn) { if (listeners.get(type) === fn) listeners.delete(type); },
-    setAttribute(name) { attrs.add(name); },
-    removeAttribute(name) { attrs.delete(name); },
-  };
-  let grown = null;
-  const had = global.ResizeObserver;
-  global.ResizeObserver = class { constructor(fn) { grown = fn; } observe(node) { observed.push(node); } disconnect() { disconnected += 1; } };
-  try {
-    let cleanup = null;
-    const { useFootHold } = loadTsx(MODULE, { stubs: { react: { useEffect: (fn) => { cleanup = fn(); } } } });
-    useFootHold({ current: el });
-    assert.ok(attrs.has('data-foot-held'), 'a thread opens at its newest reply, held');
-    assert.deepEqual(observed, [el, child], 'the scroller and its cards are watched: replies arrive without a scroll');
-    el.scrollTop = 1000;
-    listeners.get('scroll')();
-    assert.ok(!attrs.has('data-foot-held'), 'scrolled up, the top bounces as every page does');
-    el.scrollHeight = 1700; // replies were collapsed: the end came to the reader
-    grown();
-    assert.ok(attrs.has('data-foot-held'));
-    cleanup();
-    assert.equal(listeners.size, 0);
-    assert.equal(disconnected, 1);
-    assert.ok(!attrs.has('data-foot-held'));
-    // No scroller yet: nothing to do, nothing to undo.
-    useFootHold({ current: null });
-    assert.equal(cleanup, undefined);
-  } finally {
-    global.ResizeObserver = had;
-  }
-
-  // The page uses it on its own scroller, and app.css reads the attribute
-  // where the reply box is the card's foot.
-  const page = read('frontend/src/features/group-chat/thread-page.tsx');
-  assert.match(page, /import \{ useFootHold \} from '\.\/foot-hold';/);
-  assert.match(page, /useFootHold\(scroller\);/);
-  assert.match(CSS, /html:root :is\(#dev-topic-thread, #ai-screen, #dev-ws-chat\) \.dev-request:is\(\[data-thread-page="request"\], \[data-thread-page="change"\], \[data-thread-page="private"\]\):has\(\.dev-thread-card\) :is\(#gc-thread-scroll, \.dev-request-scroll\)\[data-foot-held\] \{\n  overscroll-behavior-y: none;\n\}/);
+// THE CARD RUNS ON PAST ITS FOOT (5 Dec 2026). A phone lets the scroller be
+// pulled past its end and springs it back; the card ran only 22px under the
+// reply box, so a deeper pull lifted it clear and the page showed between
+// the two. The bounce stays: the card is longer, out of sight until pulled.
+test('app.css: a pull past a thread\'s end shows more card, not the page', () => {
+  const at = CSS.indexOf('THE CARD RUNS ON PAST ITS FOOT, SO A PULL SHOWS MORE CARD');
+  assert.ok(at > 0);
+  const block = CSS.slice(at, at + 4000).replace(/^[\s\S]*?\*\//, '');
+  const kinds = ':is\\(\\[data-thread-page="request"\\], \\[data-thread-page="change"\\], \\[data-thread-page="private"\\]\\):has\\(\\.dev-thread-card\\)';
+  const sheet = `html:root :is\\(#dev-topic-thread, #ai-screen, #dev-ws-chat\\) \\.dev-request${kinds} \\.dev-request-sheet:has\\(> \\.chat-status:empty \\+ \\.messages-composer > \\.messages-composer-card\\):not\\(:has\\(> \\.messages-composer > :not\\(\\.hidden, :empty\\) ~ \\.messages-composer-card\\)\\)`;
+  // Only where a finger scrolls (a pointer's scrollbar would lose its end
+  // under the box), and only where the overflow can be cut without making a
+  // scroller of the sheet.
+  assert.match(block, /^\s*@media \(hover: none\) and \(pointer: coarse\) \{\n  @supports \(overflow: clip\) \{/);
+  // The scroller runs on half a screen past the tuck, and the range is what
+  // it was: the card's end padding grows by the same (asserted above).
+  assert.match(block, new RegExp(`${sheet} > :is\\(#gc-thread-scroll, \\.dev-request-scroll\\) \\{\\n      --composer-reach: 50vh;\\n      margin-bottom: calc\\(-1 \\* \\(var\\(--composer-tuck\\) \\+ var\\(--composer-reach\\)\\)\\);\\n      scroll-padding-bottom: calc\\(var\\(--composer-tuck\\) \\+ var\\(--composer-reach\\)\\);\\n    \\}`));
+  // What runs on below the sheet is cut there, and no outer box can be scrolled to it.
+  assert.match(block, new RegExp(`${sheet} \\{\\n      overflow-y: clip;\\n    \\}`));
+  assert.doesNotMatch(block, /overscroll-behavior/, 'the end of a thread still bounces');
 });

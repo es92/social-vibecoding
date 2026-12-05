@@ -223,14 +223,14 @@ test('#13: the results are headed for what they are, and Return or a drag puts t
 
 // ── #98: the Messages list ──────────────────────────────────────────────
 
-test('#98: the list ends a lane past the bar, fades under the pill while it is up, and ends on the keys', () => {
+test('#98: the list ends a lane past the bar, the pill floats on it unmasked, and it ends on the keys', () => {
   const rest = ruleWith('.messages-list-scroll.platform-safe-scroll {');
   assert.match(rest, /--inbox-lane:\s*60px/);
   assert.match(rest, /padding-bottom:\s*calc\(max\(var\(--platform-tabs-h, 0px\), var\(--platform-safe-bottom\)\) \+ var\(--inbox-lane\)\) !important/);
   const keys = ruleWith('html:is(.un-kb, .platform-kb-open) .messages-list-scroll.platform-safe-scroll');
   assert.match(keys, /padding-bottom:\s*calc\(var\(--un-kb-inset, 0px\) \+ var\(--inbox-lane\)\) !important/);
-  const fade = ruleWith('.messages-list-scroll:has(+ [data-inbox-to-end] button:not([inert]))');
-  assert.match(fade, /mask-image:\s*linear-gradient/);
+  // 5 Dec 2026: the pill sits on top of the rows; the list is never masked for it.
+  assert.ok(!APP_CSS.replace(/\/\*[\s\S]*?\*\//g, '').includes('.messages-list-scroll:has(+ [data-inbox-to-end]'), 'no rule dims the list while the pill is up');
   assert.match(INBOX_TO_END, /bottom: 'calc\(var\(--platform-tabs-h, 0px\) \+ var\(--un-kb-inset, 0px\) \+ 12px\)'/,
     'the pill rides on the keys while they are up');
 });

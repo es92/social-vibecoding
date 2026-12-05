@@ -25,8 +25,6 @@
 
 import type { HTMLAttributes, ReactNode, RefObject } from 'react';
 
-import { useFootHold } from './foot-hold';
-
 export type ThreadPageKind = 'request' | 'change' | 'decision' | 'private';
 
 const KIND_CLASS: Record<ThreadPageKind, string> = {
@@ -60,8 +58,6 @@ export function ThreadPage({ kind, label, hosts = false, back = null, bar = null
   /** After the scroller: Jump to latest, the status line, the reply box. */
   foot?: ReactNode;
 }): ReactNode {
-  // The end of the scroller does not bounce the cards off the reply box.
-  useFootHold(scroller);
   return (
     <div className={KIND_CLASS[kind]} data-thread-page={kind}>
       <div id={hosts ? 'gc-thread-back' : undefined} className="dev-request-back">{back}</div>

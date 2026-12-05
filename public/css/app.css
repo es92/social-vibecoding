@@ -801,9 +801,9 @@ html.un-kb:is([data-browser-scroller="settings-screen"], [data-browser-scroller=
      so the last row stops clear of where the pill floats and of the bar.
      The second class outranks `.platform-safe-scroll`, which this restates
      with the lane added.
-   - While the pill is up the list fades out across that lane, as a
-     transcript does under Jump to latest (B11 above), so it rests on a
-     clear band and never on words; scrolling brings them back out.
+   - (The list used to fade out across that lane while the pill was up,
+     so the pill rested on a clear band: see JUMP TO BOTTOM FLOATS ON THE
+     LIST below, which took the fade away.)
    - With the keys up the bar is gone and the list ends on the keys, by the
      keyboard's height (the kit's two keyboard-up rules zero this padding,
      hence the weight), and the pill rides on them (its own `bottom`). */
@@ -814,37 +814,17 @@ html.un-kb:is([data-browser-scroller="settings-screen"], [data-browser-scroller=
 html:is(.un-kb, .platform-kb-open) .messages-list-scroll.platform-safe-scroll {
   padding-bottom: calc(var(--un-kb-inset, 0px) + var(--inbox-lane)) !important;
 }
-.messages-list-scroll:has(+ [data-inbox-to-end] button:not([inert])) {
-  --inbox-foot: calc(var(--platform-tabs-h, 0px) + var(--un-kb-inset, 0px));
-  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--inbox-foot) - 72px), transparent calc(100% - var(--inbox-foot) - 48px), transparent calc(100% - var(--inbox-foot) - 6px), #000 calc(100% - var(--inbox-foot)));
-  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--inbox-foot) - 72px), transparent calc(100% - var(--inbox-foot) - 48px), transparent calc(100% - var(--inbox-foot) - 6px), #000 calc(100% - var(--inbox-foot)));
-}
-/* JUMP TO BOTTOM RESTS ON NOTHING ON A DESKTOP (desktop polish 10, 24 Nov
-   2026). The mask above turns solid again for the band under the pill,
-   which on a phone is under the tab bar. From 768px there is no bar under
-   the list, so that band was the list's last 6px, and rows showed through
-   under and around the pill (more in Firefox). Here the list fades out
-   across the same lane and stays faded to its bottom edge while the pill is
-   up; with the pill hidden, near the end, the list is not masked at all. */
-@media (min-width: 768px) {
-  .messages-list-scroll:has(+ [data-inbox-to-end] button:not([inert])) {
-    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--inbox-foot) - 72px), transparent calc(100% - var(--inbox-foot) - 48px));
-    mask-image: linear-gradient(to bottom, #000 calc(100% - var(--inbox-foot) - 72px), transparent calc(100% - var(--inbox-foot) - 48px));
-  }
-}
-/* …AND ON NOTHING BESIDE THE DUO'S COLUMN EITHER (5 Dec 2026). Folded, the
-   Duo stands the tabs in its column (THE SIDE STRIP), so no bar is under
-   the list there: the band the phone's mask turns solid again for was the
-   list's own last rows, drawn under the pill after a strip of bare
-   wallpaper, as if the list had been cut in two. The desktop's mask, for
-   the desktop's reason: the list fades out across the lane and stays out
-   to the screen's edge while the pill is up. */
-@media (max-width: 767px) {
-  html[data-side-strip] .messages-list-scroll:has(+ [data-inbox-to-end] button:not([inert])) {
-    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--inbox-foot) - 72px), transparent calc(100% - var(--inbox-foot) - 48px));
-    mask-image: linear-gradient(to bottom, #000 calc(100% - var(--inbox-foot) - 72px), transparent calc(100% - var(--inbox-foot) - 48px));
-  }
-}
+/* JUMP TO BOTTOM FLOATS ON THE LIST (5 Dec 2026). While the pill was up
+   the list was masked: it faded out across the pill's lane and, on a phone,
+   came back solid under it for the band behind the tab bar. Where no bar
+   crosses the foot (a folded Duo, whose tabs stand in its column) that band
+   was the list's own last rows, drawn again under a strip of bare page, as
+   if the list had been cut in two; and on any screen a list that goes dim
+   around a button is not what a list with a way down looks like anywhere
+   else. The pill is an opaque button with its own shadow, as Jump to latest
+   is in a chat, so it sits on top and the rows pass under it whole. The
+   list still ends a lane past the bar (above), so its last row comes to
+   rest clear of where the pill floats. No mask here at any width. */
 /* THE HISTORY ABOVE A COMPOSER reserves no band at its foot, only the
    transcript's own 12px end: `.chat-transcript`, under "A chat's foot"
    above, which every chat's scroller wears (1 November 2026). */
@@ -32204,10 +32184,13 @@ html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev
   --cards-x: calc(var(--composer-end, 0px) * (1 - var(--rtl-sign)) / 2);
   -webkit-mask-image: linear-gradient(to bottom, transparent var(--pill-cut), #000 var(--pill-cut)), linear-gradient(#000, #000), linear-gradient(#000, #000);
   mask-image: linear-gradient(to bottom, transparent var(--pill-cut), #000 var(--pill-cut)), linear-gradient(#000, #000), linear-gradient(#000, #000);
-  -webkit-mask-size: calc(100% - var(--composer-end, 0px)) calc(100% - var(--composer-tuck, 0px)), calc(100% - var(--composer-end, 0px)) var(--composer-tuck, 0px), var(--composer-end, 0px) 100%;
-  mask-size: calc(100% - var(--composer-end, 0px)) calc(100% - var(--composer-tuck, 0px)), calc(100% - var(--composer-end, 0px)) var(--composer-tuck, 0px), var(--composer-end, 0px) 100%;
-  -webkit-mask-position: var(--cards-x) 0, var(--cards-x) 100%, calc((1 + var(--rtl-sign)) * 50%) 0;
-  mask-position: var(--cards-x) 0, var(--cards-x) 100%, calc((1 + var(--rtl-sign)) * 50%) 0;
+  /* `--composer-reach` is what the scroller runs on past the tuck, out of
+     sight ("THE CARD RUNS ON PAST ITS FOOT", below): every layer stops
+     short of it, and the tuck's strip stands that far over the bottom. */
+  -webkit-mask-size: calc(100% - var(--composer-end, 0px)) calc(100% - var(--composer-tuck, 0px) - var(--composer-reach, 0px)), calc(100% - var(--composer-end, 0px)) var(--composer-tuck, 0px), var(--composer-end, 0px) calc(100% - var(--composer-reach, 0px));
+  mask-size: calc(100% - var(--composer-end, 0px)) calc(100% - var(--composer-tuck, 0px) - var(--composer-reach, 0px)), calc(100% - var(--composer-end, 0px)) var(--composer-tuck, 0px), var(--composer-end, 0px) calc(100% - var(--composer-reach, 0px));
+  -webkit-mask-position: var(--cards-x) 0, left var(--cards-x) bottom var(--composer-reach, 0px), calc((1 + var(--rtl-sign)) * 50%) 0;
+  mask-position: var(--cards-x) 0, left var(--cards-x) bottom var(--composer-reach, 0px), calc((1 + var(--rtl-sign)) * 50%) 0;
   -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
 }
@@ -35166,7 +35149,7 @@ html:is(.un-kb, .platform-kb-open):root :is(#dev-topic-thread, #ai-screen, #dev-
 /* The card: its lower corners and lower hairline are the foot's. */
 html:root #dev-topic-thread#dev-topic-thread .dev-request:is([data-thread-page="request"], [data-thread-page="change"]):has(.dev-thread-card) #gc-thread-messages,
 html:root :is(#ai-screen, #dev-ws-chat) .dev-request.dev-private-thread:has(.dev-thread-card) .dev-request-scroll > [data-thread-page-replies] {
-  padding-bottom: calc(12px + var(--composer-tuck, 0px));
+  padding-bottom: calc(12px + var(--composer-tuck, 0px) + var(--composer-reach, 0px));
   border-end-start-radius: 0;
   border-end-end-radius: 0;
   box-shadow: inset 1px 0 0 var(--foot-line), inset -1px 0 0 var(--foot-line), inset 0 1px 0 var(--foot-line);
@@ -35201,18 +35184,6 @@ html:root #dev-topic-thread .dev-request:is([data-thread-page="request"], [data-
   border-radius: var(--foot-r);
   box-shadow: inset 0 0 0 1px var(--foot-line);
 }
-/* THE CARD DOES NOT BOUNCE OFF ITS FOOT (5 Dec 2026). An iPhone lets the
-   scroller be pulled past its end and springs it back. The card is in the
-   scroller and its foot is not, and the card runs only 22px under the foot:
-   a pull lifted the card clear of the reply box and the page showed between
-   the two, as deep as the pull, until the spring closed it. While the
-   scroller is at or near its end it says so (`data-foot-held`,
-   features/group-chat/foot-hold.ts) and that end holds still, as the
-   document's top does under Safari's bar. Away from the end the attribute
-   is off, so the top of a thread bounces as every page does. */
-html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:is([data-thread-page="request"], [data-thread-page="change"], [data-thread-page="private"]):has(.dev-thread-card) :is(#gc-thread-scroll, .dev-request-scroll)[data-foot-held] {
-  overscroll-behavior-y: none;
-}
 /* THE REPLY BOX IN A PRIVATE THREAD IS NEW CHAT'S BOX (4 Dec 2026). Sending
    New chat's first message opens its thread in the same column, and the box
    changed under the person's hands: New chat's has the field's hairline, a
@@ -35234,6 +35205,42 @@ html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:is([data
   margin-inline: var(--thread-gutter, 0px) calc(var(--thread-gutter, 0px) + var(--composer-end, 0px));
   background-color: var(--foot-fill);
   box-shadow: inset 1px 0 0 var(--foot-line), inset -1px 0 0 var(--foot-line);
+}
+/* THE CARD RUNS ON PAST ITS FOOT, SO A PULL SHOWS MORE CARD (5 Dec 2026).
+   A phone lets a scroller be pulled past its end and springs it back. The
+   card is in the scroller and its foot is not, and the card ran only the
+   tuck's 22px under the foot: a pull deeper than that lifted the card clear
+   of the reply box, and a band of the page showed between the two until the
+   spring closed it. The bounce stays; the card is longer. Where the box is
+   the card's foot the scroller runs on a good way past the tuck
+   (`--composer-reach`, half the screen's height, more than a pull can
+   reach), under the box and on below it, and the card's own end padding
+   grows by the same, so the newest reply rests where it did and the range
+   is what it was. None of that length is drawn at rest: the scroller's mask
+   (ONE THREAD, ONE HEADER) stops at the tuck's strip, which the box covers.
+   A pull moves the card up through the strip, and what comes into view is
+   more of the same card, its plane and its side hairlines.
+   What the page scrolls into view lands above the box, not behind it
+   (`scroll-padding-bottom`). Only where a finger scrolls: a pointer's
+   scrollbar would run on under the box and lose its end, and nothing
+   bounces there. Not while something stands between the card and the box
+   (somebody typing, a reply or an attachment over the box), when the
+   scroller does not run under it at all, and not in a browser without
+   `overflow: clip` (Safari before 16), which keeps the 22px. */
+@media (hover: none) and (pointer: coarse) {
+  @supports (overflow: clip) {
+    html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:is([data-thread-page="request"], [data-thread-page="change"], [data-thread-page="private"]):has(.dev-thread-card) .dev-request-sheet:has(> .chat-status:empty + .messages-composer > .messages-composer-card):not(:has(> .messages-composer > :not(.hidden, :empty) ~ .messages-composer-card)) > :is(#gc-thread-scroll, .dev-request-scroll) {
+      --composer-reach: 50vh;
+      margin-bottom: calc(-1 * (var(--composer-tuck) + var(--composer-reach)));
+      scroll-padding-bottom: calc(var(--composer-tuck) + var(--composer-reach));
+    }
+    /* The sheet ends where it did: what runs on below it is cut there and
+       is nothing an outer box could be scrolled to (`clip` makes no
+       scroller, where `hidden` would). */
+    html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:is([data-thread-page="request"], [data-thread-page="change"], [data-thread-page="private"]):has(.dev-thread-card) .dev-request-sheet:has(> .chat-status:empty + .messages-composer > .messages-composer-card):not(:has(> .messages-composer > :not(.hidden, :empty) ~ .messages-composer-card)) {
+      overflow-y: clip;
+    }
+  }
 }
 @media (min-width: 768px) {
   html:root #dev-topic-thread#dev-topic-thread .dev-request:has(.dev-thread-card) .dev-request-bar .dev-thread-bar-text > :is(.messages-thread-kicker, .messages-thread-sub) { font-size: 13px; line-height: 18px; }
