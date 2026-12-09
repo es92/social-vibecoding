@@ -608,7 +608,8 @@ test('the new Workshop\'s cards: each section rests as its number, its name over
   assert.match(card, /export const PEEK_MAX = 3;/);
   assert.match(card, /<h3 className="m-0">\s*\{href \? \(\s*<a href=\{href\} className="board-card-head" aria-label=\{label\} data-board-card-door="">\s*\{head\}\s*<\/a>\s*\) : toggles \? \(\s*<button\s+type="button"\s+className="board-card-head"\s+aria-expanded=\{shown\}/);
   assert.match(card, /const shown = !href && !loading && some && \(open \|\| held\);\s*const toggles = !href && !loading && some && !held;/, 'a door (the Communities page\'s cards, 1 Dec 2026) never opens in place');
-  assert.match(card, /\{!loading && !shown && some \? <Peek lines=\{peeks\} \/> : null\}/, 'no pictures beside a number still being read');
+  // 9 Dec 2026: the Workshop's look draws faces there instead, under the same condition.
+  assert.match(card, /\{!loading && !shown && some \? \(\n\s+look === 'workshop'[^\n]*\n\s+\? <Faces [^\n]*\n\s+: <Peek lines=\{peeks\} \/>\n\s+\) : null\}/, 'no pictures beside a number still being read');
   assert.match(card, /<section data-ai-list=\{list\} data-board-list-group=\{id\}>/);
 
   const m = loadTsx(MODEL);
@@ -1080,4 +1081,47 @@ test('the Workshop\'s four cards are one card, and the chat beside them is centr
   assert.match(chat, /const band = useListBand\(asideRef, !over\);/);
   assert.match(chat, /const bandStyle = band \? \{ '--ws-band-top': `\$\{band\.top\}px`, '--ws-band-bottom': `\$\{band\.bottom\}px` \} as CSSProperties : undefined;/);
   assert.match(css, /> \.messages-ws-ask::after \{\n  content: ""; flex: none; height: var\(--ws-band-bottom, 0px\);\n\}/, 'the space below is a spacer: .platform-safe-scroll holds the bottom padding');
+});
+
+test('the Workshop\'s one card shows who each section is about, as faces in the deck\'s place (9 Dec 2026)', () => {
+  const { cardPeople, CARD_FACES } = loadTsx('frontend/src/features/dev-board/list/task-model.ts');
+  assert.equal(CARD_FACES, 3);
+  const rows = [
+    { who: { name: 'sam' }, task: { stage: 'approval', asks: 'vote' } },
+    { who: { you: true }, task: { stage: 'making' } },
+    { who: { name: '@Sam' }, task: { stage: 'making' } },
+    { who: { bot: true }, task: { stage: 'making' } },
+    { who: { name: 'pat' }, task: { stage: 'answer', waitsOn: 'lee' } },
+    { who: null, task: { stage: 'making' } },
+    { who: { name: 'jo' }, task: { stage: 'making' } },
+  ];
+  // Needs you and In progress: who made each row, each once, never you, Homeroom bot by its mark.
+  assert.deepEqual(plain(cardPeople('needs', rows)), { people: [{ name: 'sam' }, { bot: true }, { name: 'pat' }], total: 4 });
+  assert.deepEqual(plain(cardPeople('progress', rows.slice(0, 4))), { people: [{ name: 'sam' }, { bot: true }], total: 2 });
+  // Waiting on someone: the one person a request waits on, else who made it.
+  assert.deepEqual(plain(cardPeople('others', rows.slice(3, 5))), { people: [{ name: 'lee' }], total: 1 }, 'never Homeroom bot');
+  // Done keeps its deck; nobody to show is the deck too.
+  assert.deepEqual(plain(cardPeople('done', rows)), { people: [], total: 0 });
+  assert.deepEqual(plain(cardPeople('needs', [{ who: { you: true } }])), { people: [], total: 0 });
+
+  // Each list says who made each row: the Workshop's board rows and the tab's lines alike.
+  assert.match(read('frontend/src/features/dev-board/list/board-list.tsx'), /who: b\.mine \? \{ you: true \} : b\.byBot \? \{ bot: true \} : cardMaker\(b\.by\),/);
+  assert.match(read('public/js/app-view.js'), /kind: 'change', noun: 'change', n: null, by, mine: !!mineBy,\n(?:\s+\/\/.*\n)+\s+byBot: isBot,/, 'the bot is told by its account, never by its name on screen');
+  const lines = read('frontend/src/features/ai/lines.ts');
+  assert.match(lines, /who: row\.rootId \? \{ you: true \} : row\.maker \|\| null,/);
+  assert.match(lines, /by: th\.by \|\| null,\n\s+who: makerOf\(th\),/);
+
+  // Drawn on the Workshop's look alone, in the deck's place, Done and a door excepted.
+  assert.match(read('frontend/src/features/dev-board/list/task-cards.tsx'), /people=\{look === 'workshop' \? cardPeople\(key, lines\) : null\}/);
+  const card = read('frontend/src/features/dev-board/list/list-card.tsx');
+  assert.match(card, /look === 'workshop' && people && people\.people\.length && id !== 'done' && id !== 'threads'\n\s+\? <Faces card=\{id\} people=\{people\.people\} total=\{people\.total\} \/>\n\s+: <Peek lines=\{peeks\} \/>/);
+  assert.match(card, /<PersonAvatar key=\{p\.name!\} name=\{p\.name!\} size=\{null\} className="board-card-face" data-board-card-face="" \/>/, 'a person is the one round picture every surface draws');
+  assert.match(card, /<span className="sr-only">\{t\(PEOPLE_WORDS\[card\], \{ people: said \}\)\}<\/span>/, 'a screen reader hears who');
+  assert.equal(message('project:boardList.card.people.needs'), 'Asked by {{people}}');
+  assert.equal(message('project:boardList.card.people.others'), 'Waiting on {{people}}');
+  assert.equal(message('project:boardList.card.people.progress'), 'Started by {{people}}');
+  const css = read('public/css/app.css');
+  assert.match(css, /html:root #dev-board-list \.board-card-face \+ \.board-card-face \{ margin-inline-start: -8px; \}/);
+  assert.match(css, /box-shadow: 0 0 0 2px var\(--one-surface\);/, 'ringed in the card\'s surface');
+  assert.match(css, /@container ai-list \(max-width: 519\.98px\) \{\n  html:root #dev-board-list \.board-card-faces \{ display: none; \}\n\}/, 'a narrow list drops them as it drops the deck');
 });

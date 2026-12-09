@@ -82,7 +82,7 @@ import { NewChatButton } from '../../ai/new-chat-button';
 import { useMessagesSnapshot } from '../../messages/store';
 import { postMentionDismiss } from '../../ai/mention-dismiss';
 import {
-  NEED_PILLS, applyWorkState, inProgress, liveThisWeek, needsYou, owedCount, upNext, withoutDismissed,
+  NEED_PILLS, applyWorkState, cardMaker, inProgress, liveThisWeek, needsYou, owedCount, upNext, withoutDismissed,
   type AiApp, type AiThread, type AiWork, type NeedItem, type WorkRow,
 } from '../../ai/model';
 import { devKanbanStore, devWorkshopStore, voteSavedStore } from '../card/cards-store';
@@ -555,6 +555,8 @@ export function BoardList({ slug, openKey = null, openRef, openThread, onNewChat
         task: taskOf(item),
         at: b.at ? new Date(b.at).toISOString() : null,
         past: entryKind(b),
+        // 9 Dec 2026: who made it, for its card's faces (./task-model.ts cardPeople).
+        who: b.mine ? { you: true } : b.byBot ? { bot: true } : cardMaker(b.by),
       } : {}),
     };
   };

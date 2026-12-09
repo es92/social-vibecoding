@@ -35,7 +35,7 @@ import { newCount } from '../../ai/visit';
 import { ListCard, type CardFact } from './list-card';
 import type { DayBar } from './done-weeks';
 import type { CardKey, OpenCards } from './open-cards';
-import { cardShown, factsOf, placeRows, tagOf, type TaskWords } from './task-model';
+import { cardPeople, cardShown, factsOf, placeRows, tagOf, type TaskWords } from './task-model';
 
 type OpenKey = Exclude<CardKey, 'done'>;
 
@@ -166,6 +166,7 @@ export function TaskCards({
         badge={settled && fresh ? { text: tp('project:boardList.card.fresh', { count: fresh }), state: 'needs' } : null}
         owe={key === 'needs'}
         peeks={lines}
+        people={look === 'workshop' ? cardPeople(key, lines) : null}
         open={opened[key]}
         some={lines.length > 0 || !!extra[key] || !!more[key]}
         held={narrowed}

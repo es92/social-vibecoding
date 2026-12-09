@@ -60,15 +60,16 @@
 import { useId, useState, type CSSProperties, type ReactNode, type Ref } from 'react';
 
 import { ChevronDownIcon, ChevronRightIcon } from '@/components/ui/icons';
+import { PersonAvatar } from '@/components/ui/feed';
 import { StateTag, type TagState } from '@/components/ui/state-tag';
 
 import { useMessages } from '../../../lib/i18n/react';
-import { getDateLocale } from '../../../lib/i18n/runtime';
+import { getDateLocale, listText } from '../../../lib/i18n/runtime';
 import { GlyphTile } from '../../ai/glyph-tile';
 import type { PeekFace } from '../../ai/tally';
 import type { CardKey } from './open-cards';
 import { usePageDark } from '../../../lib/page-theme';
-import { pictureFor } from './task-model';
+import { pictureFor, type CardPerson } from './task-model';
 import type { DayBar } from './done-weeks';
 
 /** The first three things a shut card shows, as their rows' pictures. */
@@ -130,6 +131,12 @@ export interface ListCardProps {
   owe?: boolean;
   /** Its rows, for the shut card's pictures (a Line, or just what the deck draws of one). */
   peeks?: readonly PeekFace[];
+  /**
+   * 9 Dec 2026 (the Workshop's look): who the card is about, drawn as faces
+   * in the deck's place while it is shut (./task-model.ts cardPeople). With
+   * nobody to show, the deck.
+   */
+  people?: { people: readonly CardPerson[]; total: number } | null;
   /**
    * A door, not a disclosure (above): the head is a link to this address,
    * named `label`, and the card never opens in place.
@@ -270,9 +277,43 @@ function Peek({ lines }: { lines: readonly PeekFace[] }): ReactNode {
   );
 }
 
+/**
+ * WHO IT IS ABOUT (9 Dec 2026, the Workshop's look): up to CARD_FACES faces
+ * in the deck's place, each the one round picture every surface draws for
+ * that name (@/components/ui/feed.tsx PersonAvatar: the initial on the
+ * person's colour), Homeroom bot by its mark, overlapping and ringed in the
+ * card's surface, then "+N" for the rest. A screen reader hears who, in the
+ * card's own words ("Asked by @sam, @pat and 18 more").
+ */
+const BOT_MARK = '/brand/homeroom-mark.png';
+const PEOPLE_WORDS: Readonly<Record<'needs' | 'others' | 'progress', string>> = Object.freeze({
+  needs: 'project:boardList.card.people.needs',
+  others: 'project:boardList.card.people.others',
+  progress: 'project:boardList.card.people.progress',
+});
+
+function Faces({ card, people, total }: { card: 'needs' | 'others' | 'progress'; people: readonly CardPerson[]; total: number }): ReactNode {
+  const t = useMessages('project');
+  const tm = useMessages('messages');
+  const rest = Math.max(0, total - people.length);
+  const names = listText(people.map((p) => (p.bot ? tm('messages:ai.row.byBot') : `@${p.name}`)));
+  const said = rest ? t('project:boardList.card.people.namesAndMore', { names, count: rest }) : names;
+  return (
+    <span className="board-card-faces" data-board-card-faces={String(total)}>
+      <span className="board-card-faces-row" aria-hidden="true">
+        {people.map((p) => (p.bot
+          ? <img key="bot" className="board-card-face" src={BOT_MARK} alt="" data-board-card-face="bot" />
+          : <PersonAvatar key={p.name!} name={p.name!} size={null} className="board-card-face" data-board-card-face="" />))}
+        {rest ? <span className="board-card-face board-card-face-more">{t('project:boardList.card.people.more', { count: rest })}</span> : null}
+      </span>
+      <span className="sr-only">{t(PEOPLE_WORDS[card], { people: said })}</span>
+    </span>
+  );
+}
+
 export function ListCard({
   id, sheet, cardRef, list, name, icon, count, line, facts = [], days = null, badge = null,
-  owe = false, peeks = [], href, label, open, some, held = false, onToggle, look, children = null,
+  owe = false, peeks = [], people = null, href, label, open, some, held = false, onToggle, look, children = null,
 }: ListCardProps): ReactNode {
   const t = useMessages('project');
   const tm = useMessages('messages');
@@ -309,7 +350,11 @@ export function ListCard({
         {!loading && days && days.length ? <Days days={days} /> : null}
         {tip}
       </span>
-      {!loading && !shown && some ? <Peek lines={peeks} /> : null}
+      {!loading && !shown && some ? (
+        look === 'workshop' && people && people.people.length && id !== 'done' && id !== 'threads'
+          ? <Faces card={id} people={people.people} total={people.total} />
+          : <Peek lines={peeks} />
+      ) : null}
       {href ? <ChevronRightIcon className="board-card-chev" aria-hidden="true" /> : toggles ? (
         shown ? (
           <span className="board-card-less" data-board-card-less="">

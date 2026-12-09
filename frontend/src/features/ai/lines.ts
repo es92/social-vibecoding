@@ -124,6 +124,11 @@ export interface Line {
   /** 1 Dec 2026 (rule 10): who is making it, for the Filters' Assigned to: you, Homeroom bot, or someone else. */
   by?: 'you' | 'bot' | 'someone' | null;
   /**
+   * 9 Dec 2026 (the Workshop's one card): who made it, by name, Homeroom bot
+   * or you, for its card's faces (../dev-board/list/task-model.ts cardPeople).
+   */
+  who?: Maker | null;
+  /**
    * 2 Dec 2026 (request #7388): the request a vote would close. Its row is
    * tinted and its second line says "Closes #{{number}}" (../lists.tsx
    * CLOSE_ROW).
@@ -518,6 +523,7 @@ export function useAiLines({
       ref: onChange && nums.for.length && !row.rootId
         ? t('messages:ai.row.refFor', { ref: refOf(number, pr, false), requests: nums.for.map((n) => t('messages:ai.live.number', { number: n })).join(', ') })
         : refOf(number, pr, !!row.rootId, row.app),
+      who: row.rootId ? { you: true } : row.maker || null,
       sub: whoWhen(row.rootId ? { you: true } : row.maker, row.at)
         || (row.closes
           // 2 Dec 2026 (request #7388): a vote to close a request names it.
@@ -575,6 +581,7 @@ export function useAiLines({
       task,
       past: kind,
       by: th.by || null,
+      who: makerOf(th),
     };
   };
   // 1 Dec 2026 (release stalls): a merged change whose release failed is

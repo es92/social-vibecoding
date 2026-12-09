@@ -418,6 +418,38 @@ export function placeRows<T extends Ordered>(rows: readonly T[]): Record<Exclude
 }
 
 /**
+ * WHO A CARD IS ABOUT (9 Dec 2026, the Workshop's one card): the faces a shut
+ * card of the project's own list shows in its deck's place. Needs you shows
+ * who asks you (who made each row), Waiting on someone who it waits on (the
+ * one person a request waits on, else who made it, unless that was Homeroom
+ * bot, which never waits on itself), In progress who is
+ * making it (Homeroom bot by its mark). Never you: the card is yours
+ * already. Each person once, in the card's own order. Done keeps its deck.
+ */
+export interface CardPerson { name?: string | null; bot?: boolean; you?: boolean }
+
+/** How many faces a card shows before "+N" says the rest. */
+export const CARD_FACES = 3;
+
+/** Pure: the people a card's rows are about, each once, in order (above), and how many there are. */
+export function cardPeople(card: CardKey, rows: readonly { who?: CardPerson | null; task?: TaskFacts | null }[]): { people: CardPerson[]; total: number } {
+  if (card === 'done') return { people: [], total: 0 };
+  const seen = new Set<string>();
+  const all: CardPerson[] = [];
+  for (const row of rows) {
+    const waits = card === 'others' && row.task?.waitsOn ? row.task.waitsOn : null;
+    const who: CardPerson | null = waits ? { name: waits } : row.who || null;
+    // Waiting on someone never waits on Homeroom bot: what it made and left waits on a person it does not name.
+    if (!who || who.you || (card === 'others' && who.bot)) continue;
+    const key = who.bot ? 'bot' : String(who.name || '').trim().replace(/^@/, '').toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    all.push(who.bot ? { bot: true } : { name: String(who.name).trim().replace(/^@/, '') });
+  }
+  return { people: all.slice(0, CARD_FACES), total: all.length };
+}
+
+/**
  * Pure: Done's line (rule 5). `week` is what went live this week, `before`
  * how many finished earlier as far as the list knows, and `more` that there
  * are older ones it has not read. Null `week`: the list cannot count a week.

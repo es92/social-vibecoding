@@ -13665,6 +13665,9 @@ const AppView = {
     const by = who || (kind === 'my-session' && App.user && App.user.username ? App.user.username : '');
     const base = {
       kind: 'change', noun: 'change', n: null, by, mine: !!mineBy,
+      // 9 Dec 2026: `by` is the bot's name in the language on screen, so a
+      // face is told it is Homeroom bot by this, never by the words.
+      byBot: isBot,
       // #4538: Homeroom bot built this change from a request made for the
       // viewer, so Your work lists it — while `mine` stays "the viewer made
       // it", so the line keeps naming Homeroom bot as its maker.

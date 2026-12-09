@@ -34118,6 +34118,29 @@ html:root #dev-board-list .ai-lists > .board-card[data-board-card-look="workshop
   box-shadow: inset 1px 0 0 var(--one-hair), inset -1px 0 0 var(--one-hair), inset 0 -1px 0 var(--one-hair), inset 0 1px 0 var(--one-line), var(--one-lift);
 }
 html:root #dev-board-list .ai-lists > .board-card[data-board-card-look="workshop"]:not(.board-card[data-board-card-look="workshop"] + *):not(:has(+ .board-card[data-board-card-look="workshop"])) { box-shadow: var(--one-card-edge); }
+/* WHO EACH SECTION IS ABOUT (9 Dec 2026, list-card.tsx Faces): shut, Needs
+   you, Waiting on someone and In progress show up to three faces in the
+   deck's place (who asks you, who it waits on, who started it), 30px,
+   overlapping by 8px and ringed in the card's surface, then "+N" in a grey
+   pill the faces' height. Homeroom bot is its mark. Done keeps its deck. A
+   narrow list drops them as it drops the deck. */
+html:root #dev-board-list .board-card-faces { display: flex; flex: none; align-items: center; }
+html:root #dev-board-list .board-card-faces-row { display: inline-flex; align-items: center; }
+html:root #dev-board-list .board-card-face {
+  position: relative; flex: none; display: grid; place-items: center;
+  width: 30px; height: 30px; border-radius: 9999px; object-fit: cover;
+  font-size: 12px; font-weight: 700; line-height: 1;
+  box-shadow: 0 0 0 2px var(--one-surface);
+}
+html:root #dev-board-list .board-card-face + .board-card-face { margin-inline-start: -8px; }
+html:root #dev-board-list .board-card-face-more {
+  width: auto; min-width: 30px; padding: 0 7px; border-radius: 9999px;
+  background: color-mix(in srgb, var(--one-ink) 8%, var(--one-surface)); color: var(--one-ink);
+  font-variant-numeric: tabular-nums;
+}
+@container ai-list (max-width: 519.98px) {
+  html:root #dev-board-list .board-card-faces { display: none; }
+}
 
 /* THE WORKSHOP'S NEW CHAT (9 Dec 2026, new-thread.tsx NewThreadLook): beside
    a project's Workshop list the resting new chat is one short card in the

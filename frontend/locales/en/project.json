@@ -7727,6 +7727,34 @@
     "text": "Nothing waits on you",
     "description": "With the new Workshop on (Settings > Experimental), on a project's Workshop, the one line under a section's name on its card in the list view (Needs you), when nothing needs the person: the card shows 0 and cannot be opened."
   },
+  "boardList.card.people.more_one": {
+    "text": "+{{count}}",
+    "description": "Last circle in the row of faces at the right end of a shut card's head on a project's Workshop list (Needs you, Waiting on someone or In progress): how many more people the card is about than the faces shown. Keep it as short as a plus sign and a number."
+  },
+  "boardList.card.people.more_other": {
+    "text": "+{{count}}",
+    "description": "Last circle in the row of faces at the right end of a shut card's head on a project's Workshop list (Needs you, Waiting on someone or In progress): how many more people the card is about than the faces shown. Keep it as short as a plus sign and a number."
+  },
+  "boardList.card.people.namesAndMore_one": {
+    "text": "{{names}} and {{count}} more",
+    "description": "Read aloud by a screen reader only. On a project's Workshop list, at the right end of a shut card's head (Needs you, Waiting on someone or In progress), beside a row of small round faces of the people that card is about. {{names}} is a list of up to three usernames with their @ (or \"Homeroom bot\"), already joined with commas and \"and\"; {{count}} is how many more people the card is about who are not named. It fills {{people}} in the card's sentence (\"Asked by {{people}}\")."
+  },
+  "boardList.card.people.namesAndMore_other": {
+    "text": "{{names}} and {{count}} more",
+    "description": "Read aloud by a screen reader only. On a project's Workshop list, at the right end of a shut card's head (Needs you, Waiting on someone or In progress), beside a row of small round faces of the people that card is about. {{names}} is a list of up to three usernames with their @ (or \"Homeroom bot\"), already joined with commas and \"and\"; {{count}} is how many more people the card is about who are not named. It fills {{people}} in the card's sentence (\"Asked by {{people}}\")."
+  },
+  "boardList.card.people.needs": {
+    "text": "Asked by {{people}}",
+    "description": "Read aloud by a screen reader only, for the faces on the Needs you card. On a project's Workshop list, at the right end of a shut card's head (Needs you, Waiting on someone or In progress), beside a row of small round faces of the people that card is about. {{people}} is who made the things that wait on the reader: usernames with their @, or \"Homeroom bot\", possibly ending \"and 18 more\"."
+  },
+  "boardList.card.people.others": {
+    "text": "Waiting on {{people}}",
+    "description": "Read aloud by a screen reader only, for the faces on the Waiting on someone card. On a project's Workshop list, at the right end of a shut card's head (Needs you, Waiting on someone or In progress), beside a row of small round faces of the people that card is about. {{people}} is who the card's requests wait on: usernames with their @, or \"Homeroom bot\", possibly ending \"and 9 more\"."
+  },
+  "boardList.card.people.progress": {
+    "text": "Started by {{people}}",
+    "description": "Read aloud by a screen reader only, for the faces on the In progress card. On a project's Workshop list, at the right end of a shut card's head (Needs you, Waiting on someone or In progress), beside a row of small round faces of the people that card is about. {{people}} is who started the requests and changes under way: usernames with their @, or \"Homeroom bot\", possibly ending \"and 4 more\"."
+  },
   "boardList.card.others.on_one": {
     "text": "{{count}} waiting on @{{who}}",
     "description": "With the new Workshop on (Settings > Experimental), on a project's Workshop, the one line under a section's name on its card in the list view (Waiting on someone): how many requests wait for one person's answer. {{who}} is that person's username."

@@ -526,6 +526,8 @@ export interface RowBrief {
   n: number | null;
   /** Who made it ('' when nobody is named). */
   by: string;
+  /** 9 Dec 2026: Homeroom bot made it (`by` is then its name in the language on screen). */
+  byBot?: boolean;
   /** The viewer made it. */
   mine: boolean;
   /** Homeroom bot built it from a request made for the viewer (#4538). */
