@@ -1218,6 +1218,10 @@ const RequestEvent = memo(function RequestEvent({ msg, onRead }: { msg: Transcri
     text = spec.botNote === 'building' ? t('project:topic.request.stream.botPlanBuilding', values)
       : spec.botNote === 'replaced' ? t('project:topic.request.stream.botPlanReplaced', values)
       : spec.botNote === 'stopped' ? t('project:topic.request.stream.botPlanStopped', values)
+      : spec.botNote === 'waiting' && spec.waitingChoices
+        ? (spec.waitingFor
+          ? t('project:topic.request.stream.botPlanChoices', { ...values, requester: spec.waitingFor, count: spec.waitingChoices })
+          : t('project:topic.request.stream.botPlanChoicesUnnamed', { ...values, count: spec.waitingChoices }))
       : spec.botNote === 'waiting'
         ? (spec.waitingFor
           ? t('project:topic.request.stream.botPlanWaiting', { ...values, requester: spec.waitingFor })

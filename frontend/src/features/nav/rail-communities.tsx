@@ -22,7 +22,7 @@
  * The row itself keeps `aria-current` but gives its fill to the place lit
  * under it, and its count to Needs you, which says the same votes. A
  * community you are only visiting, which is not one of the five, has a row
- * after them for as long as you are on its page, so its places are always
+ * above them for as long as you are on its page, so its places are always
  * here. The part opens and shuts on the one clock ./rail-nest.tsx keeps.
  *
  * ── Its app, the first row (18 Oct 2026) ─────────────────────────────
@@ -43,8 +43,8 @@
  * (`selfHosted`), and you are in it already.
  *
  * A community whose app is running is always listed: one that is not among
- * the five, an app you use without having joined, has a row after them
- * while it runs, as a page you visit does.
+ * the five, an app you use without having joined, has a row above them
+ * while it runs, as a page you visit does (which five, below).
  *
  * THE HEADING HOLDS A SEARCH, shown while the pointer is over the section or
  * the search has focus (app.css). It is All communities with its search box
@@ -61,15 +61,28 @@
  * either: they have their own section above this one (./rail-pinned.tsx), so
  * a pin never pushes one of the five out.
  *
- * THE ORDER CHANGES ON THE NEXT LOAD, NEVER DURING A VISIT (#21 of the
- * 19 Oct polish board). Opening an app from Home used to put its community
- * at the top and drop the fifth there and then, so the rows moved under you
- * as you went about. Now the five this page drew first stay where they are
- * until it is loaded again: what you open is noted in the kept order, which
- * the next load draws. A community you are in that is not among them for
- * now (a page you visit, an app still running) has a row AFTER the five
- * (`railRows`), so nothing above it moves. One you leave or pin goes, and
- * the gap is filled at the end.
+ * WHAT YOU JUST OPENED IS AT THE TOP (10 Dec 2026, the owner's report from
+ * an iPhone Duo held sideways: "I would have thought that this app, since I
+ * just opened it, would be at the top of recents?"). #21 of the 19 Oct
+ * polish board had held the five this page drew first for the whole visit,
+ * and drawn a community you were in that was not among them (a page you
+ * visit, an app still running) AFTER them, so the app just opened was the
+ * last tile, under the fold of a short window. What #21 was against still
+ * holds: a row among the five never moves while you use the sidebar, so the
+ * row you press stays under the pointer. Only one that is NOT there comes
+ * in, and it comes in at the top:
+ *
+ *   - one of yours (`noteOpened`, now for the visit as for the next load)
+ *     joins the five as the first, and the last one whose app is not
+ *     running makes room, so there are still five;
+ *   - one that cannot be among the five (an app you use without having
+ *     joined, or one of yours the scope never named) has a row only while
+ *     you are on it or its app runs (AGENTS.md: a running app's community
+ *     keeps its row and its App row), and that row LEADS the group
+ *     (`railRows`), most recent first.
+ *
+ * Either way it is listed once: a pinned one stays in Pinned, never here.
+ * One you leave or pin goes, and the gap is filled at the end.
  *
  * ── Where it is, and when ─────────────────────────────────────────────
  *
@@ -141,18 +154,19 @@ export const RAIL_COMMUNITIES = 5;
 export const RAIL_DRAG_ITEMS = '.platform-rail-community[data-rail-community]';
 
 /**
- * The rows the section draws: the five, then, while you are in it (on its
- * page or in its app), a community you are visiting that is not among them,
- * then any other whose app is still running (`live`, the frame store's
- * order) and is not among them. After the five, so a visit never moves them
- * (#21). Pure.
+ * The rows the section draws: while you are in it (on its page or in its
+ * app), a community you are visiting that is not among the five, then any
+ * other whose app is still running (`live`, the frame store's order, the one
+ * on screen first) and is not among them, then the five. They LEAD (10 Dec
+ * 2026): the one you just opened is the first row of the group, not the
+ * last; the five keep their own order under them. Pure.
  */
 export function railRows(shown: readonly string[], here: string | null, live: readonly string[] = []): string[] {
-  const extra: string[] = [];
+  const lead: string[] = [];
   for (const slug of [here, ...live]) {
-    if (slug && !shown.includes(slug) && !extra.includes(slug)) extra.push(slug);
+    if (slug && !shown.includes(slug) && !lead.includes(slug)) lead.push(slug);
   }
-  return [...shown, ...extra];
+  return [...lead, ...shown];
 }
 
 /** This device's order, per viewer. */
@@ -228,9 +242,11 @@ function saveKept(viewer: string | null, slugs: string[]): void {
 
 /**
  * The five: read from this device once the viewer is named, and drawn in
- * that order for the rest of the visit (#21). Opening a community not among
- * them moves the kept order, for the next load. ./tab-bar.tsx reads it once
- * and hands it to the section and to the All row's count.
+ * that order for the rest of the visit (#21). Opening one of yours that is
+ * not among them puts it first, in the kept order for the next load and in
+ * this visit's (10 Dec 2026), so what you just opened is at the top now and
+ * stays there; the rows already listed keep their order under it.
+ * ./tab-bar.tsx reads it once and hands it to the section.
  */
 export function useRailCommunities(): string[] {
   const { viewer } = useStoreState(navStore);
@@ -251,12 +267,25 @@ export function useRailCommunities(): string[] {
   const saved = railCommunities(ready ? kept.slugs : [], list);
   const savedKey = saved.join();
   // THE VISIT'S ORDER (#21): the kept order as it stood once both it and the
-  // list of yours were read, held for as long as this page is up.
+  // list of yours were read, held for as long as this page is up, but for
+  // what you open (below).
   const [visit, setVisit] = useState<{ viewer: string | null; slugs: string[] }>({ viewer: null, slugs: [] });
   useEffect(() => {
     if (ready && list && visit.viewer !== viewer) setVisit({ viewer, slugs: saved });
   }, [ready, listKey, viewer, savedKey]);
   const shown = visit.viewer === viewer ? railCommunities(visit.slugs, list) : saved;
+  const shownKey = shown.join();
+  // WHAT YOU OPEN COMES IN AT THE TOP OF THIS VISIT'S FIVE TOO (10 Dec
+  // 2026). It came in only at the next load, and until then it was a row
+  // after the five (railRows), the last tile of the sidebar. One already
+  // among them stays where it is, so a row pressed in the sidebar does not
+  // move under the pointer (#21); the one that makes room is the last whose
+  // app is not running, as in the kept order.
+  useEffect(() => {
+    if (!ready || visit.viewer !== viewer) return;
+    const next = noteOpened(shown, slug, list, RAIL_COMMUNITIES, live);
+    if (next) setVisit({ viewer, slugs: next });
+  }, [ready, slug, listKey, viewer, shownKey, liveKey]);
   useEffect(() => {
     if (!ready) return;
     const next = noteOpened(saved, slug, list, RAIL_COMMUNITIES, live);
@@ -574,8 +603,8 @@ export function RailCommunities({ shown }: { shown: string[] }) {
     }).Home;
     return Home?._attachDiscoverPlacement?.(el, { itemSelector: RAIL_DRAG_ITEMS }) || undefined;
   }, [onHome]);
-  // The five, then a visit and a running app that are not among them (#21);
-  // a pinned one is in its own section.
+  // A visit and a running app that are not among the five, first, then the
+  // five (10 Dec 2026); a pinned one is in its own section.
   const rows = (here.sidebarRows ? railRows(shown, here.onPage || here.onApp, here.live) : shown)
     .filter((slug) => !pinned.includes(slug));
   return (

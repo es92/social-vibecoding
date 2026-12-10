@@ -358,6 +358,12 @@ export function PlanCardView({
       )}
       {shown !== 'replaced' && shown !== 'built' ? planSpec : null}
       {shown !== 'replaced' && readWhole ? <div className="mt-1 shadow-[inset_0_1px_0_var(--app-sheet-line)]">{readWhole}</div> : null}
+      {open && plan.choicesOnly && plan.questions.length ? (
+        // 10 Dec 2026: Build it said already: what is left are these choices.
+        <p className="mt-3 text-[0.9375rem] font-semibold leading-[22px] text-zinc-900 dark:text-zinc-100" data-bot-plan-choices-head="">
+          {t('messages:bot.plan.choicesHead', { count: plan.questions.length })}
+        </p>
+      ) : null}
       {open ? <PlanChoices questions={plan.questions} picked={picked} onPick={choose} idBase={uid} /> : null}
       {open && plan.complicated && !sub ? (
         <p className="messages-bot-note mt-2.5" data-bot-plan-note="">
@@ -372,7 +378,9 @@ export function PlanCardView({
             className="mt-3 h-[50px] w-full rounded-full bg-[color:var(--accent)] text-[1.0625rem] font-semibold text-[color:var(--accent-ink)] hover:bg-[color:var(--accent-light)]"
             data-bot-plan-build=""
             onClick={() => { setBuiltHere(true); onBuild?.(picked); }}
-          >{t('messages:bot.plan.build')}</button>
+          >{plan.choicesOnly && plan.questions.length
+            ? t('messages:bot.plan.buildWithChoices', { count: plan.questions.length })
+            : t('messages:bot.plan.build')}</button>
           <button
             type="button"
             className="mt-0.5 h-9 w-full text-[0.9375rem] font-medium text-violet-700 hover:underline dark:text-violet-300"

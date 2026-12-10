@@ -150,6 +150,9 @@ test('the source: the part holds App, then the places; the five leave the pins o
   // the next load.
   assert.match(src, /if \(ready && list && visit\.viewer !== viewer\) setVisit\(\{ viewer, slugs: saved \}\);/);
   assert.match(src, /const shown = visit\.viewer === viewer \? railCommunities\(visit\.slugs, list\) : saved;/);
+  // 10 Dec 2026: one of yours you open that is not among them comes in at
+  // the top of THIS visit's five too, not only the next load's.
+  assert.match(src, /const next = noteOpened\(shown, slug, list, RAIL_COMMUNITIES, live\);\n\s+if \(next\) setVisit\(\{ viewer, slugs: next \}\);/);
   // The section: the five, then a visit and a running app not among them,
   // less the pinned ones.
   assert.match(src, /railRows\(shown, here\.onPage \|\| here\.onApp, here\.live\)/);

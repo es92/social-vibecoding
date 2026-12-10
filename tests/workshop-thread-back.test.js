@@ -14,7 +14,10 @@
 //      - a wide window: Back closes the thread and leaves /workshop, and
 //        Back again leaves the page;
 //      - a New chat whose first message wrote the address first: the claim
-//        still sits at /workshop and spends cleanly.
+//        still sits at /workshop and spends cleanly;
+//      - 10 Dec 2026: a thread left by a link (Open public thread, Open the
+//        app): Back comes back to the thread, open, and Back again leaves it
+//        for the Workshop.
 //   3. 10 Dec 2026: a thread read with no answer says the reader is offline,
 //      is read again when the shell's probe says the connection is back
 //      (`usernode:offline-change`, the only word a network that passes no
@@ -24,8 +27,13 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
+const fs = require('node:fs');
+const nodePath = require('node:path');
 const { loadTsx } = require('./lib/render-tsx');
 const { message } = require('./lib/platform-i18n');
+
+const read = (rel) => fs.readFileSync(nodePath.join(__dirname, '..', rel), 'utf8');
+const BESIDE_CHAT = 'frontend/src/features/dev-board/list/beside-chat.tsx';
 
 const helpers = loadTsx('frontend/src/features/dev-board/workshop/thread-address.ts');
 const { createBackStack } = loadTsx('frontend/src/lib/back-stack.ts');
@@ -402,4 +410,113 @@ test('wide window, a New chat that wrote the address first: the claim still spen
     assert.equal(pressBack(win, stack), false);
     assert.equal(win.at, 0);
   });
+});
+
+test('phone, a thread left by a link: Back reopens it, and Back again lands on the Workshop', () => {
+  const win = fakeWindow('/app/home');
+  win.history.pushState(null, '', '/app/garden/workshop/thread/5'); // the router's entry N
+  const stack = createBackStack(win);
+  withWindow(win, () => {
+    let closes = 0;
+    helpers.restoreThreadAddress('garden');
+    stack.push(() => { closes += 1; return true; });
+    assert.ok(helpers.followThreadAddress('garden', 5));
+    assert.equal(win.at, 2);
+    // Open public thread: the browser's own entry for the link, whose
+    // popstate the stack hears first; the thread closes on the way out.
+    win.history.pushState(null, '', '/app/garden/dev/issues/7');
+    assert.equal(stack.handlePopstate(), false, 'the request page is routed');
+    assert.equal(closes, 1);
+    assert.equal(stack.size, 0);
+
+    // Back: on the thread's own entry, not passed through to /workshop.
+    assert.equal(pressBack(win, stack), false, 'the router hears the thread address');
+    assert.equal(win.at, 2);
+    assert.equal(path(win), '/app/garden/workshop/thread/5');
+
+    // The router's arrival opens it again over the Workshop, as at first.
+    helpers.restoreThreadAddress('garden');
+    stack.push(() => { closes += 1; return true; });
+    assert.ok(helpers.followThreadAddress('garden', 5));
+    assert.deepEqual(win.entries.map((e) => e.url.pathname),
+      ['/app/home', '/app/garden/workshop', '/app/garden/workshop', '/app/garden/workshop/thread/5']);
+
+    // Back closes it and lands on the Workshop in one press.
+    assert.equal(pressBack(win, stack), true);
+    assert.equal(closes, 2);
+    settleSpent(stack);
+    assert.equal(win.at, 1, 'past the old record, on the Workshop');
+    assert.equal(path(win), '/app/garden/workshop');
+  });
+});
+
+// ── 4. Where the thread was read, kept in its entry (10 Dec 2026) ────────
+
+const ret = loadTsx('frontend/src/features/messages/thread-return.ts');
+
+test('a thread keeps where it is read in its own entry, and a return spends it once', () => {
+  const win = fakeWindow('/app/garden/workshop/thread/5');
+  win.history.replaceState({ keep: 1 }, '');
+  withWindow(win, () => {
+    ret.keepThreadScroll(5, 608.4, false);
+    assert.deepEqual(win.history.state, { keep: 1, [ret.THREAD_SCROLL_KEY]: { root: 5, top: 608, pinned: false } });
+    ret.keepThreadScroll(6, 10, false);
+    assert.equal(ret.keptScrollOf(win.history.state, 6), null, 'another thread is not written over this entry');
+    // Lifted as the Workshop takes the arrival, before the entry is rewritten.
+    ret.liftThreadScroll(5);
+    assert.deepEqual(win.history.state, { keep: 1 }, 'lifted off the entry, the rest kept');
+    assert.deepEqual(ret.takeThreadReturn(5), { root: 5, top: 608, pinned: false });
+    assert.equal(ret.takeThreadReturn(5), null, 'spent once');
+  });
+  // Not on the thread's address (the request page the link opened): nothing written.
+  const away = fakeWindow('/app/garden/dev/issues/7');
+  withWindow(away, () => {
+    ret.keepThreadScroll(5, 300, false);
+    assert.equal(away.history.state, null);
+    ret.liftThreadScroll(5);
+    assert.equal(ret.takeThreadReturn(5), null, 'an entry with nothing kept lifts nothing');
+  });
+  assert.equal(ret.keptScrollOf({ [ret.THREAD_SCROLL_KEY]: { root: 5, top: -3 } }, 5), null);
+  assert.equal(ret.keptScrollOf(null, 5), null);
+});
+
+test('the Workshop lifts the scroll before rewriting the entry, and the thread opens at it', () => {
+  const workshop = read('frontend/src/features/dev-board/workshop/workshop.tsx');
+  const effect = workshop.slice(workshop.indexOf('const threadArrival = useThreadArrival()'), workshop.indexOf('// OPEN EDITOR'));
+  const lift = effect.indexOf('liftThreadScroll(rootId)');
+  assert.ok(lift !== -1 && lift < effect.indexOf('restoreThreadAddress(v.slug);\n    openThreadBeside'), 'lifted while the entry is still the thread\'s');
+  assert.match(read('frontend/src/features/messages/index.tsx'), /useThreadReturn\(scroller, \{ rootId: rootId \|\| null, ready: /);
+});
+
+// ── 5. A column going because the page goes somewhere (10 Dec 2026) ─────
+
+test('Open the app from a thread: the restore waits a task, so the thread keeps its entry', () => {
+  const win = fakeWindow('/app/garden/workshop/thread/5');
+  const tasks = [];
+  win.setTimeout = (fn) => { tasks.push(fn); return tasks.length; };
+  win.clearTimeout = (id) => { tasks[id - 1] = () => {}; };
+  withWindow(win, () => {
+    helpers.restoreThreadAddressSoon('garden');
+    assert.equal(path(win), '/app/garden/workshop/thread/5', 'not in the same task');
+    win.history.pushState(null, '', '/app/garden'); // the app's address, written in that task
+    tasks.splice(0).forEach((fn) => fn());
+    assert.deepEqual(win.entries.map((e) => e.url.pathname), ['/app/garden/workshop/thread/5', '/app/garden'],
+      'the thread\'s entry keeps its address for Back');
+    // With nothing written in between, it restores as it did.
+    win.history.back();
+    helpers.restoreThreadAddressSoon('garden');
+    tasks.splice(0).forEach((fn) => fn());
+    assert.equal(path(win), '/app/garden/workshop');
+    // A follow before it runs (the column claiming the thread again) cancels it.
+    helpers.followThreadAddress('garden', 5);
+    helpers.restoreThreadAddressSoon('garden');
+    helpers.followThreadAddress('garden', 5);
+    tasks.splice(0).forEach((fn) => fn());
+    assert.equal(path(win), '/app/garden/workshop/thread/5', 'the open thread keeps its address');
+  });
+  const workshop = read('frontend/src/features/dev-board/workshop/workshop.tsx');
+  assert.match(workshop, /if \(!backed\) release\(\{ navigating: true \}\);/, 'the over-chat claim never undoes a navigation');
+  assert.match(workshop, /restoreThreadAddressSoon\(slug\);\s*\n\s*release\(\{ navigating: true \}\);/, 'nor the wide claim');
+  // (All workshop threads mounts the column with no project, and its own addresses.)
+  assert.match(read(BESIDE_CHAT), /useEffect\(\(\) => \(\) => \{ if \(slugForAddress\.current != null\) restoreThreadAddressSoon\(slugForAddress\.current\); \}, \[\]\);/);
 });

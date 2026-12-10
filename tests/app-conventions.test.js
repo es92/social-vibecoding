@@ -573,3 +573,38 @@ test('the spec and the build plan a made picture with v1/images, never a collage
   assert.match(joined, /unless the request asks for exactly that/);
   assert.doesNotMatch(joined, /—/, 'no em dashes');
 });
+
+// #7612: "Making pictures" explains the word match, so an app stops
+// restating the content rules (they are refused even inside a "don't"), and
+// says what the refusal's own fields name. Every GUARDS category must be
+// named here, so a new rule fails until the guide documents it.
+test('Making pictures names every content check category', () => {
+  const { GUARDS } = require('../src/services/bot-pictures');
+  const section = getConventionSection('app-llm-access-the-platforms-ai-proxy');
+  assert.ok(section, 'the AI proxy section exists under its slug');
+  const start = section.content.indexOf('### Making pictures');
+  assert.ok(start > 0, 'and holds "Making pictures"');
+  const rest = section.content.slice(start + '### Making pictures'.length);
+  const next = rest.indexOf('\n### ');
+  const pictures = next === -1 ? rest : rest.slice(0, next);
+
+  const categories = {
+    sexual: /sexual/i,
+    gore: /gore/i,
+    gambling: /real-money gambling/i,
+    real_people: /real-person/i,
+    brands: /brand/i,
+  };
+  for (const rule of GUARDS) {
+    const re = categories[rule.rule];
+    assert.ok(re, `${rule.rule} is documented in "Making pictures", so add its category`);
+    assert.match(pictures, re, `the guide names the ${rule.rule} category`);
+  }
+  assert.match(pictures, /word match/);
+  assert.match(pictures, /restate/);
+  assert.match(pictures, /`term`/);
+  assert.doesNotMatch(pictures, /—/, 'no em dashes');
+
+  const essentials = require('../src/services/prompts.js').getWorkOrderEssentials().replace(/\s+/g, ' ');
+  assert.match(essentials, /don't restate content rules in the prompt/);
+});

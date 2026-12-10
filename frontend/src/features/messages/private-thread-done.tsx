@@ -6,10 +6,10 @@
  * writes in it, brings it back (services/private-threads.js).
  */
 
-import { useRef, useState } from 'react';
+import { createContext, useContext, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
-import { EllipsisHorizontalIcon } from '@/components/ui/icons';
+import { CheckIcon, EllipsisHorizontalIcon } from '@/components/ui/icons';
 
 import { useMessages } from '../../lib/i18n/react';
 import { plainErrorText } from '../../lib/error-text';
@@ -138,3 +138,56 @@ export function ThreadDoneMenu({ rootId, done, name = null, onChanged, onRenamed
     </div>
   );
 }
+
+/**
+ * MARK DONE, ON THE CARD THAT ENDS A CHANGE (10 Dec 2026). The live card, and
+ * a ready card whose change was withdrawn or closed, offer to finish the
+ * thread they end, quietly, beside Open public thread: exactly the ⋯'s Mark
+ * done (`markThreadDone`), and its Reopen once done. Where the thread stands
+ * is the thread's own (ReplyThreadPanel's read of it, `usePrivateThread`),
+ * handed down here, so the ⋯ and the card always say the same: marked done
+ * from either, both read Done. The bot never marks a thread done for the
+ * person and never asks again; nothing happens if they keep writing.
+ *
+ * Only in a private thread with Homeroom bot that is the viewer's own, where
+ * the ⋯ has Mark done: everywhere else there is no context and nothing is
+ * drawn.
+ */
+export interface ThreadDone {
+  rootId: number;
+  done: boolean;
+  onChanged: (state: PrivateThreadState['state']) => void;
+}
+
+export const ThreadDoneContext = createContext<ThreadDone | null>(null);
+
+/** The thread's Mark done for a card, or its settled Done with Reopen. Nothing outside a private thread of the viewer's. */
+export function ThreadDoneAction(): ReactNode {
+  const t = useMessages('messages');
+  const thread = useContext(ThreadDoneContext);
+  const [busy, setBusy] = useState(false);
+  if (!thread) return null;
+  const press = async (door: 'done' | 'reopen') => {
+    setBusy(true);
+    const next = door === 'done' ? await markThreadDone(thread.rootId) : await reopenThread(thread.rootId);
+    setBusy(false);
+    if (next) thread.onChanged(next);
+  };
+  // Done is settled: no fill, a check and the word, and a small Reopen.
+  if (thread.done) {
+    return (
+      <span className="bot-thread-done" data-thread-done="done">
+        <span className="bot-thread-done-word"><CheckIcon aria-hidden="true" />{t('messages:privateThread.card.done')}</span>
+        <button type="button" className="bot-thread-reopen" disabled={busy} data-thread-done-act="reopen" onClick={() => { void press('reopen'); }}>
+          {t('messages:privateThread.card.reopen')}
+        </button>
+      </span>
+    );
+  }
+  return (
+    <button type="button" className="messages-bot-secondary" disabled={busy} data-thread-done-act="done" onClick={() => { void press('done'); }}>
+      <span>{t('messages:privateThread.card.markDone')}</span>
+    </button>
+  );
+}
+

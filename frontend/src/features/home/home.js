@@ -4324,7 +4324,14 @@ ${basic ? '' : `<div class="card-menu-slug">${escapeHtml(app.slug)}</div><div cl
     if (strip.classList.contains('hidden')) return false;
     const r = strip.getBoundingClientRect();
     if (!r.width || !r.height) return false;
-    return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    // Only the part on show: the section sits in the sidebar's scrolling
+    // middle (features/nav/rail-scroll.tsx), and scrolled, its box runs on
+    // under Messages or You, which a drop there is not meant for.
+    const middle = typeof strip.closest === 'function' ? strip.closest('.platform-rail-scroll') : null;
+    const m = middle && typeof middle.getBoundingClientRect === 'function' ? middle.getBoundingClientRect() : null;
+    const top = m ? Math.max(r.top, m.top) : r.top;
+    const bottom = m ? Math.min(r.bottom, m.bottom) : r.bottom;
+    return x >= r.left && x <= r.right && y >= top && y <= bottom;
   },
 
   // The same gate as the drop: the strip's own list answers through the

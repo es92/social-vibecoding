@@ -93,6 +93,25 @@ are in `AGENTS.md` ("Communities own projects"), which every session loads.
   (`private-thread-bar.tsx` `serverThreadName`), never by their first
   words. A first version's plan and activity cards are replies of its
   thread, which reads them as the stream they were (`planLayout`).
+  **A change going in a private thread says where it stands in one place,
+  its bar (10 Dec 2026, "pinned bar, plain card";
+  `messages/thread-change-cards.tsx`):** a card where the change's part of
+  the thread begins (its title, whose turn it is, and Ask · Plan · Build ·
+  Vote · Live by name, then its project and Open public thread), whose top
+  is held under the thread's head while that part is read; with another
+  held under it, a row folds to one line, and a tap goes back to the card.
+  The bot's cards in the thread draw no step bar of their own, and its
+  earlier cards about one request fold into the newest
+  (`messages/earlier-cards.tsx`), so at the vote the ready card, carrying
+  the plan's before and after and its links, is the one card
+  (`messages/thread-cards.ts`). Do not draw the steps a second time there.
+  The bot's news that a change went live is one card too
+  (`messages/bot-merged-card.tsx`): its sentence, Open <app> inside it,
+  Open public thread and Mark done, which, like the withdrawn or closed
+  ready card's, is the ⋯'s own (`messages/private-thread-done.tsx`
+  `ThreadDoneAction`). A link out of a thread open in a project's Workshop
+  leaves the thread's entry behind, and Back reopens it where it was read
+  (`lib/back-stack.ts`, `messages/thread-return.ts`).
   A new chat has no address of its own (it is the bare tab's), and a link
   runs the router twice, on popstate and then hashchange: `door.ts`
   `askBotClose` drops the second pass of a link to `#homeroom-bot/new…`
@@ -128,14 +147,17 @@ are in `AGENTS.md` ("Communities own projects"), which every session loads.
   (`home_community_pins`, `services/home-pins.js`, `/api/me/home-pins`: a
   tile opens the hub), then **Joined** (the ones you are in and have not
   pinned; Edit lets each be pinned), New community, which starts a project,
-  and Communities to join. Above Pinned, **All communities** is two of
-  the task lists' cards shut, as doors (`features/communities/all-cards.tsx`,
-  `ListCard` with `href`; side by side from 768px, stacked on a phone):
-  **Needs you**, which opens `#needs` and counts what that page lists (its
-  feed, `readNeedsFeed`, the decisions owed to you), and **All workshop
-  threads**, which opens `#homeroom-bot` and counts what its cards hold, by
-  the page's own reads and rules (`features/ai/tally.ts` `threadsTally`:
-  need you, running, waiting, done this week). The two Needs you numbers
+  and Communities to join. Above Pinned, **All communities** is two links
+  drawn as one card twice (`features/communities/all-cards.tsx`,
+  `summary-card.tsx` `SummaryCard`, 10 Dec 2026; side by side from 768px,
+  stacked on a phone): its number, its name over one grey line of what the
+  number is made of, a bar of those parts, a chevron. **Needs you**, in the
+  accent, opens `#needs` and counts what that page lists (its feed,
+  `readNeedsFeed`, the decisions owed to you: votes, answers to Homeroom
+  bot's questions), and **All workshop threads**, in ink, opens
+  `#homeroom-bot` and counts what its cards hold, by the page's own reads
+  and rules (`features/ai/tally.ts` `threadsTally`: need you, running,
+  waiting, done this week). The two Needs you numbers
   can differ: the page's own Needs you also holds your work nobody started,
   plans and replies. The two pins are separate acts
   and neither joins: you may pin what you have not joined. Joining pins the

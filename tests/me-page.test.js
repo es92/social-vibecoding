@@ -162,6 +162,42 @@ test('the page renders its six parts in order', () => {
     'nothing that moved elsewhere is drawn twice');
 });
 
+test('Preferences is drawn like Rewards and Account: a heading over the card, the shared rows', () => {
+  const english = (id, params) => message(id, params);
+  const { ProfilePreferences } = loadTsx('frontend/src/features/profile/profile-preferences.tsx', {
+    stubs: {
+      '../../lib/i18n/react': { useMessages: () => english },
+      './profile.js': { Profile: {} },
+    },
+  });
+  const html = renderToHtml(createElement(ProfilePreferences));
+  // The heading is the section's own SectionHeader, ABOVE the card, as in
+  // Rewards and Account; the card is GroupedList's.
+  assert.match(html, /^<section id="profile-preferences" class="mt-2"><h2[^>]*>Preferences<\/h2><div class="ui-glist [^"]*\bmx-0"/);
+  const rewards = read('frontend/src/features/profile/account-panel.tsx');
+  const src = read('frontend/src/features/profile/profile-preferences.tsx');
+  for (const shared of ["const TITLE = 'text-base font-semibold';", "const SUBTITLE = 'text-[0.8125rem]';", '<GroupedList className="mx-0" tone="plane">']) {
+    assert.ok(rewards.includes(shared) && src.includes(shared), `the same ${shared} as Rewards and Account`);
+  }
+  // Three rows, each a door to the Settings page it always opened, with a
+  // tile, a title and a second line.
+  const rows = [...html.matchAll(/<a [^>]*href="(#settings\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/g)];
+  assert.deepEqual(rows.map((row) => row[1]), ['#settings/theme', '#settings/alerts', '#settings/contact-privacy']);
+  // Before the theme is read (and in a prerender) Appearance says what it holds.
+  assert.ok(rows[0][2].includes(message('profile:preferences.appearanceHint')));
+  assert.ok(rows[1][2].includes(message('profile:preferences.notificationsHint')));
+  assert.ok(rows[2][2].includes(message('profile:preferences.privacyHint')));
+  // Appearance is the sun Settings gives its page, not a settings cog.
+  assert.doesNotMatch(src, /CogIcon/);
+  assert.match(src, /leading=\{<IconTile size="sm"><SunIcon \/><\/IconTile>\}/);
+  // The theme lines are whole messages, one per choice.
+  for (const id of ['appearanceLight', 'appearanceDark', 'appearanceSystem']) {
+    assert.ok(src.includes(`'profile:preferences.${id}'`), id);
+  }
+  // The old card's own rules are gone with it.
+  assert.doesNotMatch(read('public/css/app.css'), /profile-preferences-card|#profile-preferences > a/);
+});
+
 test('Me sits in the Workshop tab\'s frame, and its labels on the rows\' edge (#2832)', () => {
   const state = {
     open: true,

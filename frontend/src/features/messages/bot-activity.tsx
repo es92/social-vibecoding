@@ -14,6 +14,9 @@ import { SPINNING_OUTCOMES, jobTitle } from './bot-shared';
 import { releaseSentence } from '../../lib/release-eta';
 import { useReleaseNow } from '../../lib/use-release-now';
 import { recordObjectOrigin } from './format';
+import { askedPlain } from './plain-text';
+import { PublicThreadLink, publicThreadOf } from './public-thread-link';
+import { useThreadCards } from './thread-cards';
 import type { ConversationMessage, HomeroomBotActivity, HomeroomBotActivityOutcome, HomeroomBotMeta } from './types';
 
 /*
@@ -393,12 +396,20 @@ export interface BotActivityCardViewProps {
   onRetry?: () => void;
   /** 8 Dec 2026 (#7527): a quiet line at its foot, for the card a filing made (./bot-track.tsx FiledCardLine). */
   foot?: ReactNode;
+  /**
+   * 10 Dec 2026 (pinned bar, plain card): false in a private thread whose bar
+   * already says where the change stands (./thread-cards.ts): the card says
+   * no "Step 3 of 5" of its own, in its ring or its eyebrow.
+   */
+  steps?: boolean;
+  /** 10 Dec 2026: in a private thread, its one link, Open public thread, in place of the change and the request (./public-thread-link.tsx). */
+  oneLink?: boolean;
   /** For a test: the moment elapsed time is counted to. */
   now?: Date;
 }
 
 /** One card, from what was read: a pure render, so a test can draw every state. */
-export function BotActivityCardView({ meta, card, loaded = false, failed = false, onRetry, foot = null, now }: BotActivityCardViewProps) {
+export function BotActivityCardView({ meta, card, loaded = false, failed = false, onRetry, foot = null, steps = true, oneLink = false, now }: BotActivityCardViewProps) {
   const t = useMessages('messages');
   // A merge of Homeroom itself going live counts down to its release.
   const release = card && card.state === 'done' && card.outcome === 'going_live' ? card.release || null : null;
@@ -406,7 +417,9 @@ export function BotActivityCardView({ meta, card, loaded = false, failed = false
   const at = now || new Date(tick);
   const title = activityTitle(meta);
   // B4: their own words lead, and the project moves to the status line.
-  const asked = meta.askedText ? t('messages:bot.activity.youAsked', { request: meta.askedText }) : null;
+  // 10 Dec 2026: in plain words, however the request's body was written (askedPlain).
+  const askedWords = askedPlain(meta.askedText);
+  const asked = askedWords ? t('messages:bot.activity.youAsked', { request: askedWords }) : null;
   const project = asked ? (meta.appName || meta.appSlug || null) : null;
   const working = card?.state === 'working';
   const tone: Tone | null = card && card.state === 'done' && card.outcome ? ACTIVITY_OUTCOME_TONES[card.outcome] : null;
@@ -428,8 +441,8 @@ export function BotActivityCardView({ meta, card, loaded = false, failed = false
       </>
     );
   } else if (card && working) {
-    const stepped = card.step && card.of;
-    lead = <ActivityLead step={card.step} of={card.of} stepName={card.stepName} working />;
+    const stepped = steps && card.step && card.of;
+    lead = stepped ? <ActivityLead step={card.step} of={card.of} stepName={card.stepName} working /> : <ActivityLead working />;
     // Waiting on the viewer (a question, a plan for Build it): it needs them.
     eyebrow = card.waitingOn === 'them' ? t('messages:bot.state.needsYou')
       : stepped
@@ -473,10 +486,13 @@ export function BotActivityCardView({ meta, card, loaded = false, failed = false
     ) : loaded ? <span>{t('messages:bot.activity.noProgress')}</span> : null;
   }
 
-  const links = card ? [
+  const publicLink = card && oneLink ? publicThreadOf({
+    request: card.links.request, change: card.links.proposal, issueNumber: meta.issueNumber, firstVersion: !!meta.firstVersion,
+  }) : null;
+  const links = card ? (oneLink ? [publicLink ? <PublicThreadLink key="public" href={publicLink} /> : null] : [
     card.links.proposal ? <CardLink key="proposal" href={card.links.proposal}>{t('messages:bot.activity.openChange')}</CardLink> : null,
     card.links.request ? <CardLink key="request" href={card.links.request}>{meta.firstVersion ? t('messages:bot.activity.openRequest') : t('messages:bot.activity.requestNumber', { number: String(meta.issueNumber) })}</CardLink> : null,
-  ].filter(Boolean) : [];
+  ]).filter(Boolean) : [];
 
   return (
     <div
@@ -536,6 +552,8 @@ function useNow(active: boolean): Date {
 export function BotActivityCard({ message, words = null, foot = null }: { message: ConversationMessage; words?: ReactNode; foot?: ReactNode }) {
   // Subscribed: the card's title is read from the catalog as it renders.
   useMessages('messages');
+  // 10 Dec 2026: in a private thread whose bar says the steps, the card does not.
+  const thread = useThreadCards();
   const snap = useBotActivity();
   // How many reads had been asked for when this card was drawn: one asked
   // for after that knew of it (cardRecord).
@@ -561,6 +579,8 @@ export function BotActivityCard({ message, words = null, foot = null }: { messag
       failed={known === 'failed'}
       onRetry={() => { void loadBotActivity(); }}
       foot={foot}
+      steps={!thread.steps}
+      oneLink={thread.oneCard}
       now={now}
     />
   );

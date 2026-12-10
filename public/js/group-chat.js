@@ -4492,6 +4492,9 @@ const GroupChat = {
       // or a newer plan replaced it, or it stopped waiting (notePlanRows).
       botNote: ['building', 'waiting', 'replaced', 'stopped'].includes(meta.botNote) ? meta.botNote : null,
       waitingFor: meta.botNote === 'waiting' && typeof meta.waitingFor === 'string' && meta.waitingFor ? meta.waitingFor : null,
+      // 10 Dec 2026: a plan its requester already said Build it to waits
+      // only for their answers to its choices (1 or 2), and says so.
+      waitingChoices: meta.botNote === 'waiting' && meta.waitingOn === 'choices' ? (Number(meta.choices) === 1 ? 1 : 2) : null,
       // Markdown, so `dangerouslySetInnerHTML`; null when the share carried
       // no snippet, or when the renderer is not loaded to render one.
       snippetHtml: meta.snippet && renderMd ? renderMd(meta.snippet) : null,

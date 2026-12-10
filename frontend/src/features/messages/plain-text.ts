@@ -64,3 +64,44 @@ export function plainText(markdown: string | null | undefined): string {
 export function botRowPreview(summary: string): string {
   return summary.replace(/ · request #\d+: /, ' · ');
 }
+
+/** The headings the bot writes over a filed request's parts, in English (homeroom-bot-mayor.js offer_request's `details`). */
+const TEMPLATE_HEADING = /^(?:what is asked|how it fits|what is undecided|why it matters)\b[:.]?[ \t]*/i;
+/** A heading's line, in a body that kept its lines. */
+const HEADING_LINE = /^[ \t]{0,3}#{1,6}[ \t].*$/gm;
+
+/**
+ * 10 Dec 2026: what somebody asked for, as the plain words a card says after
+ * "You asked:" (./bot-ready.tsx, ./bot-activity.tsx, ./bot-track.tsx).
+ *
+ * A request Homeroom bot files has its body in parts under headings ("###
+ * What is asked", "### How it fits", in the request's own language), and its
+ * cards were sent with that body's first 120 characters as they were, folded
+ * onto one line: "You asked: ### What is asked The project shows a plain
+ * lett…". The server says it plainly now (services/homeroom-bot-dm.js
+ * askedLine); cards already sent keep the old line, so this says it plainly
+ * as they are drawn:
+ *
+ *   - a body that kept its lines: the words before its first heading, else
+ *     its first part's (what is asked);
+ *   - a line folded from one: the heading's marker goes, with the template's
+ *     own English heading, and the line ends where the next part began
+ *     (another `##` marker), with "…";
+ *
+ * then plainText drops what markup is left. Words with no heading are only
+ * plainText's.
+ */
+export function askedPlain(text: string | null | undefined): string {
+  const raw = String(text ?? '').replace(/\r\n?/g, '\n').trim();
+  if (!raw) return '';
+  let body = raw;
+  if (raw.includes('\n') && new RegExp(HEADING_LINE.source, 'm').test(raw)) {
+    body = raw.split(HEADING_LINE).map((part) => part.trim()).find(Boolean) || '';
+  } else if (!raw.includes('\n')) {
+    const headed = /^#{1,6}[ \t]+/.test(raw);
+    body = headed ? raw.replace(/^#{1,6}[ \t]+/, '').replace(TEMPLATE_HEADING, '') : raw;
+    const next = body.search(/[ \t]#{2,6}[ \t]/);
+    if (next >= 0) body = `${body.slice(0, next).replace(/[\s,.;:]+$/, '')}…`;
+  }
+  return plainText(body);
+}

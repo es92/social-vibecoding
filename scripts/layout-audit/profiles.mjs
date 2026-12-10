@@ -111,6 +111,26 @@ export const PROFILES = [
     keyboard: 264,
   },
   {
+    // The Duo opened and held sideways as its owner reported it on 10
+    // December 2026 (read off the screen, not measured on the simulator): a
+    // window about 890x630 with the tray (the moon, the clock and the Wi-Fi
+    // ring) a pill about 50px wide and 100px down in the top-right corner,
+    // handed to the page as a one-sided right inset. Narrower than a column
+    // (side-strip.ts STRIP_MIN_PX), so from 768px the shell keeps clear of it
+    // as app.css's THE NOTCH, not THE SIDE STRIP; the top bar's bell and app
+    // chip went under it when a later rule dropped the bar's inset (#7494).
+    // The foot and the keys are the measured sideways pose's.
+    id: 'duo-open-tray',
+    label: 'iPhone Duo, opened sideways, tray in the corner',
+    width: 890, height: 630, scale: 3, touch: true, userAgent: IOS_UA, native: true,
+    insets: { top: 0, right: 50, bottom: 34, left: 0 },
+    system: [
+      { name: 'tray: moon, clock and Wi-Fi', x: 840, y: 0, w: 50, h: 100, severity: 'error' },
+      { name: 'home indicator', x: 0, y: 609, w: 890, h: 21, severity: 'warn' },
+    ],
+    keyboard: 264,
+  },
+  {
     id: 'ipad',
     label: 'iPad, upright',
     width: 820, height: 1180, scale: 2, touch: true, userAgent: IPAD_UA, native: true,

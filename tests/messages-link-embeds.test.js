@@ -162,7 +162,7 @@ test('an embed draws the answers that came back available, and nothing else', as
 test('the two transcripts draw link cards under a person’s words', () => {
   const row = read('frontend/src/features/messages/message-row.tsx');
   assert.match(row, /import \{ LinkEmbeds \} from '\.\/link-cards';/);
-  assert.match(row, /\{message\.content && !message\.moderated \? <LinkEmbeds text=\{message\.content\} exclude=\{message\.objects\} \/> : null\}/,
+  assert.match(row, /\{message\.content && !message\.moderated && !merged \? <LinkEmbeds text=\{message\.content\} exclude=\{message\.objects\} \/> : null\}/,
     'a DM, a group and #general: never repeating a card the message carries');
   const transcript = read('frontend/src/features/group-chat/transcript.tsx');
   assert.match(transcript, /import \{ LinkEmbeds \} from '\.\.\/messages\/link-cards';/);

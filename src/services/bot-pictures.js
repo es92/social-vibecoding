@@ -176,7 +176,10 @@ function guard(prompt) {
     // The real-person rule applies to every call, app calls included
     // (#7513); editing a person's own photo is allowed by the prompt text,
     // never by dropping the check.
-    if (g.re.test(text)) return { rule: g.rule, why: g.why };
+    // The matched text rides along, in the prompt's own spelling, so an app
+    // can say which word was refused (#7612).
+    const m = text.match(g.re);
+    if (m) return { rule: g.rule, why: g.why, term: m[0] };
   }
   return null;
 }
@@ -952,6 +955,7 @@ module.exports = {
   PURPOSES,
   CONTENT_RULES,
   APP_CONTENT_RULES,
+  GUARDS,
   PROMPT_LEAD,
   ESTIMATED_USD_PER_IMAGE,
   PICTURE_PATH,

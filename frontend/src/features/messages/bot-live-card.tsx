@@ -6,6 +6,8 @@ import { useMessages } from '../../lib/i18n/react';
 import { ActivityLink } from './bot-activity';
 import { ENDED_STAGES, FiledCardLine, TrackBadge, TrackBar, trackDetail, trackEyebrow, trackPlace, useTrackOf } from './bot-track';
 import { watchTrack } from './bot-work';
+import { PublicThreadLink, publicThreadOf } from './public-thread-link';
+import { useThreadCards } from './thread-cards';
 import { ObjectCard } from './format';
 import type { BotLiveWork, BotTrack, ConversationMessage, SharedObjectCard } from './types';
 
@@ -45,13 +47,24 @@ export function isLiveCardObject(work: BotLiveWork | null, object: SharedObjectC
 // The one act a live card offers, once its change is up for a vote.
 const VOTE_CLASS = buttonVariants({ layout: 'iconRow', variant: 'pillAccent', size: 'sm' });
 
-/** The card, drawn from a track: its state, its title, where it is, its five steps, and Vote when it is time. */
-export function LiveTrackCard({ track, title, foot = null }: { track: BotTrack; title: string; foot?: ReactNode }) {
+/**
+ * The card, drawn from a track: its state, its title, where it is, its five
+ * steps, and Vote when it is time. 10 Dec 2026: `bar` false in a private
+ * thread whose bar already says where the change stands (./thread-cards.ts).
+ */
+export function LiveTrackCard({ track, title, foot = null, bar = true, oneLink = false }: {
+  track: BotTrack; title: string; foot?: ReactNode; bar?: boolean;
+  /** 10 Dec 2026: in a private thread, Open public thread in place of Request #N (./public-thread-link.tsx). */
+  oneLink?: boolean;
+}) {
   const t = useMessages('messages');
   const ended = ENDED_STAGES.has(track.work.stage);
   const vote = track.work.stage === 'up_for_vote' && track.links?.proposal ? track.links.proposal : null;
   const facts = [trackDetail(track), trackPlace(track)].filter(Boolean).join(' · ');
-  const request = track.links?.request && track.issueNumber ? track.links.request : null;
+  const request = !oneLink && track.links?.request && track.issueNumber ? track.links.request : null;
+  const publicLink = oneLink ? publicThreadOf({
+    request: track.links?.request, change: track.links?.proposal, issueNumber: track.issueNumber, firstVersion: track.firstVersion,
+  }) : null;
   return (
     <div
       className={`mt-1 flex max-w-[480px] flex-col gap-2.5 rounded-2xl px-3 py-2.5 ${ended
@@ -70,11 +83,12 @@ export function LiveTrackCard({ track, title, foot = null }: { track: BotTrack; 
           {facts ? <p className="m-0 text-[0.8125rem] leading-[1.125rem] text-zinc-500 dark:text-zinc-400" role="status" data-bot-live-facts="">{facts}</p> : null}
         </div>
       </div>
-      {ended ? null : <TrackBar track={track} />}
-      {vote || request ? (
+      {ended || !bar ? null : <TrackBar track={track} />}
+      {vote || request || publicLink ? (
         <div className="flex flex-wrap gap-2">
           {vote ? <a className={VOTE_CLASS} href={vote} data-bot-live-vote="">{t('messages:bot.live.vote')}</a> : null}
           {request ? <ActivityLink href={request}>{t('messages:bot.track.link.request', { number: String(track.issueNumber) })}</ActivityLink> : null}
+          {publicLink ? <PublicThreadLink href={publicLink} /> : null}
         </div>
       ) : null}
       {foot}
@@ -88,6 +102,7 @@ export function LiveTrackCard({ track, title, foot = null }: { track: BotTrack; 
  */
 export function BotLiveCard({ work, objects, filed = false }: { work: BotLiveWork; objects: readonly SharedObjectCard[]; filed?: boolean }) {
   useMessages('messages');
+  const thread = useThreadCards();
   useEffect(() => watchTrack(work.appSlug, work.issueNumber), [work.appSlug, work.issueNumber]);
   const track = useTrackOf({ appSlug: work.appSlug, appName: work.appName, issueNumber: work.issueNumber, firstVersion: false });
   const carried = objects.find((object) => isLiveCardObject(work, object)) || null;
@@ -107,5 +122,5 @@ export function BotLiveCard({ work, objects, filed = false }: { work: BotLiveWor
       />
     )
     : null;
-  return <LiveTrackCard track={track} title={title} foot={foot} />;
+  return <LiveTrackCard track={track} title={title} foot={foot} bar={!thread.steps} oneLink={thread.oneCard} />;
 }

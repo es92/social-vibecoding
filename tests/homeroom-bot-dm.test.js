@@ -735,7 +735,7 @@ test('the DM screen draws the bot\'s question and badge, and the reply bar names
   const row = read('frontend/src/features/messages/message-row.tsx');
   // B6: two questions at once draw their own card (./bot-plan.tsx) instead.
   // B7: nor does a change's ready card (./bot-ready.tsx), whose buttons are its own.
-  assert.match(row, /message\.sender\.bot && \(message\.metadata\?\.homeroomBot\?\.question \|\| message\.metadata\?\.homeroomBot\?\.actions\?\.length\)\s*&& !isTwoQuestions\(message\) && !isReadyMessage\(message\) && !planOffer\s*\? <BotQuestion/);
+  assert.match(row, /message\.sender\.bot && \(message\.metadata\?\.homeroomBot\?\.question \|\| message\.metadata\?\.homeroomBot\?\.actions\?\.length\)\s*&& !isTwoQuestions\(message\) && !isReadyMessage\(message\) && !planOffer && !merged\s*\? <BotQuestion/);
   // Dedupe step 2: the badge is drawn by the shared row, for the sender Messages names a bot.
   assert.match(row, /bot=\{!!message\.sender\.bot\}/);
   assert.match(read('frontend/src/features/messages/message-row-view.tsx'), /messages-bot-badge/);

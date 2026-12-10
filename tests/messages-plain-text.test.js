@@ -106,3 +106,23 @@ test('the Homeroom bot\'s row names the request by its title, not its number', (
   assert.equal(normalizeConversation(row).latestSummary,
     'Flat 4B Chores · request #7: Fix mark as done Filed. This card follows it from here.', 'anyone else\'s row is as it was');
 });
+
+// 10 Dec 2026: a card already sent with a filed request's markdown as what
+// they asked ("### What is asked The project shows a plain lett…") says it
+// plainly as it is drawn; the server sends plain words now (askedLine).
+test('what they asked is said in plain words, on cards already sent too', () => {
+  const { askedPlain } = loadTsx('frontend/src/features/messages/plain-text.ts');
+  assert.equal(askedPlain('### What is asked The project shows a plain lett…'), 'The project shows a plain lett…', 'as the iPhone report showed it');
+  assert.equal(askedPlain('### What is asked The project shows a plain letter. ### How it fits It matches the avatars…'),
+    'The project shows a plain letter…', 'the line stops where the next part began');
+  assert.equal(askedPlain('## Ce qui est demandé Le projet montre une lettre…'), 'Ce qui est demandé Le projet montre une lettre…',
+    'another language\'s heading keeps its words; its marker goes');
+  assert.equal(askedPlain('### What is asked\nThe project shows **a** plain letter.\n\n### How it fits\nMore.'), 'The project shows a plain letter.',
+    'a body that kept its lines: its first part');
+  assert.equal(askedPlain('Add a weekly reminder on Sunday mornings'), 'Add a weekly reminder on Sunday mornings', 'their own words are as they were');
+  assert.equal(askedPlain('Issue # 5 is fine'), 'Issue # 5 is fine', 'a lone # in their words is no heading');
+  assert.equal(askedPlain(null), '');
+  for (const file of ['bot-ready.tsx', 'bot-activity.tsx', 'bot-track.tsx']) {
+    assert.match(read(`frontend/src/features/messages/${file}`), /askedPlain\(meta\.askedText\)/, `${file} says it plainly`);
+  }
+});

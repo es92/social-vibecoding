@@ -90,6 +90,7 @@ import { runningAppStore } from './parked-store.js';
 import { SideApps } from './side-apps';
 import { RailCommunities, useRailCommunities } from './rail-communities';
 import { RailPinned } from './rail-pinned';
+import { RAIL_SCROLL_CLASS, RailScroll } from './rail-scroll';
 import { useSidebarRows } from './sidebar-rows';
 import { clearPeekTimer, clearPeekTimerByMouse, enterPeekByMouse, leavePeekByMouse } from './rail-peek';
 import { followDisplaySize } from './rail-auto';
@@ -387,6 +388,12 @@ interface TabMarkerBox {
   h: number;
   /** The lit row's own corner, on the sidebar, whose rows round theirs differently (tabs 12px, places 8px). */
   r?: number;
+  /**
+   * How much of the pill the sidebar's scrolling middle hides, at its top
+   * and its foot (./rail-scroll.tsx): a lit row scrolled half out of it is
+   * cut at its edge, as the row is. Absent when nothing is hidden.
+   */
+  clip?: { top: number; bottom: number };
   slide: boolean;
 }
 
@@ -547,10 +554,19 @@ export function railBoxFor(el: HTMLElement, bar: HTMLElement): Omit<TabMarkerBox
   let x = 0;
   let y = 0;
   let node: HTMLElement | null = el;
+  // THE MIDDLE SCROLLS (./rail-scroll.tsx, 10 Dec 2026). A row in it is
+  // offset within the middle's content, which moves by its scrollTop; the
+  // pill is laid out in the bar's, so the scroll comes off, and the part of
+  // the row the middle hides is cut from the pill (`clip`).
+  const middle = el.closest<HTMLElement>(`.${RAIL_SCROLL_CLASS}`);
   while (node && node !== bar) {
     x += node.offsetLeft;
     y += node.offsetTop;
     node = node.offsetParent as HTMLElement | null;
+    if (node && node !== bar && node === middle) {
+      x -= node.scrollLeft;
+      y -= node.scrollTop;
+    }
   }
   if (node !== bar) return null;
   // You and Settings stand at the sidebar's foot, under the space that takes
@@ -568,7 +584,20 @@ export function railBoxFor(el: HTMLElement, bar: HTMLElement): Omit<TabMarkerBox
     y += settled - part.offsetHeight;
   }
   const r = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
-  return { x: Math.round(x), y: Math.round(y), w: Math.round(el.offsetWidth), h: Math.round(el.offsetHeight), r: Math.round(r) };
+  const box = { x: Math.round(x), y: Math.round(y), w: Math.round(el.offsetWidth), h: Math.round(el.offsetHeight), r: Math.round(r) };
+  const clip = middle && bar.contains(middle) ? railClip(box, middle.offsetTop, middle.clientHeight) : null;
+  return clip ? { ...box, clip } : box;
+}
+
+/**
+ * How much of a pill at `box` (the bar's content offsets) the scrolling
+ * middle hides when its visible band starts at `bandTop` and is `bandH`
+ * tall: null when none is. Pure.
+ */
+export function railClip(box: { y: number; h: number }, bandTop: number, bandH: number): { top: number; bottom: number } | null {
+  const top = Math.max(0, Math.min(box.h, Math.round(bandTop - box.y)));
+  const bottom = Math.max(0, Math.min(box.h, Math.round(box.y + box.h - (bandTop + bandH))));
+  return top || bottom ? { top, bottom } : null;
 }
 
 /**
@@ -780,7 +809,8 @@ function useTabMarker(
     }
     setBox((prev) => {
       if (prev && prev.x === next.x && prev.y === next.y
-        && prev.w === next.w && prev.h === next.h && prev.r === next.r) return prev;
+        && prev.w === next.w && prev.h === next.h && prev.r === next.r
+        && (prev.clip?.top || 0) === (next.clip?.top || 0) && (prev.clip?.bottom || 0) === (next.clip?.bottom || 0)) return prev;
       // On the sidebar, a pixel's difference while the pill is still sliding
       // (a part above it settling a rounding apart from where it was heading)
       // is not a move: restarting the slide for it would stall it.
@@ -903,9 +933,23 @@ function useTabMarker(
       attributes: true,
       attributeFilter: ['aria-current', 'data-rail-open', 'data-nest', 'class'],
     });
+    // The sidebar's middle scrolling moves a lit row in it (./rail-scroll.tsx):
+    // the pill follows, once a frame, landing rather than sliding.
+    const middle = bar.querySelector<HTMLElement>(`.${RAIL_SCROLL_CLASS}`);
+    let scrolled = 0;
+    const onScroll = () => {
+      if (scrolled || markerFit(bar) !== 'row' || typeof requestAnimationFrame !== 'function') return;
+      scrolled = requestAnimationFrame(() => {
+        scrolled = 0;
+        if (!cancelSlide) measure(false);
+      });
+    };
+    middle?.addEventListener('scroll', onScroll, { passive: true });
     return () => {
       ro.disconnect();
       mo?.disconnect();
+      middle?.removeEventListener('scroll', onScroll);
+      if (scrolled && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(scrolled);
       if (queued && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(queued);
       if (unlitWait && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(unlitWait);
       cancelSlide?.();
@@ -1296,6 +1340,7 @@ export function PlatformTabs() {
           width: `${marker.w}px`,
           height: `${marker.h}px`,
           ...(marker.r != null ? { borderRadius: `${marker.r}px` } : null),
+          ...(marker.clip ? { clipPath: `inset(${marker.clip.top}px 0 ${marker.clip.bottom}px 0)` } : null),
         } : undefined}
       />
       {TABS.flatMap(({ key, label, href, Icon }) => [
@@ -1384,8 +1429,15 @@ export function PlatformTabs() {
         // the strip and the phone's bar. They followed Messages and stood
         // above the Communities row while it was their "All 13 communities"
         // row (18 Oct 2026); the row is the tab again and opens its page.
-        key === 'workshop' ? <RailPinned key="pinned" /> : null,
-        key === 'workshop' ? <RailCommunities key="communities" shown={railShown} /> : null,
+        // THE MIDDLE THAT SCROLLS (./rail-scroll.tsx, 10 Dec 2026): both
+        // sections in one scroller, so the top three and You and Settings
+        // at the foot stay on screen at any height.
+        key === 'workshop' ? (
+          <RailScroll key="recents">
+            <RailPinned />
+            <RailCommunities shown={railShown} />
+          </RailScroll>
+        ) : null,
         // Messages nested its five most recent conversations under its row
         // here (v3, 18 Oct 2026) until the sidebar kept its nesting for
         // communities alone (7 Nov 2026): the inbox draws its own list

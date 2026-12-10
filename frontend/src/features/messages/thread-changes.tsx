@@ -33,6 +33,13 @@
  * Beside the chat, where the lines stand loose under the thread's header,
  * the keyboard up folds the open line too (app.css, ONE
  * THREAD, EVERY STEP), so the lines never take the thread's room.
+ *
+ * 10 Dec 2026 (pinned bar, plain card): on the thread's own page these lines
+ * are no longer drawn under the opening message. Each change's bar, held
+ * under the head, is the one place its steps are said there
+ * (./thread-change-cards.tsx); a second copy above it said them twice. The
+ * lines stay where the thread is drawn beside the chat, loose under its
+ * header, which is that pane's one bar.
  */
 
 import { useState } from 'react';
@@ -254,23 +261,27 @@ export function TurnTag({ change }: { change: ThreadChange }): ReactNode {
 /**
  * The five steps as bars with their names. A request's head card draws the
  * same line (../dev-board/topic/request-head.tsx RequestBar), from the
- * request's standing.
+ * request's standing. 10 Dec 2026: `inline` draws it with spans, the same
+ * classes, for the bar held under a private thread's head, which is a
+ * button and may hold no list (./thread-change-cards.tsx).
  */
-export function StepLine({ change }: { change: Pick<ThreadChange, 'step' | 'turn' | 'busy'> }): ReactNode {
+export function StepLine({ change, inline = false }: { change: Pick<ThreadChange, 'step' | 'turn' | 'busy'>; inline?: boolean }): ReactNode {
   const t = useMessages('messages');
+  const List = inline ? 'span' : 'ol';
+  const Item = inline ? 'span' : 'li';
   return (
-    <ol className="thread-change-steps" aria-label={t('messages:threadChanges.steps')} data-thread-change-steps="">
+    <List className="thread-change-steps" aria-label={inline ? undefined : t('messages:threadChanges.steps')} data-thread-change-steps="">
       {stepStates(change).map(({ key, state }) => (
-        <li key={key} className="thread-change-step" data-step-key={key} data-state={state} aria-current={state === 'now' ? 'step' : undefined}>
+        <Item key={key} className="thread-change-step" data-step-key={key} data-state={state} aria-current={state === 'now' ? 'step' : undefined}>
           <span className="thread-change-seg" aria-hidden="true"></span>
           <span className="thread-change-step-name">
             {state === 'done' ? <CheckIcon className="thread-change-check" aria-hidden="true" /> : null}
             {t(stepName(key))}
             {state === 'done' ? <span className="sr-only">{t('messages:threadChanges.stepDone')}</span> : null}
           </span>
-        </li>
+        </Item>
       ))}
-    </ol>
+    </List>
   );
 }
 

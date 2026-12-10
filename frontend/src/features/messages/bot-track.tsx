@@ -11,11 +11,16 @@ import { buttonVariants } from '@/components/ui/button';
 
 import { firstSpecScreen, type SpecScreen } from '../../lib/spec-html';
 import { ArtifactFrame } from '../artifact/frame';
+import { openShotsDetail } from '../dev-board/topic/shots-detail';
+import { ShotsViewer } from '../review-flow/shots-viewer';
 import { lineWords, stageWords, type Stage } from '../../lib/work-state';
 import { STAGE_LOOK, STAGES, type KnownWhy } from '../../lib/work-stages';
 import { BotActivityCard, ActivityLink, spanText } from './bot-activity';
 import { requestKey } from './bot-request';
 import { useBotWork } from './bot-work';
+import { askedPlain } from './plain-text';
+import { PublicThreadLink, publicThreadOf } from './public-thread-link';
+import { useThreadCards } from './thread-cards';
 import type { BotFiledNext, BotTrack, BotTrackStep, ConversationMessage, HomeroomBotWork } from './types';
 import { inZone } from '../../lib/time-zone';
 
@@ -493,15 +498,31 @@ export function PendingSide() {
   );
 }
 
+/** Pure (10 Dec 2026): whether a change's shots view holds verified shots, for the one before & after viewer. */
+export function viewerShotsOf(view: unknown): unknown {
+  const shots = view && typeof view === 'object' ? (view as { shots?: unknown }).shots : null;
+  const s = shots && typeof shots === 'object' ? shots as { state?: unknown; artifacts?: unknown } : null;
+  return s && s.state === 'verified' && Array.isArray(s.artifacts) && s.artifacts.length ? shots : null;
+}
+
 /**
  * A request's pictures, under its card: its change's before and after
  * shots once they are verified, else the first screen its plan drew, before
  * and after. Read once, in an effect, only where a card asks for them (a
  * thread's card and a request's page, never a list).
+ *
+ * 10 Dec 2026 (`viewer`, the card of a change in a private thread): verified
+ * shots are drawn by the one before & after viewer every other surface uses
+ * (../review-flow/shots-viewer.tsx: one picture, the seam, the switch, each
+ * side named on it), and its Expand opens the same viewer larger in the
+ * detail column, the whole screen on a phone (../dev-board/topic/shots-detail.ts).
+ * The plan's drawn screens are HTML the viewer cannot take, so before a change
+ * has shots they stay the two small frames they were.
  */
-export function TrackPictures({ track }: { track: BotTrack }) {
+export function TrackPictures({ track, viewer = false }: { track: Pick<BotTrack, 'appSlug' | 'proposalId' | 'sessionId'>; viewer?: boolean }) {
   const t = useMessages('messages');
   const [shots, setShots] = useState<ShotPair | null>(null);
+  const [view, setView] = useState<unknown>(null);
   const [planHtml, setPlanHtml] = useState<string | null>(null);
   const slug = track.appSlug;
   const proposal = track.proposalId;
@@ -511,13 +532,16 @@ export function TrackPictures({ track }: { track: BotTrack }) {
   const [reading, setReading] = useState(asks);
   useEffect(() => {
     let live = true;
-    setShots(null); setPlanHtml(null); setReading(asks);
+    setShots(null); setView(null); setPlanHtml(null); setReading(asks);
     const read = async () => {
       if (slug && proposal) {
         try {
           const res = await fetch(`/api/apps/${encodeURIComponent(slug)}/proposals/${proposal}/shots`, { credentials: 'same-origin' });
           if (res.ok) {
-            const pair = shotPairOf(await res.json());
+            const body = await res.json();
+            const verified = viewer ? viewerShotsOf(body) : null;
+            if (verified) { if (live) setView(verified); return; }
+            const pair = shotPairOf(body);
             if (pair) { if (live) setShots(pair); return; }
           }
         } catch { /* the plan's screens, then */ }
@@ -534,10 +558,26 @@ export function TrackPictures({ track }: { track: BotTrack }) {
     };
     void read().finally(() => { if (live) setReading(false); });
     return () => { live = false; };
-  }, [slug, proposal, session]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [slug, proposal, session, viewer]); // eslint-disable-line react-hooks/exhaustive-deps
   const screen = useMemo(() => (planHtml ? firstSpecScreen(planHtml) : null), [planHtml]);
+  const source = useMemo(() => (view && proposal ? { shots: view, sessionId: proposal } : null), [view, proposal]);
+  if (source) {
+    return (
+      <div className="bot-track-viewer" data-bot-track-pictures="viewer">
+        <ShotsViewer source={source} onExpand={() => openShotsDetail(source)} />
+      </div>
+    );
+  }
   const pending = !shots && !screen && reading;
   if (!shots && !screen && !pending) return null;
+  // While the change's shots are read for the viewer, its place is held whole.
+  if (pending && viewer && slug && proposal) {
+    return (
+      <div className="bot-track-viewer" data-bot-track-pictures="pending" aria-busy="true">
+        <span className="block w-full rounded-lg bg-zinc-100 shadow-[inset_0_0_0_1px_var(--app-sheet-line)] dark:bg-zinc-800" style={{ aspectRatio: PICTURE_RATIO }} />
+      </div>
+    );
+  }
   const before = t('messages:bot.track.pictures.before');
   const after = t('messages:bot.track.pictures.after');
   return (
@@ -583,8 +623,17 @@ export interface TrackCardProps {
   links?: ReactNode[];
   /** Its pictures, for the cards that show them. */
   pictures?: boolean;
+  /** 10 Dec 2026: its verified shots in the one before & after viewer (TrackPictures `viewer`). */
+  viewer?: boolean;
   /** 8 Dec 2026 (#7527): a quiet line at its foot, for the card a filing made (FiledCardLine above). */
   foot?: ReactNode;
+  /**
+   * 10 Dec 2026 (pinned bar, plain card): false in a private thread whose bar
+   * already says where the change stands (./thread-cards.ts): no five-step
+   * bar of its own, whose steps (Plan, Build, Checks, Vote, Live) were not
+   * the thread's.
+   */
+  bar?: boolean;
   /** For a test: the moment its clock counts to. */
   now?: Date;
 }
@@ -595,7 +644,7 @@ export interface TrackCardProps {
  * The card in a request's thread (the only place there that says where it
  * is), and the same card on the request's page.
  */
-export function TrackCard({ track, title, project = null, links = [], pictures = false, foot = null, now }: TrackCardProps) {
+export function TrackCard({ track, title, project = null, links = [], pictures = false, viewer = false, foot = null, bar = true, now }: TrackCardProps) {
   const t = useMessages('messages');
   const ticking = useNow(!now && ticks(track));
   const at = now || ticking;
@@ -622,8 +671,8 @@ export function TrackCard({ track, title, project = null, links = [], pictures =
           <p className="text-[0.8125rem] leading-[1.125rem] text-zinc-500 dark:text-zinc-400" data-bot-activity-status="" role="status">{facts}</p>
         </div>
       </div>
-      <TrackBar track={track} labels />
-      {pictures ? <TrackPictures track={track} /> : null}
+      {bar ? <TrackBar track={track} labels /> : null}
+      {pictures ? <TrackPictures track={track} viewer={viewer} /> : null}
       {links.length ? <div className="flex flex-wrap gap-2">{links}</div> : null}
       {foot}
     </div>
@@ -634,10 +683,16 @@ export function TrackCard({ track, title, project = null, links = [], pictures =
  * The links a request's card offers: its change, its request (not on the
  * request's own page), and the bot's slots when it waits for one.
  */
-export function trackLinks(track: BotTrack, { request = true }: { request?: boolean } = {}): ReactNode[] {
+export function trackLinks(track: BotTrack, { request = true, oneLink = false }: { request?: boolean; oneLink?: boolean } = {}): ReactNode[] {
   const out: ReactNode[] = [];
-  if (track.links?.proposal) out.push(<ActivityLink key="change" href={track.links.proposal}>{translate('messages:bot.track.link.change')}</ActivityLink>);
-  if (request && track.links?.request && track.issueNumber) {
+  // 10 Dec 2026: in a private thread, the change's one way out to its public
+  // thread (./public-thread-link.tsx) in place of The change and Request #N.
+  const one = oneLink ? publicThreadOf({
+    request: track.links?.request, change: track.links?.proposal, issueNumber: track.issueNumber, firstVersion: track.firstVersion,
+  }) : null;
+  if (one) out.push(<PublicThreadLink key="public" href={one} />);
+  if (!oneLink && track.links?.proposal) out.push(<ActivityLink key="change" href={track.links.proposal}>{translate('messages:bot.track.link.change')}</ActivityLink>);
+  if (!oneLink && request && track.links?.request && track.issueNumber) {
     out.push(<ActivityLink key="request" href={track.links.request}>{translate('messages:bot.track.link.request', { number: String(track.issueNumber) })}</ActivityLink>);
   }
   if (track.appSlug && (track.held?.limit === 'slots' || track.held?.limit === 'builds')) {
@@ -690,6 +745,8 @@ export function openSlots(slug: string): void {
  */
 export function BotCardOrTrack({ message, words = null }: { message: ConversationMessage; words?: ReactNode }) {
   useMessages('messages');
+  // 10 Dec 2026: in a private thread whose bar says the steps, the card does not.
+  const thread = useThreadCards();
   const meta = message.metadata?.homeroomBot || null;
   const track = useTrackOf(meta ? { appSlug: meta.appSlug, appName: meta.appName, issueNumber: meta.issueNumber, firstVersion: meta.firstVersion === true } : null);
   // 8 Dec 2026 (#7527): a request filed from its private thread says so on
@@ -708,17 +765,21 @@ export function BotCardOrTrack({ message, words = null }: { message: Conversatio
     )
     : null;
   if (!meta || !track || (track.rootId && track.rootId !== message.id)) return <BotActivityCard message={message} words={words} foot={filed} />;
-  const title = meta.askedText
-    ? translate('messages:bot.activity.youAsked', { request: meta.askedText })
+  // 10 Dec 2026: their words, plainly, however the request's body was written.
+  const asked = askedPlain(meta.askedText);
+  const title = asked
+    ? translate('messages:bot.activity.youAsked', { request: asked })
     : track.title || track.appName;
   return (
     <TrackCard
       track={track}
       title={title}
-      project={meta.askedText ? (meta.appName || meta.appSlug || null) : null}
-      links={trackLinks(track)}
+      project={asked ? (meta.appName || meta.appSlug || null) : null}
+      links={trackLinks(track, { oneLink: thread.oneCard })}
       pictures
+      viewer={thread.oneCard}
       foot={filed}
+      bar={!thread.steps}
     />
   );
 }

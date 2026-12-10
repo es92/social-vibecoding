@@ -1203,9 +1203,12 @@ test('#5462: re-entry asks no-cache, so a voted card stays gone after coming bac
 // Workshop opens it in the panel beside its list as its own row would.
 
 test('#6380: the Workshop takes the item the column left for it, and sets that page open', () => {
-  assert.match(workshopTsx, /import \{ takeWorkshopPanelItem, WORKSHOP_SIDE_QUERY \} from '\.\/panel-target';/);
-  // The breakpoint is the one place's now, asked by the column too.
-  assert.match(workshopTsx, /const sideWide = useMediaFlag\(WORKSHOP_SIDE_QUERY\);/);
+  assert.match(workshopTsx, /import \{ takeWorkshopPanelItem \} from '\.\/panel-target';/);
+  // The breakpoint is the one place's now, asked by the column too; the
+  // Workshop asks it through the room its card has (./side-room.ts, 10 Dec 2026).
+  assert.match(workshopTsx, /import \{ useWorkshopSideRoom \} from '\.\/side-room';/);
+  assert.match(read('frontend/src/features/dev-board/workshop/side-room.ts'), /import \{ WORKSHOP_SIDE_QUERY \} from '\.\/panel-target';/);
+  assert.match(workshopTsx, /const sideWide = sideRoom === 'wide' \|\| \(sideRoom === 'compact' && listView\);/);
   assert.doesNotMatch(workshopTsx, /const SIDE_QUERY = /);
   // Taken only where the panel can be, and into the panel's item.
   assert.match(workshopTsx, /if \(!v\.slug \|\| tab !== 'all' \|\| !sideWide \|\| !pageShown\) return;\s*const slug = v\.slug;\s*void takeWorkshopPanelItem\(slug\)\.then\(\(ref\) => \{\s*if \(live && ref && slug === v\.slug\) setSideItem\(ref\);/);

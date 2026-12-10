@@ -66,7 +66,7 @@ const BOOT_ORDER = [
   'seedStagingBotWrongProject', 'seedStagingBotOutdatedReason', 'seedStagingClosedPrivateThread',
   'seedStagingShortPrivateThread', 'seedStagingBotReportReply', 'seedStagingBotFiledLiveCard', 'seedStagingBotFailureNotes',
   'seedStagingMainChatLastVisit', 'seedStagingFoldedLiveNotifications', 'seedStagingStorageNotices',
-  'seedStagingLiveDraftThread', 'seedStagingDraftVoteThread', 'seedStagingOpenLiveDraft', 'seedStagingBehindLiveDraft', 'seedStagingThreadChanges', 'seedStagingPlanOnThreadProject', 'seedStagingLimitRefusals', 'seedStagingWasmFallBackAlert', 'seedStagingDesignThread',
+  'seedStagingLiveDraftThread', 'seedStagingDraftVoteThread', 'seedStagingOpenLiveDraft', 'seedStagingBehindLiveDraft', 'seedStagingThreadChanges', 'seedStagingThreadAtVote', 'seedStagingThreadAtVoteShots', 'seedStagingThreadLive', 'seedStagingPlanOnThreadProject', 'seedStagingLimitRefusals', 'seedStagingWasmFallBackAlert', 'seedStagingDesignThread',
   'seedStagingCapturedPageThread', 'seedStagingArtifactsThread', 'seedStagingPageTableThread', 'seedStagingBotPlanWaiting',
   'seedStagingBotPlanSettled', 'seedStagingBotFollowUp', 'seedStagingBotOverlap',
   'seedStagingBotOverlapBuilt', 'seedStagingFootAsk', 'seedStagingBotTellMeWhen', 'seedStagingBotReplyWaiting',

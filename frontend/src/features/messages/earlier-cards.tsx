@@ -8,8 +8,14 @@
  *
  * So of the cards about the same request (the same project and number), the
  * newest is drawn in full and each earlier one folds to a quiet line that
- * says what it was: "Plan agreed", "Build started", "Built". A tap opens the
- * card again, as it was.
+ * says what it was: "Plan agreed", "Request filed", "Build started",
+ * "Built". A tap opens the card again, as it was.
+ *
+ * 10 Dec 2026 (pinned bar, plain card): the card that follows a request
+ * filed from the thread (an activity card, "Filed. This card follows it from
+ * here.") is one of them. It stays the one card until a newer card about the
+ * request comes; once the change is ready to try, the ready card is the one
+ * card, and carries that card's pictures and links (./bot-ready.tsx).
  *
  * What never folds: a card still open (its buttons wait for an answer), a
  * card this does not know to be about a request, and anything that is not a
@@ -23,6 +29,7 @@ import { Button } from '@/components/ui/button';
 import { CheckIcon, ChevronDownIcon } from '@/components/ui/icons';
 
 import { useMessages } from '../../lib/i18n/react';
+import { isActivityMessage } from './bot-activity';
 import { liveWorkOf } from './bot-live-card';
 import { planOfferOf, planOfferState } from './bot-plan-offer';
 import { isReadyMessage } from './bot-ready';
@@ -39,7 +46,8 @@ function requestKey(slug: string | undefined | null, number: unknown): string | 
 /**
  * Pure: the request a bot card is about and what it folds to, or null for a
  * message that is not one of the cards this knows: a plan that became a
- * request, a reply that started its build, or its change ready to try.
+ * request, the card that follows the request (the activity card), a reply
+ * that started its build, or its change ready to try.
  */
 export function earlierCardOf(message: ConversationMessage): EarlierCardInfo | null {
   if (!message.sender.bot || message.deleted || message.pending || message.failed) return null;
@@ -56,6 +64,13 @@ export function earlierCardOf(message: ConversationMessage): EarlierCardInfo | n
   if (isReadyMessage(message)) {
     const key = meta.firstVersion ? null : requestKey(meta.appSlug, meta.issueNumber);
     return key ? { key, label: 'messages:threadChanges.earlier.built' } : null;
+  }
+  // The bot's thanks under a plan is an activity card too, drawn as its own
+  // card (./bot-thanks-card.tsx): it is left as it is.
+  if (isActivityMessage(message) && !meta.thanks) {
+    const key = meta.firstVersion ? null : requestKey(meta.appSlug, meta.issueNumber);
+    if (!key) return null;
+    return { key, label: meta.filedCard ? 'messages:threadChanges.earlier.filed' : 'messages:threadChanges.earlier.followed' };
   }
   const work = liveWorkOf(message);
   if (work) {

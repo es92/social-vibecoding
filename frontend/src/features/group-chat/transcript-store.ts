@@ -574,6 +574,11 @@ export interface SpecShareView {
    */
   botNote?: 'building' | 'waiting' | 'replaced' | 'stopped' | null;
   waitingFor?: string | null;
+  /**
+   * 10 Dec 2026: a `waiting` plan whose requester already said Build it
+   * waits only for their answers to its choices: how many (1 or 2).
+   */
+  waitingChoices?: 1 | 2 | null;
   snippetHtml: string | null;
   snippetText: string | null;
 }

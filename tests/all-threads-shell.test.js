@@ -79,7 +79,13 @@ test('the two pages draw one pane, one title line and one chat column', () => {
   const index = read('frontend/src/features/ai/index.tsx');
   assert.match(index, /import \{ BesideChat, type ChatAt \} from '\.\.\/dev-board\/list\/beside-chat';/);
   assert.match(index, /<BesideChat\s+botId=\{botId!\}\s+slug=\{null\}\s+host=\{AI_CHAT_HOST\}\s+preset=\{restingPreset\}\s+list=\{AI_LIST_ROOT\}\s+at=\{at\}\s+over=\{!chatBeside\}\s+\/>/);
-  assert.match(index, /const sideWide = useMediaFlag\(WORKSHOP_SIDE_QUERY\);/, 'beside the list where the Workshop has room for it, over it elsewhere');
+  // Beside the list where the Workshop's List has room for it (side-room.ts:
+  // from 1180px, or compact in a card of 700px), over it elsewhere; the room
+  // measured off this page's own box, since #app-content is not drawn here.
+  assert.match(index, /const sideRoom = useSideRoomOf\(aiRoomBox\);\s*const sideWide = sideRoom === 'wide' \|\| sideRoom === 'compact';/, 'beside the list where the Workshop has room for it, over it elsewhere');
+  assert.match(index, /data-ws-list-compact=\{visible && sideRoom === 'compact' \? '' : undefined\}/);
+  assert.match(read('frontend/src/features/dev-board/workshop/side-room.ts'), /export function useSideRoomOf\(box: RoomBox\): WorkshopSideRoom \{/);
+  assert.match(read('public/css/app.css'), /html:root body:has\(> #ai-screen:not\(\.hidden\) > \.dev-ws\[data-ws-tab="all"\]\[data-ws-view="list"\]\[data-ws-list-compact\]\) \{\n\s+--dev-ws-side-list-w: clamp\(260px, calc\(\(var\(--platform-usable-w\) - var\(--ws-card-gap-start\) - var\(--ws-card-gap-end\)\) \* 0\.36\), 300px\) !important;/, 'its compact List is the Workshop\'s');
   // The root is the Workshop's List, its view and split only while the page is up.
   assert.match(index, /className="dev-ws"\s+data-ws-tab="all"[\s\S]*?data-ws-view=\{visible \? 'list' : undefined\}/);
 });

@@ -108,13 +108,15 @@ import { clearPlace, publishPlace, registerPlaceOpener, registerTrayToggle, tray
 import { PlanPage } from './plan-page';
 import { CharterPage } from './charter-page';
 import { DiscussionCard } from './hub-discussion';
-import { takeWorkshopPanelItem, WORKSHOP_SIDE_QUERY } from './panel-target';
+import { takeWorkshopPanelItem } from './panel-target';
+import { useWorkshopSideRoom } from './side-room';
 import { BesideEmpty } from '../list/beside';
 import { BesideChat, WORKSHOP_CHAT_HOST, useBotChatId, type ChatAt } from '../list/beside-chat';
-import { clearWorkshopChatRoots, dropThreadArrival, followThreadAddress, noteWorkshopChatRoot, restoreThreadAddress, takeThreadArrival, useThreadArrival, useWorkshopChatRoot } from './thread-address';
+import { clearWorkshopChatRoots, dropThreadArrival, followThreadAddress, noteWorkshopChatRoot, restoreThreadAddress, restoreThreadAddressSoon, takeThreadArrival, useThreadArrival, useWorkshopChatRoot } from './thread-address';
 import { closeNewThread, startNewThread } from '../../messages/new-thread';
 import { liveStartWaiting } from '../../messages/new-chat-carry';
 import { showWsChatOver } from './list-closed';
+import { liftThreadScroll } from '../../messages/thread-return';
 import { BoardList } from '../list/board-list';
 import { ListSwitch } from '../list/list-switch';
 import { WorkshopHeadHero } from './workshop-head';
@@ -1488,7 +1490,11 @@ export function DevWorkshop(): ReactNode {
   // #4457: the item whose page is open in the panel beside the list (wide
   // windows only; ./side-panel.tsx), as the kind and id AppView opens.
   const [sideItem, setSideItem] = useState<TopicRef | null>(null);
-  const sideWide = useMediaFlag(WORKSHOP_SIDE_QUERY);
+  // 10 Dec 2026: the room for a column beside the list (./side-room.ts):
+  // 'wide' from 1180px, 'compact' where the card is wide enough for a
+  // compact List and a chat, null for one at a time. `sideWide`, below,
+  // takes 'compact' on the List view only.
+  const sideRoom = useWorkshopSideRoom();
   // Whether the Workshop tab's Your work shows every row or its first
   // WORKSHOP_WORK_FIRST.
   const [mineAll, setMineAll] = useState(false);
@@ -1787,6 +1793,12 @@ export function DevWorkshop(): ReactNode {
   // bot tab's own (30 Nov 2026: buttons, no links), and open their item here.
   const boardPrefs = usePrefs();
   const listView = tab === 'all' && group === 'stage' && boardPrefs.view === 'list';
+  // A COLUMN BESIDE THE LIST WHEREVER THERE IS ROOM (10 Dec 2026,
+  // ./side-room.ts). From 1180px, as always. Below it the List view takes a
+  // compact List and the chat or an item's page beside it when the card has
+  // the room; the Board needs the width and keeps the chat over it, and an
+  // item opens as its own page there, as before.
+  const sideWide = sideRoom === 'wide' || (sideRoom === 'compact' && listView);
   const openRefBeside = (ref: TopicRef): boolean => {
     if (!sideWide) return false;
     setSideItem(ref);
@@ -1909,7 +1921,11 @@ export function DevWorkshop(): ReactNode {
     const hide = showWsChatOver(leave);
     let backed = false;
     const release = pushDismissible(() => { backed = true; leave(); return true; });
-    return () => { hide(); if (!backed) release(); };
+    // 10 Dec 2026: going without Back is the page going somewhere (Open the
+    // app, another place), whose address is written in this same task: the
+    // claim is released as navigating, spent a task later only if nothing
+    // moved (../../../lib/back-stack.ts), so it never undoes that navigation.
+    return () => { hide(); if (!backed) release({ navigating: true }); };
   }, [overUp, v.slug]);
   const openThreadBeside = (rootId: number): boolean => {
     if (!signedIn) return false;
@@ -1951,6 +1967,10 @@ export function DevWorkshop(): ReactNode {
     // the over-chat claim is pushed at /workshop and the follow rewrites it,
     // exactly as when a row opens a thread. Left at the thread address, Back
     // landed on the same arrival again and could never leave the page.
+    // 10 Dec 2026: a return (Back onto the thread's entry) opens it where it
+    // was read; lifted off the entry before the entry is rewritten
+    // (../../messages/thread-return.ts).
+    liftThreadScroll(rootId);
     restoreThreadAddress(v.slug);
     openThreadBeside(rootId);
     setArrivedRoot(rootId);
@@ -1982,10 +2002,14 @@ export function DevWorkshop(): ReactNode {
       return true;
     });
     if (chatRootRef.current != null) followThreadAddress(slug, chatRootRef.current);
+    // 10 Dec 2026: going without Back may be the page going somewhere (Open
+    // the app) in this same task. Restoring and spending at once rewrote the
+    // thread's entry and queued a Back that undid the app's address: both
+    // wait a task, the restore first, and a navigation in between wins.
     return () => {
       if (backed) return;
-      restoreThreadAddress(slug);
-      release();
+      restoreThreadAddressSoon(slug);
+      release({ navigating: true });
     };
   }, [threadBeside, v.slug]);
   // OPEN EDITOR (6 Dec 2026): the Hub's button carries a live start and lands
@@ -2413,6 +2437,9 @@ export function DevWorkshop(): ReactNode {
       // one width whether or not an item is open beside it (app.css).
       data-ws-view={listView ? 'list' : undefined}
       data-ws-list-split={listView && sideWide ? '' : undefined}
+      // 10 Dec 2026: the split in a card under 1180px, where app.css draws
+      // the List compact (THE LIST BESIDE THE CHAT IN A NARROWER CARD).
+      data-ws-list-compact={listView && sideRoom === 'compact' ? '' : undefined}
       // 30 Nov 2026: this page is the Workshop itself, and app.css draws
       // its head for it.
       data-ws-new={tab === 'all' ? '' : undefined}

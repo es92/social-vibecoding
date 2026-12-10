@@ -210,6 +210,8 @@ function hereAddress(): string {
  * swallows an exception rather than breaking the chat.
  */
 export function followThreadAddress(slug: string, rootId: number): boolean {
+  // The thread is open again: a restore waiting from its last going is stale.
+  cancelRestoreSoon(slug);
   const to = workshopThreadAddress(slug, rootId);
   if (!to || typeof window === 'undefined' || !window.history) return false;
   const here = currentWorkshopPath();
@@ -250,6 +252,33 @@ export function restoreThreadAddress(slug: string): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * restoreThreadAddress a task later (10 Dec 2026): for a column that is
+ * going because the page is going somewhere (Open the app, another place, a
+ * link). The page writes that address in the same task, after the column has
+ * gone; restoring first rewrote the thread's own entry to /workshop under it,
+ * so Back from the app or the place could not reach the thread again. A task
+ * later, the address is the new page's and this is a no-op; with nothing
+ * written in between it restores as it always did.
+ */
+const restoringSoon = new Map<string, unknown>();
+
+function cancelRestoreSoon(slug: string): void {
+  const timer = restoringSoon.get(slug);
+  if (timer == null) return;
+  restoringSoon.delete(slug);
+  if (typeof window !== 'undefined' && typeof window.clearTimeout === 'function') window.clearTimeout(timer as number);
+}
+
+/** …and a follow before it runs (the column claiming the thread again) cancels it. */
+export function restoreThreadAddressSoon(slug: string): void {
+  if (typeof window === 'undefined') return;
+  cancelRestoreSoon(slug);
+  const run = () => { restoringSoon.delete(slug); restoreThreadAddress(slug); };
+  if (typeof window.setTimeout !== 'function') { run(); return; }
+  restoringSoon.set(slug, window.setTimeout(run, 0));
 }
 
 if (typeof window !== 'undefined') {

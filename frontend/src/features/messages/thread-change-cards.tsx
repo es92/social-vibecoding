@@ -1,29 +1,43 @@
 /**
- * A CHANGE'S CARD IN ITS PART OF THE THREAD (8 Dec 2026, request #7529).
+ * A CHANGE'S BAR, PINNED UNDER THE THREAD'S HEAD (8 Dec 2026, request #7529;
+ * 10 Dec 2026, "pinned bar, plain card").
  *
  * A private thread with Homeroom bot can hold several changes, and each has
  * its own part of the thread: from the bot's plan for it down to where the
- * next change begins. The lines under the opening message say where every
- * change stands (./thread-changes.tsx), and scroll away with it. Three more
- * things keep the reader in their place further down:
+ * next change begins. Each change's progress is said in ONE place on the
+ * thread's page, its bar; the cards in the thread carry no step bar of their
+ * own (./thread-cards.ts), and the lines that stood under the opening message
+ * as a second copy are gone from it (./thread-changes.tsx):
  *
  *   1. A CARD WHERE EACH PART BEGINS: above the message the change starts
- *      at (`startId`, services/private-thread-changes.js), the change's
- *      title, its project, whose turn it is and its five steps.
+ *      at (`startId`, services/private-thread-changes.js; a change with no
+ *      message of its own, a draft, begins with the thread). Its face is the
+ *      bar: the change's title, whose turn it is, and the five steps with
+ *      their names, a tick on each one done and the one it is at lit
+ *      (StepLine, the look the lines had). Under the face, its project.
+ *      Its public thread is one link on the change's one card in the
+ *      thread, not here (./public-thread-link.tsx).
  *
- *      ┌ Night theme  Plant Pal                 [Waiting on @sam] ┐
- *      └ ▬▬ ▬▬ ▬▬ ▬▬ ▭▭  Vote · step 4 of 5                       ┘
+ *      ┌ Night theme                                   [Your turn] ┐
+ *      │ ▬▬▬▬▬▬  ▬▬▬▬▬▬  ▬▬▬▬▬▬  ▬▬▬▬▬▬  ▭▭▭▭▭▭                     │
+ *      │ ✓ Ask   ✓ Plan  ✓ Build  Vote    Live                    │
+ *      ├───────────────────────────────────────────────────────────┤
+ *      └ Plant Pal                                                 ┘
  *
- *   2. HELD UNDER THE HEAD AS YOU SCROLL PAST IT. Once the card reaches the
- *      thread's head it is grabbed: it stays there as a row, as wide as the
- *      discussion card, flattening from a card (inset, round corners, its
- *      outline) into the row over its first 28px. The next card stacks under
+ *   2. HELD UNDER THE HEAD AS YOU SCROLL PAST IT. Once the face reaches the
+ *      thread's head it is grabbed: it stays there as a row, about 74px on a
+ *      phone, as wide as the discussion card, flattening from the card's top
+ *      (inset, round corners, its outline) into the row over its first 28px,
+ *      while the card's foot scrolls on under it. The next card stacks under
  *      it, in the thread's order. A row lets go when its part ends: the next
  *      card pushes it up and out from under the head. A change still active
  *      (the bot plans or builds it, it waits its turn, or it waits for the
- *      reader) holds on to the end of the thread. Scrolled back above a card,
- *      its row drops back into its place. Tapping a row goes to where it
- *      began.
+ *      reader) holds on to the end of the thread, and once another row is
+ *      held under it, it FOLDS to one line, 44px: its title, its step's name
+ *      and its turn. Only the row of the part being read keeps its steps, so
+ *      two changes take about 118px, not twice the bar. Scrolled back above a
+ *      card, its row drops back into its place. Tapping a row goes to where
+ *      its part began.
  *   3. THE BUILDING CARD, the discussion card's last block while the bot
  *      builds something here or something waits its turn: "Homeroom bot is
  *      building it", the time left, and a bar; one row and bar for each
@@ -32,10 +46,10 @@
  * The rows are drawn in one layer over the top of the scroller, under the
  * head (ThreadChangePins, mounted after the scroller as its sibling, as
  * Jump to latest is): nothing inside the scroller moves when a row is
- * grabbed, and the card in the thread is only hidden while its row stands
- * over it. Where the rows stand is measured on scroll (grabStack, pure) and
- * kept in a small store (createPinStore), so a scroll redraws the rows and
- * the cards whose state changed, never the thread.
+ * grabbed, and the card's face in the thread is only hidden while its row
+ * stands over it. Where the rows stand is measured on scroll (grabStack,
+ * pure) and kept in a small store (createPinStore), so a scroll redraws the
+ * rows and the cards whose state changed, never the thread.
  *
  * With the keyboard up on a phone, no row is held (app.css), so the reply
  * box keeps its room.
@@ -46,7 +60,7 @@ import type { ReactNode, RefObject } from 'react';
 
 import { useMessages } from '../../lib/i18n/react';
 import { dotText } from './bot-shared';
-import { TurnTag, stepStates, type ChangeTurn, type ThreadChange } from './thread-changes';
+import { StepLine, TurnTag, stepName, type ChangeTurn, type ThreadChange } from './thread-changes';
 import { scrollBehavior } from './unread-anchor';
 
 // ── Where the cards go ───────────────────────────────────────────────────
@@ -67,15 +81,18 @@ export function holdsOn(turn: ChangeTurn): boolean {
  * messages as drawn, oldest first (an id below 1 is a message still being
  * sent, and never takes a card). A change that begins before every message
  * loaded so far (its start is on an earlier page) has its card above the
- * first; one with no start, or one that begins after all of them, has none.
- * The map's lists keep the changes' own order (the server's: oldest first).
+ * first, and so does one with no start of its own (a draft: its bar is the
+ * only place its steps are said); one that begins after all of them has
+ * none yet. The map's lists keep the changes' own order (the server's:
+ * oldest first).
  */
 export function cardPlaces(ids: readonly number[], changes: readonly ThreadChange[]): Map<number, ThreadChange[]> {
   const out = new Map<number, ThreadChange[]>();
   const drawn = ids.filter((id) => Number.isSafeInteger(id) && id > 0);
   for (const change of changes) {
-    const start = Number(change.startId);
-    if (!Number.isSafeInteger(start) || start <= 0) continue;
+    const own = Number(change.startId);
+    const start = Number.isSafeInteger(own) && own > 0 ? own : drawn[0];
+    if (start === undefined) continue;
     const at = drawn.find((id) => id >= start);
     if (at === undefined) continue;
     const list = out.get(at);
@@ -99,35 +116,56 @@ export interface GrabAnchor {
   held: boolean;
 }
 
-/** One row held under the head: its top in the layer, its height, and how far it has flattened (0 card, 1 row). */
+/**
+ * One row held under the head: its top in the layer, its height, and how far
+ * it has flattened (0 card, 1 row). `folded`: drawn as one line, because
+ * another row is held under it; `full` is its height unfolded.
+ */
 export interface GrabPin {
   key: string;
   y: number;
   h: number;
   t: number;
+  folded: boolean;
+  full: number;
 }
 
 /** The scroll over which a card flattens into its row. */
 export const FLATTEN_PX = 28;
 /** The most rows held at once: more would take the thread's room. */
 export const MAX_PINS = 3;
+/** A held row folded to one line, once another is held under it: a tap target's height. */
+export const FOLDED_PX = 44;
 
 /**
  * Pure: the rows held under the head, top first. Cards are taken in the
  * thread's order; one is grabbed once its top reaches the foot of the rows
  * already held. One that lets go is pushed up with its part's end (the next
  * card), and the rows under it slide up with it; once it is wholly under the
- * rows above, it is gone.
+ * rows above, it is gone. A row that holds on folds to one line (`folded`
+ * high) once the next card is grabbed under it: that card is taken when its
+ * top reaches the folded row's foot, so it is grabbed where it stands and
+ * nothing jumps.
  */
-export function grabStack(anchors: readonly GrabAnchor[], { flatten = FLATTEN_PX, max = MAX_PINS } = {}): GrabPin[] {
+export function grabStack(anchors: readonly GrabAnchor[], { flatten = FLATTEN_PX, max = MAX_PINS, folded = FOLDED_PX } = {}): GrabPin[] {
   let slot = 0;
   const pins: GrabPin[] = [];
+  const held = new Set(anchors.filter((a) => a.held).map((a) => a.key));
   for (const a of anchors) {
-    if (pins.length >= max || a.top > slot) break;
+    if (pins.length >= max) break;
+    // The row above, if it holds on and is not folded yet, folds for this one.
+    const last = pins[pins.length - 1];
+    const fold = last && !last.folded && held.has(last.key) ? Math.max(0, last.h - folded) : 0;
+    if (a.top > slot - fold) break;
+    if (fold) {
+      last.h -= fold;
+      last.folded = true;
+      slot -= fold;
+    }
     const y = a.held ? slot : Math.min(slot, a.end - a.h);
     if (y + a.h <= slot) continue;
     const t = Math.max(0, Math.min(1, (slot - a.top) / flatten));
-    pins.push({ key: a.key, y: Math.round(y), h: Math.round(a.h), t: Math.round(t * 100) / 100 });
+    pins.push({ key: a.key, y: Math.round(y), h: Math.round(a.h), t: Math.round(t * 100) / 100, folded: false, full: Math.round(a.h) });
     slot = y + a.h;
   }
   return pins;
@@ -135,7 +173,8 @@ export function grabStack(anchors: readonly GrabAnchor[], { flatten = FLATTEN_PX
 
 /** Pure: whether two stacks draw the same. */
 export function samePins(a: readonly GrabPin[], b: readonly GrabPin[]): boolean {
-  return a.length === b.length && a.every((p, i) => p.key === b[i].key && p.y === b[i].y && p.h === b[i].h && p.t === b[i].t);
+  return a.length === b.length && a.every((p, i) => p.key === b[i].key && p.y === b[i].y && p.h === b[i].h && p.t === b[i].t
+    && p.folded === b[i].folded);
 }
 
 /** Where the layer stands over the scroller, and its rows. */
@@ -187,49 +226,49 @@ const noSubscribe = () => () => {};
 
 // ── The card, and its row ────────────────────────────────────────────────
 
-/** The step line's words for each step a change can be at ("Build · step 3 of 5"). */
-const STEP_AT: Readonly<Record<ThreadChange['step'], string>> = {
-  plan: 'messages:threadChanges.card.at.plan',
-  build: 'messages:threadChanges.card.at.build',
-  vote: 'messages:threadChanges.card.at.vote',
-  live: 'messages:threadChanges.card.at.live',
-};
-
-/** What a card and its row both draw: the change's names and turn, then its steps. */
+/**
+ * The bar: what a card's face and its held row both draw. Its title and
+ * whose turn it is, then the five steps with their names (StepLine, drawn
+ * with spans: a row is a button). Folded to one line (a row with another
+ * held under it), the steps give way to the name of the step it is at, which
+ * a live change says once, by its tag.
+ */
 function ChangeFace({ change }: { change: ThreadChange }): ReactNode {
   const t = useMessages('messages');
+  const live = change.step === 'live' && change.turn === 'live';
   return (
     <>
       <span className="thread-change-card-top">
-        <span className="thread-change-card-names">
-          <span className="thread-change-card-title" title={change.title}>{change.title}</span>
-          {change.app.name ? <span className="thread-change-card-app">{change.app.name}</span> : null}
-        </span>
+        <span className="thread-change-card-title" title={change.title}>{change.title}</span>
+        {live ? null : <span className="thread-change-card-stepword" data-thread-change-stepword="">{t(stepName(change.step))}</span>}
         <TurnTag change={change} />
       </span>
-      <span className="thread-change-card-steps">
-        <span className="thread-change-card-segs" aria-hidden="true">
-          {stepStates(change).map(({ key, state }) => (
-            <span key={key} className="thread-change-card-seg" data-state={state}></span>
-          ))}
-        </span>
-        <span className="thread-change-card-step">{t(STEP_AT[change.step])}</span>
-      </span>
+      <StepLine change={change} inline />
     </>
   );
 }
 
 /**
- * A change's card, where its part of the thread begins. Hidden while its row
- * stands over it under the head.
+ * A change's card, where its part of the thread begins: the bar as its face,
+ * hidden while its row stands over it under the head, and under the face its
+ * project. Its public thread is linked once, from the change's one card in
+ * the thread (./public-thread-link.tsx), not from its bar.
  */
 export function ThreadChangeCard({ change, store }: { change: ThreadChange; store?: PinStore | null }): ReactNode {
   const grabbed = useGrabbed(store, change.key);
   const live = change.turn === 'live' && !change.busy;
+  const foot = !!change.app.name;
   return (
     <div className="thread-change-card" data-thread-change-card="" data-change-key={change.key} data-turn={change.turn}
       data-held={holdsOn(change.turn) ? '' : undefined} data-live={live ? '' : undefined} data-grabbed={grabbed ? '' : undefined}>
-      <ChangeFace change={change} />
+      <div className="thread-change-face" data-thread-change-face="">
+        <ChangeFace change={change} />
+      </div>
+      {foot ? (
+        <div className="thread-change-card-foot" data-thread-change-foot="">
+          <span className="thread-change-card-app" data-thread-change-app="">{change.app.name}</span>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -250,8 +289,9 @@ function grabLine(scroller: HTMLElement): number {
 }
 
 /**
- * Pure enough: the thread's cards measured from the grab line, in its order.
- * `held` says, by key, which hold on to the end of the thread.
+ * Pure enough: the thread's cards measured from the grab line, in its order:
+ * each card's face, the part that is held (its foot scrolls on under the
+ * row). `held` says, by key, which hold on to the end of the thread.
  */
 function measureAnchors(scroller: HTMLElement, line: number, held: ReadonlySet<string>): { anchors: GrabAnchor[]; inset: Record<string, number>; card: DOMRect | null } {
   const replies = scroller.querySelector<HTMLElement>('[data-thread-page-replies]');
@@ -263,7 +303,7 @@ function measureAnchors(scroller: HTMLElement, line: number, held: ReadonlySet<s
   nodes.forEach((node, i) => {
     const key = node.getAttribute('data-change-key') || '';
     if (!key) return;
-    const r = node.getBoundingClientRect();
+    const r = (node.querySelector<HTMLElement>(':scope > [data-thread-change-face]') || node).getBoundingClientRect();
     const next = nodes[i + 1];
     anchors.push({
       key,
@@ -335,7 +375,11 @@ export function ThreadChangePins({ scroller, changes, store }: {
     };
   }, [scroller, store, heldKeys, changes]);
 
-  /** Back to where the change's part began: its card, just under the rows that hold on above it. */
+  /**
+   * Back to where the change's part began: its card, with its project and
+   * public thread, just under the rows that hold on above it, unfolded (they
+   * fold only once it is grabbed again).
+   */
   const jump = (key: string) => {
     const el = scroller.current;
     const node = el ? Array.from(el.querySelectorAll<HTMLElement>('[data-thread-change-card]')).find((n) => n.getAttribute('data-change-key') === key) : null;
@@ -343,7 +387,7 @@ export function ThreadChangePins({ scroller, changes, store }: {
     const index = frame.pins.findIndex((p) => p.key === key);
     const above = frame.pins.slice(0, Math.max(0, index))
       .filter((p) => holdsOn(byKey.get(p.key)?.turn || 'posted'))
-      .reduce((sum, p) => sum + p.h, 0);
+      .reduce((sum, p) => sum + p.full, 0);
     const by = node.getBoundingClientRect().top - grabLine(el) - above - 8;
     el.scrollTo({ top: Math.max(0, el.scrollTop + by), behavior: scrollBehavior() });
   };
@@ -357,11 +401,15 @@ export function ThreadChangePins({ scroller, changes, store }: {
         const x = Math.round((frame.inset[pin.key] ?? 16) * (1 - pin.t));
         const r = Math.round(16 * (1 - pin.t));
         const live = change.turn === 'live' && !change.busy;
+        // The card's face has square lower corners where its foot carries on under it.
+        const footed = !!change.app.name;
         return (
           <button key={pin.key} type="button" className="thread-change-pin" data-thread-change-pin="" data-change-key={pin.key}
             data-turn={change.turn} data-live={live ? '' : undefined} data-flat={pin.t >= 0.5 ? '' : undefined}
+            data-folded={pin.folded ? '' : undefined}
             style={{
-              top: `${pin.y}px`, height: `${pin.h}px`, insetInline: `${x}px`, borderRadius: `${r}px`,
+              top: `${pin.y}px`, height: `${pin.h}px`, insetInline: `${x}px`,
+              borderRadius: footed ? `${r}px ${r}px 0 0` : `${r}px`,
               paddingInline: `${14 + ((frame.inset[pin.key] ?? 16) - x)}px`, zIndex: MAX_PINS + 1 - i,
             }}
             onClick={() => jump(pin.key)}>

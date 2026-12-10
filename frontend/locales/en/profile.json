@@ -1203,6 +1203,14 @@
     "text": "Your projects will appear here when your first change goes live.",
     "description": "Empty state for projects with recently merged changes on the profile."
   },
+  "projects.showMore": {
+    "text": "Show more",
+    "description": "Button under the grid of project cards in “Projects you’ve helped build” on the viewer’s own profile, shown when they have more projects than fill two rows of the grid: shows the rest of the cards in place."
+  },
+  "projects.showLess": {
+    "text": "Show less",
+    "description": "The same button under the grid of project cards in “Projects you’ve helped build” on the viewer’s own profile, once every card is showing: folds the grid back to its first two rows and returns to the section’s heading."
+  },
   "preferences.title": {
     "text": "Preferences",
     "description": "Label in the standard profile’s preferences card or section navigation."
@@ -1214,6 +1222,30 @@
   "preferences.privacy": {
     "text": "Privacy",
     "description": "Label in the standard profile’s preferences card or section navigation."
+  },
+  "preferences.appearanceLight": {
+    "text": "Light theme",
+    "description": "Second line of the Appearance row in Preferences on the viewer’s own profile, when this device is set to the light theme. Appearance opens Settings’ Appearance page."
+  },
+  "preferences.appearanceDark": {
+    "text": "Dark theme",
+    "description": "Second line of the Appearance row in Preferences on the viewer’s own profile, when this device is set to the dark theme. Appearance opens Settings’ Appearance page."
+  },
+  "preferences.appearanceSystem": {
+    "text": "Matches your device",
+    "description": "Second line of the Appearance row in Preferences on the viewer’s own profile, when the theme follows the device’s own light or dark setting (Settings’ “System” choice)."
+  },
+  "preferences.appearanceHint": {
+    "text": "Light, dark or match your device",
+    "description": "Second line of the Appearance row in Preferences on the viewer’s own profile, when the theme this device uses is not known: what Settings’ Appearance page lets you choose."
+  },
+  "preferences.notificationsHint": {
+    "text": "Phone alerts and what apps send",
+    "description": "Second line of the Notifications row in Preferences on the viewer’s own profile: what Settings’ Notifications page holds (the phone push test and categories, and what apps may send you)."
+  },
+  "preferences.privacyHint": {
+    "text": "Who can message, invite or find you",
+    "description": "Second line of the Privacy row in Preferences on the viewer’s own profile: what Settings’ Privacy page decides (who can message or invite you, and whether people can find your profile)."
   },
   "sections.label": {
     "text": "Profile sections",

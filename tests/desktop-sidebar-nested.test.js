@@ -37,11 +37,14 @@ const block1024 = () => {
 test('which rows: a community you are visiting has one for as long as you are on its page', () => {
   const { railRows } = loadTsx('frontend/src/features/nav/rail-communities.tsx');
   assert.deepEqual(railRows(['a', 'b'], null), ['a', 'b']);
-  assert.deepEqual(railRows(['a', 'b'], 'b'), ['a', 'b'], 'one of the five keeps its row');
-  // #21 (19 Oct polish board): after the five, so a visit never moves them.
-  assert.deepEqual(railRows(['a', 'b'], 'x'), ['a', 'b', 'x'], 'a visited one comes after the five');
+  assert.deepEqual(railRows(['a', 'b'], 'b'), ['a', 'b'], 'one of the five keeps its row, and its place');
+  // 10 Dec 2026: the one you just opened LEADS the group (it trailed the
+  // five under #21, the last tile under a short window's fold); the five
+  // keep their own order under it.
+  assert.deepEqual(railRows(['a', 'b'], 'x'), ['x', 'a', 'b'], 'a visited one comes first');
   // Then any other whose app is still running and is not among the five.
-  assert.deepEqual(railRows(['a', 'b'], 'x', ['x', 'b', 'y']), ['a', 'b', 'x', 'y'], 'once each, the five first');
+  assert.deepEqual(railRows(['a', 'b'], 'x', ['x', 'b', 'y']), ['x', 'y', 'a', 'b'], 'once each, the five last');
+  assert.deepEqual(railRows(['a', 'b'], null, ['y', 'x']), ['y', 'x', 'a', 'b'], 'running apps in the frames\' order');
 });
 
 test('the places: the column\'s own list, with no topic rows and no fold', () => {
@@ -79,7 +82,8 @@ test('the markup: Messages has nothing nested under it, and Communities, then Re
   const html = renderComponent('frontend/src/features/nav/tab-bar.tsx', 'PlatformTabs', {});
   assert.match(html, /<span class="platform-tab-label">Messages<\/span><\/a><a id="platform-tab-workshop"/,
     'Messages, then the Communities row');
-  assert.match(html, /<span class="platform-tab-label">Communities<\/span><\/a><div id="platform-rail-pinned"/,
+  // 10 Dec 2026: in the middle that scrolls (rail-scroll.tsx), pinned first.
+  assert.match(html, /<span class="platform-tab-label">Communities<\/span><\/a><div class="platform-rail-scroll"><div id="platform-rail-pinned"/,
     'and Recents under it');
   assert.match(html, /<span class="platform-tab-label">Home<\/span><\/a><a id="platform-tab-messages"/, 'Home, then Messages: no Homeroom bot tab (1 Dec 2026)');
   assert.doesNotMatch(html, /platform-rail-nest|platform-rail-conversations/);

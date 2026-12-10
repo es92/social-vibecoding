@@ -471,7 +471,8 @@ function appLlmProxyRoutes(config) {
     const found = botPictures.guard(ask.prompt);
     if (found) {
       return jsonError(res, 400, 'content_rules',
-        `The platform's content rules say ${found.why}. Nothing was made and nothing was charged.`);
+        `The platform's content rules say ${found.why}. The word "${found.term}" in the prompt is refused, even in a "don't". Nothing was made and nothing was charged.`,
+        { rule: found.rule, term: found.term });
     }
 
     // Inline pictures are measured from their base64 length before any

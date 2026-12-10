@@ -171,7 +171,8 @@ test('the bar\'s logotype starts where the menu\'s words do, and the fold button
   // measures it is placed by, folded and open); H's rows centre theirs there.
   assert.equal(val('--h-menu-pad') + val('--h-menu-row-pad') + val('--h-menu-ic') / 2, 32);
   assert.match(block, /--h-brand-x: calc\(var\(--h-menu-pad\) \+ var\(--h-menu-row-pad\) \+ var\(--h-menu-ic\) \+ var\(--h-menu-gap\)\);/);
-  assert.match(block, /#platform-header \.admin-header-home \{[^}]*inset-inline-start: var\(--h-brand-x\);[^}]*top: calc\(var\(--platform-safe-top, 0px\) \+ var\(--h-bar-h\) \/ 2\);/);
+  // …after a system inset at the bar's start, as the menu's rows are (THE TOP BAR'S TWO ENDS, the opened iPhone Duo's tray).
+  assert.match(block, /#platform-header \.admin-header-home \{[^}]*inset-inline-start: calc\(var\(--h-brand-x\) \+ var\(--platform-edge-inset-start, 0px\)\);[^}]*top: calc\(var\(--platform-safe-top, 0px\) \+ var\(--h-bar-h\) \/ 2\);/);
   assert.match(block, /--wip-nav-pad: var\(--h-menu-pad\);/);
   // The old bar's 0.75rem over its row is gone: one centre line for every control.
   assert.match(block, /padding-top: var\(--platform-safe-top, 0px\) !important;/);

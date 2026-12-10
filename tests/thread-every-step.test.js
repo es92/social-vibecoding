@@ -609,6 +609,8 @@ test('earlier cards of one request fold to a line; a card still open never does'
   const live = (id, over = {}) => ({ id, sender: BOT, content: 'Building it now.', metadata: { homeroomBot: { kind: 'chat', liveWork: { appSlug: 'sample-garden', issueNumber: 12, ...over } } } });
   const ready = (id, meta = {}) => ({ id, sender: BOT, content: 'Ready.', metadata: { homeroomBot: { kind: 'proposal', status: 'open', appSlug: 'sample-garden', issueNumber: 12, ready: {}, actions: [{ id: 'try', label: 'Try it', style: 'primary', type: 'preview' }], ...meta } } });
   const filed = planCard(1, { status: 'closed', outcome: { state: 'filed', issueNumber: 12 } });
+  // 10 Dec 2026: the card that follows a request filed from the thread.
+  const follows = (id, meta = {}) => ({ id, sender: BOT, content: 'Filed. This card follows it from here.', metadata: { homeroomBot: { kind: 'activity', appSlug: 'sample-garden', issueNumber: 12, filedCard: 'builds', ...meta } } });
 
   assert.deepEqual(plain(earlierCardOf(filed)), { key: 'sample-garden#12', label: 'messages:threadChanges.earlier.planAgreed' });
   assert.equal(earlierCardOf(planCard(1, {})), null, 'a plan nobody answered is about no request yet');
@@ -618,6 +620,10 @@ test('earlier cards of one request fold to a line; a card still open never does'
   assert.equal(earlierCardOf(ready(3, { firstVersion: true })), null);
   assert.equal(earlierCardOf({ id: 4, sender: { id: 7, username: 'ada' }, content: 'hi' }), null);
   assert.equal(earlierCardOf({ ...live(2), pending: true }), null);
+  assert.equal(earlierCardOf(follows(4)).label, 'messages:threadChanges.earlier.filed');
+  assert.equal(earlierCardOf(follows(4, { filedCard: undefined })).label, 'messages:threadChanges.earlier.followed');
+  assert.equal(earlierCardOf(follows(4, { firstVersion: true })), null, 'a first version\'s cards are its own thread\'s');
+  assert.equal(earlierCardOf(follows(4, { thanks: true })), null, 'the thanks under a plan is drawn as its own card');
 
   const folded = (list) => [...earlierCards(list)].map(([id, label]) => [id, message(label)]);
   assert.deepEqual(folded([filed, live(2), ready(3)]), [[1, 'Plan agreed'], [2, 'Build started']], 'the newest card of the request is drawn in full');
@@ -627,6 +633,11 @@ test('earlier cards of one request fold to a line; a card still open never does'
   assert.deepEqual(folded([openPosted, live(2)]), [], 'an open card keeps its buttons in sight');
   assert.deepEqual(folded([ready(3, { status: 'open' }), live(5)]), [], 'a ready card still asking is never folded');
   assert.equal(message('messages:threadChanges.earlier.built'), 'Built');
+  // At the vote there is one card: the ready card. The card that followed
+  // the request folds under it, as every earlier card does.
+  assert.deepEqual(folded([filed, follows(2), ready(3)]), [[1, 'Plan agreed'], [2, 'Request filed']]);
+  assert.deepEqual(folded([filed, follows(2)]), [[1, 'Plan agreed']], 'before it is ready, the card that follows it is the one card');
+  assert.deepEqual(folded([follows(2), ready(3, { issueNumber: 13 })]), [], 'another request\'s ready card folds nothing');
 
   const child = createElement('p', null, 'The card');
   const closed = renderToHtml(createElement(loadTsx(EARLIER).EarlierCard, { messageId: 1, label: 'messages:threadChanges.earlier.planAgreed' }, child));
@@ -638,17 +649,77 @@ test('earlier cards of one request fold to a line; a card still open never does'
   assert.match(opened, /<p>The card<\/p><\/div>$/);
 });
 
+// 10 Dec 2026 (pinned bar, plain card): at the vote the ready card is the
+// one card of its change in the thread. The card that followed the change
+// folds under it, so the ready card carries that card's before and after
+// pictures (in the one before & after viewer) and the change's ONE link to
+// its public thread: a change and its request are one thread.
+test('at the vote the ready card is the one card: its buttons, the pictures and one Open public thread', () => {
+  const { ReadyCardView, publicThreadHref } = loadTsx(READY);
+  const { publicThreadOf } = loadTsx(`${DIR}/public-thread-link.tsx`);
+  const meta = { kind: 'proposal', status: 'open', appSlug: 'sample-garden', appName: 'Sample Garden', issueNumber: 12, sessionId: 30,
+    issueTitle: 'Night theme', askedText: '### What is asked The project shows a plain lett…', ready: {},
+    actions: [
+      { id: 'try', label: 'Try it', style: 'secondary', type: 'preview', sessionId: 30 },
+      { id: 'approve', label: 'Approve', style: 'primary', type: 'vote', sessionId: 30, epoch: 0 },
+      { id: 'change', label: 'Change something', style: 'secondary', type: 'reply' },
+    ] };
+  // Where the one link goes: the request's thread, which holds the change and its vote; the change's own page with no request.
+  assert.equal(publicThreadOf({ request: '#app/a/dev/issues/12', change: '#app/a/dev/changes/7/30', issueNumber: 12 }), '#app/a/dev/issues/12');
+  assert.equal(publicThreadOf({ request: '#app/a/dev/issues/12', change: '#app/a/dev/changes/7/30', issueNumber: 12, firstVersion: true }), '#app/a/dev/changes/7/30');
+  assert.equal(publicThreadOf({ change: '#app/a/dev/proposals/30' }), '#app/a/dev/proposals/30');
+  assert.equal(publicThreadOf({}), null);
+  assert.equal(publicThreadHref(meta, 30), '#app/sample-garden/dev/issues/12');
+
+  const view = (props) => renderToHtml(createElement(ReadyCardView, { meta, state: 'open', actions: meta.actions, ...props }));
+  const alone = view({});
+  assert.doesNotMatch(alone, /data-bot-ready-links/, 'anywhere else, as it was');
+  assert.match(alone, /data-bot-ready-change-link=""/, 'its line links to the change, as it did');
+  const one = view({ pictures: createElement('figure', { 'data-bot-track-pictures': 'viewer' }), publicLink: '#app/sample-garden/dev/issues/12' });
+  assert.match(one, /<figure data-bot-track-pictures="viewer"><\/figure><div class="messages-bot-answers bot-plan-acts bot-ready-acts" data-bot-ready-links=""><a class="bot-plan-link" href="#app\/sample-garden\/dev\/issues\/12" data-bot-ready-action="open">Open public thread<\/a><\/div>/,
+    'the pictures, then its one link, under its title');
+  assert.equal(count(one, 'href="#app/'), 1, 'one way out: no The change, no Request #N');
+  assert.doesNotMatch(one, /data-bot-ready-change-link/, 'its line under the title stays words');
+  assert.ok(one.indexOf('data-bot-ready-links') < one.indexOf('data-bot-ready-action="try"'), 'its buttons stay its last word');
+  // Its quiet answers are the plan card's outlined pills, beside the one filled Approve.
+  assert.match(one, /<div class="messages-bot-answers bot-plan-acts bot-ready-acts" role="group" aria-label="[^"]+"><button type="button" class="messages-bot-secondary" data-bot-ready-action="try">/);
+  assert.equal(count(one, 'class="messages-bot-primary"'), 1);
+  // What they asked, in plain words, on a card sent with the request's markdown.
+  assert.match(one, /data-bot-ready-asked="">You asked: The project shows a plain lett…<\/p>/);
+  assert.doesNotMatch(one, /###/);
+
+  // Approved and waiting on others: its row already says Open public thread, so it is said once.
+  const waiting = renderToHtml(createElement(ReadyCardView, {
+    meta: { ...meta, status: 'answered', ready: { needed: 3 }, goesLive: { soon: false, at: null, missing: 2, waitingOn: ['maya'], more: 0 } },
+    state: 'approved', actions: [], sessionId: 30, nudge: { state: 'idle', said: null, press() {} }, publicLink: '#app/sample-garden/dev/issues/12',
+  }));
+  assert.equal(count(waiting, 'Open public thread'), 1);
+
+  const card = read(READY);
+  assert.match(card, /const track = useTrackOf\(thread\.oneCard &&/, 'the track of its request, read only as the one card');
+  assert.match(card, /pictures=\{shots \? <TrackPictures track=\{shots\} viewer \/> : null\} publicLink=\{publicLink\}/);
+
+  const css = read('public/css/app.css');
+  assert.match(css, /\.messages-bot-answers\.bot-plan-acts \.messages-bot-secondary \{ background: transparent; box-shadow: inset 0 0 0 1px/, 'outlined, never bare words in the dark');
+  assert.match(css, /@media \(max-width: 767\.98px\) \{\n\s*html:root \.messages-bot-answers\.bot-ready-acts :is\(button, \.bot-plan-link\) \{ min-height: 44px;/, 'a whole tap target on a phone');
+});
+
 test('the thread page mounts every part, for the reader\'s own private thread alone', () => {
   const index = read(`${DIR}/index.tsx`);
   assert.match(index, /const \{ draft: liveDraft, enabled: draftsOn \} = useLiveDraftState\(privateMine && privateRoot \? privateRoot : null\);/,
     'the draft is watched in every state of the thread, not only while it is open');
-  // The lines are the discussion card's, under its opening message, and
-  // scroll with it: the head no longer holds them.
-  assert.match(index, /\{rootRow \? <div className="min-w-0">\{rootRow\}<\/div> : null\}\n\s*\{showChanges \? <ThreadChanges changes=\{privateWhere\?\.changes\} \/> : null\}/,
-    'the lines are under the opening message, in the discussion card');
+  // 10 Dec 2026 (pinned bar, plain card): on the thread's page the lines
+  // are no longer under the opening message: each change's bar, held under
+  // the head (./thread-change-cards.tsx), says its steps once.
+  assert.match(index, /\{rootRow \? <div className="min-w-0">\{rootRow\}<\/div> : null\}\n\s*\{footShown \? \(/,
+    'the opening card holds its message and its foot, no second copy of the steps');
+  assert.equal(count(index, '<ThreadChanges '), 1, 'the lines are drawn only beside the chat');
   const exits = index.slice(index.indexOf('exits={('), index.indexOf('foot={(', index.indexOf('exits={(')));
   assert.doesNotMatch(exits, /ThreadChanges/, 'not in the head');
-  assert.match(index, /<ThreadChanges changes=\{privateWhere\?\.changes\} className="thread-changes-loose" \/>/);
+  assert.match(index, /\{looseChanges \? \(\n[^\n]*\n\s*<ThreadChanges changes=\{privateWhere\?\.changes\} className="thread-changes-loose" \/>/);
+  // What the cards need to know: the bar says the steps, and earlier cards fold into one.
+  assert.match(index, /const threadCards = threadCardsOf\(changeCardsOn \|\| looseChanges, privateMine\);/);
+  assert.match(index, /<ThreadCardsContext\.Provider value=\{threadCards\}>/);
   // #7529, #7538: the opening part is never held. Each change's own row is
   // what holds under the head (./thread-change-cards.tsx); holding the part
   // too stood two trackers there.
@@ -659,7 +730,7 @@ test('the thread page mounts every part, for the reader\'s own private thread al
   assert.match(index, /<DraftThreadContext\.Provider value=\{rootId\}>/,
     'it knows its thread through the pane, so it can say how a vote ended once the draft closes');
   assert.match(index, /<EditorButton /);
-  assert.match(index, /const folded = sheet && privateMine \? earlierCards\(replies\) : NO_EARLIER_CARDS;/);
+  assert.match(index, /const folded = privateMine \? earlierCards\(replies\) : NO_EARLIER_CARDS;/);
   assert.match(index, /<EarlierCard /);
   assert.match(index, /if \(seen !== null && seen !== cardsStamp && cardsStamp\) window\.dispatchEvent\(new Event\(PRIVATE_THREAD_EVENT\)\);/,
     'a card that came or settled reads where the changes stand again');
@@ -683,7 +754,7 @@ test('the thread page mounts every part, for the reader\'s own private thread al
   assert.match(block, /ONE DISCUSSION CARD/);
   assert.match(block, /\.dev-request-scroll > \[data-thread-page-post\] \{\n\s*border-end-start-radius: 0;\n\s*border-end-end-radius: 0;/);
   assert.match(block, /\[data-thread-page-post\]:not\(:has\(> \.dev-thread-card:empty\)\) \+ \[data-thread-page-replies\] \{\n\s*margin-top: 0;\n\s*border-start-start-radius: 0;/);
-  assert.match(block, /\.dev-thread-card > \.thread-changes:first-child \{ display: flex;/, 'a thread from New chat: the lines lead the card');
+  assert.doesNotMatch(block, /\.dev-thread-card > \.thread-changes/, '10 Dec 2026: the lines are no longer in the opening card');
   assert.doesNotMatch(block, /\[data-thread-head-tight\]|\.messages-thread-header > \.thread-changes/, 'nothing of them is held in the head');
   assert.match(block, /\.thread-changes\.thread-changes-loose \{[^}]*max-height:/, 'beside the chat they stand loose, at most a third of a phone');
   // #7529, #7538: nothing holds the opening part; the change cards' rows are

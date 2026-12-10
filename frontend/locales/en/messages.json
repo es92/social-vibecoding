@@ -1111,6 +1111,34 @@
     "text": "It’s live.",
     "description": "Line on Homeroom bot's card for a change once the change is in use by everyone."
   },
+  "bot.liveNews.live": {
+    "text": "It’s live. Open {{app}} to see it.",
+    "description": "The sentence on Homeroom bot's one card in a private thread when a change it built for the reader is in use by everyone; {{app}} is the project's name, which the card's button opens."
+  },
+  "bot.liveNews.going": {
+    "text": "It’s going live now. Open {{app}} in a few minutes to see it.",
+    "description": "The same card's sentence while the change is still being put live; {{app}} is the project's name."
+  },
+  "bot.liveNews.firstLive": {
+    "text": "Your first version is live. Open {{app}} to try it.",
+    "description": "The same card's sentence when a new project's first version is in use; {{app}} is the project's name."
+  },
+  "bot.liveNews.firstGoing": {
+    "text": "Your first version is going live now. Open {{app}} in a few minutes to try it.",
+    "description": "The same card's sentence while a new project's first version is still being put live; {{app}} is the project's name."
+  },
+  "bot.liveNews.liveBare": {
+    "text": "It’s live.",
+    "description": "The same card's sentence for a change with no app of its own to open (a change to Homeroom itself)."
+  },
+  "bot.liveNews.goingBare": {
+    "text": "It’s going live now. It will be live in a few minutes.",
+    "description": "The same card's sentence while such a change is still being put live."
+  },
+  "bot.liveNews.open": {
+    "text": "Open {{app}}",
+    "description": "The filled button on that card that opens the project's app; {{app}} is the project's name, cut short with an ellipsis when it does not fit, and said whole to a screen reader."
+  },
   "bot.ready.line.goingLive": {
     "text": "It’s approved and going live now.",
     "description": "Line on Homeroom bot's card for a change that has all its approvals and is being put into use, when there is no release estimate to say instead."
@@ -1466,6 +1494,22 @@
   "bot.plan.change": {
     "text": "Change something",
     "description": "Secondary button on Homeroom bot's plan card: lets the person write what to change in the plan. \"Change\" is a verb."
+  },
+  "bot.plan.choicesHead_one": {
+    "text": "One choice before I build",
+    "description": "On Homeroom bot's plan card, above its question, when the person who asked for the change already said Build it (on the plan card they filed it from): the plan waits only for their answer to this one choice, with the suggested answer already picked. English spells the one out; a translation may use {{count}}."
+  },
+  "bot.plan.choicesHead_other": {
+    "text": "{{count}} choices before I build",
+    "description": "On Homeroom bot's plan card, above its questions, when the person who asked for the change already said Build it (on the plan card they filed it from): the plan waits only for their answers to these choices, with the suggested answers already picked. {{count}} is how many (2)."
+  },
+  "bot.plan.buildWithChoices_one": {
+    "text": "Build with this",
+    "description": "Main button on Homeroom bot's plan card when the person who asked for the change already said Build it and only one choice was left: builds the plan with the answer picked above it (the suggested one unless they picked another). \"Build\" is a verb. English needs no number; a translation may use {{count}}."
+  },
+  "bot.plan.buildWithChoices_other": {
+    "text": "Build with these",
+    "description": "Main button on Homeroom bot's plan card when the person who asked for the change already said Build it and only its choices were left: builds the plan with the answers picked above it (the suggested ones unless they picked others). \"Build\" is a verb. {{count}} is how many choices (2); English needs no number."
   },
   "bot.plan.building": {
     "text": "Building",
@@ -5079,6 +5123,18 @@
     "text": "Mark done",
     "description": "A menu item in a private thread's ⋯ menu (in its head, and on its row on the Homeroom bot page): finishes the thread, which then leaves the page's lists. Nothing in it is deleted."
   },
+  "privateThread.card.markDone": {
+    "text": "Mark done",
+    "description": "A quiet button on the card that ends a change in a private thread with Homeroom bot (it went live, was withdrawn or was closed): finishes the thread, as Mark done in the thread's ⋯ menu does."
+  },
+  "privateThread.card.done": {
+    "text": "Done",
+    "description": "Shown with a check in that button's place once the thread is finished, from the card or from the ⋯ menu."
+  },
+  "privateThread.card.reopen": {
+    "text": "Reopen",
+    "description": "A small link beside Done on that card that brings the finished thread back."
+  },
   "privateThread.rename": {
     "text": "Rename",
     "description": "A menu item in a private thread's ⋯ menu (in its head, and on its row on the Homeroom bot page), above Mark done: opens a small prompt to give the thread a name of the person's own, which the automatic title never replaces."
@@ -7147,25 +7203,9 @@
     "text": "Show fewer",
     "description": "Button beside the summary line in the head of a private thread with Homeroom bot, once every change is listed: goes back to listing the first three."
   },
-  "threadChanges.card.at.plan": {
-    "text": "Plan · step 2 of 5",
-    "description": "A private thread with Homeroom bot (the platform's builder bot, a name), the thread's own page. Each change going in the thread has a small card where its part of the thread begins, with its title, its project, whose turn it is and five short bars for its steps (Ask, Plan, Build, Vote, Live). Scrolled past, the card stays under the thread's title as a row. The line beside the bars: the change is at its Plan step, the second of the five."
-  },
-  "threadChanges.card.at.build": {
-    "text": "Build · step 3 of 5",
-    "description": "A private thread with Homeroom bot (the platform's builder bot, a name), the thread's own page. Each change going in the thread has a small card where its part of the thread begins, with its title, its project, whose turn it is and five short bars for its steps (Ask, Plan, Build, Vote, Live). Scrolled past, the card stays under the thread's title as a row. The line beside the bars: the change is at its Build step, the third of the five."
-  },
-  "threadChanges.card.at.vote": {
-    "text": "Vote · step 4 of 5",
-    "description": "A private thread with Homeroom bot (the platform's builder bot, a name), the thread's own page. Each change going in the thread has a small card where its part of the thread begins, with its title, its project, whose turn it is and five short bars for its steps (Ask, Plan, Build, Vote, Live). Scrolled past, the card stays under the thread's title as a row. The line beside the bars: the change is at its Vote step, the fourth of the five."
-  },
-  "threadChanges.card.at.live": {
-    "text": "Live · step 5 of 5",
-    "description": "A private thread with Homeroom bot (the platform's builder bot, a name), the thread's own page. Each change going in the thread has a small card where its part of the thread begins, with its title, its project, whose turn it is and five short bars for its steps (Ask, Plan, Build, Vote, Live). Scrolled past, the card stays under the thread's title as a row. The line beside the bars: the change is at its last step, Live, the fifth of the five."
-  },
   "threadChanges.card.jump": {
     "text": "Go to where this change began in the thread",
-    "description": "A private thread with Homeroom bot (the platform's builder bot, a name), the thread's own page. Each change going in the thread has a small card where its part of the thread begins, with its title, its project, whose turn it is and five short bars for its steps (Ask, Plan, Build, Vote, Live). Scrolled past, the card stays under the thread's title as a row. Screen-reader text of the row held under the thread's title: tapping it scrolls the thread back to the change's card."
+    "description": "A private thread with Homeroom bot (the platform's builder bot, a name), the thread's own page. Each change going in the thread has a card where its part of the thread begins: its title, whose turn it is and its five steps with their names (Ask, Plan, Build, Vote, Live), then its project and a link to its public thread. Scrolled past, the card's top stays under the thread's title as a bar. Screen-reader text of the bar held under the thread's title: tapping it scrolls the thread back to the change's card."
   },
   "threadChanges.building.title": {
     "text": "Homeroom bot is building it",
@@ -7254,6 +7294,14 @@
   "threadChanges.earlier.built": {
     "text": "Built",
     "description": "In a private thread with Homeroom bot, an earlier card about a change is folded to one short line once a newer card about the same change follows it; a tap opens the card again. This line stands for an earlier card that said the change was built and ready to try."
+  },
+  "threadChanges.earlier.filed": {
+    "text": "Request filed",
+    "description": "In a private thread with Homeroom bot, an earlier card about a change is folded to one short line once a newer card about the same change follows it; a tap opens the card again. This line stands for the card that was posted when the person's request was filed from the thread, and that followed the request's progress until a newer card (such as the one saying the change is ready to try) took its place."
+  },
+  "threadChanges.earlier.followed": {
+    "text": "Progress so far",
+    "description": "In a private thread with Homeroom bot, an earlier card about a change is folded to one short line once a newer card about the same change follows it; a tap opens the card again. This line stands for an earlier card that followed the request's progress (planning, building, checks), now replaced by a newer card about the same change."
   },
   "planOffer.heading": {
     "text": "Here is what I would build",

@@ -23,6 +23,9 @@
  * What the page holds only for a visit (a row dismissed or marked done a
  * moment ago) is read again from the server here.
  *
+ * 10 Dec 2026 (the twin cards): the cards draw no deck any more, so neither
+ * count keeps its rows' pictures.
+ *
  * Pure; no React, no catalog.
  */
 
@@ -30,8 +33,8 @@ import {
   inProgress, liveThisWeek, needsYou, threadTask, upNext,
   type AiWork, type NeedItem,
 } from './model';
-import { needKindOf, needTask, threadKind, type Glyph } from './lines';
-import { cardOf, glyphOf, runningOf, type RowPicture, type TaskFacts } from '../dev-board/list/task-model';
+import { needTask, type Glyph } from './lines';
+import { cardOf, runningOf, type RowPicture, type TaskFacts } from '../dev-board/list/task-model';
 
 /** What a shut card's deck needs of a row (../dev-board/list/list-card.tsx Peek). */
 export interface PeekFace {
@@ -46,52 +49,25 @@ export interface ThreadsTally {
   running: number;
   waiting: number;
   done: number;
-  /** The rows in the page's order of cards (Needs you, then the rest, then Done), for the deck. */
-  faces: PeekFace[];
 }
 
 /** Pure: the page's lists, counted as its cards count them (above). */
 export function threadsTally(work: AiWork | null, needs: NeedItem[] | null, now: number = Date.now()): ThreadsTally {
-  const asks = needsYou(needs, work);
   // A merged change whose release failed is Done's (./lines.ts failedShown), not open.
   const open = [...inProgress(needs, work), ...upNext(needs, work)].filter((th) => th.releaseFailed !== true);
-  const live = liveThisWeek(work, now);
-  const rows: { task: TaskFacts; face: PeekFace }[] = [
-    ...asks.map((row) => {
-      const task = needTask(row);
-      return { task, face: { key: row.key, pic: row.rootId ? null : row.pic ?? null, glyph: glyphOf(task, needKindOf(row)) } };
-    }),
-    ...open.map((th) => {
-      const task = threadTask(th);
-      return { task, face: { key: String(th.threadId), pic: th.pic ?? null, glyph: glyphOf(task, threadKind(th)) } };
-    }),
-  ];
+  const tasks: TaskFacts[] = [...needsYou(needs, work).map((row) => needTask(row)), ...open.map((th) => threadTask(th))];
   let needCount = 0;
   let running = 0;
   let waiting = 0;
-  const first: PeekFace[] = [];
-  const rest: PeekFace[] = [];
-  for (const { task, face } of rows) {
+  for (const task of tasks) {
     const card = cardOf(task);
     if (card === 'done') continue;
-    if (card === 'needs') { needCount += 1; first.push(face); }
-    else if (card === 'progress' && runningOf(task)) { running += 1; rest.push(face); }
-    else { waiting += 1; rest.push(face); }
+    if (card === 'needs') needCount += 1;
+    else if (card === 'progress' && runningOf(task)) running += 1;
+    else waiting += 1;
   }
-  const doneFaces: PeekFace[] = live.map((th) => ({
-    key: `live:${th.threadId || th.rootId}`,
-    pic: th.kind === 'private' ? null : th.pic ?? null,
-    glyph: glyphOf({ stage: 'done' }, threadKind(th)),
-  }));
-  const done = live.length;
-  return {
-    total: needCount + running + waiting + done,
-    needs: needCount,
-    running,
-    waiting,
-    done,
-    faces: [...first, ...rest, ...doneFaces],
-  };
+  const done = liveThisWeek(work, now).length;
+  return { total: needCount + running + waiting + done, needs: needCount, running, waiting, done };
 }
 
 /**
@@ -107,11 +83,23 @@ export function threadListPaths(demo: boolean): { work: string; needs: string } 
 }
 
 
+/**
+ * The Needs you card's number and what it is made of, by the kinds the feed
+ * tells apart (10 Dec 2026, the twin cards):
+ *
+ *   votes    a vote on a change (an approval and your own change's fix
+ *            among them), a pick between versions, a group decision: what
+ *            the one set of rules calls a vote (task-model.ts askOfKey)
+ *   answers  Homeroom bot's questions, waiting on your answer
+ *   other    anything else the feed may carry, so the parts add up
+ *
+ * The parts add up to `count`, so the card's bar is the whole of it.
+ */
 export interface NeedsTally {
   count: number;
-  /** Each item as the one set of rules reads it, for its card's facts (factsOf 'needs'). */
-  facts: TaskFacts[];
-  faces: PeekFace[];
+  votes: number;
+  answers: number;
+  other: number;
 }
 
 /**
@@ -121,11 +109,8 @@ export interface NeedsTally {
  * row asks for (./lines.ts needTask), so a vote is a vote in both places.
  */
 export function needsTally(feed: NeedItem[] | null): NeedsTally {
-  const rows = needsYou(feed, null);
-  const facts = rows.map((row) => needTask(row));
-  return {
-    count: rows.length,
-    facts,
-    faces: rows.map((row, i) => ({ key: row.key, pic: row.pic ?? null, glyph: glyphOf(facts[i], needKindOf(row)) })),
-  };
+  const tasks = needsYou(feed, null).map((row) => needTask(row));
+  const votes = tasks.filter((f) => f.asks === 'vote').length;
+  const answers = tasks.filter((f) => f.asks !== 'vote' && f.waitsFor === 'question').length;
+  return { count: tasks.length, votes, answers, other: tasks.length - votes - answers };
 }

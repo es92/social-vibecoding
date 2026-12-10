@@ -96,7 +96,8 @@ test('the head card draws the private thread\'s step line under its title, green
   assert.match(src, /below=\{steps \? \(\s*<div className="dev-thread-head-steps" data-request-steps=\{steps\.step\} data-live=\{steps\.live \? '' : undefined\}>\s*<StepLine change=\{\{ step: steps\.step, turn: steps\.live \? 'live' : 'waiting', busy: steps\.busy \}\} \/>/);
   assert.match(src, /holding \? null : requestSteps\(\{ standing, changes: layout\.changes, closed: !!r\.status\.closed \}\)/, 'not while the thread is still being read');
   assert.match(src, /<RequestBar r=\{r\} pill=\{pill\} threadMenu=\{threadMenu\} title=\{shownTitle\} steps=\{steps\} \/>/);
-  assert.match(read(LINE), /export function StepLine\(\{ change \}: \{ change: Pick<ThreadChange, 'step' \| 'turn' \| 'busy'> \}\)/);
+  // 10 Dec 2026: `inline` draws the same line with spans, for a held bar (a button).
+  assert.match(read(LINE), /export function StepLine\(\{ change, inline = false \}: \{ change: Pick<ThreadChange, 'step' \| 'turn' \| 'busy'>; inline\?: boolean \}\)/);
 
   const css = read('public/css/app.css');
   assert.match(css, /\.messages-thread-header:has\(> \.dev-thread-head-steps\) \{ flex-wrap: wrap; row-gap: 8px; \}/, '8px under the title');

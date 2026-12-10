@@ -45,7 +45,7 @@ test('each change\'s card goes above the message its part begins at', () => {
     change({ key: 'a', startId: 120 }),
     change({ key: 'b', startId: 141 }), // its own message is not drawn: the next one is
     change({ key: 'c', startId: 50 }), // on an earlier page: above the first drawn
-    change({ key: 'd' }), // no start: no card
+    change({ key: 'd' }), // 10 Dec 2026: no start of its own (a draft): it begins with the thread
     change({ key: 'e', startId: 999 }), // after every message loaded: none yet
     change({ key: 'f', startId: 120 }),
   ];
@@ -53,7 +53,7 @@ test('each change\'s card goes above the message its part begins at', () => {
   assert.deepEqual([...places.keys()], [120, 150, 110]);
   assert.deepEqual(places.get(120).map((c) => c.key), ['a', 'f'], 'in the thread\'s order');
   assert.deepEqual(places.get(150).map((c) => c.key), ['b']);
-  assert.deepEqual(places.get(110).map((c) => c.key), ['c']);
+  assert.deepEqual(places.get(110).map((c) => c.key), ['c', 'd'], 'its bar is the only place its steps are said, so it has a card');
   assert.equal(cardPlaces([], list).size, 0);
   assert.equal(cardPlaces([-1, -2], list).size, 0, 'a message still being sent never takes a card');
 });
@@ -65,29 +65,40 @@ test('a change that is still active holds on to the end of the thread; the other
 });
 
 test('the head grabs each card as it passes, stacks them, and pushes out a part that ended', () => {
-  const { grabStack, FLATTEN_PX, MAX_PINS } = loadTsx(CARDS);
+  const { grabStack, FLATTEN_PX, MAX_PINS, FOLDED_PX } = loadTsx(CARDS);
   const at = (key, top, end, held = false, h = 60) => ({ key, top, h, end, held });
   const keys = (pins) => pins.map((p) => p.key);
+  const pin = (key, y, t, h = 60, folded = false) => ({ key, y, h, t, folded, full: 60 });
 
   assert.deepEqual(grabStack([at('a', 40, 400)]), [], 'not reached yet');
   // Just reached: grabbed, still the card (t 0); flattened over FLATTEN_PX.
-  assert.deepEqual(grabStack([at('a', 0, 400)]), [{ key: 'a', y: 0, h: 60, t: 0 }]);
+  assert.deepEqual(grabStack([at('a', 0, 400)]), [pin('a', 0, 0)]);
   assert.equal(grabStack([at('a', -FLATTEN_PX / 2, 400)])[0].t, 0.5);
   assert.equal(grabStack([at('a', -FLATTEN_PX * 3, 400)])[0].t, 1);
   // Its part ends: the next card's top pushes it up and out from under the head.
-  assert.deepEqual(grabStack([at('a', -300, 30), at('b', 50, 900)]), [{ key: 'a', y: -30, h: 60, t: 1 }]);
+  assert.deepEqual(grabStack([at('a', -300, 30), at('b', 50, 900)]), [pin('a', -30, 1)]);
   // ...and the next is grabbed where it stops: at the foot of what is left of it.
-  assert.deepEqual(grabStack([at('a', -300, 30), at('b', 30, 900)]), [{ key: 'a', y: -30, h: 60, t: 1 }, { key: 'b', y: 30, h: 60, t: 0 }]);
+  assert.deepEqual(grabStack([at('a', -300, 30), at('b', 30, 900)]), [pin('a', -30, 1), pin('b', 30, 0)]);
   assert.deepEqual(keys(grabStack([at('a', -300, -10), at('b', -10, 900)])), ['b'], 'wholly gone, the next takes its place');
-  // Held, it stays, and the next stacks under it, grabbed at its foot.
-  assert.deepEqual(grabStack([at('a', -300, Infinity, true), at('b', 70, 900)]), [{ key: 'a', y: 0, h: 60, t: 1 }]);
-  assert.deepEqual(grabStack([at('a', -300, Infinity, true), at('b', 60, 900)]), [{ key: 'a', y: 0, h: 60, t: 1 }, { key: 'b', y: 60, h: 60, t: 0 }]);
+  // 10 Dec 2026: held, it stays, and the next passes under it until it
+  // reaches the foot it will have folded to one line: there the row folds
+  // and the next is grabbed where it stands, so nothing jumps.
+  assert.equal(FOLDED_PX, 44);
+  assert.deepEqual(grabStack([at('a', -300, Infinity, true), at('b', 60, 900)]), [pin('a', 0, 1)], 'under the full row: not grabbed yet');
+  assert.deepEqual(grabStack([at('a', -300, Infinity, true), at('b', FOLDED_PX + 1, 900)]), [pin('a', 0, 1)]);
+  assert.deepEqual(grabStack([at('a', -300, Infinity, true), at('b', FOLDED_PX, 900)]), [pin('a', 0, 1, FOLDED_PX, true), pin('b', FOLDED_PX, 0)],
+    'the held row folds to one line once another is held under it, and keeps its full height to jump by');
+  // A row that lets go never folds: the next card pushes it out instead.
+  assert.equal(grabStack([at('a', -300, 30), at('b', 30, 900)])[0].folded, false);
   // One that let go, between two held ones: pushed out by the next, and the one under it slides up.
   // (A part ends where the next card begins, so that card is caught at the foot of the one leaving.)
   const three = grabStack([at('a', -900, Infinity, true), at('b', -500, 80, false), at('c', 80, Infinity, true)]);
-  assert.deepEqual(three.map((p) => [p.key, p.y, p.t]), [['a', 0, 1], ['b', 20, 1], ['c', 80, 0]]);
-  const gone = grabStack([at('a', -900, Infinity, true), at('b', -500, 50, false), at('c', 50, Infinity, true)]);
-  assert.deepEqual(gone.map((p) => [p.key, p.y]), [['a', 0], ['c', 60]], 'b wholly under a: c is held at a\'s foot');
+  assert.deepEqual(three.map((p) => [p.key, p.y, p.t, p.h]), [['a', 0, 1, FOLDED_PX], ['b', 20, 1, 60], ['c', 80, 0, 60]]);
+  const gone = grabStack([at('a', -900, Infinity, true), at('b', -500, 40, false), at('c', 40, Infinity, true)]);
+  assert.deepEqual(gone.map((p) => [p.key, p.y, p.folded]), [['a', 0, true], ['c', FOLDED_PX, false]], 'b wholly under a: c is held at a\'s folded foot');
+  // Three held: the two above fold, the part being read keeps its steps.
+  const stacked = grabStack([at('a', -900, Infinity, true), at('b', -400, Infinity, true), at('c', -100, Infinity, true)]);
+  assert.deepEqual(stacked.map((p) => [p.key, p.y, p.h, p.folded]), [['a', 0, 44, true], ['b', 44, 44, true], ['c', 88, 60, false]]);
   // Never more than MAX_PINS rows.
   const many = Array.from({ length: MAX_PINS + 2 }, (_, i) => at(`k${i}`, -1000 + i, Infinity, true));
   assert.equal(grabStack(many).length, MAX_PINS);
@@ -110,21 +121,33 @@ test('the rows\' store tells only when a row moved', () => {
   assert.equal(samePins([], []), true);
 });
 
-test('a change\'s card says its title, project, turn and step; hidden under its row once grabbed', () => {
+test('a change\'s card: its face is the bar (title, turn, the five steps by name), its foot the project', () => {
   const { ThreadChangeCard, createPinStore } = loadTsx(CARDS);
-  const one = change({ key: 'request:12', startId: 120 });
+  const one = change({ key: 'request:12', startId: 120, href: '#app/sample-garden/dev/issues/12' });
   const html = renderToHtml(createElement(ThreadChangeCard, { change: one }));
-  assert.match(html, /^<div class="thread-change-card" data-thread-change-card="" data-change-key="request:12" data-turn="building" data-held="">/);
+  assert.match(html, /^<div class="thread-change-card" data-thread-change-card="" data-change-key="request:12" data-turn="building" data-held=""><div class="thread-change-face" data-thread-change-face="">/);
   assert.match(html, /<span class="thread-change-card-title" title="Night theme">Night theme<\/span>/);
-  assert.match(html, /<span class="thread-change-card-app">Sample Garden<\/span>/);
   assert.ok(html.includes(message('messages:threadChanges.turn.building')), 'whose turn it is, as the one tag');
-  assert.ok(html.includes(message('messages:threadChanges.card.at.build')));
-  assert.equal(html.split('class="thread-change-card-seg"').length - 1, 5, 'five bars');
-  assert.match(html, /data-state="done"><\/span><span class="thread-change-card-seg" data-state="done"><\/span><span class="thread-change-card-seg" data-state="now">/);
+  // The steps as the lines drew them, with their names: a tick on the done ones, the one it is at current.
+  assert.match(html, /<span class="thread-change-steps" data-thread-change-steps="">/, 'spans: a held row is a button');
+  assert.equal(html.split('data-step-key=').length - 1, 5, 'five steps');
+  for (const step of ['ask', 'plan', 'build', 'vote', 'live']) assert.ok(html.includes(`>${message(`messages:threadChanges.step.${step}`)}<`), step);
+  assert.match(html, /<span class="thread-change-step" data-step-key="plan" data-state="done">/);
+  assert.match(html, /<span class="thread-change-step" data-step-key="build" data-state="now" aria-current="step">/);
+  assert.equal(html.split('thread-change-check').length - 1, 2, 'Ask and Plan are ticked');
+  assert.doesNotMatch(html, /step \d of 5|thread-change-card-seg/, 'the compact face is gone');
+  // The step's own name waits for a folded row (app.css hides it on the full bar).
+  assert.match(html, /<span class="thread-change-card-stepword" data-thread-change-stepword="">Build<\/span>/);
+  // The foot: its project. Its public thread is one link on the change's
+  // one card in the thread (./public-thread-link.tsx), never on its bar.
+  assert.match(html, /<\/div><div class="thread-change-card-foot" data-thread-change-foot=""><span class="thread-change-card-app" data-thread-change-app="">Sample Garden<\/span><\/div><\/div>$/);
+  assert.doesNotMatch(html, /data-thread-change-open|Open public thread/, 'not on the bar\'s card');
   assert.doesNotMatch(html, /data-grabbed/, 'its first draw is never grabbed');
   const live = renderToHtml(createElement(ThreadChangeCard, { change: change({ step: 'live', turn: 'live', busy: false }), store: createPinStore() }));
   assert.match(live, /data-turn="live" data-live=""/);
   assert.doesNotMatch(live, /data-held/, 'live: its row lets go');
+  assert.doesNotMatch(live, /data-thread-change-stepword/, 'live is said once, by its tag');
+  assert.equal(live.split('data-state="done"').length - 1, 5, 'every step done');
 });
 
 test('the building card: one change is "building it" with the time left; several have a row and a bar each', () => {
@@ -192,10 +215,12 @@ test('the thread page mounts the cards, the held rows and the building card, on 
     'the held rows are the scroller\'s sibling, over it, and after Jump to latest, whose fade is for the box before it');
 
   const css = read('public/css/app.css');
-  const at = css.indexOf('A CHANGE\'S CARD IN ITS PART OF THE THREAD');
+  const at = css.indexOf('A CHANGE\'S BAR, PINNED UNDER THE THREAD\'S HEAD');
   assert.ok(at > 0);
   const block = css.slice(at, css.indexOf('/* THE EDITOR BUTTON', at));
-  assert.match(block, /\.thread-change-card\[data-grabbed\] \{ visibility: hidden; \}/);
+  assert.match(block, /\.thread-change-card\[data-grabbed\] > \.thread-change-face \{ visibility: hidden; \}/, 'the face is held; the foot scrolls on under it');
+  assert.match(block, /\.thread-change-pin\[data-folded\] > \.thread-change-steps \{ display: none; \}/, 'a folded row is one line');
+  assert.doesNotMatch(block, /thread-change-card-seg/, 'no second, compact step bar');
   assert.match(block, /\.thread-change-pins \{ position: absolute; z-index: 5;/, 'under the head (6), over the replies');
   assert.match(block, /html:is\(\.un-kb, \.platform-kb-open\) \.thread-change-pins \{ display: none; \}/, 'the keyboard up: nothing held');
   // #7538: while a card is in the thread the opening part is never held, so
@@ -217,4 +242,6 @@ test('every word of the cards is in the catalog', () => {
   for (const pair of ['threadChanges.building.leftSub', 'threadChanges.building.many', 'threadChanges.building.manyLine', 'threadChanges.building.rowLeft']) {
     assert.ok(catalog[`${pair}_one`] && catalog[`${pair}_other`], `${pair} counts`);
   }
+  // 10 Dec 2026: the compact face's "Vote · step 4 of 5" went with it.
+  assert.deepEqual(Object.keys(catalog).filter((key) => key.startsWith('threadChanges.card.at.')), []);
 });

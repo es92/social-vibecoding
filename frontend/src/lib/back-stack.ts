@@ -91,6 +91,20 @@
  * direction of travel, which the Navigation API reports where the browser
  * has it and which is otherwise taken to be back (the device button, and the
  * only direction a phone has).
+ *
+ * ── Unless an address was written over it: then it is a place ─────────
+ *
+ * Some surfaces write their own address over their record (a Workshop
+ * thread, `/app/<slug>/workshop/thread/<id>`; an item in the side panel).
+ * Left behind by a link out of it, that record no longer sits at the address
+ * below it: it is where the person was. Passing through it took Back from
+ * the request page to the Workshop's list instead of the thread it was
+ * opened from (10 Dec 2026). So a record this document made, landed on at
+ * an address other than the one it was pushed at, is stopped at: the router
+ * hears the landing as any other, and the surface it names opens again with
+ * a record of its own. The address each record was pushed at is remembered
+ * when it leaves the stack (`leftAt`); a record from an earlier document has
+ * none, and is passed through as before.
  */
 
 import { useSyncExternalStore } from 'react';
@@ -255,9 +269,33 @@ export function createBackStack(win: WindowLike): BackStack {
     return currentId() === entry.id;
   };
 
+  // Where each record that left the stack was pushed, by its id and its key:
+  // landed on at another address, it is a place (see the header). Bounded:
+  // only the newest few can still be reached by a press or two.
+  const pushedAt = new Map<string, string>();
+  const LEFT_KEPT = 64;
+  const noteLeft = (entry: BackStackEntry) => {
+    if (entry.href == null) return;
+    for (const name of [entry.id ? `id:${entry.id}` : null, entry.key ? `key:${entry.key}` : null]) {
+      if (!name) continue;
+      pushedAt.delete(name);
+      pushedAt.set(name, entry.href);
+    }
+    while (pushedAt.size > LEFT_KEPT) pushedAt.delete(pushedAt.keys().next().value as string);
+  };
+  // The address the record the page stands on was pushed at, when this
+  // document pushed it and it has left the stack; null otherwise.
+  const leftAt = (): string | null => {
+    const key = currentKey();
+    if (key && pushedAt.has(`key:${key}`)) return pushedAt.get(`key:${key}`) ?? null;
+    const id = currentId();
+    return id && pushedAt.has(`id:${id}`) ? pushedAt.get(`id:${id}`) ?? null : null;
+  };
+
   // Left behind: remembered, so a traversal onto it passes through.
   const abandon = (entry: BackStackEntry) => {
     if (entry.key) deadKeys.add(entry.key);
+    noteLeft(entry);
   };
   let traversedFrom: { index: number; url: string | null } | null = null;
   try {
@@ -376,7 +414,7 @@ export function createBackStack(win: WindowLike): BackStack {
     if (options?.navigating) {
       // See the header: the caller is about to write an address.
       later(() => {
-        if (standingOn(entry)) spend();
+        if (standingOn(entry)) { noteLeft(entry); spend(); }
         else abandon(entry);
       });
       return;
@@ -387,6 +425,7 @@ export function createBackStack(win: WindowLike): BackStack {
       abandon(entry);
       return;
     }
+    noteLeft(entry);
     spend();
   }
 
@@ -406,6 +445,8 @@ export function createBackStack(win: WindowLike): BackStack {
     if (top.close() === false) {
       stack.push(top);
       record(top);
+    } else {
+      noteLeft(top);
     }
     changed();
     return true;
@@ -424,7 +465,11 @@ export function createBackStack(win: WindowLike): BackStack {
     // Landed on a record whose surface has gone (QA 2026-09-24 Q16). A press
     // a surface just consumed was a step back; a pass already under way keeps
     // its direction; otherwise the browser says which way, or it is back.
-    if (unownedHere()) {
+    // 10 Dec 2026: unless an address was written over it since it was
+    // pushed; then it is a place, and the router opens it again (the header).
+    const pushedHere = unownedHere() ? leftAt() : null;
+    const place = pushedHere !== null && href() !== null && pushedHere !== href();
+    if (unownedHere() && !place) {
       const dir = consumed ? 'back' : (passing || travelled?.dir || 'back');
       // Arriving from the entry below it, at the same address: nothing moved.
       if (!ours && travelled?.from && travelled.from === href()) inPlace = true;

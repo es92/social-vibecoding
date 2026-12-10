@@ -9322,6 +9322,10 @@ async function actOnVerdict({
       // own slot (buildLive planBeforeBuilding), and shown to its requester
       // with Build it and Change something. Nothing is built until they
       // say Build it.
+      // 10 Dec 2026: unless they said it already, on the plan card the
+      // request was filed from (noteBuiltIt): recorded on the run here, so
+      // the slot builds it, or asks only the choices its plan leaves open.
+      await noteBuiltIt(pool, { runId, appId: app.id, issueNumber, ownPlan: !!ownPlan });
       await queueLiveBuild(pool, { runId, appId: app.id });
       acted = 'plan_queued';
     } else {
@@ -9738,6 +9742,8 @@ async function retryUnsentPlans(pool, bot, deps = {}) {
       questions: Array.isArray(row.plan?.questions) ? row.plan.questions : [],
       // #4488: a complicated change's, with the spec it shows.
       ...(row.plan?.complicated ? { complicated: true, spec: row.plan.spec || null } : {}),
+      // 10 Dec 2026: and one its requester said Build it to asks its choices alone.
+      ...(row.plan?.complicated && builtItOf(row.plan) ? { builtIt: builtItOf(row.plan) } : {}),
     };
     const state = await sendRunPlan(pool, { runId: Number(row.id), app, issueNumber: Number(row.issue_number), plan, bot, deps });
     out[state === 'waiting' ? 'sent' : state] += 1;
@@ -9821,6 +9827,71 @@ async function plannedWithRequester(pool, { appId, issueNumber }) {
   }
 }
 
+// 10 Dec 2026 (rct-reference-guide request #3): a request its requester
+// filed by pressing Build it on the plan card in their private thread with
+// the bot ("Here is what I would build": homeroom-bot-mayor.js settleOffer)
+// was asked for already. Its complicated plan was then put to them again
+// with a second Build it, and the card's "Still undecided" points came back
+// as that plan's two questions. Read off the settled card itself, never
+// off the request's words: the card filed this request (its issue_number),
+// its person is the request's requester, and nothing holds the request (a
+// hold is written by Just post it, and lifted, never deleted, when such a
+// request is started later). Only for the first plan the bot writes for
+// it: a plan put to them before, and every plan after they asked for a
+// change, waits for their Build it as it always has.
+const BUILT_IT_SQL = `
+  SELECT c.id, c.user_id
+    FROM bot_cards c
+    JOIN homeroom_bot_requesters q
+      ON q.app_id = c.app_id AND q.issue_number = c.issue_number AND q.user_id = c.user_id
+   WHERE c.app_id = $1 AND c.issue_number = $2
+     AND c.place = 'dm' AND c.kind = 'file_request' AND c.status = 'done'
+     AND c.args->'plan' = 'true'::jsonb
+     AND NOT EXISTS (SELECT 1 FROM bot_request_holds h WHERE h.app_id = c.app_id AND h.issue_number = c.issue_number)
+     AND NOT EXISTS (SELECT 1 FROM homeroom_bot_runs p
+                      WHERE p.app_id = c.app_id AND p.issue_number = c.issue_number AND p.mode = 'live'
+                        AND p.id < $3 AND p.plan->'complicated' = 'true'::jsonb)
+   ORDER BY c.id DESC
+   LIMIT 1`;
+
+/**
+ * 10 Dec 2026: record on a complicated change's run whether its requester
+ * already said Build it on the plan card the request was filed from
+ * (BUILT_IT_SQL), as its plan's `builtIt` ({ cardId, userId }), which
+ * planBeforeBuilding reads; anything else (a person's own plan, `ownPlan`,
+ * or a plan a reused verdict carried) leaves the run without it. Resolves
+ * `builtIt` or null. Never throws.
+ */
+async function noteBuiltIt(pool, { runId, appId, issueNumber, ownPlan = false }) {
+  let builtIt = null;
+  try {
+    if (!ownPlan) {
+      const { rows: [card] = [] } = await pool.query(BUILT_IT_SQL, [appId, issueNumber, runId]);
+      if (card && Number(card.id) > 0 && Number(card.user_id) > 0) builtIt = { cardId: Number(card.id), userId: Number(card.user_id) };
+    }
+    await pool.query(
+      `UPDATE homeroom_bot_runs
+          SET plan = CASE WHEN $2::jsonb IS NULL THEN plan - 'builtIt'
+                          ELSE COALESCE(plan, '{}'::jsonb) || jsonb_build_object('builtIt', $2::jsonb) END
+        WHERE id = $1 AND build_ok IS NULL AND build_session_id IS NULL AND awaiting_go_at IS NULL`,
+      [runId, builtIt ? JSON.stringify(builtIt) : null],
+    );
+    if (builtIt) {
+      log.info('homeroom-bot', 'A complicated change its requester already said Build it to', { appId, issueNumber, runId, cardId: builtIt.cardId });
+    }
+    return builtIt;
+  } catch (err) {
+    log.warn('homeroom-bot', 'Could not read whether Build it was said on the plan card', { appId, issueNumber, runId, err: err.message });
+    return null;
+  }
+}
+
+/** Pure (10 Dec 2026): a plan's `builtIt` ({ cardId, userId }), or null. */
+function builtItOf(plan) {
+  const b = plan && typeof plan === 'object' ? plan.builtIt : null;
+  return b && Number(b.cardId) > 0 && Number(b.userId) > 0 ? { cardId: Number(b.cardId), userId: Number(b.userId) } : null;
+}
+
 /**
  * #4488: the HTML (the before and after screens) of the spec a complicated
  * change's requester approved, from the version its plan was shown with, or
@@ -9841,12 +9912,20 @@ async function approvedSpecHtml(pool, plan) {
   }
 }
 
-/** Pure (#4488): the plan's choices, as the spec that draws them is told. */
-function planChoicesNote(questions) {
+/**
+ * Pure (#4488): the plan's choices, as the spec that draws them is told.
+ * 10 Dec 2026: `shownFirst` false for a plan its requester said Build it to
+ * already, with nothing for them to choose: it is posted for the group to
+ * read and built at once (goWithPlan).
+ */
+function planChoicesNote(questions, { shownFirst = true } = {}) {
   const asks = (Array.isArray(questions) ? questions : []).filter((q) => q?.question && q.answers?.length);
-  const lines = [
+  const lines = shownFirst ? [
     'This spec is shown to the person who asked for it BEFORE anything is built, and the build will follow it as',
     'written. Draw its before and after screens as they will really look.',
+  ] : [
+    'This spec is posted on the request for everyone to read, and the build will follow it as written. Draw its',
+    'before and after screens as they will really look.',
   ];
   if (asks.length) {
     lines.push('They will also be asked these, with the first answer suggested. Draw the suggested answer, and say in a',
@@ -9901,6 +9980,15 @@ function complicatedPlanBullets(plan, specMd = null) {
  * 'awaiting_go' (shown, and waiting for Build it), 'blocked', 'skipped',
  * 'already_built' or 'build_failed' (no plan could be written, said on the
  * request). Never builds.
+ *
+ * 10 Dec 2026: a run whose requester already said Build it, on the plan
+ * card the request was filed from (its plan's `builtIt`: noteBuiltIt), is
+ * not asked for it again. With no choices left open, nothing waits: the
+ * plan is posted on the request for anyone to read, as a build's plan is,
+ * and this resolves { build } (the spec, its screens as approvedSpecHtml
+ * reads them, the plan and what it cost), which buildLive builds in this
+ * same slot. With choices, it waits for their answers alone (`shown.builtIt`:
+ * the card, the request's post and its standing ask those, not Build it).
  */
 async function planBeforeBuilding({
   pool, config, bot, app, repo, issueNumber, issue, parsed, plan = null, runId, seed, seedReadAt, postedAt,
@@ -9912,14 +10000,22 @@ async function planBeforeBuilding({
   // Each part a step of the durable build: run again after a restart, the
   // plan is not drafted, debited, recorded, sent or said a second time.
   const planSteps = durableSteps.of(deps);
+  // #4645: the requester's language preference, for the plan's wording
+  // rule (localeRule); unset, the plan stays English.
+  const requester = await (deps.dm || require('./homeroom-bot-dm'))
+    .requesterOf(pool, app.id, issueNumber).catch(() => null);
+  // 10 Dec 2026: Build it said on the plan card it was filed from, by the
+  // person this plan would be put to (noteBuiltIt). Decided once: a restart
+  // goes the same way.
+  const builtIt = await planSteps.once('plan_built_it', async () => {
+    const b = builtItOf(plan);
+    return b && requester && Number(requester.userId) === b.userId ? b : null;
+  });
+  const goNow = !!builtIt && questions.length === 0;
   {
-    // #4645: the requester's language preference, for the plan's wording
-    // rule (localeRule); unset, the plan stays English.
-    const requester = await (deps.dm || require('./homeroom-bot-dm'))
-      .requesterOf(pool, app.id, issueNumber).catch(() => null);
     drafted = await planSteps.once('plan', () => live.buildAndPropose({
       pool, config, bot, app, repo, issueNumber, issue, seed,
-      buildNote: `${parsed.buildNote || ''}${planChoicesNote(questions)}`,
+      buildNote: `${parsed.buildNote || ''}${planChoicesNote(questions, { shownFirst: !goNow })}`,
       ...recipeBudgets(app, config, turnBudgetMs, { recipe }), model, specModel, deps: { ...deps, durable: planSteps.scope('plan') },
       platformRepo: isPlatformRepo(app, config), planOnly: true,
       // #7484: the plan's spend shows on the payer's figure as it is written.
@@ -9963,7 +10059,10 @@ async function planBeforeBuilding({
     bullets: complicatedPlanBullets(plan, drafted.specMd), questions, complicated: true,
     ...(drafted.specVersion ? { spec: { sessionId: Number(drafted.sessionId), version: Number(drafted.specVersion) } } : {}),
     ...(card ? { card } : {}),
+    // 10 Dec 2026: its requester said Build it already; what is left is theirs to answer.
+    ...(builtIt ? { builtIt } : {}),
   };
+  if (goNow) return goWithPlan({ pool, bot, app, issueNumber, runId, drafted, shown, planSteps, say, specModel, model });
   // Once: a plan another drafting of this run already put to its requester
   // stays the one they are asked about (turnly #6 was asked about two). A
   // step: this drafting, run again after a restart, keeps the answer it had.
@@ -10006,13 +10105,14 @@ async function planBeforeBuilding({
   const told = sent?.messageId ? asker : null;
   // Said once per run: its key is the run's (bot-post.js), so a restart
   // after it says nothing again.
-  await say('plan', live.planCommentText({ spec: drafted.specMd, questions }), {
+  await say('plan', live.planCommentText({ spec: drafted.specMd, questions, builtIt: !!builtIt }), {
     threadMessage: shown.spec
       ? live.specCard({
         // #6280: it is posted because the plan now WAITS for Build it, never
-        // because its build is under way.
+        // because its build is under way. 10 Dec 2026: or, Build it said
+        // already, for the answers to its choices.
         sessionId: shown.spec.sessionId, version: shown.spec.version, spec: drafted.specMd, bot, waiting: true,
-        requester: asker?.username || null,
+        requester: asker?.username || null, ...(builtIt ? { choices: questions.length } : {}),
       })
       : null,
     ...(told?.username ? { untag: told.username } : {}),
@@ -10020,10 +10120,64 @@ async function planBeforeBuilding({
   await live.advanceSeen({
     pool, github, threadContext: deps.threadContext, app, repo, issueNumber, runId, since: seedReadAt, postedAt,
   }).catch((err) => log.warn('homeroom-bot', 'Could not record what the bot has seen', { err: err.message }));
-  log.info('homeroom-bot', 'A complicated change waits for its requester to check the plan', {
+  log.info('homeroom-bot', builtIt
+    ? 'A complicated change its requester said Build it to waits for the answers to its choices'
+    : 'A complicated change waits for its requester to check the plan', {
     app: app.slug, issueNumber, runId, dm: !!sent?.messageId, choices: questions.length,
   });
   return 'awaiting_go';
+}
+
+/**
+ * 10 Dec 2026: a complicated change's plan, drafted, whose requester already
+ * said Build it (on the plan card it was filed from) and which leaves them
+ * nothing to choose: nothing waits. The run keeps the plan and its spec as
+ * a plan gone ahead with keeps them (goAhead: `chosen`, no awaiting_go_at),
+ * its spec is readable by the group, and it is posted on the request as a
+ * build's plan is (live.specCommentText, its card in the building form):
+ * there to read, not to approve. The build's own post of its spec is then
+ * the same post (one per run: bot-post.js). Resolves { build } for buildLive
+ * to build in this slot, from exactly this spec and its screens, or
+ * 'already_built' when another drafting of this run got there first.
+ */
+async function goWithPlan({ pool, bot, app, issueNumber, runId, drafted, shown, planSteps, say, specModel, model }) {
+  const went = { ...shown, chosen: [] };
+  const { rowCount } = await planSteps.once('plan_recorded', async () => ({ rowCount: (await pool.query(
+    `UPDATE homeroom_bot_runs
+        SET plan = $2::jsonb, build_spec_md = $3, build_cost_usd = $4, live_cost_usd = NULL,
+            build_model = COALESCE($5, build_model), go_ahead_at = COALESCE(go_ahead_at, NOW())
+      WHERE id = $1 AND build_ok IS NULL AND build_session_id IS NULL AND proposal_session_id IS NULL
+        AND awaiting_go_at IS NULL`,
+    [runId, JSON.stringify(went), drafted.specMd, Number.isFinite(drafted.costUsd) ? drafted.costUsd : null, specModel || model || null],
+  ).catch((err) => {
+    durableSteps.rethrowStop(err, 'plan recorded');
+    log.warn('homeroom-bot', 'Could not record a complicated change\'s plan', { app: app.slug, issueNumber, runId, err: err.message });
+    return { rowCount: 0 };
+  })).rowCount }));
+  if (!rowCount) return 'already_built';
+  void buildingTimeLive.publish(pool, runId);
+  if (shown.spec) await live.shareSpecVersion(pool, shown.spec.sessionId, shown.spec.version).catch(() => {});
+  void timeline.record(pool, { runId, stage: 'go_ahead', detail: { answers: 0, builtIt: true } });
+  await say('spec', live.specCommentText(drafted.specMd), {
+    threadMessage: shown.spec
+      ? live.specCard({ sessionId: shown.spec.sessionId, version: shown.spec.version, spec: drafted.specMd, bot })
+      : null,
+    // The plan in a line, for the quiet line in the request's thread.
+    dm: { building: true, plan: live.specTitle(drafted.specMd) || null },
+  });
+  log.info('homeroom-bot', 'A complicated change its requester said Build it to is built from its plan now', {
+    app: app.slug, issueNumber, runId, cardId: shown.builtIt?.cardId || null,
+  });
+  return {
+    build: {
+      presetSpec: drafted.specMd,
+      // As a plan gone ahead with is read back (buildOne): the screens of the
+      // version it was shown with, else the ones just drawn.
+      presetSpecHtml: (await approvedSpecHtml(pool, went)) || drafted.specHtml || null,
+      plan: went,
+      carriedCostUsd: Number.isFinite(drafted.costUsd) ? drafted.costUsd : 0,
+    },
+  };
 }
 
 // Words a requester writes on their request that say Build it to the plan
@@ -10396,14 +10550,19 @@ async function buildLive({
   // (usePersonPlan), and the plan the change is built from, for its pairing
   // on the request's page: theirs, or the bot's own their Build it approved.
   // Only with that plan as its preset: a run a restart sent back builds its own.
-  const fromPlan = presetSpec && plan?.fromPlan && Number(plan.fromPlan.sessionId) > 0 ? plan.fromPlan : null;
-  const builtFrom = fromPlan || (checkFirst && Number(plan?.spec?.sessionId) > 0 ? plan.spec : null);
   if (checkFirst && !presetSpec) {
-    return planBeforeBuilding({
+    const planned = await planBeforeBuilding({
       pool, config, bot, app, repo, issueNumber, issue, parsed, plan, runId, seed, seedReadAt, postedAt,
       turnBudgetMs, model, specModel, guidance, harnessed: !!version, recipe, say, deps,
     });
+    if (!planned?.build) return planned;
+    // 10 Dec 2026: its requester said Build it already, on the plan card it
+    // was filed from, and the plan asks them nothing (goWithPlan): built now,
+    // in this slot, from exactly that plan, as a Build it under it builds.
+    ({ presetSpec, presetSpecHtml, plan, carriedCostUsd } = planned.build);
   }
+  const fromPlan = presetSpec && plan?.fromPlan && Number(plan.fromPlan.sessionId) > 0 ? plan.fromPlan : null;
+  const builtFrom = fromPlan || (checkFirst && Number(plan?.spec?.sessionId) > 0 ? plan.spec : null);
   // The spec is posted on the issue the moment it is written, and the
   // build goes straight on: it is there to read, not to approve. A plan
   // its requester approved (#4488) was posted when they were asked.
@@ -13189,6 +13348,9 @@ module.exports = {
   creatorChoiceNote,
   awaitGo,
   planBeforeBuilding,
+  noteBuiltIt,
+  builtItOf,
+  BUILT_IT_SQL,
   planCardOf,
   plannedWithRequester,
   approvedSpecHtml,

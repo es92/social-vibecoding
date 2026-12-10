@@ -39,6 +39,20 @@ test('B4: what they asked for, as one line, cut at a word', () => {
   assert.doesNotMatch(line, /\s…$/, 'cut at a word, not after a space');
 });
 
+// 10 Dec 2026: a request the bot filed has its body in parts under headings,
+// and its cards led with "You asked: ### What is asked The project shows a
+// plain lett…". The line is plain words: the first part's, with no markup.
+test('the asked line is plain words, never a filed request\'s markdown', () => {
+  const body = '### What is asked\nThe project shows a plain letter where a member has no picture. Show a **coloured** circle with their [initial](https://example.test/a) instead.\n\n### How it fits\nIt matches the avatars on every other screen.';
+  assert.equal(dm.askedLine(body), 'The project shows a plain letter where a member has no picture. Show a coloured circle with their initial instead.');
+  assert.doesNotMatch(dm.askedLine(body), /#|\*|\]\(|What is asked|How it fits/);
+  assert.equal(dm.askedLine('A line of their own first.\n\n### What is asked\nMore.'), 'A line of their own first.', 'words before the first heading lead');
+  assert.equal(dm.askedLine('## Ce qui est demandé\nUn bouton pour trier.\n\n## Comment ça s\'intègre\nSur la liste.'), 'Un bouton pour trier.', 'whatever language the headings are in');
+  assert.equal(dm.askedLine('- Add a box\n- Narrow the list'), 'Add a box Narrow the list');
+  assert.equal(dm.askedLine('snake_case and 2 * 3 stay'), 'snake_case and 2 * 3 stay', 'only markup goes');
+  assert.equal(dm.askedLine('### What is asked\n'), null, 'a heading alone is nothing asked');
+});
+
 test('B4: the card leads with their words, and the project moves to the status line', () => {
   const { BotActivityCardView } = loadTsx(CARD);
   const meta = {

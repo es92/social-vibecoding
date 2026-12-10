@@ -4267,7 +4267,10 @@ html[data-app-tone="dark"] #admin-screen {
 @media (min-width: 768px) {
   /* The header starts at the page's own gutter: there is no sidebar under
      it here to line up with. */
-  body:has(#admin-screen:not(.hidden)) #platform-header#platform-header { padding-inline: 20px 12px !important; }
+  /* Being !important, this outranks THE NOTCH's and THE SIDE STRIP's
+     padding, so it adds the system inset at each end itself (THE TOP BAR'S
+     TWO ENDS): the opened Duo's tray stands over the bell otherwise. */
+  body:has(#admin-screen:not(.hidden)) #platform-header#platform-header { padding-inline: calc(20px + var(--platform-edge-inset-start, 0px)) calc(12px + var(--platform-edge-inset-end, 0px)) !important; }
   body:has(#admin-screen:not(.hidden)) #platform-header #sidebar-toggle { display: none !important; }
   body:has(#admin-screen:not(.hidden)) #platform-header .platform-header-left { display: flex !important; }
   body:has(#admin-screen:not(.hidden)) .admin-header-home { display: block; flex: none; width: 101px; height: 26px; margin-inline-end: 6px; background: var(--adm-header-ink, #121a0e); -webkit-mask: url('/brand/homeroom-logotype-black.png') center / contain no-repeat; mask: url('/brand/homeroom-logotype-black.png') center / contain no-repeat; }
@@ -10288,11 +10291,14 @@ html:root #platform-tabs :is(.platform-rail-votes, .platform-tab-votes, .platfor
      button stood 16px from the screen's top, under the clock, while the top
      bar's own row started 24px lower (the layout audit's
      content-under-system warning on every iPad screen). It, the brand and
-     the panel's first row add the top inset, which is 0 in a browser tab. */
+     the panel's first row add the top inset, which is 0 in a browser tab.
+     BESIDE A SIDE INSET TOO (10 Dec 2026): the bar's start is the opened
+     Duo's tray's side in Arabic, so the button takes the inset there as the
+     rows' icon column under it does (THE TOP BAR'S TWO ENDS, THE NOTCH). */
   html:root body:has(> #platform-tabs:not(.hidden):not(.platform-tabs-route-hidden)) #platform-header #sidebar-toggle {
     position: absolute;
     inset-block-start: calc(var(--platform-safe-top, 0px) + var(--wip-nav-brand-top) + (var(--wip-nav-brand-tile) - var(--wip-nav-fold)) / 2);
-    inset-inline-start: calc(var(--wip-nav-pad) + var(--wip-nav-row-pad) - (var(--wip-nav-fold) - var(--wip-nav-ic-size)) / 2);
+    inset-inline-start: calc(var(--wip-nav-pad) + var(--wip-nav-row-pad) - (var(--wip-nav-fold) - var(--wip-nav-ic-size)) / 2 + var(--platform-edge-inset-start, 0px));
     width: var(--wip-nav-fold);
     height: var(--wip-nav-fold);
     border: 0;
@@ -10503,6 +10509,10 @@ html:root #platform-tabs :is(.platform-rail-votes, .platform-tab-votes, .platfor
   }
   /* Settings has a line of its own above You (open, it rides the end of You's row). */
   html:root #platform-tabs.platform-tabs-folded:not(.platform-tabs-peek) .platform-rail-settings { align-self: center; margin: 0 0 2px; }
+  /* The scrolling middle has no scrollbar on the strip (features/nav/rail-scroll.tsx): it would take its width from the
+     logos and push them off the glyphs' axis. Its fading edge says there is more. */
+  html:root #platform-tabs.platform-tabs-folded:not(.platform-tabs-peek) .platform-rail-scroll { scrollbar-width: none; }
+  html:root #platform-tabs.platform-tabs-folded:not(.platform-tabs-peek) .platform-rail-scroll::-webkit-scrollbar { width: 0; height: 0; }
   html:root #platform-tabs.platform-tabs-folded:not(.platform-tabs-peek) #platform-tab-me { padding-inline-end: 0; }
   /* The fold button has the logo's line to itself (it was Homeroom's mark, 20 Nov 2026). */
   html:root #platform-tabs.platform-tabs-folded:not(.platform-tabs-peek)::before { content: none; }
@@ -11437,15 +11447,7 @@ html:root :is(#profile-identity-card #profile-edit-btn, .profile-inline-form but
 html:root #profile-root #profile-stats > [data-profile-stat] > :first-child { font-family: var(--wip-font); font-weight: 650; }
 html:root #profile-root #profile-stats > [data-profile-stat] > :last-child { color: var(--ed-muted); }
 html:root #profile-root > div:has(> div > #profile-identity-card) { row-gap: 0; column-gap: 2rem; }
-html:root #profile-root .profile-preferences-card {
-  padding: 1rem 1.25rem;
-  background: var(--ed-paper);
-  border: 1px solid var(--ed-line);
-  border-radius: 1rem;
-  margin-bottom: 1rem;
-}
-html:root :is(#profile-root, #settings-root) .profile-details-card h2,
-html:root .profile-preferences-card h2 {
+html:root :is(#profile-root, #settings-root) .profile-details-card h2 {
   font-family: var(--ed-serif);
   font-weight: 460;
   font-size: 1.5rem;
@@ -11476,10 +11478,6 @@ html:root :is(#profile-root, #settings-root) .profile-details-card .profile-deta
 html:root :is(#profile-root, #settings-root) .profile-details-card .profile-details-actions { display: flex; justify-content: space-between; gap: 0.75rem; margin-top: 0.75rem; }
 html:root :is(#profile-root, #settings-root) .profile-details-card .profile-details-actions button[type="button"] { border: 0; padding-inline: 0.5rem; background: none; box-shadow: none; color: var(--ed-muted); font-weight: 400; }
 html:root :is(#profile-root, #settings-root) .profile-details-card [role="alert"] { color: var(--state-blocked); font-size: 0.8125rem; }
-html:root #profile-root #profile-preferences > a { display: flex; align-items: center; gap: 0.75rem; padding-block: 0.625rem; font-size: 0.8125rem; border-bottom: 1px solid var(--ed-rule); }
-html:root #profile-root #profile-preferences > a:last-child { border-bottom: 0; }
-html:root #profile-preferences > a > svg { width: 1.125rem; height: 1.125rem; }
-html:root #profile-preferences > a > span { flex: 1; }
 html:root #profile-root .profile-section-links { display: flex; gap: 1.75rem; overflow-x: auto; border-bottom: 1px solid var(--ed-line); margin-bottom: 1.5rem; }
 html:root #profile-root .profile-section-links > :is(a, button) { padding: 0.5rem 0.5rem 0.75rem; white-space: nowrap; font-family: var(--ed-serif); font-weight: 460; font-size: 1.0625rem; border-bottom: 3px solid transparent; }
 html:root #profile-root .profile-section-links > [aria-current="page"] { border-bottom-color: var(--ed-sun); }
@@ -27184,6 +27182,60 @@ body {
     padding-left: 6px;
     padding-right: calc(6px + var(--platform-notch-right));
   }
+  /* A change's preview over the whole window is fixed, so the body's
+     padding never reaches it: it pads itself, as it does by the Duo's
+     column (A CHANGE'S PREVIEW … STOPS AT THE STRIP, below). Held sideways
+     and opened, the Duo's tray is a notch here, and the preview's comment
+     button (its back, in Arabic) stood under it (10 Dec 2026). */
+  html:not([data-side-strip]):not([data-side-corner]) #staging-overlay[data-placement="full"] {
+    padding-left: var(--platform-notch-left);
+    padding-right: var(--platform-notch-right);
+  }
+}
+/* ── THE TOP BAR'S TWO ENDS, IN READING ORDER (opened iPhone Duo, 10 Dec 2026)
+   Opened and held sideways, the Duo draws its tray (the moon, the clock and
+   the Wi-Fi ring) over the top corner, about 50px wide and 100px down, and
+   hands the page that corner as a one-sided safe-area inset. Too narrow to
+   be the column (side-strip.ts STRIP_MIN_PX) and not upright, so not the
+   folded corner either: from 768px it is THE NOTCH above, and the body pads
+   it. #7494's top bar (THE TOP BAR AND THE MENU, VERSION H) wrote its own
+   `padding-inline-end: 24px` over the header's `1rem + inset`, and the bell
+   and the Homeroom app chip went back under the tray, the bar's blue still
+   running on under it.
+   The bar's rules are written in reading order, so they take the inset the
+   same way: `--platform-float-left` and `-right` are the side insets the
+   body pads (the column at any width, the folded corner on a phone, the
+   notch from 768px), and these name them as the bar's start and end. The
+   end is the screen's right in English and its left in Arabic. 0 wherever
+   the device reports nothing, so no other phone, tablet or desktop moves.
+   tests/top-bar-system-inset.test.js lays the bars out in a browser. */
+body {
+  --platform-edge-inset-start: var(--platform-float-left, 0px);
+  --platform-edge-inset-end: var(--platform-float-right, 0px);
+}
+html[dir="rtl"] body {
+  --platform-edge-inset-start: var(--platform-float-right, 0px);
+  --platform-edge-inset-end: var(--platform-float-left, 0px);
+}
+/* THE MENU UNDER THE BAR'S START TAKES THE SAME INSET. It stands at the
+   bar's start, the screen's left (the right in Arabic), so when the inset is
+   on that side its ground runs under it and its rows, open and folded, start
+   after it: THE NOTCH's two rules above say so for a notch, but the menu's
+   own padding (`#platform-tabs.platform-tabs`) outweighs them, and the Duo's
+   column had no such rule, so in Arabic the open menu's first row was under
+   the opened Duo's tray and the folded one under its column. The fold button
+   over the rows' icon column and the logotype after it take the same inset,
+   so the three stay in line. The pages beside the menu already start after
+   the inset (the body's padding), so what they reserve for the menu,
+   `--platform-rail-w`, stays its own width. */
+@media (min-width: 768px) {
+  html:root body > #platform-tabs.platform-tabs {
+    width: calc(var(--platform-rail-full) + var(--platform-edge-inset-start, 0px));
+    padding-inline-start: calc(var(--wip-nav-pad) + var(--platform-edge-inset-start, 0px));
+  }
+  html:root body > #platform-tabs.platform-tabs-folded.platform-tabs:not(.platform-tabs-peek) {
+    padding-inline-start: calc(var(--wip-nav-mini-pad) + var(--platform-edge-inset-start, 0px));
+  }
 }
 
 /* ═══════════════════════════════════════════════════════════════════
@@ -28668,7 +28720,10 @@ html.un-android #back-btn > #back-icon-arrow:not(.hidden) + .back-icon-android {
        indicator's strip. Me's auto margin still pins it to the foot when
        there is room; when there is not, it follows the rest and scrolls,
        and the padding above keeps it clear of the home indicator at the
-       end. Sideways it never scrolls: nothing in it is wider than it. */
+       end. Sideways it never scrolls: nothing in it is wider than it.
+       From 768px the middle scrolls first (10 Dec 2026, `.platform-rail-scroll`
+       in the sidebar's block below): the top and You stay put, and this is
+       left for a column too short for even two rows of the middle. */
     overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -28809,7 +28864,8 @@ html.un-android #back-btn > #back-icon-arrow:not(.hidden) + .back-icon-android {
    The parts only the sidebar draws are in the markup at every width and
    drawn only here. */
 .platform-rail-communities,
-.platform-rail-pinned {
+.platform-rail-pinned,
+.platform-rail-scroll {
   display: none;
 }
 
@@ -29060,6 +29116,50 @@ html.un-android #back-btn > #back-icon-arrow:not(.hidden) + .back-icon-android {
   }
   .platform-rail-pinned > .platform-rail-nest {
     margin-top: -1px;
+  }
+
+  /* ── THE MIDDLE SCROLLS, ITS ENDS DO NOT (features/nav/rail-scroll.tsx,
+     10 Dec 2026) ──
+     The pinned communities and the recent ones are one scroller between
+     the top three (Home, Communities, Messages) and the foot (the rule,
+     Settings, You). When the column is too short it is the middle that
+     gives up height, so You and Settings stay at the window's foot: on an
+     iPhone Duo held sideways with an app open they were 72px under it.
+     Its floor is two rows; only under that does the whole column scroll
+     (`.platform-tabs`' own overflow, above). It is positioned, so its rows
+     are offset from it and the lit row's pill can take its scroll off
+     (tab-bar.tsx railBoxFor). It reaches 4px into the column's padding at
+     either side, given back as its own, so a row's focus ring is not cut
+     at its edge. */
+  .platform-rail-scroll {
+    position: relative;
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    gap: inherit;
+    min-height: 76px;
+    margin-inline: -4px;
+    padding: 0 4px 2px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    /* Clear of the fade, where the Tab key brings a row into view. */
+    scroll-padding-block: 20px;
+  }
+  /* THE EDGE WITH MORE BEYOND IT FADES (`data-more-above`/`-below`, set by
+     rail-scroll.tsx), as the Workshop's stage strip says it scrolls. */
+  .platform-rail-scroll[data-more-above] {
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 20px);
+    mask-image: linear-gradient(to bottom, transparent 0, #000 20px);
+  }
+  .platform-rail-scroll[data-more-below] {
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent 100%);
+  }
+  .platform-rail-scroll[data-more-above][data-more-below] {
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 20px, #000 calc(100% - 20px), transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0, #000 20px, #000 calc(100% - 20px), transparent 100%);
   }
   /* THE "PIN HERE" SLOT (#5323): the one row the section draws while a My
      apps tile is in the air, after the pins. A dashed tile in the lit colour
@@ -33331,138 +33431,175 @@ html:root :is(#ai-screen, #dev-board-list) .ai-lists :is([data-ai-group-more], [
    18px high with no letters. Show less stays at its end. Under 520px of list
    the name and the line may wrap onto two lines. The size eases over 0.2s,
    not at all for reduced motion. A shut card is as it was. */
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card { padding: 6px; }
+html:root :is(#ai-screen, #dev-board-list) .board-card { padding: 6px; }
 html:root #dev-board-list[data-board-list-look="cards"] > .ai-lists,
 html:root #ai-screen .ai-lists[data-ai-look="cards"] { gap: 16px; }
 /* 1 Dec 2026 (one task list): on the Homeroom bot tab the cards stand 16px
    in from the column's sides, as its head card does (lists.tsx PLANE), and
    #homeroom-bot/history scrolls Done to 16px under the top. */
 html:root #ai-screen .ai-lists[data-ai-look="cards"] > .board-card { margin-inline: 16px; scroll-margin-top: 16px; }
-/* 1 Dec 2026: THE COMMUNITIES PAGE'S ALL COMMUNITIES (features/communities/
-   all-cards.tsx): two of these cards shut, each a link to the page it sums
-   up (Needs you, All workshop threads), stacked on a phone and side by side
-   from 768px. Each card is its own `ai-list` container, so under 520px of
-   card it is the list's narrow card (no deck), as it is on a phone's list. */
+/* THE COMMUNITIES PAGE'S ALL COMMUNITIES (1 Dec 2026; 10 Dec 2026, option B,
+   "twins with a breakdown bar on both"; features/communities/all-cards.tsx,
+   summary-card.tsx): Needs you and All workshop threads, one card drawn
+   twice, stacked on a phone and side by side from 768px, as tall as each
+   other (the card recipe is the cards' shared rule above). Each is one link,
+   16 by 20 inside: its number (30px, three digits wide, so the two names
+   line up), its name (15/650) over one grey 13px line of what the number is
+   made of, a 6px bar with a segment for each part (4px apart, as long as its
+   share), and the chevron, all centred down the card. Needs you asks for
+   you: its number and name in the sky ink, its bar in that ink's shades,
+   darkest first. All workshop threads is ink: need you in ink, running a mid
+   grey, waiting paler, done the lightest. A 0 is grey, with no bar; while it
+   is read, its number is a quiet block, and a read that failed leaves its
+   place empty. The line never wraps: the short form or an ellipsis
+   (summary-card.tsx). */
 html:root #communities-all-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-html:root #communities-all-cards > .board-card { container: ai-list / inline-size; }
 @media (min-width: 768px) {
   html:root #communities-all-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-html:root #communities-all-cards .board-card-head { text-decoration: none; }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-head {
+html:root #communities-all-cards > .all-card { display: grid; --all-card-tone: var(--one-ink); }
+html:root #communities-all-cards > .all-card[data-all-card-tone="accent"] { --all-card-tone: var(--one-sky-ink); }
+html:root #communities-all-cards > .all-card:hover { background: linear-gradient(var(--one-quiet), var(--one-quiet)), var(--one-surface); }
+html:root #communities-all-cards .all-card > h3 { display: grid; }
+html:root #communities-all-cards .all-card-head {
+  display: flex; align-items: center; gap: 14px; min-height: calc(48px + 2.375rem); padding: 16px 20px;
+  border-radius: 20px; color: var(--one-ink); text-decoration: none; cursor: pointer;
+}
+html:root #communities-all-cards .all-card-head:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
+html:root #communities-all-cards .all-card-n {
+  flex: none; min-width: 3ch; font-size: 1.875rem; font-weight: 700; line-height: 2.25rem;
+  letter-spacing: -0.02em; font-variant-numeric: tabular-nums; text-align: center;
+}
+html:root #communities-all-cards .all-card-n:empty::before { content: ""; display: inline-block; width: 28px; height: 28px; border-radius: 8px; background: var(--one-quiet); vertical-align: middle; }
+html:root #communities-all-cards .all-card[data-unread] .all-card-n::before { content: none; }
+html:root #communities-all-cards .all-card[data-empty] .all-card-n { color: var(--one-ink-3); }
+html:root #communities-all-cards .all-card[data-owe] :is(.all-card-n, .all-card-name) { color: var(--all-card-tone); }
+html:root #communities-all-cards .all-card-text { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
+html:root #communities-all-cards .all-card-name { overflow: hidden; font-size: 0.9375rem; font-weight: 650; line-height: 1.25rem; white-space: nowrap; text-overflow: ellipsis; }
+html:root #communities-all-cards .all-card-line { display: grid; min-width: 0; margin-top: 2px; font-size: 0.8125rem; font-weight: 400; line-height: 1.125rem; color: var(--one-ink-2); }
+html:root #communities-all-cards .all-card-line > span { grid-area: 1 / 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+html:root #communities-all-cards .all-card-line > [data-hidden] { visibility: hidden; }
+html:root #communities-all-cards .all-card-bar { display: flex; gap: 4px; height: 6px; margin-top: 8px; }
+html:root #communities-all-cards .all-card-bar > i { display: block; flex-basis: 0; min-width: 6px; height: 100%; border-radius: 3px; background: var(--all-card-shade); }
+html:root #communities-all-cards .all-card [data-shade="0"] { --all-card-shade: var(--all-card-tone); }
+html:root #communities-all-cards .all-card [data-shade="1"] { --all-card-shade: color-mix(in srgb, var(--all-card-tone) 48%, var(--one-surface)); }
+html:root #communities-all-cards .all-card [data-shade="2"] { --all-card-shade: color-mix(in srgb, var(--all-card-tone) 30%, var(--one-surface)); }
+html:root #communities-all-cards .all-card [data-shade="3"] { --all-card-shade: color-mix(in srgb, var(--all-card-tone) 18%, var(--one-surface)); }
+html:root #communities-all-cards .all-card-chev { flex: none; width: 18px; height: 18px; color: var(--one-ink-3); }
+html:root :is(#ai-screen, #dev-board-list) .board-card-head {
   display: flex; align-items: center; gap: 18px; width: 100%; min-height: 80px; padding: 18px 20px;
   border: 0; border-radius: 14px; background: none; font: inherit; text-align: start; color: var(--one-ink);
 }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-head:is(button, a) { cursor: pointer; }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-head:is(button, a):hover { background: var(--one-quiet); }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-head:is(button, a):focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card[data-board-card="open"] .board-card-head { gap: 12px; min-height: 56px; padding: 10px 16px; background: var(--one-quiet); }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card[data-owe] :is(.board-card-n, .board-card-name) { color: var(--one-sky-ink); }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card[data-owe] .board-card-name::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--one-sky-ink); }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-n {
+html:root :is(#ai-screen, #dev-board-list) .board-card-head:is(button, a) { cursor: pointer; }
+html:root :is(#ai-screen, #dev-board-list) .board-card-head:is(button, a):hover { background: var(--one-quiet); }
+html:root :is(#ai-screen, #dev-board-list) .board-card-head:is(button, a):focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
+html:root :is(#ai-screen, #dev-board-list) .board-card[data-board-card="open"] .board-card-head { gap: 12px; min-height: 56px; padding: 10px 16px; background: var(--one-quiet); }
+html:root :is(#ai-screen, #dev-board-list) .board-card[data-owe] :is(.board-card-n, .board-card-name) { color: var(--one-sky-ink); }
+html:root :is(#ai-screen, #dev-board-list) .board-card[data-owe] .board-card-name::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--one-sky-ink); }
+html:root :is(#ai-screen, #dev-board-list) .board-card-n {
   flex: none; min-width: 44px; font-size: 32px; font-weight: 700; line-height: 36px;
   letter-spacing: -0.02em; font-variant-numeric: tabular-nums; text-align: center;
 }
 /* Still being read: a quiet block where the number will be. */
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-n:empty::before { content: ""; display: inline-block; width: 28px; height: 28px; border-radius: 8px; background: var(--one-quiet); vertical-align: middle; }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card[data-empty] .board-card-n { color: var(--one-ink-3); }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-text { display: flex; flex: 1 1 auto; flex-direction: column; gap: 4px; min-width: 0; }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-top { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-name { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 16px; font-weight: 650; line-height: 20px; }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-icon { display: inline-flex; flex: none; }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-icon > svg { width: 19px; height: 19px; }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-line { font-size: 14px; line-height: 19px; color: var(--one-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html:root :is(#ai-screen, #dev-board-list) .board-card-n:empty::before { content: ""; display: inline-block; width: 28px; height: 28px; border-radius: 8px; background: var(--one-quiet); vertical-align: middle; }
+html:root :is(#ai-screen, #dev-board-list) .board-card[data-empty] .board-card-n { color: var(--one-ink-3); }
+html:root :is(#ai-screen, #dev-board-list) .board-card-text { display: flex; flex: 1 1 auto; flex-direction: column; gap: 4px; min-width: 0; }
+html:root :is(#ai-screen, #dev-board-list) .board-card-top { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+html:root :is(#ai-screen, #dev-board-list) .board-card-name { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 16px; font-weight: 650; line-height: 20px; }
+html:root :is(#ai-screen, #dev-board-list) .board-card-icon { display: inline-flex; flex: none; }
+html:root :is(#ai-screen, #dev-board-list) .board-card-icon > svg { width: 19px; height: 19px; }
+html:root :is(#ai-screen, #dev-board-list) .board-card-line { font-size: 14px; line-height: 19px; color: var(--one-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* The shut card's deck (30 Nov 2026, list-card.tsx Peek): a card for each
    thing, up to eight, as a solitaire cascade: the top card at the end, the
    next two 16px further in, then a 5px step for each plain back, every card
    2% smaller than the one in front (shrunk about its own inline-start edge,
    so its slice stays in view), a shade darker, and lifted by a shadow cast
    onto the one behind it. Placed and sized from the component (deckCard). */
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-peek {
+html:root :is(#ai-screen, #dev-board-list) .board-card-peek {
   --peek-edge: color-mix(in srgb, var(--one-ink) 17%, transparent);
   --peek-back: color-mix(in srgb, var(--one-surface) 94%, var(--one-ink));
   --peek-cast: rgb(18 26 14 / 0.22);
   --peek-veil-k: 0.32;
   position: relative; display: block; flex: none; height: 46px;
 }
-html:root.dark :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-peek {
+html:root.dark :is(#ai-screen, #dev-board-list) .board-card-peek {
   --peek-back: color-mix(in srgb, var(--one-surface) 88%, var(--one-ink));
   --peek-cast: rgb(0 0 0 / 0.55);
   --peek-veil-k: 1;
 }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-peek-one {
+html:root :is(#ai-screen, #dev-board-list) .board-card-peek-one {
   position: absolute; top: 2px; display: grid; place-items: center; width: 64px; height: 42px;
   border-radius: 10px; overflow: hidden; background: var(--one-surface); transform-origin: 0% 50%;
 }
-html:root[dir="rtl"] :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-peek-one { transform-origin: 100% 50%; }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-peek-one::after {
+html:root[dir="rtl"] :is(#ai-screen, #dev-board-list) .board-card-peek-one { transform-origin: 100% 50%; }
+html:root :is(#ai-screen, #dev-board-list) .board-card-peek-one::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
   box-shadow: inset 0 0 0 1px var(--peek-edge);
 }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-peek-one[data-cast] { box-shadow: -4px 0 7px -2px var(--peek-cast); }
-html:root[dir="rtl"] :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-peek-one[data-cast] { box-shadow: 4px 0 7px -2px var(--peek-cast); }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-peek-one[data-board-card-peek-one="back"] { background: var(--peek-back); }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-peek-one > img { width: 100%; height: 100%; object-fit: cover; }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-peek-veil {
+html:root :is(#ai-screen, #dev-board-list) .board-card-peek-one[data-cast] { box-shadow: -4px 0 7px -2px var(--peek-cast); }
+html:root[dir="rtl"] :is(#ai-screen, #dev-board-list) .board-card-peek-one[data-cast] { box-shadow: 4px 0 7px -2px var(--peek-cast); }
+html:root :is(#ai-screen, #dev-board-list) .board-card-peek-one[data-board-card-peek-one="back"] { background: var(--peek-back); }
+html:root :is(#ai-screen, #dev-board-list) .board-card-peek-one > img { width: 100%; height: 100%; object-fit: cover; }
+html:root :is(#ai-screen, #dev-board-list) .board-card-peek-veil {
   position: absolute; inset: 0; pointer-events: none;
   background: rgb(0 0 0); opacity: calc(var(--peek-veil, 0) * var(--peek-veil-k));
 }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-chev { width: 18px; height: 18px; flex: none; color: var(--one-ink-3); }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-less { display: inline-flex; flex: none; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; white-space: nowrap; color: inherit; opacity: .8; }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-less > .board-card-chev { color: inherit; }
+html:root :is(#ai-screen, #dev-board-list) .board-card-chev { width: 18px; height: 18px; flex: none; color: var(--one-ink-3); }
+html:root :is(#ai-screen, #dev-board-list) .board-card-less { display: inline-flex; flex: none; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; white-space: nowrap; color: inherit; opacity: .8; }
+html:root :is(#ai-screen, #dev-board-list) .board-card-less > .board-card-chev { color: inherit; }
 /* What is moving, beside the name. */
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-badge { flex: none; }
+html:root :is(#ai-screen, #dev-board-list) .board-card-badge { flex: none; }
 /* What it is made of: the card's own ink, then each fact paler. */
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card { --board-card-tone: var(--one-ink-2); }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card[data-owe] { --board-card-tone: var(--one-sky-ink); }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card:is([data-ai-sheet="progress"], [data-ai-sheet="busy"]) { --board-card-tone: var(--lit-ink); }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card [data-shade="0"] { --board-card-shade: var(--board-card-tone); }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card [data-shade="1"] { --board-card-shade: color-mix(in srgb, var(--board-card-tone) 40%, transparent); }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card [data-shade="2"] { --board-card-shade: color-mix(in srgb, var(--board-card-tone) 24%, transparent); }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card [data-shade="3"] { --board-card-shade: color-mix(in srgb, var(--board-card-tone) 14%, transparent); }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-facts { display: flex; flex-wrap: nowrap; align-items: center; gap: 2px 14px; text-overflow: clip; }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-fact { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-key { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--board-card-shade); }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-bar { display: flex; gap: 3px; width: min(100%, 320px); height: 8px; margin-top: 4px; }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-bar > i { display: block; flex-basis: 0; min-width: 8px; height: 100%; border-radius: 4px; background: var(--board-card-shade); }
+html:root :is(#ai-screen, #dev-board-list) .board-card { --board-card-tone: var(--one-ink-2); }
+html:root :is(#ai-screen, #dev-board-list) .board-card[data-owe] { --board-card-tone: var(--one-sky-ink); }
+html:root :is(#ai-screen, #dev-board-list) .board-card:is([data-ai-sheet="progress"], [data-ai-sheet="busy"]) { --board-card-tone: var(--lit-ink); }
+html:root :is(#ai-screen, #dev-board-list) .board-card [data-shade="0"] { --board-card-shade: var(--board-card-tone); }
+html:root :is(#ai-screen, #dev-board-list) .board-card [data-shade="1"] { --board-card-shade: color-mix(in srgb, var(--board-card-tone) 40%, transparent); }
+html:root :is(#ai-screen, #dev-board-list) .board-card [data-shade="2"] { --board-card-shade: color-mix(in srgb, var(--board-card-tone) 24%, transparent); }
+html:root :is(#ai-screen, #dev-board-list) .board-card [data-shade="3"] { --board-card-shade: color-mix(in srgb, var(--board-card-tone) 14%, transparent); }
+html:root :is(#ai-screen, #dev-board-list) .board-card-facts { display: flex; flex-wrap: nowrap; align-items: center; gap: 2px 14px; text-overflow: clip; }
+html:root :is(#ai-screen, #dev-board-list) .board-card-fact { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+html:root :is(#ai-screen, #dev-board-list) .board-card-key { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--board-card-shade); }
+html:root :is(#ai-screen, #dev-board-list) .board-card-bar { display: flex; gap: 3px; width: min(100%, 320px); height: 8px; margin-top: 4px; }
+html:root :is(#ai-screen, #dev-board-list) .board-card-bar > i { display: block; flex-basis: 0; min-width: 8px; height: 100%; border-radius: 4px; background: var(--board-card-shade); }
 /* Done's week: a bar a day, green as a finished count is; a day not read yet dashed; a day to come its letter alone. */
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-days { display: flex; align-items: flex-end; gap: 6px; height: 34px; margin-top: 4px; }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-day { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; width: 16px; height: 100%; }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-day > i { display: block; width: 12px; height: 3px; border-radius: 3px; background: var(--state-ok); }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-day[data-day="none"] > i { background: var(--one-quiet); }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-day[data-day="unread"] > i { height: 12px; background: transparent; outline: 1px dashed var(--one-field-line); outline-offset: -1px; }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-day[data-day="later"] > i { background: transparent; }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-day > b { font-size: 10px; line-height: 11px; font-weight: 600; color: var(--one-ink-3); }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-day[data-today] > b { color: var(--one-ink); }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-day[data-day="later"] > b { opacity: .55; }
+html:root :is(#ai-screen, #dev-board-list) .board-card-days { display: flex; align-items: flex-end; gap: 6px; height: 34px; margin-top: 4px; }
+html:root :is(#ai-screen, #dev-board-list) .board-card-day { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; width: 16px; height: 100%; }
+html:root :is(#ai-screen, #dev-board-list) .board-card-day > i { display: block; width: 12px; height: 3px; border-radius: 3px; background: var(--state-ok); }
+html:root :is(#ai-screen, #dev-board-list) .board-card-day[data-day="none"] > i { background: var(--one-quiet); }
+html:root :is(#ai-screen, #dev-board-list) .board-card-day[data-day="unread"] > i { height: 12px; background: transparent; outline: 1px dashed var(--one-field-line); outline-offset: -1px; }
+html:root :is(#ai-screen, #dev-board-list) .board-card-day[data-day="later"] > i { background: transparent; }
+html:root :is(#ai-screen, #dev-board-list) .board-card-day > b { font-size: 10px; line-height: 11px; font-weight: 600; color: var(--one-ink-3); }
+html:root :is(#ai-screen, #dev-board-list) .board-card-day[data-today] > b { color: var(--one-ink); }
+html:root :is(#ai-screen, #dev-board-list) .board-card-day[data-day="later"] > b { opacity: .55; }
 /* Open, the head is compact (1 Dec 2026, option B; the comment above). */
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card[data-board-card="open"] .board-card-n { min-width: 30px; font-size: 22px; line-height: 26px; }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card[data-board-card="open"] .board-card-text { gap: 6px; }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card[data-board-card="open"] .board-card-top { flex-direction: row; align-items: center; gap: 14px; }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card[data-board-card="open"] .board-card-name { flex: none; max-width: 100%; }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card[data-board-card="open"] .board-card-line { flex: 0 1 auto; min-width: 0; font-size: 13px; line-height: 18px; }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card[data-board-card="open"] .board-card-bar { height: 4px; margin-top: 0; }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card[data-board-card="open"] .board-card-bar > i { min-width: 4px; border-radius: 2px; }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card[data-board-card="open"] .board-card-days { height: 18px; margin-top: 0; }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card[data-board-card="open"] .board-card-day { gap: 0; }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card[data-board-card="open"] .board-card-day > i { max-height: 100%; }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card[data-board-card="open"] .board-card-day > b { display: none; }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-head { transition: min-height .2s ease, padding .2s ease, gap .2s ease; }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-n { transition: min-width .2s ease, font-size .2s ease, line-height .2s ease; }
+html:root :is(#ai-screen, #dev-board-list) .board-card[data-board-card="open"] .board-card-n { min-width: 30px; font-size: 22px; line-height: 26px; }
+html:root :is(#ai-screen, #dev-board-list) .board-card[data-board-card="open"] .board-card-text { gap: 6px; }
+html:root :is(#ai-screen, #dev-board-list) .board-card[data-board-card="open"] .board-card-top { flex-direction: row; align-items: center; gap: 14px; }
+html:root :is(#ai-screen, #dev-board-list) .board-card[data-board-card="open"] .board-card-name { flex: none; max-width: 100%; }
+html:root :is(#ai-screen, #dev-board-list) .board-card[data-board-card="open"] .board-card-line { flex: 0 1 auto; min-width: 0; font-size: 13px; line-height: 18px; }
+html:root :is(#ai-screen, #dev-board-list) .board-card[data-board-card="open"] .board-card-bar { height: 4px; margin-top: 0; }
+html:root :is(#ai-screen, #dev-board-list) .board-card[data-board-card="open"] .board-card-bar > i { min-width: 4px; border-radius: 2px; }
+html:root :is(#ai-screen, #dev-board-list) .board-card[data-board-card="open"] .board-card-days { height: 18px; margin-top: 0; }
+html:root :is(#ai-screen, #dev-board-list) .board-card[data-board-card="open"] .board-card-day { gap: 0; }
+html:root :is(#ai-screen, #dev-board-list) .board-card[data-board-card="open"] .board-card-day > i { max-height: 100%; }
+html:root :is(#ai-screen, #dev-board-list) .board-card[data-board-card="open"] .board-card-day > b { display: none; }
+html:root :is(#ai-screen, #dev-board-list) .board-card-head { transition: min-height .2s ease, padding .2s ease, gap .2s ease; }
+html:root :is(#ai-screen, #dev-board-list) .board-card-n { transition: min-width .2s ease, font-size .2s ease, line-height .2s ease; }
 @media (prefers-reduced-motion: reduce) {
-  html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) :is(.board-card-head, .board-card-n) { transition: none; }
+  html:root :is(#ai-screen, #dev-board-list) :is(.board-card-head, .board-card-n) { transition: none; }
 }
-html:root:where([data-motion="reduce"]) :is(#ai-screen, #dev-board-list, #communities-all-cards) :is(.board-card-head, .board-card-n) { transition: none; }
+html:root:where([data-motion="reduce"]) :is(#ai-screen, #dev-board-list) :is(.board-card-head, .board-card-n) { transition: none; }
 @container ai-list (max-width: 519.98px) {
-  html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-facts { flex-wrap: wrap; }
-  html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-bar { width: 100%; }
+  html:root :is(#ai-screen, #dev-board-list) .board-card-facts { flex-wrap: wrap; }
+  html:root :is(#ai-screen, #dev-board-list) .board-card-bar { width: 100%; }
 }
 @container ai-list (max-width: 519.98px) {
-  html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-head { gap: 14px; min-height: 72px; padding: 14px 16px; }
-  html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-n { min-width: 36px; font-size: 28px; line-height: 32px; }
-  html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-peek { display: none; }
-  html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-less { font-size: 0; gap: 0; }
-  html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card[data-board-card="open"] .board-card-top { flex-wrap: wrap; gap: 2px 10px; }
+  html:root :is(#ai-screen, #dev-board-list) .board-card-head { gap: 14px; min-height: 72px; padding: 14px 16px; }
+  html:root :is(#ai-screen, #dev-board-list) .board-card-n { min-width: 36px; font-size: 28px; line-height: 32px; }
+  html:root :is(#ai-screen, #dev-board-list) .board-card-peek { display: none; }
+  html:root :is(#ai-screen, #dev-board-list) .board-card-less { font-size: 0; gap: 0; }
+  html:root :is(#ai-screen, #dev-board-list) .board-card[data-board-card="open"] .board-card-top { flex-wrap: wrap; gap: 2px 10px; }
 }
 
 /* THE WORKSHOP'S LOOK (9 Dec 2026, list/list-card.tsx `look="workshop"`):
@@ -33540,9 +33677,9 @@ html:root #dev-board-list[data-board-list-look="cards"] .ai-lists .ai-row-projec
    one project's was the same tile down the whole list. */
 html:root :is(#ai-screen, #dev-board-list[data-board-list-look="cards"]) .ai-lists [data-ai-line] > .ai-row-pic[data-ai-row-pic="glyph"] { background: var(--one-quiet); box-shadow: none; color: var(--one-ink-2); }
 html:root :is(#ai-screen, #dev-board-list[data-board-list-look="cards"]) .ai-lists [data-ai-line] > .ai-row-pic > .ai-row-pic-glyph { width: 20px; height: 20px; }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-peek-one[data-board-card-peek-one="glyph"] { background: linear-gradient(var(--one-quiet), var(--one-quiet)), var(--one-surface); color: var(--one-ink-2); }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card[data-owe] .board-card-peek-one[data-board-card-peek-one="glyph"] { color: var(--one-sky-ink); }
-html:root :is(#ai-screen, #dev-board-list, #communities-all-cards) .board-card-peek-one > .ai-row-pic-glyph { width: 16px; height: 16px; }
+html:root :is(#ai-screen, #dev-board-list) .board-card-peek-one[data-board-card-peek-one="glyph"] { background: linear-gradient(var(--one-quiet), var(--one-quiet)), var(--one-surface); color: var(--one-ink-2); }
+html:root :is(#ai-screen, #dev-board-list) .board-card[data-owe] .board-card-peek-one[data-board-card-peek-one="glyph"] { color: var(--one-sky-ink); }
+html:root :is(#ai-screen, #dev-board-list) .board-card-peek-one > .ai-row-pic-glyph { width: 16px; height: 16px; }
 html:root :is(#ai-screen, #dev-board-list[data-board-list-look="cards"]) .ai-lists [data-ai-row] + [data-ai-row]::before,
 html:root :is(#ai-screen, #dev-board-list[data-board-list-look="cards"]) .ai-lists [data-ai-row] + [data-ai-group-rest] > div > [data-ai-row]:first-child::before { inset-inline-start: 84px; }
 /* 1 Dec 2026 (one task list): the Homeroom bot tab's picture rows keep its
@@ -35990,7 +36127,7 @@ html:root :is(#profile-root, #settings-root) .profile-details-card .profile-deta
 html:root :is(#profile-root, #settings-root) .profile-details-card input[readonly] { background: var(--one-quiet); box-shadow: inset 0 0 0 1px var(--one-hair); color: var(--one-ink-2); }
 html:root :is(#profile-root, #settings-root) .profile-details-card .profile-details-label { color: var(--one-ink); font-size: 13px; font-weight: 500; }
 /* Its cards are the shared card. */
-html:root #profile-root :is(#profile-activity, #profile-impact, .profile-details-card, .profile-preferences-card, #public-profile-card, section[id^="profile-"] > .ui-glist),
+html:root #profile-root :is(#profile-activity, #profile-impact, .profile-details-card, #public-profile-card, section[id^="profile-"] > .ui-glist),
 html:root #profile-recent-activity ul {
   border: 0;
   border-radius: 20px;
@@ -38339,8 +38476,11 @@ html:root:not([data-app-tone]) body:has(> #platform-tabs:not(.hidden):not(.platf
        sat every control 6px under the logotype's centre; H's row is the bar. */
     padding-top: var(--platform-safe-top, 0px) !important;
     margin-bottom: 0;
-    padding-inline-start: calc(var(--wip-nav-w) + 1rem);
-    padding-inline-end: 24px;
+    /* The bar's blue runs under a system inset on either side (the header's
+       margins reach into the body's padding); its contents stop beside it
+       (THE TOP BAR'S TWO ENDS: the opened Duo's tray was over the app chip). */
+    padding-inline-start: calc(var(--wip-nav-w) + 1rem + var(--platform-edge-inset-start, 0px));
+    padding-inline-end: calc(24px + var(--platform-edge-inset-end, 0px));
     background: var(--h-bar-bg);
     color: var(--h-bar-ink);
     border-radius: 0;
@@ -38399,7 +38539,7 @@ html:root:not([data-app-tone]) body:has(> #platform-tabs:not(.hidden):not(.platf
   html:root:is(:not([data-app-tone]), [data-project-color]) body:has(> #platform-tabs:not(.hidden):not(.platform-tabs-route-hidden)):not(:has(#admin-screen:not(.hidden))) #platform-header .admin-header-home {
     display: block;
     position: absolute;
-    inset-inline-start: var(--h-brand-x);
+    inset-inline-start: calc(var(--h-brand-x) + var(--platform-edge-inset-start, 0px));
     top: calc(var(--platform-safe-top, 0px) + var(--h-bar-h) / 2);
     transform: translateY(-50%);
     width: 106px;
@@ -38415,7 +38555,7 @@ html:root:not([data-app-tone]) body:has(> #platform-tabs:not(.hidden):not(.platf
      fold button, and the logotype is not drawn: on Homeroom's own pages the
      two said the same name twice. The menu open or folded, the same spot. */
   html:root:not([data-app-tone]) body:has(> #platform-tabs:not(.hidden):not(.platform-tabs-route-hidden)):not(:has(#admin-screen:not(.hidden))):has(#app-view:not(.hidden)) #platform-header .admin-header-home { display: none; }
-  html:root:not([data-app-tone]) body:has(> #platform-tabs:not(.hidden):not(.platform-tabs-route-hidden)):not(:has(#admin-screen:not(.hidden))):has(#app-view:not(.hidden)) #platform-header { padding-inline-start: calc(var(--h-brand-x) - 16px + 4px); } /* less the row's 16px gap after the empty left group: the tile 4px past the logotype's start, where the design draws it */
+  html:root:not([data-app-tone]) body:has(> #platform-tabs:not(.hidden):not(.platform-tabs-route-hidden)):not(:has(#admin-screen:not(.hidden))):has(#app-view:not(.hidden)) #platform-header { padding-inline-start: calc(var(--h-brand-x) - 16px + 4px + var(--platform-edge-inset-start, 0px)); } /* less the row's 16px gap after the empty left group: the tile 4px past the logotype's start, where the design draws it */
   html:root:not([data-app-tone]) body:has(> #platform-tabs:not(.hidden):not(.platform-tabs-route-hidden)):not(:has(#admin-screen:not(.hidden))):has(#app-view:not(.hidden)) #platform-header #header-title > span:has(> span > #header-title-name > svg) { display: inline-flex; }
   html:root:not([data-app-tone]) body:has(> #platform-tabs:not(.hidden):not(.platform-tabs-route-hidden)):not(:has(#admin-screen:not(.hidden))):has(#app-view:not(.hidden)) #platform-header #header-title > span > #header-app-tile { display: flex; width: 30px; height: 30px; border-radius: 8px; }
   html:root:not([data-app-tone]) body:has(> #platform-tabs:not(.hidden):not(.platform-tabs-route-hidden)):not(:has(#admin-screen:not(.hidden))):has(#app-view:not(.hidden)) #platform-header #header-title > span > span > #header-title-name:has(> svg) { display: block; }
@@ -38542,10 +38682,13 @@ html:root #home-screen .home-challenges-note::before {
    A private thread with Homeroom bot holds a change's whole story, so its
    page says where each change stands and what can be done about it:
 
-     - THE THREAD'S LINES (features/messages/thread-changes.tsx): the
-       changes going in the thread, in the discussion card under its opening
-       message, so they scroll with it; what holds under the head is each
-       change's own row (A CHANGE'S CARD IN ITS PART OF THE THREAD, below). One line
+     - EACH CHANGE'S ONE BAR, on the thread's page: held under the head as
+       its card is scrolled past (A CHANGE'S BAR, PINNED UNDER THE THREAD'S
+       HEAD, below). Since 10 Dec 2026 nothing else there says the steps:
+       the lines no longer stand under the opening message, and the bot's
+       cards in the thread draw no step bar.
+     - THE THREAD'S LINES (features/messages/thread-changes.tsx), loose
+       under the header where the thread is drawn beside the chat. One line
        is open, with the five steps under it (Ask, Plan, Build, Vote, Live)
        and the way to its public thread; the others are folded to their
        step's name and the turn. The turn is the one tag (`.one-tag`), which
@@ -38584,20 +38727,13 @@ html:root :is(#ai-screen, #dev-ws-chat) .dev-request.dev-private-thread:has(.dev
    into the replies: square below. */
 html:root :is(#ai-screen, #dev-ws-chat) .dev-private-thread [data-thread-page-post] .dev-thread-foot[data-thread-foot-end] { border-end-start-radius: 0; border-end-end-radius: 0; }
 
-/* The lines sit in the card's opening part, under its message and as wide
-   as its words, and scroll with the discussion: what is held under the head
-   is each change's own row, as its card is scrolled past (A CHANGE'S CARD IN
-   ITS PART OF THE THREAD, below). A thread begun from New chat has no
-   message to show, and the lines lead the card. */
+/* The lines: a column of rows, the open one with its steps. */
 .thread-changes {
   display: flex;
   flex-direction: column;
   min-width: 0;
   border-top: 1px solid var(--app-sheet-line);
 }
-html:root :is(#ai-screen, #dev-ws-chat) .dev-private-thread .dev-thread-card > .thread-changes { margin-top: 12px; }
-html:root :is(#ai-screen, #dev-ws-chat) .dev-private-thread .dev-thread-card > .thread-changes:first-child { display: flex; margin-top: 0; border-top: 0; }
-html:root :is(#ai-screen, #dev-ws-chat) .dev-private-thread .dev-request-root.dev-thread-card:has(> .thread-changes:first-child) { padding-top: 6px; }
 .thread-changes-list { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .thread-changes-more { flex: none; }
 .thread-change + .thread-change,
@@ -38709,57 +38845,67 @@ html:is(.un-kb, .platform-kb-open) .thread-changes-loose :is(.thread-change-body
 html:is(.un-kb, .platform-kb-open) .thread-changes-loose .thread-change[data-open] .thread-change-stepword { display: inline; }
 html:is(.un-kb, .platform-kb-open) .thread-changes-loose .thread-change-head { min-height: 40px; padding-block: 4px; }
 
-/* A CHANGE'S CARD IN ITS PART OF THE THREAD (8 Dec 2026, request #7529,
-   features/messages/thread-change-cards.tsx). Each change going in the
-   thread has a card where its part begins: its title and project, whose
-   turn it is (the one tag), and its five steps as short bars with the step
-   in words. Scrolled past, it is HELD UNDER THE HEAD as a row of the same
-   words: the layer `.thread-change-pins` lies over the top of the scroller,
-   from the line under the head and as wide as the discussion card. Each
-   row's inset, corners and padding are set from the scroll as it flattens
-   from the card into the row (its words stay where they were), so only its
-   surface and outline are drawn here. The card under a row is hidden while
-   the row stands over it. */
-.thread-change-card,
-.thread-change-pin {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  padding: 10px 14px;
-  background: var(--messages-surface);
-  color: var(--text-primary);
-  text-align: start;
-}
+/* A CHANGE'S BAR, PINNED UNDER THE THREAD'S HEAD (8 Dec 2026, request #7529;
+   10 Dec 2026, pinned bar, plain card; features/messages/thread-change-cards.tsx).
+   Each change going in the thread has a card where its part begins. Its
+   face is the change's one bar: its title, whose turn it is (the one tag),
+   and its five steps with their names, as the lines above draw them (the
+   done ones ticked, the one it is at lit in --lit-ink, all green once it is
+   live). Under the face, the card's foot: its project and the way to its
+   public thread. Scrolled past, the face is HELD UNDER THE HEAD as a row of
+   the same words, about 74px on a phone: the layer `.thread-change-pins`
+   lies over the top of the scroller, from the line under the head and as
+   wide as the discussion card. Each row's inset, corners and padding are
+   set from the scroll as it flattens from the card into the row (its words
+   stay where they were), so only its surface and outline are drawn here.
+   The face under a row is hidden while the row stands over it; the foot
+   scrolls on under it. A row that holds on with another held under it folds
+   to one line, 44px: its title, its step's name and its turn. */
 .thread-change-card {
   margin: 10px 16px 6px;
   border-radius: 16px;
+  background: var(--messages-surface);
   box-shadow: inset 0 0 0 1px var(--app-sheet-line);
+  color: var(--text-primary);
 }
-.thread-change-card[data-grabbed] { visibility: hidden; }
+.thread-change-face,
+.thread-change-pin {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 14px;
+  text-align: start;
+}
+.thread-change-pin { background: var(--messages-surface); color: var(--text-primary); }
+.thread-change-card[data-grabbed] > .thread-change-face { visibility: hidden; }
 .thread-change-card-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.thread-change-card-names { flex: 1 1 0; min-width: 0; display: flex; align-items: baseline; gap: 6px; overflow: hidden; }
 .thread-change-card-title {
+  flex: 1 1 0;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.9375rem;
+  font-size: 1rem;
   line-height: 1.3125rem;
-  font-weight: 650;
+  font-weight: 600;
 }
-.thread-change-card-app { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; line-height: 1rem; color: var(--text-muted); }
-/* On a phone the title has the line: the project's name cut to "Staging de…"
-   beside it said nothing and took the title's room. */
-@media (max-width: 519.98px) { .thread-change-card-app { display: none; } }
+/* The step's name is said by the steps under it; a folded row has none. */
+.thread-change-card-stepword { display: none; flex: none; font-size: 0.8125rem; line-height: 1.125rem; color: var(--text-secondary); }
 html:root .thread-change-card-top > .one-tag { flex: 0 1 auto; min-width: 0; max-width: 55%; }
-.thread-change-card-steps { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.thread-change-card-segs { flex: none; display: grid; grid-template-columns: repeat(5, 22px); gap: 3px; }
-.thread-change-card-seg { display: block; height: 4px; border-radius: 999px; background: var(--one-line); }
-.thread-change-card-seg[data-state="done"] { background: var(--one-ink-3); }
-.thread-change-card-seg[data-state="now"] { background: var(--lit-ink); }
-:is(.thread-change-card, .thread-change-pin)[data-live] .thread-change-card-seg { background: var(--state-ok); }
-.thread-change-card-step { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; line-height: 0.875rem; color: var(--text-secondary); }
+:is(.thread-change-card, .thread-change-pin)[data-live] .thread-change-seg { background: var(--state-ok); }
+:is(.thread-change-card, .thread-change-pin)[data-live] .thread-change-check { color: var(--state-ok); }
+.thread-change-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 14px 10px;
+  border-top: 1px solid var(--app-sheet-line);
+}
+.thread-change-card-app { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; line-height: 1.125rem; color: var(--text-secondary); }
+.thread-change-card-foot > .thread-change-open { flex: none; margin-inline-start: auto; }
 /* The layer: nothing in it takes a tap but its rows. Under the head (z 6),
    over the replies. */
 .thread-change-pins { position: absolute; z-index: 5; height: 0; pointer-events: none; }
@@ -38769,11 +38915,16 @@ html:root .thread-change-card-top > .one-tag { flex: 0 1 auto; min-width: 0; max
   box-sizing: border-box;
   margin: 0;
   border: 0;
+  overflow: hidden;
   pointer-events: auto;
   cursor: pointer;
   font: inherit;
   box-shadow: inset 0 0 0 1px var(--app-sheet-line);
+  transition: height 140ms ease;
 }
+.thread-change-pin[data-folded] { justify-content: center; padding-block: 0; }
+.thread-change-pin[data-folded] > .thread-change-steps { display: none; }
+.thread-change-pin[data-folded] .thread-change-card-stepword { display: inline; }
 /* Flattened, it is a row of the discussion card: its sides and lower edge
    are the card's hairline, and a soft shadow falls on the replies under it. */
 .thread-change-pin[data-flat] {
@@ -38786,7 +38937,7 @@ html:root .thread-change-card-top > .one-tag { flex: 0 1 auto; min-width: 0; max
 /* WITH THE KEYBOARD UP no row is held: the reply box keeps its room, and
    each card stays in its place in the thread. */
 html:is(.un-kb, .platform-kb-open) .thread-change-pins { display: none; }
-html:is(.un-kb, .platform-kb-open) .thread-change-card[data-grabbed] { visibility: visible; }
+html:is(.un-kb, .platform-kb-open) .thread-change-card[data-grabbed] > .thread-change-face { visibility: visible; }
 
 /* THE BUILDING CARD, the discussion card's last block while Homeroom bot
    builds a change of the thread or one waits its turn: what it is, how long
@@ -38936,6 +39087,29 @@ html:root .bot-plan-acts > .bot-plan-link { min-height: 36px; }
 /* On a card the quiet answers are outlined: the card's ground is their own
    fill in the dark, where a filled one would be bare words. */
 .messages-bot-answers.bot-plan-acts .messages-bot-secondary { background: transparent; box-shadow: inset 0 0 0 1px var(--one-field-line, var(--app-sheet-line)); }
+/* The ready card's answers (bot-ready.tsx), the same outlined pills beside
+   the one filled Approve, and its Open public thread: on a phone each is a
+   whole 44px tap target, the filled one as tall as the others. */
+@media (max-width: 767.98px) {
+  html:root .messages-bot-answers.bot-ready-acts :is(button, .bot-plan-link) { min-height: 44px; padding-inline: 16px; }
+}
+/* It's live, as one card (bot-merged-card.tsx): Open <app> stays one line,
+   a long name cut with an ellipsis (its accessible name is whole). */
+.messages-bot-answers .bot-merged-open { min-width: 0; }
+.messages-bot-answers .bot-merged-open > span { min-width: 0; }
+/* Mark done on the card that ends a change (private-thread-done.tsx), once
+   done: settled, so no fill, a check and the word, and a small Reopen. */
+.bot-thread-done { display: inline-flex; align-items: center; gap: 10px; min-height: 36px; font-size: 0.8125rem; line-height: 1; }
+.bot-thread-done-word { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: var(--text-secondary); }
+.bot-thread-done-word > svg { width: 16px; height: 16px; flex: none; }
+html:root .messages-bot-answers .bot-thread-reopen {
+  min-height: 0; padding: 0; border-radius: 0; background: none; box-shadow: none;
+  color: var(--text-secondary); font-weight: 600; text-decoration: underline; text-underline-offset: 2px;
+}
+@media (max-width: 767.98px) {
+  html:root .messages-bot-answers .bot-thread-done { min-height: 44px; }
+  html:root .messages-bot-answers.bot-ready-acts .bot-thread-reopen { min-height: 44px; padding-inline: 4px; }
+}
 .draft-card-note { margin: 2px 0 0; padding-top: 10px; border-top: 1px solid var(--app-sheet-line); font-size: 0.8125rem; line-height: 1.125rem; color: var(--text-muted); }
 .bot-plan-replaced { margin: 4px 0 0; font-size: 0.8125rem; line-height: 1.125rem; color: var(--text-muted); }
 
@@ -38963,14 +39137,14 @@ html:root .bot-plan-acts > .bot-plan-link { min-height: 36px; }
 .bot-earlier-chevron { flex: none; width: 14px; height: 14px; transition: transform 160ms ease; }
 .bot-earlier[data-bot-earlier="open"] .bot-earlier-chevron { transform: rotate(180deg); }
 @media (hover: hover) { .bot-earlier-line:hover { color: var(--text-primary); } }
-@media (prefers-reduced-motion: reduce) { .bot-earlier-chevron { transition: none; } }
-:where(html[data-motion="reduce"]) .bot-earlier-chevron { transition: none; }
+@media (prefers-reduced-motion: reduce) { :is(.bot-earlier-chevron, .thread-change-pin) { transition: none; } }
+:where(html[data-motion="reduce"]) :is(.bot-earlier-chevron, .thread-change-pin) { transition: none; }
 
 /* From 768px rows read at a desktop's distance: a size down, as every row. */
 @media (min-width: 768px) {
   .thread-changes.thread-changes-loose { max-height: min(40dvh, 19rem); }
   .thread-change-head { min-height: 44px; }
-  .thread-change-title { font-size: 0.9375rem; line-height: 1.25rem; }
+  :is(.thread-change-title, .thread-change-card-title) { font-size: 0.9375rem; line-height: 1.25rem; }
   .thread-change-open, .bot-plan-link { min-height: 32px; padding: 0 12px; }
   .bot-plan-title { font-size: 1rem; line-height: 1.3125rem; }
 }
@@ -39194,7 +39368,8 @@ html.dark:root {
    property's var()s resolve where it is declared: the children's own
    `--platform-tabs-h` cannot also be the value the column ends at. The
    desktop and a tablet (from 768px) keep their card and never had a bar
-   below it. */
+   below it (what is in that card clears the foot as THE CHAT OVER THE
+   WORKSHOP RESTS ON ITS CARD'S FOOT, below, says). */
 @media (max-width: 767.98px) {
   html:root[data-ws-chat-over] body > #dev-ws-chat.dev-ws-side {
     --ws-over-safe: max(0px, calc(var(--platform-safe-bottom, 0px) - var(--platform-tabs-h, 0px)));
@@ -39204,6 +39379,65 @@ html.dark:root {
   html:root[data-ws-chat-over] body > #dev-ws-chat.dev-ws-side > * {
     --platform-tabs-h: 0px;
     --platform-safe-bottom: var(--ws-over-safe);
+  }
+}
+
+/* THE WORKSHOP'S COLUMN RESTS ON ITS CARD'S FOOT (iPhone Duo held
+   sideways, 10 Dec 2026). From 768px to 1179px the column (the chat over
+   the Workshop, or the chat or an item's page beside a compact List, THE
+   LIST BESIDE THE CHAT IN A NARROWER CARD below) is the card, or its side
+   of it: it stands `--ws-card-gap-foot` off the window's foot, beside the
+   rail, and there is no tab bar under it. Its reply boxes, scrollers and
+   feet still reserved `max(--platform-tabs-h, --platform-safe-bottom)`
+   (THE SAFE-AREA UTILITIES), which from 768px is the home-indicator inset,
+   inside a card that already stands clear of the foot: on the Duo (34px) a
+   private thread's reply box ended 46px over its card's foot instead of
+   12px, an empty band of card under it, and New chat's question sat 17px
+   above the card's middle. A desktop window (no inset) and a phone (the
+   box 12px over the bar) never showed it.
+   So, as on a phone (THE CHAT OVER THE WORKSHOP STOPS AT THE BARS, above),
+   the column hands what is in it a bar of 0 and only what the
+   home-indicator strip asks beyond what the card keeps already: its own
+   foot gap and the 24px a thread's reply box keeps over it (12px to the
+   thread card's foot, which ends 12px inside the card). The Duo's 34px and
+   an iPad's 20px are both within that, so the box rests where it does on a
+   desktop; a deeper strip still gets the difference. The column's own box,
+   its card and its foot are unchanged. From 1180px the column is left as
+   it was. */
+@media (min-width: 768px) and (max-width: 1179.98px) {
+  html:root :is(html[data-ws-chat-over] > body, body:has(.dev-ws[data-ws-view="list"])) > .dev-ws-side.dev-ws-side {
+    --ws-over-safe: max(0px, calc(var(--platform-safe-bottom, 0px) - var(--ws-card-gap-foot) - 24px));
+  }
+  html:root :is(html[data-ws-chat-over] > body, body:has(.dev-ws[data-ws-view="list"])) > .dev-ws-side.dev-ws-side > * {
+    --platform-tabs-h: 0px;
+    --platform-safe-bottom: var(--ws-over-safe);
+  }
+}
+
+/* THE LIST BESIDE THE CHAT IN A NARROWER CARD (iPhone Duo held sideways,
+   10 Dec 2026, features/dev-board/workshop/side-room.ts). Under 1180px the
+   List view stands its List and the column side by side when the card has
+   700px for them (the opened Duo with its rail folded: about 800px), and
+   `data-ws-list-compact` says so. The List takes 36% of the card, never
+   less than 260px nor more than 300px, and the column the rest (400px at
+   the least); a width dragged on a wider window is not read here, and no
+   line is drawn to drag (its floor, 360px, is wider than this List). A
+   narrower card keeps one at a time, with ≡. */
+@media (min-width: 768px) {
+  html:root body:has(#dev-workshop > .dev-ws[data-ws-tab="all"][data-ws-view="list"][data-ws-list-compact]) {
+    --dev-ws-side-list-w: clamp(260px, calc((var(--platform-usable-w) - var(--ws-card-gap-start) - var(--ws-card-gap-end)) * 0.36), 300px) !important;
+  }
+  /* All workshop threads' List, the same (ALL WORKSHOP THREADS IS THE WORKSHOP, below). */
+  html:root body:has(> #ai-screen:not(.hidden) > .dev-ws[data-ws-tab="all"][data-ws-view="list"][data-ws-list-compact]) {
+    --dev-ws-side-list-w: clamp(260px, calc((var(--platform-usable-w) - var(--ws-card-gap-start) - var(--ws-card-gap-end)) * 0.36), 300px) !important;
+  }
+  html:root body:has(.dev-ws[data-ws-view="list"][data-ws-list-compact]) > .dev-ws-side.dev-ws-side > .dev-ws-side-divider { display: none; }
+  /* A section's name (Needs you, In progress, Done this week) is kept
+     whole; its own words for being empty give way, as the tag saying since
+     when does. */
+  html:root body #ai-screen#ai-screen#ai-screen .dev-ws[data-ws-tab="all"][data-ws-view="list"][data-ws-list-compact] #ai-board-list .board-card-head .board-card-name > .truncate,
+  html:root body #dev-body #dev-workshop#dev-workshop .dev-ws[data-ws-tab="all"][data-ws-view="list"][data-ws-list-compact] #dev-board-list .board-card-head .board-card-name > .truncate {
+    flex-shrink: 0;
   }
 }
 
@@ -39770,6 +40004,15 @@ html:root :is(html[data-ws-chat-over] > body, body:has(.dev-ws[data-ws-view="lis
    own panel holds one of its project's. */
 /* The tools' box passes its controls through to the bar, as the Workshop's do. */
 #ai-screen > .dev-ws[data-ws-view="list"] .dev-ws-allbar > [data-ai-tools] { display: contents; }
+/* THE PAGE'S BOX BESIDE THE RAIL, which a project's Workshop measures as
+   #app-content to know whether its List and chat fit side by side
+   (features/dev-board/workshop/side-room.ts): an empty line as wide as the
+   page's usable width, measured by this page. */
+#ai-screen:has(> .dev-ws[data-ws-view="list"]) > .dev-ws-room {
+  position: fixed; top: 0; inset-inline-start: 0;
+  width: var(--platform-usable-w); height: 0;
+  visibility: hidden; pointer-events: none;
+}
 /* THE PANEL, FROM 768px: the screen is the card's List (THE WORKSHOP IS ONE
    CARD), placed as #dev-forum-scroll is, from the side menu's edge. */
 @media (min-width: 768px) {

@@ -269,6 +269,35 @@ test('a prompt that breaks the content rules is 400 and calls nothing', async ()
   });
 });
 
+// #7612: the check is a word match, not a reading of the sentence, so a
+// "don't" is refused like a request. The answer names the rule and the word.
+test('a don\'t still matches: make nothing sexual is refused and named', async () => {
+  const state = stateDefaults();
+  await withProxy(state, async ({ call, pool }) => {
+    const r = await call({ prompt: 'A cosy room, make nothing sexual' });
+    assert.equal(r.status, 400);
+    assert.equal(r.body.code, 'content_rules');
+    assert.equal(r.body.rule, 'sexual');
+    assert.equal(r.body.term, 'sexual');
+    assert.match(r.body.message, /"sexual"/);
+    assert.match(r.body.message, /even in a "don't"/);
+    assert.equal(state.upstreamCalls, 0);
+    assert.equal(pool.writes(/INSERT INTO (?:app_)?llm_usage/).length, 0);
+  });
+});
+
+test('a brand name is refused as brands with its word', async () => {
+  const state = stateDefaults();
+  await withProxy(state, async ({ call }) => {
+    const r = await call({ prompt: 'A person in a Marvel hoodie' });
+    assert.equal(r.status, 400);
+    assert.equal(r.body.code, 'content_rules');
+    assert.equal(r.body.rule, 'brands');
+    assert.equal(r.body.term, 'Marvel');
+    assert.equal(state.upstreamCalls, 0);
+  });
+});
+
 test('one picture with its cost settles in both ledgers and the meter headers ride the answer', async () => {
   const state = stateDefaults();
   await withProxy(state, async ({ call, pool }) => {

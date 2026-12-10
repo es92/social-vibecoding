@@ -608,6 +608,11 @@ test('the glyphs that do NOT prerender are the ones that render behind state', (
     'M12 18.75a6 6 0 0 0 6-6v-1.5m-6 7.5a6 6 0 0 1-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 0 1-3-3V4.5a3 3 0 1 1 6 0v8.25a3 3 0 0 1-3 3Z',
     'M12 19V5M5 12l7-7 7 7',
     'M4 6h16M7 12h10M10 18h4',
+    // HOMEROOM BOT'S MARK (HomeroomBotIcon) left the cold document on 10 Dec
+    // 2026 with the Communities page's All workshop threads card (the twin
+    // cards draw no glyph, features/communities/summary-card.tsx), and came
+    // back the same day: All workshop threads' title line, the Workshop's,
+    // draws it as the tile for All projects (features/ai/all-projects-head.tsx).
   ];
   assert.deepEqual(absent.sort(), expected.sort());
 });

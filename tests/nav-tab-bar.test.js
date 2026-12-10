@@ -1222,7 +1222,9 @@ test('the sidebar: the sections as rows, Communities then the pinned communities
   // Communities row in the markup, so a keyboard meets the row first.
   const bar = read('frontend/src/features/nav/tab-bar.tsx');
   assert.doesNotMatch(bar, /RecentsList|recents-list|StripApps/);
-  assert.match(bar, /<\/a>,\n[\s\S]*?key === 'workshop' \? <RailPinned key="pinned" \/> : null,\n\s*key === 'workshop' \? <RailCommunities key="communities" shown=\{railShown\} \/> : null,/);
+  // 10 Dec 2026: both in the middle that scrolls (rail-scroll.tsx), so the
+  // foot stays on screen at any height.
+  assert.match(bar, /<\/a>,\n[\s\S]*?key === 'workshop' \? \(\n\s*<RailScroll key="recents">\n\s*<RailPinned \/>\n\s*<RailCommunities shown=\{railShown\} \/>\n\s*<\/RailScroll>\n\s*\) : null,/);
   const html = renderComponent('frontend/src/features/nav/tab-bar.tsx', 'PlatformTabs', {});
   const order = ['platform-tab-messages', 'platform-tab-workshop', 'platform-rail-pinned', 'platform-rail-communities', 'platform-tab-me']
     .map((id) => html.indexOf(`id="${id}"`));
@@ -1236,7 +1238,7 @@ test('the sidebar: the sections as rows, Communities then the pinned communities
   assert.doesNotMatch(css, /\.platform-recents?\b/, 'and its styles with it');
   assert.doesNotMatch(css, /\.platform-strip-/, 'and the strip apps\' with theirs');
   // The phone's bar draws neither group: five cells, no pins.
-  assert.match(css, /\.platform-rail-communities,\n\.platform-rail-pinned \{\n {2}display: none;\n\}/);
+  assert.match(css, /\.platform-rail-communities,\n\.platform-rail-pinned,\n\.platform-rail-scroll \{\n {2}display: none;\n\}/);
 });
 
 // #5323: the "Pin here" slot is the one row the Pinned section draws while a

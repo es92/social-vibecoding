@@ -25,6 +25,7 @@ import { BotRichCard, botCardOf } from './bot-cards';
 import { BotLookedLine } from './bot-looked';
 import { BotHtmlReply, botReplyHtml } from './bot-html';
 import { BotLiveCard, isLiveCardObject, liveWorkOf } from './bot-live-card';
+import { BotMergedCard, isMergedMessage } from './bot-merged-card';
 import { BotPlanOfferCard, planOfferOf } from './bot-plan-offer';
 import { BotPressedLine } from './bot-pressed';
 import { LinkEmbeds } from './link-cards';
@@ -366,7 +367,10 @@ export const MessageRow = memo(function MessageRow({
   // 18 Nov 2026: a reply that started work draws its request as a live card
   // (./bot-live-card.tsx), in place of the request's plain card.
   const liveWork = liveWorkOf(message);
-  const objects = message.objects.filter((object) => !(head && isHeadCard(head, object)) && !isLiveCardObject(liveWork, object));
+  // 10 Dec 2026: the news that it is live is one card, which carries its
+  // buttons and the one link the change's card was (./bot-merged-card.tsx).
+  const merged = isMergedMessage(message);
+  const objects = merged ? [] : message.objects.filter((object) => !(head && isHeadCard(head, object)) && !isLiveCardObject(liveWork, object));
   // #6151: a design filed as a request says what happens to it next, after
   // its line, in the reader's language (./bot-track.tsx filedNextLine).
   const filedNext = botMeta(message)?.kind === 'design_filed' ? filedNextLine(botMeta(message)?.filedNext) : null;
@@ -432,6 +436,10 @@ export const MessageRow = memo(function MessageRow({
       ) : isReadyMessage(message) ? (
         // B7: a change ready to try, with Try it, Approve and Change something.
         <BotReadyCard message={message} conversationId={conversationId} />
+      ) : merged ? (
+        // 10 Dec 2026: it's live, as one card: its words, Open <app> inside
+        // it, Open public thread and Mark done (./bot-merged-card.tsx).
+        <BotMergedCard message={message} />
       ) : step && words ? (
         // One request, one story: a step line in its thread reads quietly.
         <div className="messages-bot-step text-[0.8125rem] leading-[1.125rem] text-zinc-500 dark:text-zinc-400" data-bot-step="">{words}</div>
@@ -472,7 +480,7 @@ export const MessageRow = memo(function MessageRow({
           close a reply, not after them. */}
       {botCardOf(message) ? <BotRichCard message={message} conversationId={conversationId} /> : null}
       {message.sender.bot && (message.metadata?.homeroomBot?.question || message.metadata?.homeroomBot?.actions?.length)
-        && !isTwoQuestions(message) && !isReadyMessage(message) && !planOffer
+        && !isTwoQuestions(message) && !isReadyMessage(message) && !planOffer && !merged
         ? <BotQuestion message={message} conversationId={conversationId} hidePrompts={hidePrompts} /> : null}
       {/* 4 Dec 2026: typed words pressed one of the card's buttons, said in one small line (./bot-pressed.tsx). */}
       <BotPressedLine message={message} />
@@ -483,7 +491,7 @@ export const MessageRow = memo(function MessageRow({
       {objects.length ? <div className="messages-object-list">{objects.map((object, index) => <ObjectCard key={`${object.type}-${index}`} object={object} />)}</div> : null}
       {/* #3660: a link in the words to one of Homeroom's own pages, as the
           card it names — for this reader, and never one already above. */}
-      {message.content && !message.moderated ? <LinkEmbeds text={message.content} exclude={message.objects} /> : null}
+      {message.content && !message.moderated && !merged ? <LinkEmbeds text={message.content} exclude={message.objects} /> : null}
       <MessageReactions className="messages-reactions" reactions={message.reactions.map((reaction) => ({ emoji: reaction.emoji, count: reaction.count, mine: reaction.reacted, users: reaction.users }))} onToggle={controls.toggleReaction} />
       {message.thread && !inThread ? (
         <ThreadSummaryChip

@@ -1494,7 +1494,9 @@ test('the screen renders as the prerender does: hidden, the bot\'s name, the Wor
   // (its view and split only once the page is up), and its head is the
   // Workshop's pane: the title line, then New chat across it, then the search
   // and Filters (dev-board/list/list-pane.tsx).
-  assert.match(html, /<main id="ai-screen"[^>]*><div class="dev-ws" data-ws-tab="all" data-ws-new="" data-ws-headcard="" data-ws-scope="all">/);
+  // (The empty line first is the page's box beside the rail, which it
+  // measures for the room a project's page measures as #app-content.)
+  assert.match(html, /<main id="ai-screen"[^>]*><span class="dev-ws-room" aria-hidden="true"><\/span><div class="dev-ws" data-ws-tab="all" data-ws-new="" data-ws-headcard="" data-ws-scope="all">/);
   assert.match(html, /<section class="dev-ws-pane" data-ws-pane="" data-ai-sheet="head"><div class="dev-ws-headhero" data-ws-head-hero="">/);
   assert.doesNotMatch(html, /data-ai-main-row|data-ai-sheet="main"|Main Chat/);
   // The title line: the project picker where the Workshop names its project, the page's name under it.
@@ -1812,10 +1814,13 @@ test('#6271: a private thread marked done this week is Live this week\'s, and on
   assert.match(rowOf('An app for our garden plot rota'), />Only you</, 'and Only you for its project');
 });
 
-test('the chat stands beside the list from 1180px and over it below, as on a project\'s Workshop; a page the panel holds gives it back when it closes', () => {
+test('the chat stands beside the list where a project\'s Workshop has room for it and over it elsewhere; a page the panel holds gives it back when it closes', () => {
   const src = read('frontend/src/features/ai/index.tsx');
-  // 10 Dec 2026 (one Workshop shell): the Workshop's own breakpoint.
-  assert.match(src, /const sideWide = useMediaFlag\(WORKSHOP_SIDE_QUERY\);/);
+  // 10 Dec 2026 (one Workshop shell): the Workshop's own room
+  // (../dev-board/workshop/side-room.ts): from 1180px, or a compact List in
+  // a card of 700px from 768px, measured off this page's box beside the rail.
+  assert.match(src, /const sideRoom = useSideRoomOf\(aiRoomBox\);\s*const sideWide = sideRoom === 'wide' \|\| sideRoom === 'compact';/);
+  assert.match(src, /const aiRoomBox = \(\): Element \| null => document\.querySelector\('#ai-screen > \.dev-ws-room'\);/);
   assert.match(read('frontend/src/features/dev-board/workshop/panel-target.ts'), /export const WORKSHOP_SIDE_QUERY = '\(min-width: 1180px\)';/);
   assert.doesNotMatch(src, /const WIDE = |useWidths|data-ai-docked|id="ai-main-pane"/, 'no column of the page\'s own');
   // The column is a page, else (where the chat has its place) a new chat or a thread.

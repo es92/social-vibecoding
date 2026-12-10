@@ -547,8 +547,10 @@ test('the new Workshop\'s cards: each section rests as its number, its name over
 
   const card = read('frontend/src/features/dev-board/list/list-card.tsx');
   assert.match(card, /export const PEEK_MAX = 3;/);
-  assert.match(card, /<h3 className="m-0">\s*\{href \? \(\s*<a href=\{href\} className="board-card-head" aria-label=\{label\} data-board-card-door="">\s*\{head\}\s*<\/a>\s*\) : toggles \? \(\s*<button\s+type="button"\s+className="board-card-head"\s+aria-expanded=\{shown\}/);
-  assert.match(card, /const shown = !href && !loading && some && \(open \|\| held\);\s*const toggles = !href && !loading && some && !held;/, 'a door (the Communities page\'s cards, 1 Dec 2026) never opens in place');
+  assert.match(card, /<h3 className="m-0">\s*\{toggles \? \(\s*<button\s+type="button"\s+className="board-card-head"\s+aria-expanded=\{shown\}/);
+  assert.match(card, /const shown = !loading && some && \(open \|\| held\);\s*const toggles = !loading && some && !held;/);
+  // 10 Dec 2026: the Communities page's cards are a card of their own now (../communities/summary-card.tsx).
+  assert.doesNotMatch(card, /href|data-board-card-door/, 'a list\'s card always opens in place');
   // 9 Dec 2026: the Workshop's look draws faces there instead, under the same condition.
   assert.match(card, /\{!loading && !shown && some \? \(\n\s+look === 'workshop'[^\n]*\n\s+\? <Faces [^\n]*\n\s+: <Peek lines=\{peeks\} \/>\n\s+\) : null\}/, 'no pictures beside a number still being read');
   assert.match(card, /<section data-ai-list=\{list\} data-board-list-group=\{id\}>/);
@@ -585,7 +587,7 @@ test('the new Workshop\'s cards: each section rests as its number, its name over
   assert.equal(AppView._briefPicture('proposal', {}), null);
   const css = read('public/css/app.css');
   assert.match(css, /html:root :is\(#ai-screen, #dev-board-list\[data-board-list-look="cards"\]\) \.ai-lists \[data-ai-line\] > \.ai-row-pic \{/, 'the picture rows are scoped to the cards');
-  assert.match(css, /@container ai-list \(max-width: 519\.98px\) \{\s*html:root :is\(#ai-screen, #dev-board-list, #communities-all-cards\) \.board-card-head \{[^}]*\}\s*html:root :is\(#ai-screen, #dev-board-list, #communities-all-cards\) \.board-card-n \{[^}]*\}\s*html:root :is\(#ai-screen, #dev-board-list, #communities-all-cards\) \.board-card-peek \{ display: none; \}/, 'and on a phone the pictures go');
+  assert.match(css, /@container ai-list \(max-width: 519\.98px\) \{\s*html:root :is\(#ai-screen, #dev-board-list\) \.board-card-head \{[^}]*\}\s*html:root :is\(#ai-screen, #dev-board-list\) \.board-card-n \{[^}]*\}\s*html:root :is\(#ai-screen, #dev-board-list\) \.board-card-peek \{ display: none; \}/, 'and on a phone the pictures go');
   assert.match(css, /\.dev-ws\[data-ws-new\]\[data-ws-view="list"\] \.dev-ws-allbar \.dev-ws-search \{ order: 3; flex-basis: 160px; min-width: 140px; max-width: none; \}/, 'the search starts the head\'s second line');
 });
 
@@ -682,10 +684,10 @@ test('the new Workshop\'s cards, more visual: what each is made of drawn under i
 
   // More room, and the pictures a size up.
   const css = read('public/css/app.css');
-  assert.match(css, /html:root :is\(#ai-screen, #dev-board-list, #communities-all-cards\) \.board-card-head \{\s*display: flex; align-items: center; gap: 18px; width: 100%; min-height: 80px; padding: 18px 20px;/);
-  assert.match(css, /html:root :is\(#ai-screen, #dev-board-list, #communities-all-cards\) \.board-card-peek-one \{\s*position: absolute; top: 2px; display: grid; place-items: center; width: 64px; height: 42px;/);
+  assert.match(css, /html:root :is\(#ai-screen, #dev-board-list\) \.board-card-head \{\s*display: flex; align-items: center; gap: 18px; width: 100%; min-height: 80px; padding: 18px 20px;/);
+  assert.match(css, /html:root :is\(#ai-screen, #dev-board-list\) \.board-card-peek-one \{\s*position: absolute; top: 2px; display: grid; place-items: center; width: 64px; height: 42px;/);
   assert.match(css, /html:root #dev-board-list\[data-board-list-look="cards"\] > \.ai-lists,\s*html:root #ai-screen \.ai-lists\[data-ai-look="cards"\] \{ gap: 16px; \}/);
-  assert.match(css, /html:root :is\(#ai-screen, #dev-board-list, #communities-all-cards\) \.board-card \[data-shade="1"\] \{ --board-card-shade: color-mix\(in srgb, var\(--board-card-tone\) 40%, transparent\); \}/);
+  assert.match(css, /html:root :is\(#ai-screen, #dev-board-list\) \.board-card \[data-shade="1"\] \{ --board-card-shade: color-mix\(in srgb, var\(--board-card-tone\) 40%, transparent\); \}/);
 });
 
 test('beside the list, the line between it and its column shows its grip: the column has no box to clip it (30 Nov 2026)', () => {
@@ -776,9 +778,9 @@ test('the shut card\'s pictures are a deck: a solitaire cascade of up to eight, 
   assert.match(src, /data-cast=\{card\.i < n - 1 \? '' : undefined\}/, 'each card casts onto the one behind it');
   const css = read('public/css/app.css');
   assert.match(css, /border-radius: 10px; overflow: hidden; background: var\(--one-surface\); transform-origin: 0% 50%;/, 'shrunk about its own start edge, so its slice stays in view');
-  assert.match(css, /html:root\[dir="rtl"\] :is\(#ai-screen, #dev-board-list, #communities-all-cards\) \.board-card-peek-one \{ transform-origin: 100% 50%; \}/);
-  assert.match(css, /html:root :is\(#ai-screen, #dev-board-list, #communities-all-cards\) \.board-card-peek-one\[data-cast\] \{ box-shadow: -4px 0 7px -2px var\(--peek-cast\); \}/);
-  assert.match(css, /html:root :is\(#ai-screen, #dev-board-list, #communities-all-cards\) \.board-card-peek-one\[data-board-card-peek-one="glyph"\] \{ background: linear-gradient\(var\(--one-quiet\), var\(--one-quiet\)\), var\(--one-surface\);/, 'opaque, so the cards behind do not show through');
+  assert.match(css, /html:root\[dir="rtl"\] :is\(#ai-screen, #dev-board-list\) \.board-card-peek-one \{ transform-origin: 100% 50%; \}/);
+  assert.match(css, /html:root :is\(#ai-screen, #dev-board-list\) \.board-card-peek-one\[data-cast\] \{ box-shadow: -4px 0 7px -2px var\(--peek-cast\); \}/);
+  assert.match(css, /html:root :is\(#ai-screen, #dev-board-list\) \.board-card-peek-one\[data-board-card-peek-one="glyph"\] \{ background: linear-gradient\(var\(--one-quiet\), var\(--one-quiet\)\), var\(--one-surface\);/, 'opaque, so the cards behind do not show through');
 });
 
 test('an open card\'s head is compact: about 56px, its name and line on one line over a thin bar; a shut card is as it was (1 Dec 2026, option B)', () => {
@@ -787,7 +789,7 @@ test('an open card\'s head is compact: about 56px, its name and line on one line
   assert.match(card, /<span className="board-card-top">\s*<span className="board-card-name">[\s\S]*?<span className="sr-only">\{spoken\}<\/span>\s*\{!loading && facts\.length > 1 \? <Facts facts=\{facts\} \/> : <span className="board-card-line" data-board-card-line="">\{line\}<\/span>\}\s*<\/span>\s*\{!loading && facts\.length > 1 \? <FactsBar facts=\{facts\} \/> : null\}\s*\{!loading && days && days\.length \? <Days days=\{days\} \/> : null\}/);
   assert.match(card, /<span className="board-card-bar" aria-hidden="true" data-board-card-bar="">/);
   const css = read('public/css/app.css');
-  const at = (sel) => `html:root :is\\(#ai-screen, #dev-board-list, #communities-all-cards\\) \\.board-card\\[data-board-card="open"\\] ${sel}`;
+  const at = (sel) => `html:root :is\\(#ai-screen, #dev-board-list\\) \\.board-card\\[data-board-card="open"\\] ${sel}`;
   // The head: 10 by 16, 12 between, at least 56 high, on its fill.
   assert.match(css, new RegExp(`${at('\\.board-card-head')} \\{ gap: 12px; min-height: 56px; padding: 10px 16px; background: var\\(--one-quiet\\); \\}`));
   assert.match(css, new RegExp(`${at('\\.board-card-n')} \\{ min-width: 30px; font-size: 22px; line-height: 26px; \\}`));
@@ -798,12 +800,12 @@ test('an open card\'s head is compact: about 56px, its name and line on one line
   assert.match(css, new RegExp(`${at('\\.board-card-days')} \\{ height: 18px; margin-top: 0; \\}`));
   assert.match(css, new RegExp(`${at('\\.board-card-day > b')} \\{ display: none; \\}`), 'no day letters');
   // Shut, the name stays over its line, as the column did.
-  assert.match(css, /html:root :is\(#ai-screen, #dev-board-list, #communities-all-cards\) \.board-card-top \{ display: flex; flex-direction: column; gap: 4px; min-width: 0; \}/);
+  assert.match(css, /html:root :is\(#ai-screen, #dev-board-list\) \.board-card-top \{ display: flex; flex-direction: column; gap: 4px; min-width: 0; \}/);
   // Under 520px of list the name and the line may wrap.
   assert.match(css, new RegExp(`@container ai-list \\(max-width: 519\\.98px\\) \\{[^@]*${at('\\.board-card-top')} \\{ flex-wrap: wrap; gap: 2px 10px; \\}`));
   // The size eases, but not for reduced motion.
   assert.match(css, /\.board-card-head \{ transition: min-height \.2s ease, padding \.2s ease, gap \.2s ease; \}/);
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*html:root :is\(#ai-screen, #dev-board-list, #communities-all-cards\) :is\(\.board-card-head, \.board-card-n\) \{ transition: none; \}/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*html:root :is\(#ai-screen, #dev-board-list\) :is\(\.board-card-head, \.board-card-n\) \{ transition: none; \}/);
 });
 
 test('the list\'s head is a card of its own in every state: thread open, pinned, any width (1 Dec 2026)', () => {
@@ -989,7 +991,7 @@ test('the Workshop list\'s head card, its cards\' own look and the new chat besi
   const list = read(LIST);
   assert.match(list, /look="workshop"/);
   const card = read('frontend/src/features/dev-board/list/list-card.tsx');
-  assert.match(card, /const folds = look === 'workshop' && !href;/);
+  assert.match(card, /const folds = look === 'workshop';/);
   assert.match(card, /className="board-card-fold" data-board-card-body="" data-fold=\{shown \? 'open' : 'shut'\} inert=\{!shown\}/, 'a shut fold cannot be reached');
   const css = read('public/css/app.css');
   assert.match(css, /html:root #dev-board-list \.board-card-fold\[data-fold="shut"\] \{ grid-template-rows: 0fr; \}/);
@@ -1100,7 +1102,7 @@ test('the Workshop\'s one card shows who each section is about, as faces in the 
   // Drawn on the Workshop's look alone, in the deck's place, Done and a door excepted.
   assert.match(read('frontend/src/features/dev-board/list/task-cards.tsx'), /people=\{look === 'workshop' \? cardPeople\(key, lines\) : null\}/);
   const card = read('frontend/src/features/dev-board/list/list-card.tsx');
-  assert.match(card, /look === 'workshop' && people && people\.people\.length && id !== 'done' && id !== 'threads'\n\s+\? <Faces card=\{id\} people=\{people\.people\} total=\{people\.total\} \/>\n\s+: <Peek lines=\{peeks\} \/>/);
+  assert.match(card, /look === 'workshop' && people && people\.people\.length && id !== 'done'\n\s+\? <Faces card=\{id\} people=\{people\.people\} total=\{people\.total\} \/>\n\s+: <Peek lines=\{peeks\} \/>/);
   assert.match(card, /<PersonAvatar key=\{p\.name!\} name=\{p\.name!\} size=\{null\} className="board-card-face" data-board-card-face="" \/>/, 'a person is the one round picture every surface draws');
   assert.match(card, /<span className="sr-only">\{t\(PEOPLE_WORDS\[card\], \{ people: said \}\)\}<\/span>/, 'a screen reader hears who');
   assert.equal(message('project:boardList.card.people.needs'), 'Asked by {{people}}');

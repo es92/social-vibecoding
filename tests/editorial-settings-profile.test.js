@@ -196,6 +196,40 @@ test('project cards show every project with a live change, in the order given', 
   const empty = renderToHtml(createElement(ProfileLiveProjects, { projects: [] }));
   assert.match(empty, /profile:projects.empty/);
   assert.doesNotMatch(empty, /class="profile-project-card"/);
+  // Two full rows fit, so four projects need no Show more.
+  assert.doesNotMatch(html, /profile-project-more/, 'nothing folded, no button');
+});
+
+test('project cards past two full rows wait behind one quiet Show more', () => {
+  const { loadTsx, renderToHtml, createElement } = require('./lib/render-tsx');
+  const { ProfileLiveProjects, FOLDED_ROWS } = loadTsx('frontend/src/features/profile/profile-live-projects.tsx', {
+    stubs: { '../../lib/i18n/react': { useMessages: () => (id, params) => params?.title || id } },
+  });
+  assert.equal(FOLDED_ROWS, 2);
+  const projects = Array.from({ length: 9 }, (_, i) => ({ sessionId: 9 - i, title: `Change ${i}`, appSlug: `p${i}`, appName: `P${i}` }));
+  // Before the grid is measured it is a phone's two columns: two rows of two.
+  const html = renderToHtml(createElement(ProfileLiveProjects, { projects }));
+  const slugs = [...html.matchAll(/href="#app\/([^"]+)"/g)].map((match) => match[1]);
+  assert.deepEqual(slugs, ['p0', 'p1', 'p2', 'p3'], 'the first four, in the order given');
+  assert.match(html, /<div class="profile-project-grid" id="profile-project-grid">/, 'the grid keeps its class, and the button names it');
+  const more = html.match(/<button[^>]*profile-project-more[^>]*>([^<]*)<\/button>/);
+  assert.ok(more, 'one button under the grid');
+  assert.equal(more[1], 'profile:projects.showMore');
+  assert.match(more[0], /type="button"/);
+  assert.match(more[0], /aria-expanded="false"/);
+  assert.match(more[0], /aria-controls="profile-project-grid"/);
+  // The quiet kind (Button's pillNeutral with the neutral ink), not an action.
+  assert.match(more[0], /rounded-full bg-zinc-100/);
+  assert.equal((html.match(/profile-project-more/g) || []).length, 1);
+  // Both words are whole catalog messages.
+  const catalog = JSON.parse(read('frontend', 'locales', 'en', 'profile.json'));
+  assert.equal(catalog['projects.showMore'].text, 'Show more');
+  assert.equal(catalog['projects.showLess'].text, 'Show less');
+  const source = read('frontend', 'src', 'features', 'profile', 'profile-live-projects.tsx');
+  assert.match(source, /open \? t\('profile:projects\.showLess'\) : t\('profile:projects\.showMore'\)/);
+  // How many fit is read off the grid's own columns, never a fixed four.
+  assert.match(source, /getComputedStyle\(grid\)\.gridTemplateColumns/);
+  assert.match(source, /useGridColumns\(grid\) \* FOLDED_ROWS/);
 });
 
 

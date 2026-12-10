@@ -403,6 +403,12 @@ export interface HomeroomBotPlan {
   spec?: { sessionId: number; version: number } | null;
   /** #6220: the card's own text, as the plan writer wrote it: a summary and numbered whole lines. */
   card?: { summary: string; lines: Array<{ n: number | null; text: string }> } | null;
+  /**
+   * 10 Dec 2026: the person who asked for it said Build it already, on the
+   * plan card the request was filed from: the plan waits only for their
+   * answers to its choices, and its button builds with them.
+   */
+  choicesOnly?: boolean;
 }
 
 /**

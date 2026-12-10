@@ -31,12 +31,9 @@
  * doneDays). What is moving rides beside the name: one tag (`badge`, the
  * shell's StateTag) for what is new since your last visit or went live today.
  *
- * A CARD THAT IS A DOOR (1 Dec 2026): the Communities page's All
- * communities cards (../../communities/all-cards.tsx), Needs you and All
- * workshop threads, are this card shut, drawn the same way (its number, its
- * name over its facts, the bar, the deck), and `href` makes the whole head a
- * link to the page it sums up rather than a disclosure: it never opens in
- * place. With nothing in it, it is still a link: the page says why.
+ * The Communities page's All communities cards were this card shut, as a
+ * link, from 1 Dec 2026 until they became a card of their own (10 Dec 2026,
+ * ../../communities/summary-card.tsx): this card always opens in place.
  *
  * OPEN, THE HEAD IS COMPACT (1 Dec 2026, option B): about 56px, its number
  * smaller, the name and its line on one line (`.board-card-top`) and the bar
@@ -103,8 +100,8 @@ export interface CardFact {
 }
 
 export interface ListCardProps {
-  /** Which section it is; `threads` is the Communities page's All workshop threads card (a door, `href`). */
-  id: CardKey | 'threads';
+  /** Which section it is. */
+  id: CardKey;
   /**
    * `data-ai-sheet` where it is not the card's key (1 Dec 2026): the
    * Homeroom bot tab's cards keep the names its bands had (open, busy, live)
@@ -137,13 +134,6 @@ export interface ListCardProps {
    * nobody to show, the deck.
    */
   people?: { people: readonly CardPerson[]; total: number } | null;
-  /**
-   * A door, not a disclosure (above): the head is a link to this address,
-   * named `label`, and the card never opens in place.
-   */
-  href?: string;
-  /** The link's accessible name, with `href`. */
-  label?: string;
   open: boolean;
   /** There is something to open. */
   some: boolean;
@@ -313,7 +303,7 @@ function Faces({ card, people, total }: { card: 'needs' | 'others' | 'progress';
 
 export function ListCard({
   id, sheet, cardRef, list, name, icon, count, line, facts = [], days = null, badge = null,
-  owe = false, peeks = [], people = null, href, label, open, some, held = false, onToggle, look, children = null,
+  owe = false, peeks = [], people = null, open, some, held = false, onToggle, look, children = null,
 }: ListCardProps): ReactNode {
   const t = useMessages('project');
   const tm = useMessages('messages');
@@ -321,11 +311,11 @@ export function ListCard({
   const loading = count == null;
   // Open while it has something; a card that holds nothing, or is still
   // being read, is its head alone.
-  const shown = !href && !loading && some && (open || held);
-  const toggles = !href && !loading && some && !held;
+  const shown = !loading && some && (open || held);
+  const toggles = !loading && some && !held;
   // The Workshop's look: once opened, the rows stay, folded while shut, so
   // the card can fold them away as it unfolded them.
-  const folds = look === 'workshop' && !href;
+  const folds = look === 'workshop';
   const [unfolded, setUnfolded] = useState(false);
   if (folds && shown && !unfolded) setUnfolded(true);
   const mounted = shown || (folds && unfolded);
@@ -351,11 +341,11 @@ export function ListCard({
         {tip}
       </span>
       {!loading && !shown && some ? (
-        look === 'workshop' && people && people.people.length && id !== 'done' && id !== 'threads'
+        look === 'workshop' && people && people.people.length && id !== 'done'
           ? <Faces card={id} people={people.people} total={people.total} />
           : <Peek lines={peeks} />
       ) : null}
-      {href ? <ChevronRightIcon className="board-card-chev" aria-hidden="true" /> : toggles ? (
+      {toggles ? (
         shown ? (
           <span className="board-card-less" data-board-card-less="">
             {tm('messages:ai.work.showLess')}
@@ -380,11 +370,7 @@ export function ListCard({
     >
       <section data-ai-list={list} data-board-list-group={id}>
         <h3 className="m-0">
-          {href ? (
-            <a href={href} className="board-card-head" aria-label={label} data-board-card-door="">
-              {head}
-            </a>
-          ) : toggles ? (
+          {toggles ? (
             <button
               type="button"
               className="board-card-head"

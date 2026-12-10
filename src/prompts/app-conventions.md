@@ -123,8 +123,9 @@ Ordered by how badly an agent working offline gets each one wrong.
    forwarded iframe token, billed to their own budget under a consent
    grant. An app with AI access can also make or edit pictures (`POST`
    `.../v1/images`, Nano Banana, about 4¢ each) once the person agrees to
-   pictures with `usernode.requestLlmAccess({ pictures: true })`: see
-   "Making pictures". Uploads go through `usernode.uploadFile()` (bridge) or
+   pictures with `usernode.requestLlmAccess({ pictures: true }); don't
+   restate content rules in the prompt: see "Making pictures". Uploads go
+   through `usernode.uploadFile()` (bridge) or
    `USERNODE_STORAGE_URL` (server); persist the returned URL, never
    file bytes in Postgres. Both are absent in staging — detect and
    degrade. App-directory reads use `USERNODE_PLATFORM_API_V1_URL`,
@@ -2123,8 +2124,22 @@ Errors specific to pictures:
   or WebP, or a URL that is not this app's own `/app-files/` picture.
 - `400 { code: 'invalid_aspect' }`, `400 { code: 'invalid_prompt' }`: the
   body named something the route does not take.
-- `400 { code: 'content_rules' }`: the request breaks the platform's content
-  rules. Nothing was made or charged.
+- `400 { code: 'content_rules', rule, term, message }`: the request breaks
+  the platform's content rules. Nothing was made or charged. Homeroom sends
+  its content rules with every app picture call, so never restate them in
+  the prompt. The check is a word match over the whole prompt: it does not
+  read the sentence, so these are refused even inside a "don't":
+  - sexual or nudity words: "sexual", "nude", "naked", "sexy", "lingerie";
+  - gore words: "gore", "gory", "torture", "corpse";
+  - real-money gambling: "real money", "for cash", "sports betting",
+    "lottery tickets";
+  - real-person words: "celebrity", "deepfake", "photo of me";
+  - brand or character names: Disney, Marvel, Nintendo, Pokémon, Starbucks,
+    Coca-Cola, McDonald's, a "Nike logo".
+  Text a person typed, such as an item's name, can contain those words, so
+  keep typed text out of the prompt unless that text is the point of the
+  picture. When a call is refused, `rule` names the category (for example
+  `brands`) and `term` the word or phrase matched (for example `Marvel`).
 - `429 { code: 'app_cap_exceeded' }` and `429 { code: 'budget_exceeded' }`:
   as for Messages.
 - `502 { code: 'no_image' }`: the model answered without a picture. Treat it

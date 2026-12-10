@@ -217,6 +217,8 @@ function normalizePlan(input: unknown): HomeroomBotPlan | null {
   return {
     ...plan, complicated: true, ...(sessionId && version ? { spec: { sessionId, version } } : {}),
     ...(lines.length ? { card: { summary, lines } } : {}),
+    // 10 Dec 2026: Build it said already; only its choices are asked.
+    ...(pick(row, 'choicesOnly') === true && plan.questions.length ? { choicesOnly: true } : {}),
   };
 }
 

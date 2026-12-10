@@ -358,6 +358,15 @@ const STAGING_SEEDS = Object.freeze([
   // reply is the plan card. Staging has no model, so the cards are stored,
   // on the fake project the two seeds above use. Obviously fake, staging only.
   stagingSeed('seedStagingThreadChanges', async (pool, config) => { await seedStagingThreadChanges(pool); }),
+  // 10 Dec 2026 (pinned bar, plain card): a private thread whose change is up
+  // for the reader's own vote, with its plan, the card that followed it and
+  // its ready card, so the bar under the head says Vote and the ready card is
+  // the one card. Stored on the same fake project. Obviously fake, staging only.
+  stagingSeed('seedStagingThreadAtVote', async (pool, config) => { await seedStagingThreadAtVote(pool); }),
+  // Its change's shots run and pictures: media, so after copy only (seedStagingThreadAtVoteShots).
+  stagingSeed('seedStagingThreadAtVoteShots', async (pool, config) => { await seedStagingThreadAtVoteShots(pool); }),
+  // 10 Dec 2026: a private thread whose change went live, its news one card (seedStagingThreadLive).
+  stagingSeed('seedStagingThreadLive', async (pool, config) => { await seedStagingThreadLive(pool); }),
   // 10 Dec 2026: a plan card on the project its thread is about, which the
   // person chose, so it offers no Change project. Staging has no model, so
   // the card is stored. Obviously fake, staging only.
@@ -832,9 +841,10 @@ function solidPng([r, g, b], size = 64) {
   ]);
 }
 
-// #7133: the profile's project cards, for their before & after shots. Three
+// #7133: the profile's project cards, for their before & after shots. Eight
 // obviously fake projects, each with one live merged change by the capture
-// member, so the card row has more than the demo's one project to show. The
+// member, so the card row has more than the demo's one project to show, and
+// more than its first two rows hold before Show more. The
 // merged insert trigger fills live_at. Each carries its own logo (#7153), so
 // the cards show the pictures the change puts there. Staging only and
 // idempotent.
@@ -854,6 +864,23 @@ async function seedStagingProfileProjects(pool) {
       { id: 900811, slug: 'staging-demo-profile-notes', name: 'Staging demo notes',
         title: 'Staging demo: pin a note to the top', hoursAgo: 3,
         iconId: 'facade00facade00facade00facade13', rgb: [242, 167, 160] },
+      // Five more, so the section has more than two rows of cards on a phone
+      // and on a wide screen, and folds the rest behind Show more.
+      { id: 900840, slug: 'staging-demo-profile-kites', name: 'Staging demo kites',
+        title: 'Staging demo: wind speed on the launch page', hoursAgo: 4,
+        iconId: 'facade00facade00facade00facade14', rgb: [91, 170, 233] },
+      { id: 900841, slug: 'staging-demo-profile-bakery', name: 'Staging demo bakery',
+        title: 'Staging demo: a timer for the second rise', hoursAgo: 5,
+        iconId: 'facade00facade00facade00facade15', rgb: [214, 170, 92] },
+      { id: 900842, slug: 'staging-demo-profile-trails', name: 'Staging demo trails',
+        title: 'Staging demo: mark a trail as muddy', hoursAgo: 6,
+        iconId: 'facade00facade00facade00facade16', rgb: [96, 176, 120] },
+      { id: 900843, slug: 'staging-demo-profile-choir', name: 'Staging demo choir',
+        title: 'Staging demo: the running order for Sunday', hoursAgo: 7,
+        iconId: 'facade00facade00facade00facade17', rgb: [176, 110, 200] },
+      { id: 900844, slug: 'staging-demo-profile-library', name: 'Staging demo library',
+        title: 'Staging demo: hold a book for a friend', hoursAgo: 8,
+        iconId: 'facade00facade00facade00facade18', rgb: [120, 128, 140] },
     ];
     for (const project of projects) {
       await pool.query(
@@ -6147,6 +6174,481 @@ async function seedStagingThreadChanges(pool) {
   }
 }
 
+// 10 Dec 2026 (pinned bar, plain card): a private thread with Homeroom bot
+// whose change is up for a vote and waits for the reader's own Yes: the bar
+// held under the thread's head says "Your turn" at Vote, and the transcript
+// holds what such a thread holds once the bot built it:
+//
+//   the plan card        Build it was tapped: request #9137 was filed
+//   the follow-along     the card a filing from the thread posts ("Filed.
+//                        This card follows it from here."), sent before the
+//                        server said what was asked in plain words: its
+//                        line is the filed body's markdown, as on the phone
+//                        that reported it
+//   the ready card       Try it, Approve, Change something, and the change
+//                        (its plan draws one screen before and after; its
+//                        before & after shots are verified, their run and
+//                        pictures written by seedStagingThreadAtVoteShots)
+//
+// A staging copy runs no model and no bot, so the cards, the change and the
+// two stored work states are written here, on the shots' member fixture's
+// own fake project (seedStagingStorageNotices made it theirs). Nothing here
+// is a signal the bot reads to decide anything. Idempotent through the root
+// message's key, the change's fixed id and ON CONFLICT; a no-op outside
+// staging. Every table is main's, so it reaches both copies of the shots.
+const STAGING_THREAD_AT_VOTE_SESSION_ID = 999_999_949;
+
+// The vote-stage thread's change's before & after shots, as both its seeds
+// read them: its row (seedStagingThreadAtVote) and its run and pictures
+// (seedStagingThreadAtVoteShots). One phone screen of plain bars
+// (services/bench/demo.js demoPng): a header and three rows, the after side
+// adding a coloured bar to each row. Pure; the pictures are drawn on demand.
+function threadAtVoteShots() {
+  const crypto = require('crypto');
+  const planContract = require('../services/visible-changes');
+  const shotsState = require('../services/shots-state');
+  const runId = `${STAGING_THREAD_AT_VOTE_SESSION_ID}`.padEnd(32, 'a');
+  const baseSha = '9'.repeat(40);
+  const headSha = '8'.repeat(40);
+  const phone = { name: 'phone', width: 390, height: 844 };
+  const intent = planContract.parseIntent({
+    version: 1,
+    impact: 'ui',
+    rationale: 'Staging demo: a coloured letter for members without a picture.',
+    stories: [{
+      id: 'coloured-letters',
+      claim: 'Staging demo: each member without a picture shows a coloured letter.',
+      persona: 'member',
+      viewports: [phone],
+      intent: {
+        startPath: '/', steps: ['Open the members'], checkpoint: 'Each row shows a coloured letter',
+        focus: 'The member rows', baseState: 'present', animation: 'none',
+      },
+    }],
+  });
+  const verdict = {
+    passed: true, mode: 'shots', runs: 1,
+    stories: [{ id: 'coloured-letters', status: 'ready', files: 2 }],
+    notices: [],
+    screens: [{
+      viewport: 'phone', shot: 'coloured-letters', stories: ['coloured-letters'],
+      width: phone.width, heightBefore: phone.height, heightAfter: phone.height,
+      regions: [{ story: 'coloured-letters', b: [0, 152, phone.width, 256], a: [0, 152, phone.width, 256], bMark: null, aMark: null }],
+    }],
+  };
+  const planHash = crypto.createHash('sha256').update('staging-thread-at-vote:coloured-letters').digest('hex');
+  const detail = {
+    ...shotsState.runSummary({
+      id: runId, state: 'verified', intent, base_sha: baseSha, head_sha: headSha, plan_hash: planHash, hard_verdict: verdict,
+    }),
+    intent,
+  };
+  const files = () => {
+    const { demoPng } = require('../services/bench/demo');
+    const rows = [0, 1, 2].map((i) => 152 + i * 96);
+    const colours = [[253, 230, 138], [191, 219, 254], [187, 247, 208]];
+    return ['base', 'head'].map((side) => {
+      const data = demoPng(phone.width, phone.height, [250, 250, 249], [
+        { y: 32, h: 40, rgb: [214, 211, 209] },
+        ...rows.map((y) => ({ y, h: 64, rgb: [228, 228, 231] })),
+        ...(side === 'head' ? rows.map((y, i) => ({ y: y + 16, h: 32, rgb: colours[i] })) : []),
+      ]);
+      return {
+        id: crypto.createHash('sha256').update(`staging-thread-at-vote:${side}`).digest('hex').slice(0, 32),
+        side, data, sha256: crypto.createHash('sha256').update(data).digest('hex'),
+      };
+    });
+  };
+  return { runId, baseSha, headSha, phone, intent, verdict, planHash, detail, files };
+}
+
+async function seedStagingThreadAtVote(pool) {
+  if (process.env.USERNODE_ENV !== 'staging') return;
+  const SESSION_ID = STAGING_THREAD_AT_VOTE_SESSION_ID;
+  const DERIVE_VERSION = 3;
+  try {
+    const app = (await pool.query("SELECT id, name, slug FROM apps WHERE slug = 'staging-demo-recipe-box' LIMIT 1")).rows[0];
+    if (!app) return seedSkipped('no project staging-demo-recipe-box');
+    const name = app.name || app.slug;
+    const people = await pool.query("SELECT id, username FROM users WHERE username IN ('usernode-capture', 'homeroom_bot')");
+    const member = people.rows.find((row) => row.username === 'usernode-capture');
+    const bot = people.rows.find((row) => row.username === 'homeroom_bot');
+    if (!member || !bot || member.id === bot.id) return seedSkipped('no user usernode-capture or Homeroom bot');
+    const conversationId = (await pool.query(
+      'SELECT conversation_id FROM conversation_direct_pairs WHERE user_low_id = $1 AND user_high_id = $2',
+      [Math.min(member.id, bot.id), Math.max(member.id, bot.id)],
+    )).rows[0]?.conversation_id;
+    if (!conversationId) return seedSkipped('no chat between usernode-capture and Homeroom bot');
+
+    const number = 9137;
+    const prNumber = 9138;
+    const title = 'Staging demo: a coloured letter for members without a picture';
+    // The body as the bot files a request: its parts under headings.
+    const body = [
+      '### What is asked',
+      'Staging demo: members without a picture show a plain letter. Show their first letter in a coloured circle instead.',
+      '',
+      '### How it fits',
+      'Staging demo: the circles use the colours the recipe tags already use.',
+    ].join('\n');
+    // What the cards were sent with before askedLine said it plainly: the
+    // body folded onto one line and cut, markdown and all.
+    const sentAsked = '### What is asked Staging demo: members without a picture show a plain letter. Show their first…';
+    await pool.query(
+      `INSERT INTO requests (app_id, number, title, body, created_by, created_at, updated_at)
+       SELECT $1, $2, $3, $4, $5, NOW() - INTERVAL '50 minutes', NOW() - INTERVAL '10 minutes'
+        WHERE NOT EXISTS (SELECT 1 FROM requests WHERE app_id = $1 AND number = $2)`,
+      [app.id, number, title, body, member.id],
+    );
+    await pool.query(
+      `INSERT INTO homeroom_bot_requesters (app_id, issue_number, user_id, issue_title, asked_text)
+       VALUES ($1, $2, $3, $4, $5) ON CONFLICT (app_id, issue_number) DO NOTHING`,
+      [app.id, number, member.id, title, body],
+    );
+    // The change the bot built, up for a vote, with its plan's one screen.
+    const specHtml = `<article data-spec data-spec-styles="kit">
+  <section data-spec-tab="plan">
+    <h2>${title}</h2>
+    <figure data-screens>
+      <template data-screen data-size="phone" data-focus="0 0 390 260">
+        <style>
+          .sd-page{font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;background:var(--bg-primary,#fff);color:var(--text-primary,#0a0a0a);height:844px;padding:20px 16px}
+          .sd-title{font-size:22px;font-weight:700;margin:0 0 14px}
+          .sd-row{display:flex;gap:12px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--border,#e3e3e6)}
+          .sd-face{width:36px;height:36px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-weight:700;background:#e9e9ec;color:#68686c}
+          .sd-a{background:#fde68a;color:#7c4a03}.sd-b{background:#bfdbfe;color:#1e3a8a}.sd-c{background:#bbf7d0;color:#14532d}
+        </style>
+        <div class="sd-page">
+          <p class="sd-title">Staging demo: members</p>
+          <div data-side="before">
+            <div class="sd-row"><span class="sd-face">a</span><span>ada</span></div>
+            <div class="sd-row"><span class="sd-face">b</span><span>bea</span></div>
+            <div class="sd-row"><span class="sd-face">c</span><span>cal</span></div>
+          </div>
+          <div data-side="after" data-change="1">
+            <div class="sd-row"><span class="sd-face sd-a">A</span><span>ada</span></div>
+            <div class="sd-row"><span class="sd-face sd-b">B</span><span>bea</span></div>
+            <div class="sd-row"><span class="sd-face sd-c">C</span><span>cal</span></div>
+          </div>
+        </div>
+      </template>
+    </figure>
+  </section>
+</article>`;
+    // Its checks passed on its head (checks_commit_sha, the head the shots
+    // read it by). It has no reviewed head on purpose: with one, the preview
+    // machine pins it and tries to build a preview the copy cannot build, and
+    // its checks read as failing. Its before & after shots are written in its
+    // row here (an insert, which no machine guards) and their run and pictures
+    // by seedStagingThreadAtVoteShots, the one part that needs media.
+    const shots = threadAtVoteShots();
+    await pool.query(
+      `INSERT INTO chat_sessions
+         (id, app_id, user_id, branch_name, session_title, pr_title, pr_number, status, linked_issues,
+          promoted_at, check_state, check_phase, mergeability, integration_merges_clean,
+          approval_epoch, spec_md, spec_html, created_at, last_activity_at,
+          checks_commit_sha, checks_checked_at,
+          shots_state, shots_run_id, shots_detail, shots_updated_at)
+       VALUES ($1::int, $2::int, $3::int, 'staging-fixture/thread-at-vote', $4::text, $4::text, $5::int, 'promoted', ARRAY[$6::int]::int[],
+               NOW() - INTERVAL '12 minutes', 'passing', 'done', 'clean', TRUE, 0, $7::text, $8::text,
+               NOW() - INTERVAL '40 minutes', NOW() - INTERVAL '12 minutes',
+               $9::varchar, NOW() - INTERVAL '12 minutes',
+               'verified', $10::varchar, $11::jsonb, NOW() - INTERVAL '11 minutes')
+       ON CONFLICT (id) DO NOTHING`,
+      [SESSION_ID, app.id, bot.id, title, prNumber, number, `# ${title}\n\nStaging demo: obviously fake.`, specHtml,
+        shots.headSha, shots.runId, JSON.stringify(shots.detail)],
+    );
+    await pool.query(
+      `INSERT INTO chat_session_specs (session_id, version, content, content_html, shared_to_group_at)
+       VALUES ($1, 1, $2, $3, NOW() - INTERVAL '12 minutes')
+       ON CONFLICT (session_id, version) DO NOTHING`,
+      [SESSION_ID, `# ${title}\n\nStaging demo: obviously fake.`, specHtml],
+    );
+    // The bot's look that built it, so the request has a track.
+    await pool.query(
+      `INSERT INTO homeroom_bot_runs (app_id, issue_number, mode, verdict, build_session_id, proposal_session_id, build_ok, created_at, build_at)
+       SELECT $1, $2, 'live', 'ready', $3, $3, TRUE, NOW() - INTERVAL '45 minutes', NOW() - INTERVAL '40 minutes'
+        WHERE NOT EXISTS (SELECT 1 FROM homeroom_bot_runs WHERE app_id = $1 AND issue_number = $2 AND mode = 'live')`,
+      [app.id, number, SESSION_ID],
+    );
+    // Where it stands, as the work-state sweep stores it: up for a vote, and
+    // the move is the requester's, whose Yes it waits for.
+    const standing = { v: DERIVE_VERSION, change: { id: SESSION_ID, number: prNumber, status: 'promoted', votes: { yes: 0, no: 0 } } };
+    await pool.query(
+      `INSERT INTO work_states (app_id, item_kind, item_ref, issue_number, session_id, stage, since, vote_open, whose_move, derive_version, standing)
+       VALUES ($1, 'change', $2, $3, $2, 'up_for_vote', NOW() - INTERVAL '12 minutes', TRUE, 'requester', $4, jsonb_build_object('v', $4::int))
+       ON CONFLICT (app_id, item_kind, item_ref) DO NOTHING`,
+      [app.id, SESSION_ID, number, DERIVE_VERSION],
+    );
+    await pool.query(
+      `INSERT INTO work_states (app_id, item_kind, item_ref, issue_number, session_id, stage, since,
+                                vote_open, whose_move, requester_id, lead_change_id, derive_version, standing)
+       VALUES ($1::int, 'request', $2::int, $2::int, $3::int, 'up_for_vote', NOW() - INTERVAL '12 minutes',
+               TRUE, 'requester', $4::int, $3::bigint, $5::int, $6::jsonb)
+       ON CONFLICT (app_id, item_kind, item_ref) DO NOTHING`,
+      [app.id, number, SESSION_ID, member.id, DERIVE_VERSION, JSON.stringify(standing)],
+    );
+
+    const key = 'staging-demo-thread-at-vote';
+    const had = (await pool.query(
+      'SELECT id FROM conversation_messages WHERE conversation_id = $1 AND sender_id = $2 AND idempotency_key = $3',
+      [conversationId, member.id, key],
+    )).rows[0]?.id;
+    let rootId = had;
+    if (!rootId) {
+      rootId = (await pool.query(
+        `INSERT INTO conversation_messages (conversation_id, sender_id, content, idempotency_key, created_at)
+         VALUES ($1, $2, $3, $4, NOW() - INTERVAL '55 minutes') RETURNING id`,
+        [conversationId, member.id,
+          'Staging demo: members without a picture show a plain letter. Could it be their letter in a coloured circle?', key],
+      )).rows[0].id;
+      const say = async (content, metadata, minutesAgo) => (await pool.query(
+        `INSERT INTO conversation_messages (conversation_id, sender_id, content, thread_root_id, metadata, created_at)
+         VALUES ($1, $2, $3, $4, $5::jsonb, NOW() - make_interval(mins => $6::int)) RETURNING id`,
+        [conversationId, bot.id, content, rootId, JSON.stringify({ homeroomBot: metadata }), minutesAgo],
+      )).rows[0].id;
+      // The plan card, answered with Build it: its bot_cards row, then its message.
+      const card = (await pool.query(
+        `INSERT INTO bot_cards (place, user_id, conversation_id, app_id, kind, title, details, status, issue_number,
+                                created_at, decided_at, expires_at)
+         VALUES ('dm', $1, $2, $3, 'file_request', $4, $5, 'done', $6, NOW() - INTERVAL '52 minutes',
+                 NOW() - INTERVAL '51 minutes', NOW() + INTERVAL '14 days')
+         RETURNING id`,
+        [member.id, conversationId, app.id, title, body, number],
+      )).rows[0];
+      const plan = await say(`Here is what I would build.\n\n**${name}** · new request: ${title}\n\n${body}`, {
+        kind: 'confirm', appSlug: app.slug, appName: name, actionId: Number(card.id),
+        question: `Build this on ${name}?`, answers: ['Build it', 'Just post it'],
+        actions: [
+          { id: 'yes', label: 'Build it', style: 'primary', type: 'server' },
+          { id: 'post', label: 'Just post it', style: 'secondary', type: 'server' },
+        ],
+        status: 'answered', mirrors: false,
+        planOffer: {
+          title,
+          steps: ['Pick a colour for each member', 'Draw their first letter in it', 'Keep a picture where there is one'],
+          editor: true,
+        },
+        outcome: { text: `Posted as request #${number}. I am on it.`, state: 'filed', kind: 'file_request', issueNumber: number },
+      }, 52);
+      await pool.query('UPDATE bot_cards SET message_id = $2 WHERE id = $1', [card.id, plan]);
+      await say(`**${name}** · request #${number}: ${title}\n\nFiled. This card follows it from here.`, {
+        kind: 'activity', appSlug: app.slug, appName: name, issueNumber: number, issueTitle: title,
+        askedText: sentAsked, filedCard: 'builds',
+      }, 51);
+      await say(`**${name}** is ready to try: ${title}`, {
+        kind: 'proposal', appSlug: app.slug, appName: name, issueNumber: number, issueTitle: title,
+        ready: { group: false, last: true, waitingOn: [] },
+        sessionId: SESSION_ID, epoch: 0,
+        actions: [
+          { id: 'try', label: 'Try it', style: 'secondary', type: 'preview', sessionId: SESSION_ID },
+          { id: 'approve', label: 'Approve', style: 'primary', type: 'vote', sessionId: SESSION_ID, epoch: 0 },
+          { id: 'change', label: 'Change something', style: 'secondary', type: 'reply' },
+        ],
+        status: 'open', changeTitle: title, askedText: sentAsked,
+      }, 11);
+    }
+    await pool.query(
+      `INSERT INTO private_threads (user_id, conversation_id, root_message_id, app_id, kind, state, result_ref, title, title_source)
+       VALUES ($1, $2, $3, $4, 'idea', 'filed', $5, 'Staging demo: one change up for your vote', 'person')
+       ON CONFLICT (root_message_id) DO NOTHING`,
+      [member.id, conversationId, rootId, app.id, number],
+    );
+  } catch (err) {
+    log.warn('db', 'Staging thread at the vote seeding failed', { message: err.message });
+  }
+}
+
+// The vote-stage thread's change's shots run and its two pictures, the part
+// of that fixture that needs media (seedStagingThreadAtVote wrote the
+// change's row, verified, before this). A shots pair's before copy does not
+// share the after copy's media, so this seed is left out there and the
+// thread, with its plan's drawn screens, reaches both copies whole.
+// Idempotent by fixed ids; a no-op outside staging.
+async function seedStagingThreadAtVoteShots(pool) {
+  if (process.env.USERNODE_ENV !== 'staging') return;
+  const SESSION_ID = STAGING_THREAD_AT_VOTE_SESSION_ID;
+  try {
+    const app = (await pool.query("SELECT id FROM apps WHERE slug = 'staging-demo-recipe-box' LIMIT 1")).rows[0];
+    if (!app) return seedSkipped('no project staging-demo-recipe-box');
+    const shots = threadAtVoteShots();
+    await pool.query(
+      `INSERT INTO shot_runs
+         (id, session_id, base_sha, head_sha, plan_hash, intent, hard_verdict,
+          trace_summary, state, trigger, started_at, completed_at)
+       SELECT $1::varchar, $2::int, $3::varchar, $4::varchar, $5::varchar, $6::jsonb, $7::jsonb, $8::jsonb,
+              'verified', 'staging-fixture', NOW() - INTERVAL '11 minutes', NOW() - INTERVAL '11 minutes'
+        WHERE EXISTS (SELECT 1 FROM chat_sessions WHERE id = $2::int AND app_id = $9::int)
+          AND NOT wf_holds('shots', 'session:' || $2::int)
+       ON CONFLICT (id) DO NOTHING`,
+      [shots.runId, SESSION_ID, shots.baseSha, shots.headSha, shots.planHash, JSON.stringify(shots.intent),
+        JSON.stringify(shots.verdict),
+        JSON.stringify({ cleanupComplete: true, cleanupVersion: require('../services/shots-environment').RESOURCE_CLEANUP_VERSION }),
+        app.id],
+    );
+    for (const file of shots.files()) {
+      await withStagingMedia(pool, file.data, 'image/png', (tx, m) => tx.query(
+        `INSERT INTO shot_artifacts
+           (id, run_id, story_id, viewport, side, variant, media, content_type,
+            object_key, width, height, bytes, sha256, theme)
+         SELECT $1::varchar, $2::varchar, 'coloured-letters', 'phone', $3::varchar, 'context', 'png', 'image/png',
+                $4::text, $5::int, $6::int, $7::int, $8::varchar, 'light'
+          WHERE EXISTS (SELECT 1 FROM shot_runs WHERE id = $2::varchar)
+         ON CONFLICT (id) DO NOTHING`,
+        [file.id, shots.runId, file.side, m.key, shots.phone.width, shots.phone.height, file.data.length, file.sha256],
+      ));
+    }
+  } catch (err) {
+    log.warn('db', 'Staging thread at the vote shots seeding failed', { message: err.message });
+  }
+}
+
+// 10 Dec 2026 (it's live, as one card): a private thread of the shots'
+// member fixture (usernode-capture) whose change went live. The transcript
+// holds the plan card that filed request #9143 and the bot's news that its
+// change is live: one card with its sentence, Open <app> inside it, Open
+// public thread and Mark done. The news was sent as the bot sends it
+// (homeroom-bot-dm.js noteProposalMerged): its words, its Open button and
+// the change's card, the four loose pieces a client before this drew. The
+// thread is an idea thread, not one opened about the request, so going live
+// did not finish it, and Mark done is the reader's to press. A staging copy
+// runs no bot, so the cards, the merged change and its stored work states
+// are written here, on the member's own fake project. Nothing here is a
+// signal the bot reads to decide anything. Idempotent through the root
+// message's key, the change's fixed id and ON CONFLICT; a no-op outside
+// staging. Every table is main's, so it reaches both copies of the shots.
+const STAGING_THREAD_LIVE_SESSION_ID = 999_999_947;
+
+async function seedStagingThreadLive(pool) {
+  if (process.env.USERNODE_ENV !== 'staging') return;
+  const SESSION_ID = STAGING_THREAD_LIVE_SESSION_ID;
+  const DERIVE_VERSION = 3;
+  try {
+    const app = (await pool.query("SELECT id, name, slug FROM apps WHERE slug = 'staging-demo-recipe-box' LIMIT 1")).rows[0];
+    if (!app) return seedSkipped('no project staging-demo-recipe-box');
+    const name = app.name || app.slug;
+    const people = await pool.query("SELECT id, username FROM users WHERE username IN ('usernode-capture', 'homeroom_bot')");
+    const member = people.rows.find((row) => row.username === 'usernode-capture');
+    const bot = people.rows.find((row) => row.username === 'homeroom_bot');
+    if (!member || !bot || member.id === bot.id) return seedSkipped('no user usernode-capture or Homeroom bot');
+    const conversationId = (await pool.query(
+      'SELECT conversation_id FROM conversation_direct_pairs WHERE user_low_id = $1 AND user_high_id = $2',
+      [Math.min(member.id, bot.id), Math.max(member.id, bot.id)],
+    )).rows[0]?.conversation_id;
+    if (!conversationId) return seedSkipped('no chat between usernode-capture and Homeroom bot');
+
+    const number = 9143;
+    const prNumber = 9144;
+    const title = 'Staging demo: a print button on each recipe';
+    const body = [
+      '### What is asked',
+      'Staging demo: a Print button on each recipe that prints it on one page.',
+    ].join('\n');
+    await pool.query(
+      `INSERT INTO requests (app_id, number, title, body, created_by, created_at, updated_at)
+       SELECT $1, $2, $3, $4, $5, NOW() - INTERVAL '3 hours', NOW() - INTERVAL '20 minutes'
+        WHERE NOT EXISTS (SELECT 1 FROM requests WHERE app_id = $1 AND number = $2)`,
+      [app.id, number, title, body, member.id],
+    );
+    await pool.query(
+      `INSERT INTO homeroom_bot_requesters (app_id, issue_number, user_id, issue_title, asked_text)
+       VALUES ($1, $2, $3, $4, $5) ON CONFLICT (app_id, issue_number) DO NOTHING`,
+      [app.id, number, member.id, title, body],
+    );
+    // The change, merged and running in production (live_at): live.
+    await pool.query(
+      `INSERT INTO chat_sessions
+         (id, app_id, user_id, branch_name, session_title, pr_title, pr_number, status, linked_issues,
+          promoted_at, merged_at, live_at, approval_epoch, spec_md, created_at, last_activity_at)
+       VALUES ($1::int, $2::int, $3::int, 'staging-fixture/thread-live', $4::text, $4::text, $5::int, 'merged', ARRAY[$6::int]::int[],
+               NOW() - INTERVAL '2 hours', NOW() - INTERVAL '25 minutes', NOW() - INTERVAL '20 minutes', 0, $7::text,
+               NOW() - INTERVAL '170 minutes', NOW() - INTERVAL '20 minutes')
+       ON CONFLICT (id) DO NOTHING`,
+      [SESSION_ID, app.id, bot.id, title, prNumber, number, `# ${title}\n\nStaging demo: obviously fake.`],
+    );
+    await pool.query(
+      `INSERT INTO homeroom_bot_runs (app_id, issue_number, mode, verdict, build_session_id, proposal_session_id, build_ok, created_at, build_at)
+       SELECT $1, $2, 'live', 'ready', $3, $3, TRUE, NOW() - INTERVAL '175 minutes', NOW() - INTERVAL '170 minutes'
+        WHERE NOT EXISTS (SELECT 1 FROM homeroom_bot_runs WHERE app_id = $1 AND issue_number = $2 AND mode = 'live')`,
+      [app.id, number, SESSION_ID],
+    );
+    const standing = { v: DERIVE_VERSION, change: { id: SESSION_ID, number: prNumber, status: 'merged', votes: { yes: 1, no: 0 } } };
+    await pool.query(
+      `INSERT INTO work_states (app_id, item_kind, item_ref, issue_number, session_id, stage, since, vote_open, derive_version, standing)
+       VALUES ($1, 'change', $2, $3, $2, 'live', NOW() - INTERVAL '20 minutes', FALSE, $4, jsonb_build_object('v', $4::int))
+       ON CONFLICT (app_id, item_kind, item_ref) DO NOTHING`,
+      [app.id, SESSION_ID, number, DERIVE_VERSION],
+    );
+    await pool.query(
+      `INSERT INTO work_states (app_id, item_kind, item_ref, issue_number, session_id, stage, since,
+                                vote_open, requester_id, lead_change_id, derive_version, standing)
+       VALUES ($1::int, 'request', $2::int, $2::int, $3::int, 'live', NOW() - INTERVAL '20 minutes',
+               FALSE, $4::int, $3::bigint, $5::int, $6::jsonb)
+       ON CONFLICT (app_id, item_kind, item_ref) DO NOTHING`,
+      [app.id, number, SESSION_ID, member.id, DERIVE_VERSION, JSON.stringify(standing)],
+    );
+
+    const key = 'staging-demo-thread-live';
+    const had = (await pool.query(
+      'SELECT id FROM conversation_messages WHERE conversation_id = $1 AND sender_id = $2 AND idempotency_key = $3',
+      [conversationId, member.id, key],
+    )).rows[0]?.id;
+    let rootId = had;
+    if (!rootId) {
+      rootId = (await pool.query(
+        `INSERT INTO conversation_messages (conversation_id, sender_id, content, idempotency_key, created_at)
+         VALUES ($1, $2, $3, $4, NOW() - INTERVAL '3 hours') RETURNING id`,
+        [conversationId, member.id, 'Staging demo: could each recipe have a Print button that fits it on one page?', key],
+      )).rows[0].id;
+      const say = async (content, metadata, minutesAgo) => (await pool.query(
+        `INSERT INTO conversation_messages (conversation_id, sender_id, content, thread_root_id, metadata, created_at)
+         VALUES ($1, $2, $3, $4, $5::jsonb, NOW() - make_interval(mins => $6::int)) RETURNING id`,
+        [conversationId, bot.id, content, rootId, JSON.stringify({ homeroomBot: metadata }), minutesAgo],
+      )).rows[0].id;
+      const card = (await pool.query(
+        `INSERT INTO bot_cards (place, user_id, conversation_id, app_id, kind, title, details, status, issue_number,
+                                created_at, decided_at, expires_at)
+         VALUES ('dm', $1, $2, $3, 'file_request', $4, $5, 'done', $6, NOW() - INTERVAL '178 minutes',
+                 NOW() - INTERVAL '177 minutes', NOW() + INTERVAL '14 days')
+         RETURNING id`,
+        [member.id, conversationId, app.id, title, body, number],
+      )).rows[0];
+      const plan = await say(`Here is what I would build.\n\n**${name}** · new request: ${title}\n\n${body}`, {
+        kind: 'confirm', appSlug: app.slug, appName: name, actionId: Number(card.id),
+        question: `Build this on ${name}?`, answers: ['Build it', 'Just post it'],
+        actions: [
+          { id: 'yes', label: 'Build it', style: 'primary', type: 'server' },
+          { id: 'post', label: 'Just post it', style: 'secondary', type: 'server' },
+        ],
+        status: 'answered', mirrors: false,
+        planOffer: { title, steps: ['Add a Print button to each recipe', 'Fit the recipe on one page when printed'], editor: true },
+        outcome: { text: `Posted as request #${number}. I am on it.`, state: 'filed', kind: 'file_request', issueNumber: number },
+      }, 178);
+      await pool.query('UPDATE bot_cards SET message_id = $2 WHERE id = $1', [card.id, plan]);
+      // The news, as noteProposalMerged sends it in a thread: its words, its
+      // Open button and the change's card.
+      const news = await say(`It's live. Open ${name} to see it.`, {
+        kind: 'merged', appSlug: app.slug, appName: name, issueNumber: number, issueTitle: title,
+        link: `#app/${encodeURIComponent(app.slug)}`, live: true,
+        actions: [{ id: 'open_app', label: `Open ${name}`, style: 'primary', type: 'open', target: `#app/${encodeURIComponent(app.slug)}/app` }],
+      }, 20);
+      await pool.query(
+        `INSERT INTO conversation_message_objects (message_id, position, object_type, app_id, object_ref)
+         VALUES ($1, 0, 'code_proposal', $2, $3)`,
+        [news, app.id, SESSION_ID],
+      );
+    }
+    await pool.query(
+      `INSERT INTO private_threads (user_id, conversation_id, root_message_id, app_id, kind, state, result_ref, title, title_source)
+       VALUES ($1, $2, $3, $4, 'idea', 'filed', $5, 'Staging demo: one change that went live', 'person')
+       ON CONFLICT (root_message_id) DO NOTHING`,
+      [member.id, conversationId, rootId, app.id, number],
+    );
+  } catch (err) {
+    log.warn('db', 'Staging thread gone live seeding failed', { message: err.message });
+  }
+}
+
 // 10 Dec 2026: Homeroom bot's plan card offers Change project only where
 // the project was the bot's pick (its guess at a name, or a thread about no
 // project). On the project a thread is about, which the person chose (a
@@ -6497,6 +6999,50 @@ async function seedStagingBotPlanWaiting(pool) {
        SELECT $1, $2, 'live', 'ready', $3::jsonb, NOW() - INTERVAL '50 minutes', NOW() - INTERVAL '55 minutes'
         WHERE NOT EXISTS (SELECT 1 FROM homeroom_bot_runs WHERE app_id = $1 AND issue_number = $2 AND mode = 'live')`,
       [appId, number, JSON.stringify(plan)],
+    );
+    // 10 Dec 2026 (rct-reference-guide request #3): a plan whose requester
+    // already said Build it, on the plan card the request was filed from,
+    // waits only for the answers to its two choices: "2 choices before I
+    // build", Build with these, and "Waiting for your answer". Its own
+    // request, #9123, beside #9122's plan that waits for Build it. `builtIt`
+    // names no real card: nothing here is read to decide anything, and a
+    // staging copy never acts on it. Its plan is in a shape main reads too,
+    // so the before copy shows the same plan waiting for a second Build it.
+    const choices = 9123;
+    const choicesTitle = 'Staging demo: the bake sale poster gets a sign-up sheet';
+    await pool.query(
+      `INSERT INTO requests (app_id, number, title, body, created_by, created_at, updated_at)
+       SELECT $1, $2, $3, 'Staging demo: obviously fake. Build it was said on its plan card; two choices are left.', $4,
+              NOW() - INTERVAL '40 minutes', NOW() - INTERVAL '30 minutes'
+        WHERE NOT EXISTS (SELECT 1 FROM requests WHERE app_id = $1 AND number = $2)`,
+      [appId, choices, choicesTitle, userId],
+    );
+    await pool.query(
+      `INSERT INTO homeroom_bot_requesters (app_id, issue_number, user_id, issue_title)
+       VALUES ($1, $2, $3, $4) ON CONFLICT (app_id, issue_number) DO NOTHING`,
+      [appId, choices, userId, choicesTitle],
+    );
+    const choicesPlan = {
+      complicated: true,
+      builtIt: { cardId: 900813, userId: Number(userId) },
+      questions: [
+        { question: 'Staging demo: who can sign up?', answers: ['Staging demo: anyone in the group', 'Staging demo: only bakers'] },
+        { question: 'Staging demo: where does the sheet go?', answers: ['Staging demo: under the poster', 'Staging demo: on its own page'] },
+      ],
+      bullets: ['Staging demo: the poster gets a sign-up sheet for bakers.'],
+      card: {
+        summary: 'Staging demo: the poster gets a sign-up sheet, so people can say what they will bake.',
+        lines: [
+          { n: 1, text: 'Staging demo: a sign-up sheet lists who bakes what.' },
+          { n: null, text: 'Staging demo: the poster itself stays as it is.' },
+        ],
+      },
+    };
+    await pool.query(
+      `INSERT INTO homeroom_bot_runs (app_id, issue_number, mode, verdict, plan, complicated, awaiting_go_at, created_at)
+       SELECT $1, $2, 'live', 'ready', $3::jsonb, TRUE, NOW() - INTERVAL '30 minutes', NOW() - INTERVAL '35 minutes'
+        WHERE NOT EXISTS (SELECT 1 FROM homeroom_bot_runs WHERE app_id = $1 AND issue_number = $2 AND mode = 'live')`,
+      [appId, choices, JSON.stringify(choicesPlan)],
     );
   } catch (err) {
     log.warn('db', 'Staging Homeroom bot plan seeding failed', { message: err.message });
@@ -21610,6 +22156,9 @@ module.exports = {
   seedStagingBehindLiveDraft,
   // 4 Dec 2026 (one thread, every step): its own suite runs it (tests/thread-changes-seed-postgres.test.js).
   seedStagingThreadChanges,
+  seedStagingThreadAtVote,
+  seedStagingThreadAtVoteShots,
+  seedStagingThreadLive,
   seedStagingPlanOnThreadProject,
   migrateAppDbsToPerRole,
   markChangesWithoutWorkState,

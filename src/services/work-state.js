@@ -901,6 +901,16 @@ function causeOfItem(item) {
   return { cause, names };
 }
 
+/**
+ * Pure (10 Dec 2026): whether an item's waiting plan asks only its choices
+ * (asks.plan.choices: its standing's, or a shaped row's own).
+ */
+function planAsksChoices(item) {
+  const standing = item && item.standing && typeof item.standing === 'object' ? item.standing : null;
+  const asks = (item && item.asks) || (standing && standing.asks) || null;
+  return !!(asks && asks.plan && asks.plan.choices === true);
+}
+
 /** Pure: the stage's phrase, as its requester reads it (`yours`) or as anyone else does. */
 function stagePhrase(item, yours) {
   const { cause, names } = causeOfItem(item);
@@ -913,6 +923,12 @@ function stagePhrase(item, yours) {
   }
   if (item.stage === 'waiting_for_you' && item.why === 'needs_detail' && cause === 'blocked') {
     return { id: `core:work.${yours ? 'handBack' : 'handBackOthers'}.blocked` };
+  }
+  // 10 Dec 2026: a plan its requester said Build it to already waits for
+  // their answers to its choices: "Waiting for your answer", never "Waiting
+  // for you to OK the plan" (requestStandingOf `asks.plan.choices`).
+  if (item.stage === 'waiting_for_you' && item.why === 'plan' && planAsksChoices(item)) {
+    return { id: yours ? stages.WHY.question.phrase : stages.WHY.question.phraseOthers };
   }
   if (item.stage === 'waiting_for_you' && item.why && WHYS.includes(item.why)) {
     return { id: yours ? stages.WHY[item.why].phrase : stages.WHY[item.why].phraseOthers };
@@ -1516,10 +1532,14 @@ const NO_ASKS = Object.freeze({ question: null, plan: null, closeVote: null, dra
 function requestStandingOf({ row, extra = null, runs = [], next, change = null, doneBy = null, deciders = [] }) {
   const iso2 = (v) => iso(v);
   const waitingGo = next.stage === 'waiting_for_you' && next.why === 'plan';
+  // 10 Dec 2026: Build it was said already (on the plan card the request was
+  // filed from), and the plan waits for the answers to its choices alone:
+  // said as a question (stagePhrase), the plan's Build it card kept.
+  const choices = waitingGo && row.plan_choices_only === true ? { choices: true } : {};
   const plan = extra && extra.plan_version != null
-    ? { version: Number(extra.plan_version), sessionId: Number(extra.plan_session_id) || null, at: iso2(extra.plan_at), waitingGo }
+    ? { version: Number(extra.plan_version), sessionId: Number(extra.plan_session_id) || null, at: iso2(extra.plan_at), waitingGo, ...choices }
     : waitingGo
-      ? { version: null, sessionId: Number(row.build_session_id) || null, at: iso2(row.plan_waiting_at), waitingGo }
+      ? { version: null, sessionId: Number(row.build_session_id) || null, at: iso2(row.plan_waiting_at), waitingGo, ...choices }
       : null;
   const asks = extra ? {
     question: extra.question_id ? { messageId: Number(extra.question_id), at: iso2(extra.question_at) } : null,

@@ -52,6 +52,35 @@ test('which five: this device\'s order, then the most recently active of yours',
   assert.equal(noteOpened(['a', 'b'], null, list), null);
 });
 
+// 10 Dec 2026: the sidebar's middle (the pinned and the recent communities)
+// scrolls, and its ends do not (frontend/src/features/nav/rail-scroll.tsx;
+// the layout itself in tests/desktop-sidebar-short-height-browser.test.js).
+test('the middle that scrolls: which edges fade, how far a row is brought into view, how much of the pill it hides', () => {
+  const { railScrollEdges, railScrollTo, RAIL_SCROLL_FADE_PX, RAIL_SCROLL_CLASS } = loadTsx('frontend/src/features/nav/rail-scroll.tsx');
+  assert.equal(RAIL_SCROLL_CLASS, 'platform-rail-scroll');
+  assert.equal(RAIL_SCROLL_FADE_PX, 20);
+  assert.deepEqual(railScrollEdges(0, 300, 300), { above: false, below: false }, 'it fits: no fade');
+  assert.deepEqual(railScrollEdges(0, 500, 300), { above: false, below: true }, 'at the top: more below');
+  assert.deepEqual(railScrollEdges(100, 500, 300), { above: true, below: true }, 'in the middle: both');
+  assert.deepEqual(railScrollEdges(200, 500, 300), { above: true, below: false }, 'at the end: more above');
+  const view = { scrollTop: 100, clientHeight: 300, scrollHeight: 800 };
+  assert.equal(railScrollTo({ top: 200, bottom: 238 }, view), null, 'in view: it stays where the reader put it');
+  assert.equal(railScrollTo({ top: 50, bottom: 88 }, view), 30, 'above: up to it, clear of the fade');
+  assert.equal(railScrollTo({ top: 500, bottom: 538 }, view), 258, 'below: down to it, clear of the fade');
+  assert.equal(railScrollTo({ top: 0, bottom: 38 }, view), 0, 'the first row needs no room from a fade');
+  assert.equal(railScrollTo({ top: 762, bottom: 800 }, view), 500, 'nor does the last');
+  const { railClip } = loadTsx('frontend/src/features/nav/tab-bar.tsx');
+  assert.equal(railClip({ y: 200, h: 38 }, 150, 300), null, 'a row in the band: the pill is whole');
+  assert.deepEqual(railClip({ y: 140, h: 38 }, 150, 300), { top: 10, bottom: 0 }, 'cut at the top as the row is');
+  assert.deepEqual(railClip({ y: 430, h: 38 }, 150, 300), { top: 0, bottom: 18 }, 'cut at the foot');
+  assert.deepEqual(railClip({ y: 600, h: 38 }, 150, 300), { top: 0, bottom: 38 }, 'scrolled out: hidden');
+  const bar = read('frontend/src/features/nav/tab-bar.tsx');
+  assert.match(bar, /if \(node && node !== bar && node === middle\) \{\n\s+x -= node\.scrollLeft;\n\s+y -= node\.scrollTop;/,
+    'a lit row in the middle is placed where it is scrolled to');
+  assert.match(bar, /clipPath: `inset\(\$\{marker\.clip\.top\}px 0 \$\{marker\.clip\.bottom\}px 0\)`/);
+  assert.match(bar, /<RailScroll key="recents">\s*<RailPinned \/>\s*<RailCommunities shown=\{railShown\} \/>\s*<\/RailScroll>/);
+});
+
 test('the markup: the section follows the Communities row and comes before you, its heading and search prerendered', () => {
   const html = renderComponent('frontend/src/features/nav/tab-bar.tsx', 'PlatformTabs', {});
   const at = (id) => html.indexOf(`id="${id}"`);
@@ -145,8 +174,8 @@ test('the width: one block on every desktop window, from 768px; the phone\'s bar
   // where the sidebar holding the same things is 212px.
   assert.equal(SIDEBAR_ROWS_QUERY, '(min-width: 768px)');
   const css = read('public/css/app.css');
-  assert.match(css, /\.platform-rail-communities,\n\.platform-rail-pinned \{\n  display: none;\n\}/,
-    'nothing of it is drawn outside the block');
+  assert.match(css, /\.platform-rail-communities,\n\.platform-rail-pinned,\n\.platform-rail-scroll \{\n  display: none;\n\}/,
+    'nothing of it is drawn outside the block, the middle that scrolls included');
   const at = css.indexOf('@media (min-width: 768px) {\n  /* THE ONE NUMBER THE REST FOLLOWS.');
   assert.ok(at > 0, 'the block');
   // After the rail's own 768px block, so at the same width it wins.

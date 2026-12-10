@@ -1714,7 +1714,10 @@ test('#4457: a row opens its page beside the list on a wide window, and that pag
   // column beside the Homeroom bot's list asks too (./panel-target.ts).
   const PANEL_TARGET = read('frontend/src/features/dev-board/workshop/panel-target.ts');
   assert.match(PANEL_TARGET, /export const WORKSHOP_SIDE_QUERY = '\(min-width: 1180px\)';/);
-  assert.match(WORKSHOP, /const sideWide = useMediaFlag\(WORKSHOP_SIDE_QUERY\);/);
+  // 10 Dec 2026: and below it, on the List view, where the card has the
+  // room for a compact List beside it (./side-room.ts).
+  assert.match(WORKSHOP, /const sideRoom = useWorkshopSideRoom\(\);/);
+  assert.match(WORKSHOP, /const sideWide = sideRoom === 'wide' \|\| \(sideRoom === 'compact' && listView\);/);
   assert.match(WORKSHOP, /const sideOpen = !!sideItem && \(tab === 'all' \|\| tab === 'bot'\);/);
   assert.doesNotMatch(WORKSHOP, /publishSide/);
   assert.match(WORKSHOP, /if \(!sideWide\) return;\s*event\.preventDefault\(\);/);

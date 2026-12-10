@@ -164,8 +164,8 @@ test('app picture calls keep the real-person rule, widened only for the people s
   assert.match(pictures.CONTENT_RULES, /No real person's likeness: any person in the picture is made up/);
   assert.match(pictures.APP_CONTENT_RULES, /Never draw:/);
   assert.match(pictures.APP_CONTENT_RULES, /No brand names, logos or trademarks/);
-  assert.deepEqual(pictures.guard('a photo of my wife'), { rule: 'real_people', why: "no real person's likeness" });
-  assert.deepEqual(pictures.guard('a deepfake of a famous actor'), { rule: 'real_people', why: "no real person's likeness" });
+  assert.deepEqual(pictures.guard('a photo of my wife'), { rule: 'real_people', why: "no real person's likeness", term: 'photo of my wife' });
+  assert.deepEqual(pictures.guard('a deepfake of a famous actor'), { rule: 'real_people', why: "no real person's likeness", term: 'deepfake' });
   assert.equal(pictures.guard('a gory battle')?.rule, 'gore');
   assert.equal(pictures.guard('put me in this jacket'), null);
 });

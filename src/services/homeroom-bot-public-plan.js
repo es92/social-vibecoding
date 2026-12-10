@@ -233,6 +233,7 @@ async function readPlan(pool, { app, issueNumber, viewer = null }) {
     [run.id],
   ).catch(() => ({ rows: [] }));
   const card = cardOf(run.plan);
+  const choices = waiting ? choicesOf(run.plan) : [];
   return {
     plan: {
       runId: Number(run.id),
@@ -242,7 +243,11 @@ async function readPlan(pool, { app, issueNumber, viewer = null }) {
       title,
       summary: card.summary,
       lines: card.lines,
-      choices: waiting ? choicesOf(run.plan) : [],
+      choices,
+      // 10 Dec 2026: its requester said Build it already (on the plan card
+      // the request was filed from): it waits for the answers to its choices
+      // alone, and its button builds with them.
+      ...(choices.length && bot().builtItOf(run.plan) ? { choicesOnly: true } : {}),
       spec,
       postId: Number(post?.thread_message_id) || null,
       requester: requester?.username || null,

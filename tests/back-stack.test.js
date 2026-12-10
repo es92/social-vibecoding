@@ -541,6 +541,32 @@ test('Q16: Forward passes through a dead record too, where the browser says whic
     'the router hears the conversation, and not the in-place step onto the record');
 });
 
+// 10 Dec 2026: a record whose surface wrote its own address over it (a
+// Workshop thread, an item in the side panel) and was then left by a link
+// is where the person was. Back stops there, and the router hears it, so the
+// surface opens again; a record still at the address it was pushed at is
+// passed through as before.
+test('10 Dec 2026: a record an address was written over is a place, not a step', () => {
+  for (const navigationApi of [false, true]) {
+    const b = browser({ navigationApi });
+    b.navigate('/app/garden/workshop');
+    let closed = 0;
+    b.stack.push(() => { closed += 1; });
+    b.win.history.replaceState(b.win.history.state, '', '/app/garden/workshop/thread/5');
+    // A link out of the thread: the browser's new entry, whose popstate the
+    // stack hears first and takes as a press that closes the thread.
+    b.navigate('/app/garden/dev/issues/7');
+    assert.equal(b.stack.handlePopstate(), false, 'the link is routed');
+    assert.equal(closed, 1);
+    b.routed.length = 0;
+
+    b.press();
+
+    assert.equal(b.win.location.href, 'https://x.test/app/garden/workshop/thread/5', `stopped on the thread (${navigationApi})`);
+    assert.deepEqual(b.routed, ['https://x.test/app/garden/workshop/thread/5'], 'and the router opens it again');
+  }
+});
+
 test('Q16: records are told apart by an id, not by their depth', () => {
   const b = browser();
   b.stack.push(() => {});

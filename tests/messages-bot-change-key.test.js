@@ -89,9 +89,12 @@ globalThis.window = {
   setTimeout, clearTimeout,
 };
 
-const MERGED_META = { kind: 'merged', appSlug: SLUG, appName: 'Todo List', issueNumber: 7, sessionId: 41 };
+// News about a request's change that the row draws as words: its line, the
+// words and the change's card. (The news that it went live, `merged`, is one
+// card of its own since 10 Dec 2026: ./bot-merged-card.tsx, pinned below.)
+const MERGED_META = { kind: 'followup_revise', appSlug: SLUG, appName: 'Todo List', issueNumber: 7, sessionId: 41 };
 const REQUEST_LINE = `**Todo List** · request #7: Sort the list`;
-const MERGED_WORDS = 'Your change is going live now and will be ready in a few minutes.';
+const MERGED_WORDS = 'I updated the change: it is going live now once the group says yes.';
 const CHANGE_CARD = { type: 'proposal', available: true, appSlug: SLUG, sessionId: 41, title: 'Sort the list', state: 'live' };
 
 function mergedRow(over = {}) {
@@ -116,6 +119,13 @@ test('a bot row about a request draws the request’s card at its head, and no o
   const row = read('frontend/src/features/messages/message-row.tsx');
   assert.doesNotMatch(row, /block = null|block\?\.|blockClass|dropHead|spokenLabel/, 'the row takes no block');
   assert.doesNotMatch(read('public/css/app.css'), /messages-bot-block/);
+  // 10 Dec 2026: the same row, as the news that it is live, is one card:
+  // no request card at its head and no change card under it.
+  const live = renderToHtml(createElement(MessageRow, {
+    message: mergedRow({ metadata: { homeroomBot: { ...MERGED_META, kind: 'merged', live: true } } }), conversationId: 42, grouped: true,
+  }));
+  assert.match(live, /data-bot-merged="live"/);
+  assert.doesNotMatch(live, /data-bot-head-card|messages-object-list/);
 });
 
 test('a ready card names its request for a chip to find', () => {

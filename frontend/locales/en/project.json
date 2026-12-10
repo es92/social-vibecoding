@@ -3971,6 +3971,22 @@
     "text": "Plan v{{version}}: {{title}}. Nothing is built yet. Waiting for the person who asked for it to say Build it.",
     "description": "One line among the replies on a request's page: Homeroom bot posted its plan (the written description of the change) and builds nothing until the person who asked for the request approves it; used when that person cannot be named. It says plainly that nothing has been built yet. {{version}} is the plan's version number; {{title}} is the plan's title. \"Build it\" is the name of the button they tap. A \"Read\" link follows the line."
   },
+  "topic.request.stream.botPlanChoices_one": {
+    "text": "Plan v{{version}}: {{title}}. Nothing is built yet. @{{requester}} said Build it, and it waits for their answer to one choice.",
+    "description": "One line among the replies on a request's page: Homeroom bot posted its plan (the written description of the change); the person who asked for the request already said Build it, so the plan waits only for their answer to one choice it leaves open. {{version}} is the plan's version number; {{title}} is the plan's title; {{requester}} is that person's username, after an @. \"Build it\" is the name of the button they tapped. English spells the one out; a translation may use {{count}}. A \"Read\" link follows the line."
+  },
+  "topic.request.stream.botPlanChoices_other": {
+    "text": "Plan v{{version}}: {{title}}. Nothing is built yet. @{{requester}} said Build it, and it waits for their answers to {{count}} choices.",
+    "description": "One line among the replies on a request's page: Homeroom bot posted its plan (the written description of the change); the person who asked for the request already said Build it, so the plan waits only for their answers to the choices it leaves open. {{version}} is the plan's version number; {{title}} is the plan's title; {{requester}} is that person's username, after an @; {{count}} is how many choices (2). \"Build it\" is the name of the button they tapped. A \"Read\" link follows the line."
+  },
+  "topic.request.stream.botPlanChoicesUnnamed_one": {
+    "text": "Plan v{{version}}: {{title}}. Nothing is built yet. The person who asked for it said Build it, and it waits for their answer to one choice.",
+    "description": "One line among the replies on a request's page: Homeroom bot posted its plan; the person who asked for the request already said Build it, so the plan waits only for their answer to one choice it leaves open. Used when that person cannot be named. {{version}} is the plan's version number; {{title}} is the plan's title. English spells the one out; a translation may use {{count}}. A \"Read\" link follows the line."
+  },
+  "topic.request.stream.botPlanChoicesUnnamed_other": {
+    "text": "Plan v{{version}}: {{title}}. Nothing is built yet. The person who asked for it said Build it, and it waits for their answers to {{count}} choices.",
+    "description": "One line among the replies on a request's page: Homeroom bot posted its plan; the person who asked for the request already said Build it, so the plan waits only for their answers to the choices it leaves open. Used when that person cannot be named. {{version}} is the plan's version number; {{title}} is the plan's title; {{count}} is how many choices (2). A \"Read\" link follows the line."
+  },
   "topic.request.stream.botPlanReplaced": {
     "text": "Plan v{{version}}: {{title}}. A newer plan replaced it.",
     "description": "One line among the replies on a request's page: a plan Homeroom bot (the platform's assistant) showed for the change, which stopped waiting because the bot planned the request again; the newer plan is further down. {{version}} is the plan's version number and {{title}} its title."
@@ -7070,6 +7086,14 @@
   "topic.card.foot.build": {
     "text": "Build it",
     "description": "Main button at the foot of a request's card while Homeroom bot's plan for it waits: starts building what the plan describes, with the answers picked in the plan's card. Any member of the community may press it. The same words as the button on the plan card in the chat with Homeroom bot."
+  },
+  "topic.card.foot.buildWithChoices_one": {
+    "text": "Build with this",
+    "description": "Main button under Homeroom bot's plan where a request's discussion ends, when the person who asked for it already said Build it and the plan waits only for one choice: builds what the plan describes with the answer picked in the plan's card. Any member of the community may press it. The same words as the button on the plan card in the chat with Homeroom bot. English needs no number; a translation may use {{count}}."
+  },
+  "topic.card.foot.buildWithChoices_other": {
+    "text": "Build with these",
+    "description": "Main button under Homeroom bot's plan where a request's discussion ends, when the person who asked for it already said Build it and the plan waits only for its choices: builds what the plan describes with the answers picked in the plan's card. Any member of the community may press it. The same words as the button on the plan card in the chat with Homeroom bot. {{count}} is how many choices (2); English needs no number."
   },
   "topic.card.foot.changePlan": {
     "text": "Give input on the plan",

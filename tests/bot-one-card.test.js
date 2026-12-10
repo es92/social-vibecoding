@@ -139,7 +139,7 @@ test('the live card moves through the stages in the words every screen uses, wit
 
 test('the card stands under the reply in place of the request\'s plain card, which stays until a track is read', () => {
   const row = read('frontend/src/features/messages/message-row.tsx');
-  assert.match(row, /const objects = message\.objects\.filter\(\(object\) => !\(head && isHeadCard\(head, object\)\) && !isLiveCardObject\(liveWork, object\)\);/);
+  assert.match(row, /const objects = merged \? \[\] : message\.objects\.filter\(\(object\) => !\(head && isHeadCard\(head, object\)\) && !isLiveCardObject\(liveWork, object\)\);/);
   assert.match(row, /\{liveWork \? <BotLiveCard work=\{liveWork\} objects=\{message\.objects\} filed=\{botMeta\(message\)\?\.outcome\?\.state === 'filed'\} \/> : null\}/);
   const { BotLiveCard } = loadTsx(LIVE);
   const carried = { type: 'issue', appSlug: 'plant-pal', issueNumber: 12, available: true, title: 'Dark mode', subtitle: 'Plant Pal' };

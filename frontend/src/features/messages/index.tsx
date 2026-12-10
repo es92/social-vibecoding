@@ -49,12 +49,14 @@ import { EarlierCard, earlierCards } from './earlier-cards';
 import { EditorButton, EditorInMenu, editorButtonShown } from './editor-button';
 import { ThreadChanges } from './thread-changes';
 import { ThreadBuildingCard, ThreadChangeCard, ThreadChangePins, cardPlaces, createPinStore } from './thread-change-cards';
+import { ThreadCardsContext, threadCardsOf } from './thread-cards';
+import { useThreadReturn } from './thread-return';
 import { requestPageOf } from './request-page';
 import { RequestTag, stripGroups, summaryParts } from './bot-strip';
 import { useTrackOf } from './bot-track';
 import { isPlusThreadOpener } from './bot-request';
 import { firstRowInView, scrollCorrection, type MeasuredRow, type SavedPlace } from './list-place';
-import { ThreadDoneMenu } from './private-thread-done';
+import { ThreadDoneContext, ThreadDoneMenu, type ThreadDone } from './private-thread-done';
 import { MessageComposer } from './composer';
 import { InboxToEnd } from './inbox-to-end';
 import { ListDivider } from './list-divider';
@@ -1939,6 +1941,9 @@ function ReplyThreadPanel({ alone = false, onBack = null }: {
     setFlashId(wanted);
     window.setTimeout(() => setFlashId((id) => (id === wanted ? null : id)), 2400);
   }, [wanted, thread?.messages.length, thread?.loading]);
+  // 10 Dec 2026: back from a link out of a Workshop thread, it opens where
+  // it was read (./thread-return.ts).
+  useThreadReturn(scroller, { rootId: rootId || null, ready: !!thread && !thread.loading && !wanted, pinned });
   // #6148: scrolling up near the top of the replies reads the earlier page
   // in, one at a time, as a conversation's top does (#5019), in place of the
   // "Load earlier replies" button that used to stop it. The top is where the
@@ -2222,8 +2227,9 @@ function ReplyThreadPanel({ alone = false, onBack = null }: {
   const counted = merged.length - (opensWithOwnWords ? 1 : 0);
   // 4 Dec 2026 (one thread, every step): of the bot's cards about one
   // request the newest is drawn in full, and each earlier one folds to a
-  // line that says what it was (./earlier-cards.tsx). The sheet's alone.
-  const folded = sheet && privateMine ? earlierCards(replies) : NO_EARLIER_CARDS;
+  // line that says what it was (./earlier-cards.tsx). 10 Dec 2026: in the
+  // reader's own thread wherever it is drawn, its page or beside the chat.
+  const folded = privateMine ? earlierCards(replies) : NO_EARLIER_CARDS;
   let afterFold = false;
   // #7529: on the thread's page, each change going in it has a card where
   // its part of the thread begins, held under the head while the reader is
@@ -2233,8 +2239,27 @@ function ReplyThreadPanel({ alone = false, onBack = null }: {
   const changeCards = changeCardsOn
     ? cardPlaces(merged.flatMap((row) => (row.kind === 'reply' ? [row.message.id] : [])), privateWhere?.changes || [])
     : null;
+  // 4 Dec 2026 (one thread, every step): the changes going in the thread,
+  // said once: each change's bar under the head on the thread's page, the
+  // lines under the header beside the chat.
+  const showChanges = privateMine && hasThreadChanges(privateWhere);
+  const looseChanges = !sheet && showChanges && privateWhere?.state !== 'done';
+  // 10 Dec 2026 (pinned bar, plain card): what the thread's cards need to
+  // know (./thread-cards.ts). With a bar saying where each change stands, no
+  // card draws a step bar of its own; with earlier cards folding, the ready
+  // card carries the pictures and links of the card that followed the change.
+  const threadCards = threadCardsOf(changeCardsOn || looseChanges, privateMine);
+  // 10 Dec 2026: the cards that end a change offer the ⋯'s Mark done, and
+  // read where the thread stands from the same state (./private-thread-done.tsx).
+  const threadDone: ThreadDone | null = privateMine && privateRoot && privateWhere ? {
+    rootId: privateRoot,
+    done: privateWhere.state === 'done',
+    onChanged: (state) => setPrivateWhere({ ...privateWhere, state }),
+  } : null;
   const repliesPart = (
     <DraftThreadContext.Provider value={rootId}>
+    <ThreadCardsContext.Provider value={threadCards}>
+    <ThreadDoneContext.Provider value={threadDone}>
     <>
           {/* An error stands in place of the thread (#5219 review): with one,
               the count line would say "No replies yet", which is a different
@@ -2308,6 +2333,8 @@ function ReplyThreadPanel({ alone = false, onBack = null }: {
             />
           ) : null}
     </>
+    </ThreadDoneContext.Provider>
+    </ThreadCardsContext.Provider>
     </DraftThreadContext.Provider>
   );
   // A PRIVATE THREAD IS DRAWN ON A PUBLIC THREAD'S PAGE (20 Nov 2026). Alone
@@ -2323,12 +2350,10 @@ function ReplyThreadPanel({ alone = false, onBack = null }: {
   // public head drifted within a day (Preview forced into the round button).
   // Every other thread keeps the pane below.
   const page = sheet;
-  // 4 Dec 2026 (one thread, every step): the changes going in the thread are
-  // lines under its opening message (./thread-changes.tsx). With any, they say
-  // where each stands, so the opening card's foot does not say where the thread's
-  // request went a second time; a done thread, and one made into a project,
-  // keep their foot.
-  const showChanges = privateMine && hasThreadChanges(privateWhere);
+  // 4 Dec 2026 (one thread, every step): with changes going, each change's
+  // bar (or, beside the chat, its line) says where it stands, so the opening
+  // card's foot does not say where the thread's request went a second time;
+  // a done thread, and one made into a project, keep their foot.
   const changesSayIt = showChanges && !privateWhere?.made && (privateWhere?.state === 'filed' || privateWhere?.state === 'posted');
   const footShown = privateMine && !!privateWhere && (privateWhere.state !== 'open' || !!privateWhere.made) && !changesSayIt;
   // 4 Dec 2026: the Editor button, wherever the thread has a draft or can start one (./editor-button.tsx).
@@ -2446,15 +2471,14 @@ function ReplyThreadPanel({ alone = false, onBack = null }: {
               thread.", above), so its card holds only where the thread stands,
               and with nothing to hold it is not drawn at all. 4 Dec 2026:
               it and the replies are one discussion card (app.css, ONE
-              DISCUSSION CARD), and the changes going in the thread are its
-              lines under the opening message, so they scroll with the
-              discussion rather than sit in the head. What is held under the
-              head is each change's own row, as its card is scrolled past
-              (#7529, ./thread-change-cards.tsx). */}
+              DISCUSSION CARD). 10 Dec 2026 (pinned bar, plain card): the
+              changes going in the thread are no longer lines under the
+              opening message: each change's bar, held under the head as its
+              card is scrolled past (#7529, ./thread-change-cards.tsx), is
+              the one place its steps are said. */}
           <div className="dev-thread-page-post" data-thread-page-post="">
             <div className="dev-request-root dev-thread-card" data-thread-card="">
               {rootRow ? <div className="min-w-0">{rootRow}</div> : null}
-              {showChanges ? <ThreadChanges changes={privateWhere?.changes} /> : null}
               {footShown ? (
                 <PrivateThreadFoot where={privateWhere} rootId={privateRoot}
                   onChanged={(state) => { if (privateWhere) setPrivateWhere({ ...privateWhere, state }); }} />
@@ -2527,7 +2551,7 @@ function ReplyThreadPanel({ alone = false, onBack = null }: {
           </header>
           {/* Its head says it is theirs alone in the bot tab's column; under
               it, where it went once it was filed or posted. */}
-          {privateMine && showChanges && privateWhere?.state !== 'done' ? (
+          {looseChanges ? (
             // 4 Dec 2026: with changes going, their lines say where the thread went.
             <ThreadChanges changes={privateWhere?.changes} className="thread-changes-loose" />
           ) : privateMine && !(alone && privateWhere?.state === 'open') ? (

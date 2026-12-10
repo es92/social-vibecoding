@@ -105,7 +105,7 @@ import type { DetailLayout } from '../detail/arrangement';
 import { BesideChat, type ChatAt } from '../dev-board/list/beside-chat';
 import { NewChatLine } from '../dev-board/list/list-pane';
 import { showWsChatOver } from '../dev-board/workshop/list-closed';
-import { WORKSHOP_SIDE_QUERY } from '../dev-board/workshop/panel-target';
+import { useSideRoomOf } from '../dev-board/workshop/side-room';
 import {
   applyWorkState, inProgress, isTopicHref, liveThisWeek, movedSince, needsYou, owedCount, rankProjects, standingsOf, upNext, withoutDismissed, type AiApp, type AiThread, type AiWork, type NeedItem, type WorkRow,
 } from './model';
@@ -260,20 +260,12 @@ export function aboutRoute(route: string | null): AboutItem | null {
 const AI_CHAT_HOST = 'ai';
 /** The list's page, whose head and cards the resting chat is centred on (../dev-board/list/beside-chat.tsx). */
 const AI_LIST_ROOT = '#ai-screen';
-
-/** Whether a media query matches. False on the first render, as the prerender is. */
-function useMediaFlag(query: string): boolean {
-  const [on, setOn] = useState(false);
-  useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
-    const mq = window.matchMedia(query);
-    const sync = () => setOn(mq.matches);
-    sync();
-    mq.addEventListener?.('change', sync);
-    return () => mq.removeEventListener?.('change', sync);
-  }, [query]);
-  return on;
-}
+/**
+ * This page's box beside the rail, which a project's Workshop measures as
+ * `#app-content` (../dev-board/workshop/side-room.ts): an empty line as wide
+ * as the page's usable width (app.css, `#ai-screen > .dev-ws-room`).
+ */
+const aiRoomBox = (): Element | null => document.querySelector('#ai-screen > .dev-ws-room');
 
 export function AiScreen(): ReactNode {
   const t = useMessages('messages');
@@ -282,9 +274,13 @@ export function AiScreen(): ReactNode {
   useVisibilityHiddenClass(screenRef, 'ai-screen', false);
   const visible = useVisibility('ai-screen', false);
   // ONE WORKSHOP SHELL (10 Dec 2026): the chat stands beside the list where a
-  // project's Workshop has room for it (1180px, ../dev-board/workshop/
-  // panel-target.ts), and over the list everywhere else, a phone included.
-  const sideWide = useMediaFlag(WORKSHOP_SIDE_QUERY);
+  // project's Workshop's List has room for it (../dev-board/workshop/
+  // side-room.ts): from 1180px, or a compact List where the card is 700px
+  // from 768px; over the list everywhere else, a phone included. The room is
+  // measured off this page's own box beside the rail (AI_ROOM_BOX), since
+  // the box a project's page measures is not drawn here.
+  const sideRoom = useSideRoomOf(aiRoomBox);
+  const sideWide = sideRoom === 'wide' || sideRoom === 'compact';
   const phone = usePhone();
   const [work, setWork] = useState<AiWork | null>(null);
   const [needs, setNeeds] = useState<NeedItem[] | null>(null);
@@ -1132,7 +1128,8 @@ export function AiScreen(): ReactNode {
       {/* ONE WORKSHOP SHELL (10 Dec 2026): this page is a project's Workshop
           with every project in it. Its root is the Workshop's, so app.css
           draws both by one set of rules: the List view, its head card, and
-          the chat beside it from 1180px (`data-ws-list-split`). */}
+          the chat beside it (`data-ws-list-split`). */}
+      <span className="dev-ws-room" aria-hidden="true" />
       <div
         className="dev-ws"
         data-ws-tab="all"
@@ -1144,6 +1141,9 @@ export function AiScreen(): ReactNode {
         data-ws-headcard=""
         data-ws-scope="all"
         data-ws-list-split={visible && sideWide ? '' : undefined}
+        // Under 1180px, the split in a card of 700px, where app.css draws
+        // the List compact, as a project's Workshop does.
+        data-ws-list-compact={visible && sideRoom === 'compact' ? '' : undefined}
       >
         <AiLists
           newChat={<NewChatLine onOpen={openNewChat} />}

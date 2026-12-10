@@ -14,7 +14,11 @@ const fs = require('node:fs');
 const { Pool } = require('pg');
 
 const DSN = process.env.TEST_DATABASE_URL || process.env.DATABASE_URL || 'postgres://postgres:postgres@127.0.0.1:5432/postgres';
-const SLUGS = ['staging-demo-profile-garden', 'staging-demo-profile-tides', 'staging-demo-profile-notes'];
+const SLUGS = [
+  'staging-demo-profile-garden', 'staging-demo-profile-tides', 'staging-demo-profile-notes',
+  'staging-demo-profile-kites', 'staging-demo-profile-bakery', 'staging-demo-profile-trails',
+  'staging-demo-profile-choir', 'staging-demo-profile-library',
+];
 
 test('the profile projects seed gives every card a real logo', { timeout: 120000 }, async (t) => {
   const admin = new Pool({ connectionString: DSN, connectionTimeoutMillis: 2000 });
@@ -51,7 +55,7 @@ test('the profile projects seed gives every card a real logo', { timeout: 120000
     `SELECT a.slug, a.icon_image_id, i.content_type, i.data
        FROM apps a LEFT JOIN app_icons i ON i.id = a.icon_image_id
       WHERE a.slug = ANY($1::text[]) ORDER BY a.slug`, [SLUGS]);
-  assert.equal(rows.length, 3, 'the three fake projects');
+  assert.equal(rows.length, SLUGS.length, 'the eight fake projects: more than two rows of cards hold');
   // The route's own shaper is what hands the card its picture (src/routes/profile.js).
   const { shapeProject } = require('../src/routes/profile');
   for (const row of rows) {
@@ -65,5 +69,5 @@ test('the profile projects seed gives every card a real logo', { timeout: 120000
     assert.equal(row.data.readUInt32BE(16), 64, '64×64');
     assert.equal(row.data.readUInt32BE(20), 64);
   }
-  assert.equal((await pool.query('SELECT COUNT(*)::int AS n FROM app_icons')).rows[0].n, 3, 'one icon each, no duplicates');
+  assert.equal((await pool.query('SELECT COUNT(*)::int AS n FROM app_icons')).rows[0].n, SLUGS.length, 'one icon each, no duplicates');
 });

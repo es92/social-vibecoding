@@ -1857,8 +1857,26 @@ const PLAN_REPLY_HINT = 'reply "build it" here when it looks right, or say what 
  * the spec. Nobody is @mentioned here (a platform username is never one on
  * GitHub, #723); the thread's card tags the requester.
  */
-function planCommentText({ spec, questions = [] }) {
+// 10 Dec 2026: `builtIt` for a plan whose requester already said Build it
+// (on the plan card the request was filed from): it waits only for their
+// answers to its choices, and says so, never asking for Build it again.
+function planCommentText({ spec, questions = [], builtIt = false }) {
   const asks = (Array.isArray(questions) ? questions : []).filter((q) => q && q.question);
+  if (builtIt && asks.length) {
+    return [
+      'Homeroom bot wrote a plan for this request, with its before and after screens. The person who asked for it '
+        + `already said Build it, and ${asks.length === 1 ? 'one choice is' : 'two choices are'} theirs before it builds. `
+        + 'Nothing has been built yet. It builds once they answer, with what it suggests for anything they leave.',
+      '',
+      ...asks.map((q) => `- ${clipText(q.question, 300)} (suggested: ${clipText((q.answers || [])[0], 120)})`),
+      '',
+      '<details><summary>The plan</summary>',
+      '',
+      clipText(spec, MAX_SPEC_COMMENT_CHARS),
+      '',
+      '</details>',
+    ].join('\n');
+  }
   return [
     'Homeroom bot wrote a plan for this request, with its before and after screens. Nothing has been built yet. '
       + 'It will build it once the person who asked for it says Build it. On Homeroom they can '
@@ -1883,11 +1901,16 @@ function planCommentText({ spec, questions = [] }) {
  */
 function specCard({
   sessionId, version, spec, bot, proposed = false, revised = false, asking = false, waiting = false, requester = null,
+  choices = 0,
 }) {
   // #6280 (4 Nov 2026): a plan that waits for Build it is posted in the
   // waiting form, and the building form only once its build has started.
   // `waiting` says so by the plan's own state; `asking` is the older name.
   const waits = asking || waiting;
+  // 10 Dec 2026: `choices`, how many of its choices a plan its requester
+  // already said Build it to waits for them to answer (1 or 2): it waits
+  // for those (`waitingOn` 'choices'), not for Build it.
+  const asks = waits && Number(choices) > 0 ? (Number(choices) === 1 ? 1 : 2) : 0;
   const title = specTitle(spec);
   // One sentence, as the request page draws the row (transcript.tsx
   // RequestEvent): "Plan v1: {title}. I'm building it now." The page reads
@@ -1897,6 +1920,8 @@ function specCard({
   const waitingFor = waits && requester ? String(requester) : null;
   const content = proposed
     ? `${head}${revised ? ', updated for this change' : ''}.`
+    : asks
+      ? `${head}. Nothing is built yet. ${waitingFor ? `@${waitingFor}` : 'The person who asked for it'} said Build it, and it waits for their ${asks === 1 ? 'answer to one choice' : 'answers to 2 choices'}.`
     : waits
       ? `${head}. Nothing is built yet. Waiting for ${waitingFor ? `@${waitingFor}` : 'the person who asked for it'} to say Build it.`
       // #4488: a plan its requester approved was posted when they were
@@ -1919,6 +1944,7 @@ function specCard({
         sharedBy: { id: bot.id, username: bot.username },
         ...(botNote ? { botNote } : {}),
         ...(waitingFor ? { waitingFor } : {}),
+        ...(asks ? { waitingOn: 'choices', choices: asks } : {}),
       },
     },
   };

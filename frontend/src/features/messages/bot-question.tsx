@@ -459,7 +459,8 @@ export function inviteMade(meta: HomeroomBotMeta): Made | null {
 }
 
 /** The signed-in person's name, for the invite's "<name> made <project>" (empty: "Made: <project>"). */
-function inviterName(): string {
+/** The inviter's name an invite sheet says (./bot-merged-card.tsx too). */
+export function inviterName(): string {
   const name = typeof window !== 'undefined' ? window.App?.user?.username : null;
   return typeof name === 'string' ? name : '';
 }
