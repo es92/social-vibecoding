@@ -42,7 +42,7 @@ test('I: the head\'s Artifacts button is named "Artifacts", shows only with some
   assert.equal(artifactsOpen(null, 9), false);
   const src = read(BUTTON);
   assert.match(src, /if \(open\) \{\s*closeDetail\(\);/, 'a second press closes it');
-  assert.match(src, /takeHeldDetail\(owner\) \|\| lastDetail\(owner\)/, 'it opens on what the thread showed last');
+  assert.match(src, /const again = lastDetail\(owner\);/, 'it opens on what the thread showed last');
   // On a phone, the Preview and Chat switch is named to match.
   assert.match(read('frontend/src/features/messages/design-pane.tsx'), /onView\('preview'\)\}>\s*\{\/\*[^*]*\*\/\}\s*\{t\('messages:artifacts\.button'\)\}/);
   assert.equal(read('frontend/locales/en/messages.json').includes('"design.pane.showPreview"'), false, 'the old Preview word is gone');

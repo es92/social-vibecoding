@@ -1,11 +1,12 @@
 'use strict';
 
 // The detail column belongs to its thread (20 Nov 2026,
-// frontend/src/features/ai/detail.ts): what opens beside the thread on screen
-// is that thread's, leaving the thread holds it, coming back shows it again,
-// and the person's own close forgets it. Everything a thread opened is
-// remembered for the head card's picker (frontend/src/features/detail/
-// detail-card.tsx), one row per thing whatever its version.
+// frontend/src/features/ai/detail.ts): a design or a draft is its own
+// thread's, and an opener may name the column it opened from. Everything a
+// thread opened is remembered for the head card's picker (frontend/src/
+// features/detail/detail-card.tsx), one row per thing whatever its version.
+// (10 Dec 2026: the bot page's own column, which named the thread on screen
+// and held its detail while it was left, went with that page's own shell.)
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -21,51 +22,21 @@ function fresh() {
   return loadTsx('frontend/src/features/ai/detail.ts');
 }
 
-test('what opens is the thread on screen\'s; a design or a draft is always its own thread\'s', () => {
+test('a design or a draft is always its own thread\'s; an opener that names its column wins', () => {
   const d = fresh();
-  d.setDetailOwner('private:7');
-  d.openDetail({ kind: 'shots', ref: { changeId: 41 }, payload: { html: '<p>x</p>' } });
-  assert.equal(d.detailEntry().owner, 'private:7');
+  assert.equal(d.setDetailOwner, undefined, 'no column names the thread on screen any more');
   d.openDetail({ kind: 'design', ref: { conversationId: 3, rootId: 9 } });
   assert.equal(d.detailEntry().owner, 'private:9', 'a design belongs to the thread it is the design of');
   d.openDetail({ kind: 'shots', ref: { changeId: 41 }, from: 'page:app/plant/dev/issues/4' });
   assert.equal(d.detailEntry().owner, 'page:app/plant/dev/issues/4', 'an opener that names its column wins');
-  d.setDetailOwner(null);
   d.openDetail({ kind: 'shots', ref: { changeId: 42 } });
-  assert.equal(d.detailEntry().owner, null, 'no column on screen, no owner: the old rules');
-});
-
-test('leaving a thread holds what it shows; coming back takes it once; another thread\'s is left alone', () => {
-  const d = fresh();
-  d.setDetailOwner('private:7');
-  d.openDetail({ kind: 'shots', ref: { changeId: 41 } });
-  const entry = d.detailEntry();
-  d.holdDetail('private:8');
-  assert.equal(d.detailEntry(), entry, 'another thread leaving holds nothing of this one');
-  d.holdDetail('private:7');
-  assert.equal(d.detailEntry(), null, 'the column empties');
-  assert.equal(d.takeHeldDetail('private:8'), null);
-  assert.equal(d.takeHeldDetail('private:7'), entry, 'the thread come back to gets it back');
-  assert.equal(d.takeHeldDetail('private:7'), null, 'once');
-});
-
-test('the person\'s own close forgets it: the thread does not show it again', () => {
-  const d = fresh();
-  d.setDetailOwner('private:7');
-  d.openDetail({ kind: 'shots', ref: { changeId: 41 } });
-  d.holdDetail('private:7');
-  d.reopenDetail(d.takeHeldDetail('private:7'));
-  assert.equal(d.detailEntry().kind, 'shots', 'reopened as it was');
-  assert.equal(d.detailEntry().owner, 'private:7');
-  d.closeDetail();
-  assert.equal(d.takeHeldDetail('private:7'), null);
+  assert.equal(d.detailEntry().owner, null, 'otherwise nobody\'s');
 });
 
 test('a thread remembers each thing it opened once, at its newest version, for the picker', () => {
   const d = fresh();
-  d.setDetailOwner('private:9');
   d.openDetail({ kind: 'design', ref: { conversationId: 3, rootId: 9 }, version: 1 });
-  d.openDetail({ kind: 'shots', ref: { changeId: 41 } });
+  d.openDetail({ kind: 'shots', ref: { changeId: 41 }, from: 'private:9' });
   d.openDetail({ kind: 'design', ref: { conversationId: 3, rootId: 9 }, version: 2 });
   const seen = d.seenDetails('private:9');
   assert.deepEqual(seen.map((e) => d.detailIdentity(e)), ['design:9', 'shots:41']);
@@ -137,29 +108,4 @@ test('a running preview beside a thread is two cards, as the thread is: a head c
   assert.match(rule(`${col} .staging-body`), /overflow: hidden;\n  border-radius: var\(--thread-card-r\);\n  box-shadow: var\(--thread-card-edge\);/);
   // Its edge is drawn over the frame too, and takes no press: a pin lands in the app.
   assert.match(rule(`${col}:not([data-mat]) .staging-body::after`), /box-shadow: var\(--thread-card-edge\);\n  pointer-events: none;/);
-});
-
-test('a preview reopened from its address before the page knew its thread is claimed by it, not closed', () => {
-  const d = fresh();
-  d.setDetailOwner(null);
-  d.openDetail({ kind: 'shots', ref: { changeId: 41 } });
-  const entry = d.detailEntry();
-  assert.equal(entry.owner, null);
-  assert.equal(d.claimDetail('private:7'), true);
-  assert.equal(d.detailEntry(), entry, 'the same entry, so what is loading for it still lands');
-  assert.equal(entry.owner, 'private:7');
-  assert.equal(d.claimDetail('private:8'), false, 'once owned, it stays its thread\'s');
-  // 10 Dec 2026 (one Workshop shell): All workshop threads' thread is the
-  // Workshop's column, which draws a design beside the thread it names
-  // (beside-chat.tsx chatPreviewHere), whoever opened it, so a preview its
-  // address reopened is not closed for want of an owner.
-  const chat = read('frontend/src/features/dev-board/list/beside-chat.tsx');
-  assert.match(chat, /return entry\.ref\.conversationId === botId && entry\.ref\.rootId === rootId;/);
-  assert.doesNotMatch(read('frontend/src/features/ai/index.tsx'), /setDetailOwner|claimDetail/);
-});
-
-test('with three columns up the list gives up the room both take (its lane was the thread column\'s alone)', () => {
-  const css = read('public/css/app.css');
-  assert.match(css, /#ai-screen\[data-ai-docked\]\[data-ai-open\]\[data-ai-preview="three"\] \{\n  padding-inline-end: calc\(var\(--ai-col-w\) \+ var\(--ai-preview-w\)\);\n\}/);
-  assert.ok(css.indexOf('#ai-screen[data-ai-docked][data-ai-open][data-ai-preview="three"]') > css.indexOf('#ai-screen[data-ai-docked][data-ai-open] { padding-inline-end: var(--ai-main-w); }'));
 });

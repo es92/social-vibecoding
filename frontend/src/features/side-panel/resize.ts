@@ -22,59 +22,19 @@
  * (the rail), less that. The bound is re-read on every use, so a window that
  * narrows gives a remembered width back instead of letting it squeeze the app.
  *
- * ── Beside the Homeroom bot page, the list's floor and the Duo's column ─
+ * ── The bot page's own columns (3 Nov 2026 – 10 Dec 2026) ─────────────
  *
- * Main is the same column there, and its neighbour is the bot's list, not an
- * app: the list keeps what app.css gives it (`--ai-list-min`: the inbox's own
- * `--list-pane-w` with something open beside it, 280px below 1024px), read
- * from the stylesheet so the two cannot disagree. The drag stopped at the
- * app's 480px while the stylesheet allowed 360.
- *
- * ── And the column's own floor, so the list never floats (24 Nov 2026) ─
- *
- * The list beside the column is held to 42rem, and the column takes the
- * rest: app.css floors Main at the room less `--ai-list-max`, so the list's
- * side is never wider than the list and no empty band opens either side of
- * it. The divider reads the same figure (`floor`), so a drag toward the
- * list stops where the list reaches its full 42rem, the handle stays on the
- * column's real edge, and its range says what can be drawn. A stored width
- * is applied as stored (`storedBounds`) and the stylesheet raises it on
- * screen, so a preview's columns, which read Main's width, read the width
- * chosen as before. The stylesheet declares the figure only where the floor
- * holds (the lists beside the column, from 768px, outside a preview's
- * columns and the frame's looks); where it is absent the column's own
- * MIN_PANEL_W is its floor, as before.
- *
- * ── Two widths, two keys (3 Nov 2026) ─────────────────────────────────
- *
- * The edge of the Homeroom bot page's column (a thread's, `#ai-main-pane`)
- * and the side panel's look alike and are dragged the same way, but they
- * are not the same width: a panel narrowed beside an app used to narrow
- * that column too, because both read one key. The column has its own key now
- * (`AI_MAIN_WIDTH_KEY`) and its own property (`--ai-main-chosen-w`), and the
- * panel beside an app keeps `--side-panel-w`. A width remembered before this
- * is still the panel's; Main starts from its default.
+ * The Homeroom bot page once had a column of its own beside its list, and a
+ * preview's beside that, each with its own key here. All workshop threads
+ * is the Workshop's page now (features/ai/index.tsx), whose column and
+ * preview keep the Workshop's widths (../dev-board/workshop/side-divider.tsx,
+ * `WS_PREVIEW_WIDTH_KEY` below); the panel's own edge is not drawn there.
  *
  * iPhone Duo held sideways has an 84px column of system chrome on the right
- * (`--platform-strip-w`, side-strip.ts), and Main runs under it (app.css,
- * THE PINNED COLUMNS RUN UNDER IT). The width chosen is what is left of the
- * column: measured from the panel's left edge to the column, not as the
+ * (`--platform-strip-w`, side-strip.ts). The width chosen is what is left of
+ * the column: measured from the panel's left edge to the column, not as the
  * panel's box, which counted the column, so the first 84px of a drag moved
  * nothing.
- *
- * ── With a preview open, two edges and three columns (#6359) ──────────
- *
- * A design's or a plan's preview stands beside the thread (features/ai,
- * list | thread | preview at 1500px and up, thread | preview in halves
- * below). Both edges are handles then, each setting the width of the column
- * after it while the list takes what is left: the thread's under
- * `AI_PREVIEW_COLUMN_WIDTH_KEY` (`--ai-col-chosen-w`), not Main's, since the
- * thread is a narrower column there, and the preview's under
- * `AI_PREVIEW_WIDTH_KEY` (`--ai-preview-chosen-w`). The thread does not reach
- * the window's edge, so its width is measured to where the preview begins
- * (`endAt`), and each edge's bound reserves the floors of the columns beside
- * it (`neighbourMin`, the list's and the other column's), the stylesheet
- * keeping the same floors.
  *
  * ── Per device, and never trusted blindly ─────────────────────────────
  *
@@ -89,19 +49,6 @@
 export const WIDTH_KEY = 'usernode_side_panel_w_v1';
 
 /**
- * The column's own width on the Homeroom bot page, kept apart from the side
- * panel's: the two are dragged in different places. The property it drives is
- * `--ai-main-chosen-w`, which only app.css's `--ai-main-w` reads.
- */
-export const AI_MAIN_WIDTH_KEY = 'usernode_ai_main_w_v1';
-
-/** The thread's width beside a design's or a plan's preview (#6359). */
-export const AI_PREVIEW_COLUMN_WIDTH_KEY = 'usernode_ai_preview_col_w_v1';
-
-/** The preview's own width beside the thread (#6359). */
-export const AI_PREVIEW_WIDTH_KEY = 'usernode_ai_preview_w_v1';
-
-/**
  * The preview's width beside a private thread in a project's Workshop
  * (6 Dec 2026, features/dev-board/list/beside-chat.tsx): its own key and
  * property, because the Workshop's column has a different room from the
@@ -109,25 +56,6 @@ export const AI_PREVIEW_WIDTH_KEY = 'usernode_ai_preview_w_v1';
  * preview on the other.
  */
 export const WS_PREVIEW_WIDTH_KEY = 'usernode_ws_preview_w_v1';
-
-/**
- * The same two edges while the column beside a new chat only waits for a
- * live preview (27 Nov 2026, the bot tab until 10 Dec 2026): the
- * chat's width and the waiting column's, kept apart from a real preview's.
- * A real preview is dragged wide and its thread narrow, which is wrong for a
- * new chat beside an empty column, and tying the waiting widths to those
- * (by clamping one against the other) made each edge move the other. With
- * keys of their own they start balanced and each drags as a preview's does.
- */
-export const AI_LIVE_COLUMN_WIDTH_KEY = 'usernode_ai_live_col_w_v1';
-export const AI_LIVE_PREVIEW_WIDTH_KEY = 'usernode_ai_live_preview_w_v1';
-
-/**
- * Whether the bot page's thread list was left hidden (#6963), beside the
- * width: dragging the divider past the list's floor puts the page in one
- * pane, and that choice holds on this device the way the width does.
- */
-export const AI_LIST_CLOSED_KEY = 'usernode_ai_list_closed_v1';
 
 /** How far past the list's floor a drag must go to hide it, and how far back
  *  out the edge must be dragged to bring it back. */
@@ -151,12 +79,7 @@ export function snapsBack(back: number): boolean {
 /** The CSS property each key drives on <html>. */
 const WIDTH_PROPERTY: Record<string, string> = {
   [WIDTH_KEY]: '--side-panel-w',
-  [AI_MAIN_WIDTH_KEY]: '--ai-main-chosen-w',
-  [AI_PREVIEW_COLUMN_WIDTH_KEY]: '--ai-col-chosen-w',
-  [AI_PREVIEW_WIDTH_KEY]: '--ai-preview-chosen-w',
   [WS_PREVIEW_WIDTH_KEY]: '--ws-preview-chosen-w',
-  [AI_LIVE_COLUMN_WIDTH_KEY]: '--ai-live-col-chosen-w',
-  [AI_LIVE_PREVIEW_WIDTH_KEY]: '--ai-live-preview-chosen-w',
 };
 
 function propertyFor(key: string): string {
@@ -278,8 +201,9 @@ export function clearStoredWidth(store: StorageLike | null = storage(), key: str
   }
 }
 
-/** Was the bot page's thread list (or, with its own key, the Workshop's) left hidden on this device? */
-export function readListClosed(store: StorageLike | null = storage(), key: string = AI_LIST_CLOSED_KEY): boolean {
+/** Was the list kept under `key` (the Workshop's, ../dev-board/workshop/list-closed.ts) left hidden on this device? */
+export function readListClosed(store: StorageLike | null | undefined, key: string): boolean {
+  if (store === undefined) store = storage();
   try {
     return !!store && store.getItem(key) === '1';
   } catch {
@@ -287,7 +211,8 @@ export function readListClosed(store: StorageLike | null = storage(), key: strin
   }
 }
 
-export function writeListClosed(closed: boolean, store: StorageLike | null = storage(), key: string = AI_LIST_CLOSED_KEY): void {
+export function writeListClosed(closed: boolean, store: StorageLike | null | undefined, key: string): void {
+  if (store === undefined) store = storage();
   try {
     if (!store) return;
     if (closed) store.setItem(key, '1');
@@ -311,11 +236,10 @@ export function reopenWidth(stored: number | null, b: WidthBounds): number | nul
 /**
  * Apply `width` to the layout, or null to hand it back to the stylesheet.
  * Only `key`'s own property is written — `--side-panel-w` beside an app,
- * `--ai-main-chosen-w` for the bot page's Main — so a drag on one edge never
- * moves the other. Each is set only while a width is chosen: Main takes the
- * room its list does not need when nothing is chosen (app.css
- * `--ai-main-auto`), and a property that is always there could not say
- * whether it was a choice.
+ * `--ws-preview-chosen-w` for a preview in the Workshop's column — so a drag
+ * on one edge never moves the other. Each is set only while a width is
+ * chosen: a property that is always there could not say whether it was a
+ * choice.
  */
 export function applyWidth(
   width: number | null,
@@ -327,21 +251,10 @@ export function applyWidth(
   else root.style.setProperty(property, `${Math.round(width)}px`);
 }
 
-/** Is the Homeroom bot page the one on screen? Its column is drawn only
- *  there, and that is the width its edge sets. */
-export function aiPageUp(doc: Document = document): boolean {
-  try {
-    const ai = doc.getElementById('ai-screen');
-    return !!ai && !ai.classList.contains('hidden');
-  } catch {
-    return false;
-  }
-}
-
 /**
- * The live layout's probe. Beside the AI tab's page (no app on screen, so
- * #app-view has no box) what is left of the panel's neighbour is the rail,
- * docked: a folded or peeking one takes no width.
+ * The live layout's probe. With no app on screen (#app-view has no box)
+ * what is left of the panel's neighbour is the rail, docked: a folded or
+ * peeking one takes no width.
  */
 export function probeLayout(win: Window = window): LayoutProbe {
   let appLeft = 0;
@@ -358,8 +271,6 @@ export function probeLayout(win: Window = window): LayoutProbe {
     appLeft = 0;
   }
   let rightInset = 0;
-  let neighbourMin = MIN_APP_W;
-  let listMax = 0;
   try {
     const doc = win.document;
     const style = doc.body ? win.getComputedStyle(doc.body) : null;
@@ -367,10 +278,9 @@ export function probeLayout(win: Window = window): LayoutProbe {
       const raw = style ? style.getPropertyValue(name).trim() : '';
       const n = parseFloat(raw);
       if (!Number.isFinite(n) || n <= 0) return 0;
-      // A floor can be written in rem: `--ai-list-min` resolves from the
-      // shared `--list-pane-w` (22rem, #6495), and getComputedStyle hands
-      // back the substituted token stream, not pixels. Read it against the
-      // root's own type size; a px value parses as it always has.
+      // A figure can be written in rem, and getComputedStyle hands back the
+      // substituted token stream, not pixels. Read it against the root's own
+      // type size; a px value parses as it always has.
       if (/^-?(?:\d+\.?\d*|\.\d+)rem$/.test(raw)) {
         const root = parseFloat(win.getComputedStyle(doc.documentElement).fontSize);
         return n * (Number.isFinite(root) && root > 0 ? root : 16);
@@ -379,19 +289,8 @@ export function probeLayout(win: Window = window): LayoutProbe {
     };
     const panelSide = doc.documentElement.dir === 'rtl' ? 'left' : 'right';
     if (doc.documentElement.getAttribute('data-side-strip') === panelSide) rightInset = px('--platform-strip-w');
-    if (aiPageUp(doc)) {
-      neighbourMin = px('--ai-list-min') || MIN_APP_W;
-      listMax = px('--ai-list-max');
-    }
   } catch {
     rightInset = 0;
-    neighbourMin = MIN_APP_W;
-    listMax = 0;
   }
-  const probe: LayoutProbe = { innerWidth: win.innerWidth, appLeft, rightInset, neighbourMin };
-  // The list is held to `listMax` beside the column, so the column is never
-  // narrower than the room less that (app.css, THE THREAD TAKES THE SPARE
-  // ROOM). Rounded up, so a clamped column never leaves a band of a pixel.
-  if (listMax > 0) probe.floor = Math.max(MIN_PANEL_W, Math.ceil(roomRight(probe) - Math.max(0, appLeft) - listMax));
-  return probe;
+  return { innerWidth: win.innerWidth, appLeft, rightInset, neighbourMin: MIN_APP_W };
 }

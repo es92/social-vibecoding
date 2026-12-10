@@ -30,8 +30,10 @@ test('a notch on either side is kept clear, from 768px, unless it is the Duo\'s 
   assert.match(CSS, /html:not\(\[data-side-strip\]\):not\(\[data-side-corner\]\) #platform-header \{\n    margin-left: calc\(-1 \* var\(--platform-notch-left\)\);\n    margin-right: calc\(-1 \* var\(--platform-notch-right\)\);\n    padding-left: calc\(1rem \+ var\(--platform-notch-left\)\);\n    padding-right: calc\(1rem \+ var\(--platform-notch-right\)\);/);
   // The sidebar's ground runs under the island; its rows start after it.
   assert.match(CSS, /html:not\(\[data-side-strip\]\):not\(\[data-side-corner\]\) \.platform-tabs \{\n    width: calc\(var\(--platform-rail-full\) \+ var\(--platform-notch-left\)\);\n    padding-left: calc\(6px \+ var\(--platform-notch-left\)\);/);
-  // On the right it is the bot tab's edge, and the chat keeps clear of it.
-  assert.match(CSS, /html:not\(\[data-side-strip\]\):not\(\[data-side-corner\]\) body:has\(#ai-screen:not\(\.hidden\)\) \{\n  --ai-edge: var\(--platform-notch-right, 0px\);/);
+  // (10 Dec 2026: the bot tab's own column, which ran to the screen's edge and
+  // kept its chat clear of the notch by `--ai-edge`, went with its shell; its
+  // chat is the Workshop's column, which stands inside the card.)
+  assert.doesNotMatch(CSS, /--ai-edge:/);
 });
 
 test('the sidebar scrolls when it is taller than the screen, with You and the cog together', () => {

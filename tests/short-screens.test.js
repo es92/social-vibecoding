@@ -35,16 +35,6 @@ test('L01: the strips above the header are reserved on every screen, not only a 
   assert.match(APP_CSS, /\.platform-tabs \{[\s\S]{0,400}top: calc\(var\(--browser-banner-h, 0px\) \+ var\(--platform-header-h\)/);
 });
 
-test('L01: the bot\'s columns start under the strips too', () => {
-  // #6147: and 8px below the header (+ .5rem, the line of the list's first
-  // card and the Workshop's side panel), not 8px up into it (- .5rem).
-  for (const sel of ['#ai-screen .ai-main-pane', '#ai-screen .ai-preview-pane', '#ai-main-divider']) {
-    assert.match(rule(sel), /top: calc\(var\(--browser-banner-h, 0px\) \+ var\(--platform-header-h\) \+ var\(--platform-safe-top, 0px\) \+ \.5rem\);/, sel);
-  }
-  assert.doesNotMatch(APP_CSS, /\n\s*top: calc\(var\(--platform-header-h\) \+ var\(--platform-safe-top, 0px\) - \.5rem\);/,
-    'nothing under the header starts from it without the strips');
-});
-
 test('the layout audit\'s world has a request page and a phone browser\'s install strip', async () => {
   const { answer, SCREENS } = await import(path.join(ROOT, 'scripts/layout-audit/fixtures.mjs'));
   const { PROFILES } = await import(path.join(ROOT, 'scripts/layout-audit/profiles.mjs'));
@@ -55,22 +45,6 @@ test('the layout audit\'s world has a request page and a phone browser\'s instal
   assert.ok(request && request.composer, 'the keyboard pass types a reply on it');
   const android = PROFILES.find((p) => p.id === 'android-chrome');
   assert.deepEqual([android.width, android.height, android.native, android.keyboard > 0], [360, 560, false, true]);
-});
-
-test('B25: on the Duo held sideways a thread in the bot tab\'s column stops at the Duo\'s column; its sheet still runs under it', () => {
-  // Send, the "Live ›" row's chevron and the New label sat in the 84px column.
-  // 14 Nov 2026: the chat is drawn there threads only, so the rule names the thread alone.
-  assert.match(APP_CSS, /html\[data-side-strip\] #ai-screen \.ai-main-pane \.messages-layout\[data-bot-threads\] > \.messages-reply-pane :is\(\.chat-transcript, \.chat-status, \.chat-composer-bar\):not\(\.dev-request \*\) \{\n  padding-inline-end: var\(--ai-edge, 0px\);\n\}/);
-  // 20 Nov 2026: a thread drawn as the thread page stops there as a whole,
-  // in the docked column that runs under the column of chrome. The phone's
-  // drawer is already inside the body's padding (#6974): padding it again
-  // left a band of empty ground beside the folded Duo's tabs.
-  assert.match(APP_CSS, /html\[data-side-strip\]:root #ai-screen \.ai-main-pane \.messages-reply-pane > \.dev-private-thread \{ padding-inline-end: var\(--ai-edge, 0px\); \}/);
-  assert.doesNotMatch(APP_CSS, /#ai-screen \.messages-reply-pane > \.dev-private-thread \{ padding-inline-end: var\(--ai-edge, 0px\); \}/,
-    'nothing pads the private thread page by --ai-edge outside the docked column: the folded Duo\'s drawer does not run under the strip');
-  // The column itself still reaches the screen's edge (no band of another colour).
-  assert.match(rule('#ai-screen .ai-main-pane'), /width: calc\(var\(--ai-main-w\) \+ var\(--ai-edge, 0px\)\);/);
-  assert.match(rule('#ai-screen .ai-main-pane'), /inset-inline-end: 0;/);
 });
 
 test('B13: the bot list\'s heading keeps its line where the list is narrow', () => {
@@ -97,15 +71,6 @@ test('L06: the bot\'s Needs you card shows its rows\' shape until the lists are 
   assert.match(src, /<SkeletonGroup label=\{label\} className="flex flex-col gap-8 px-3 py-4" \{\.\.\.props\}>\n\s+<Skeleton className="w-1\/2" \/>\n\s+<Skeleton className="w-2\/5" \/>\n\s+<\/SkeletonGroup>/, 'two bars and no more');
   const catalog = JSON.parse(read('frontend/locales/en/messages.json'));
   assert.equal(catalog['ai.work.loading'].text, 'Loading what needs you');
-});
-
-test('B14: the bot\'s Ask bar sticks on the tab bar, not behind it', () => {
-  const at = APP_CSS.indexOf('#ai-screen .ai-drawer-list .ai-askbar {');
-  assert.ok(at > 0);
-  const body = APP_CSS.slice(at, APP_CSS.indexOf('}', at));
-  assert.match(body, /position: sticky;/);
-  assert.match(body, /bottom: var\(--platform-tabs-h, 0px\);/);
-  assert.match(body, /margin-bottom: var\(--platform-tabs-h, 0px\);/, 'the last row still clears it, scrolled to the end');
 });
 
 test('the layout audit has the Android app\'s shape, with its navigation bar', async () => {

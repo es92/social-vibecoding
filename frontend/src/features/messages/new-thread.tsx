@@ -65,9 +65,7 @@ import { Button } from '@/components/ui/button';
 import { ChatComposerBar } from '@/components/ui/chat';
 import { AppWindowIcon, ArrowTopRightOnSquareIcon, ArrowUpIcon, ChatIcon, FlagIcon, ListBulletIcon, PaperClipIcon, PencilSquareIcon, PlayIcon, PlusIcon, SparklesIcon, XIcon } from '@/components/ui/icons';
 import { useListButton } from '../ai/list-closed';
-import { useIsomorphicLayoutEffect } from '../../lib/legacy-dom';
 import { useMenu } from '../../lib/menu';
-import { createStore } from '../../lib/plain-store.js';
 import { wantsKeyboardFocus } from '../message-actions/focus';
 import { useComposerKeyboard } from '../../lib/composer-keyboard';
 import { RichMessage, useMessages } from '../../lib/i18n/react';
@@ -361,54 +359,13 @@ const WORKSHOP_STARTS = [
  * read it. What the box already held is still theirs: it is sent as their
  * own first message, in their own words, into the thread. A message sent the
  * usual way starts no preview.
- *
- * From 1500px the bot tab draws the preview's column beside New chat instead
- * (../ai/index.tsx until 10 Dec 2026), with the button in it, or the
- * projects to pick from while About is Any project. That column is another
- * tree, so what it shows and does goes through this store and the two
- * functions under it; `LiveStartBeside` tells the head its button is there.
  */
-export interface LiveStartState {
-  /** The chat the new chat is open in. */
-  conversationId: number;
-  /** The project picked, or '' for Any project. */
-  project: string;
-  /** Its name, as the About chip says it. */
-  name: string;
-  /** A live preview of it can be started here. */
-  offered: boolean;
-  /** Homeroom bot is who works on it: a hand-off to Claude Code or ChatGPT has no preview. */
-  bot: boolean;
-  /** A send is under way, or a file is still uploading. */
-  busy: boolean;
-}
-export const liveStartStore = createStore<LiveStartState | null>(null);
-let liveStartActs: { start: () => void; pick: (slug: string) => void } | null = null;
-/** Start the live preview of the new chat's project, as its head's button does. */
-export function startLivePreview(): void { liveStartActs?.start(); }
-/** Set the new chat's project, as its About chip's picker does. */
-export function pickLiveProject(slug: string): void { liveStartActs?.pick(slug); }
-/** True where the preview's column is drawn beside New chat, with the button in it. */
-export const LiveStartBeside = createContext(false);
-/**
- * Set where that column was closed (the bot tab, until 10 Dec 2026): the head's Live
- * preview brings it back by calling this, and starts nothing. It is offered
- * whatever About says, since the column is where a project is picked.
- */
-export const LiveStartReopen = createContext<(() => void) | null>(null);
-/**
- * The thread a live start just made, until Homeroom bot's draft is there:
- * the column beside it says the draft is opening instead of going away.
- */
-export const liveOpeningStore = createStore<{ rootId: number; name: string } | null>(null);
 
 /** The new chat itself, in a thread pane's place. */
 export function NewThreadPanel({ conversationId }: { conversationId: number }): ReactNode {
   const t = useMessages('messages');
   const docked = useContext(NewThreadDocked);
   const workshop = useContext(NewThreadLook) === 'workshop' && docked;
-  const beside = useContext(LiveStartBeside);
-  const reopen = useContext(LiveStartReopen);
   // #6963: the bot tab's list is hidden, and a new chat under its own head
   // offers the same way back to it.
   const { show: showList, restore: restoreList } = useListButton();
@@ -711,26 +668,13 @@ export function NewThreadPanel({ conversationId }: { conversationId: number }): 
       }
       closeNewThread();
       openThread(made.rootId);
-      // The column beside the thread says the draft is opening until its preview takes it (../ai/index.tsx).
-      liveOpeningStore.set({ rootId: made.rootId, name: appName });
     } catch (err) {
       setError(plainErrorText(err, t('messages:newThread.failed')));
     } finally {
       setBusy(false);
     }
   };
-  // The column beside (the bot tab's, until 10 Dec 2026) read what this chat is set to
-  // and acts on it through these.
   const holding = busy || dictating || uploading > 0;
-  useIsomorphicLayoutEffect(() => {
-    liveStartStore.set({ conversationId, project, name: appName, offered: liveReady, bot: !own, busy: holding });
-  }, [conversationId, project, appName, liveReady, own, holding]);
-  const acts = useRef({ start: () => { void startLive(); }, pick: (slug: string) => { setProject(slug || ''); toField(); } });
-  acts.current = { start: () => { void startLive(); }, pick: (slug: string) => { setProject(slug || ''); toField(); } };
-  useEffect(() => {
-    liveStartActs = { start: () => acts.current.start(), pick: (slug) => acts.current.pick(slug) };
-    return () => { liveStartActs = null; liveStartStore.set(null); };
-  }, []);
   // START EDITOR (27 Nov 2026): a door asked for the live preview at once (an
   // app's menu, ../app-context/app-context-sheet.tsx). It is started once the
   // project's name is read, so the column names the app as its own button
@@ -744,8 +688,10 @@ export function NewThreadPanel({ conversationId }: { conversationId: number }): 
     setAutoLive('');
     if (next === 'send') void startLive();
   }, [autoLive, project, words, own, named, liveReady, holding]); // eslint-disable-line react-hooks/exhaustive-deps
-  // In the head: the start itself where there is no column beside, or the way back to a column that was closed.
-  const liveInHead = reopen ? !own && !setup : liveReady && !beside;
+  // In the head: the start itself, where it is offered. (10 Dec 2026: the
+  // bot tab's column that waited beside New chat, with the button in it,
+  // went with that tab's own shell.)
+  const liveInHead = liveReady;
 
   // Where the count turns amber, as in every other box.
   const nearLimit = words.length > 7600;
@@ -902,8 +848,8 @@ export function NewThreadPanel({ conversationId }: { conversationId: number }): 
       </ChatComposerBar>
   );
 
-  const liveLabel = reopen ? t('messages:newThread.live.showLabel') : t('messages:newThread.live.startLabel', { app: appName });
-  const startLiveNow = reopen || (() => { void startLive(); });
+  const liveLabel = t('messages:newThread.live.startLabel', { app: appName });
+  const startLiveNow = () => { void startLive(); };
 
   return (
     <aside className="messages-reply-pane platform-kb-column dc-lift dc-lift-session" aria-label={t('messages:newThread.title')} data-bot-new-thread-pane="" data-bot-new-thread-docked={docked ? '' : undefined} data-bot-new-thread-own={own || undefined} data-bot-new-thread-setup={setup ? builder : undefined} data-bot-new-thread-look={workshop ? 'workshop' : undefined}>
@@ -928,12 +874,12 @@ export function NewThreadPanel({ conversationId }: { conversationId: number }): 
           </div>
         </div>
         {liveInHead ? (
-          <Button type="button" variant="unstyled" size="none" ink="none" className="messages-live-start" data-bot-new-thread-live={reopen ? 'show' : ''} disabled={reopen ? false : holding}
-            aria-label={reopen ? t('messages:newThread.live.showLabel') : t('messages:newThread.live.startLabel', { app: appName })}
-            title={reopen ? t('messages:newThread.live.showLabel') : t('messages:newThread.live.startLabel', { app: appName })}
+          <Button type="button" variant="unstyled" size="none" ink="none" className="messages-live-start" data-bot-new-thread-live="" disabled={holding}
+            aria-label={liveLabel}
+            title={liveLabel}
             // The field keeps the keyboard if it had it.
             onMouseDown={(event) => event.preventDefault()}
-            onClick={reopen || (() => { void startLive(); })}>
+            onClick={startLiveNow}>
             <PlayIcon aria-hidden="true" />
             <span>{t('messages:newThread.live.button')}</span>
           </Button>
@@ -999,8 +945,8 @@ export function NewThreadPanel({ conversationId }: { conversationId: number }): 
                     key="live"
                     type="button"
                     className="messages-ws-start"
-                    data-bot-new-thread-live={reopen ? 'show' : ''}
-                    disabled={reopen ? false : holding}
+                    data-bot-new-thread-live=""
+                    disabled={holding}
                     aria-label={liveLabel}
                     title={liveLabel}
                     onMouseDown={(event) => event.preventDefault()}

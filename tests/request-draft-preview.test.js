@@ -89,7 +89,7 @@ test('invalid ids change nothing; each open bumps seq', () => {
   preview.openDraftPreview({ conversationId: 4, rootId: -1, actionId: 9 });
   assert.equal(detail.detailEntry(), before, 'nothing valid changed');
 
-  preview.closePreview();
+  detail.closeDetail();
   assert.equal(detail.detailEntry(), null);
 });
 

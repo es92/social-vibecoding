@@ -4123,10 +4123,6 @@
     "text": "Close",
     "description": "Closes the new chat pane without starting anything."
   },
-  "newThread.back": {
-    "text": "Back to Homeroom bot",
-    "description": "On a phone, the accessible name and tooltip of the back button in the top bar while a new chat with Homeroom bot is open: slides back to the Homeroom bot tab's list of threads."
-  },
   "newThread.project": {
     "text": "Project",
     "description": "Title of the menu, on a wide window, that chooses which project a new thread with Homeroom bot is for."
@@ -6063,14 +6059,6 @@
     "text": "Search requests, changes, comments or #",
     "description": "Placeholder inside the search field at the top of the Homeroom bot tab's list, the same words as the search on a project's Workshop list. It finds threads by title, number or project, and the messages in them; '#' means an item's number can be typed."
   },
-  "ai.search.keyMac": {
-    "text": "⌘K",
-    "description": "The Homeroom bot tab's thread list, drawn as three bands: Needs you (what asks something of the person), In progress (being built, checked or waiting on somebody else) and Done (everything finished). The keyboard shortcut drawn at the end of the list's search field on a Mac: Command and K put the cursor in the field. Keep the key names as written."
-  },
-  "ai.search.keyOther": {
-    "text": "Ctrl K",
-    "description": "The Homeroom bot tab's thread list, drawn as three bands: Needs you (what asks something of the person), In progress (being built, checked or waiting on somebody else) and Done (everything finished). The keyboard shortcut drawn at the end of the list's search field on a computer that is not a Mac: Control and K put the cursor in the field. Keep the key names as written."
-  },
   "ai.search.messagesTitle": {
     "text": "In your messages",
     "description": "The Homeroom bot tab's thread list, drawn as three bands: Needs you (what asks something of the person), In progress (being built, checked or waiting on somebody else) and Done (everything finished). Heading of the card under the bands while a search is on: the messages in the person's threads with Homeroom bot that match it. Its count is drawn beside it."
@@ -6090,10 +6078,6 @@
   "ai.why.heldYours_other": {
     "text": "{{count}} votes you owe can free its slot",
     "description": "Homeroom bot tab, on a phone: the second line of a Waiting row held for a build slot that votes you owe can free."
-  },
-  "ai.ask.label": {
-    "text": "Ask Homeroom bot",
-    "description": "The Homeroom bot tab's main view on a phone: the bar at the foot of the screen, which opens a new chat with Homeroom bot (the same screen the New chat button opens), where the person says what they want and their first message starts a private thread."
   },
   "ai.thread.sub": {
     "text": "Only you can see this thread",
@@ -6934,74 +6918,6 @@
   "newThread.live.startLabel": {
     "text": "Start a live preview of {{app}}",
     "description": "Accessible name and tooltip of the Live preview button in a new chat with Homeroom bot. {{app}} is the picked project's name."
-  },
-  "newThread.live.pane.label": {
-    "text": "Live preview",
-    "description": "Accessible name of the column beside a new chat with Homeroom bot on a wide window, where a live preview of the project's app will run."
-  },
-  "newThread.live.pane.title": {
-    "text": "Live preview",
-    "description": "Title of the column beside a new chat with Homeroom bot on a wide window, where a live preview of the project's app will run."
-  },
-  "newThread.live.pane.notStarted": {
-    "text": "{{app}} · not started",
-    "description": "Line under \"Live preview\" in the column beside a new chat, while a project is picked and its preview has not been started. {{app}} is the project's name."
-  },
-  "newThread.live.pane.noProject": {
-    "text": "No project picked yet",
-    "description": "Line under \"Live preview\" in the column beside a new chat, while the chat is about Any project."
-  },
-  "newThread.live.pane.opening": {
-    "text": "{{app}} · opening",
-    "description": "Line under \"Live preview\" in the column beside a chat whose live preview was just started, until Homeroom bot's draft of the app is running. {{app}} is the project's name."
-  },
-  "newThread.live.pane.startTitle": {
-    "text": "See {{app}} change as you talk",
-    "description": "Heading in the middle of the live preview column beside a new chat, over the Start live preview button. {{app}} is the picked project's name."
-  },
-  "newThread.live.pane.startBody": {
-    "text": "Homeroom bot opens a draft of {{app}} here and edits it while you chat.",
-    "description": "Under the heading in the live preview column beside a new chat. {{app}} is the picked project's name."
-  },
-  "newThread.live.pane.start": {
-    "text": "Start live preview",
-    "description": "The main button of the live preview column beside a new chat with Homeroom bot, with a play glyph before the words. Pressing it starts the chat for the picked project and opens a live preview of a draft of its app in this column at once; nothing is typed or sent for the person."
-  },
-  "newThread.live.pane.startNote": {
-    "text": "Starting sends your first message and keeps this chat about {{app}}.",
-    "description": "Small line under the Start live preview button in the column beside a new chat. {{app}} is the picked project's name."
-  },
-  "newThread.live.pane.pickTitle": {
-    "text": "Pick a project to preview",
-    "description": "Heading in the middle of the live preview column beside a new chat with Homeroom bot, while the chat is about Any project; the person's recent projects are listed under it as buttons."
-  },
-  "newThread.live.pane.pickBody": {
-    "text": "Homeroom bot can open a draft of it here and edit it while you chat.",
-    "description": "Under \"Pick a project to preview\" in the live preview column beside a new chat. \"it\" is the project the person picks."
-  },
-  "newThread.live.pane.pickAll": {
-    "text": "All projects",
-    "description": "A button under the recent projects in the live preview column beside a new chat: opens the project picker with every project the person is in."
-  },
-  "newThread.live.pane.pickNote": {
-    "text": "Picking one sets About for this chat. Nothing starts until you press Start.",
-    "description": "Small line at the foot of the live preview column beside a new chat, while the chat is about Any project. \"About\" is the label of the chip over the message box that says which project the chat is about; \"Start\" is the Start live preview button."
-  },
-  "newThread.live.pane.openingTitle": {
-    "text": "Opening a draft of {{app}}",
-    "description": "Heading in the live preview column beside a chat whose live preview was just started, until Homeroom bot's draft of the app is running. {{app}} is the project's name."
-  },
-  "newThread.live.pane.openingBody": {
-    "text": "Homeroom bot is starting it. The preview shows here in a moment.",
-    "description": "Under \"Opening a draft of …\" in the live preview column, while the draft is starting."
-  },
-  "newThread.live.showLabel": {
-    "text": "Show the live preview column",
-    "description": "Accessible name and tooltip of the Live preview button in a new chat's title card on a wide window, after the live preview column beside the chat was closed: pressing it brings the column back and starts nothing."
-  },
-  "newThread.live.pane.close": {
-    "text": "Close",
-    "description": "Accessible name and tooltip of the × button on the title card of the live preview column beside a new chat with Homeroom bot: closes that column. It stays closed on this device until the Live preview button in the chat's title card brings it back."
   },
   "ai.row.byBot": {
     "text": "Homeroom bot",

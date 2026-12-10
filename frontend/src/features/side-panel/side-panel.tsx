@@ -63,7 +63,7 @@ import {
 import { flushSync } from 'react-dom';
 
 import { Button } from '@/components/ui/button';
-import { EllipsisHorizontalIcon, ListBulletIcon, XIcon } from '@/components/ui/icons';
+import { EllipsisHorizontalIcon, XIcon } from '@/components/ui/icons';
 
 import { RichMessage, useMessages } from '../../lib/i18n/react';
 import { useHiddenClass } from '../../lib/legacy-dom';
@@ -71,17 +71,14 @@ import { useMenu } from '../../lib/menu';
 import { useStoreState } from '../../lib/use-store-state';
 import { AppIconContent, appIconKind } from '../apps/app-card-view';
 import { pageLinkFor } from '../ai/door';
-import { useShowListButton } from '../ai/list-closed';
 import { ChangeTag } from '../dev-board/card/dev-card';
 import type { StatusPillState } from '../dev-board/card/model';
 import { copyToClipboard } from '../message-actions/clipboard';
 import { SidePanel as controller, type PanelMenuRow } from './controller';
 import { panelPage, samePage, titleFor, workshopItemOf } from './routes';
 import {
-  AI_MAIN_WIDTH_KEY,
   KEY_STEP,
   WIDTH_KEY,
-  aiPageUp,
   applyWidth,
   bounds,
   clampWidth,
@@ -122,7 +119,6 @@ export function SidePanel(): ReactNode {
   // own edge hides the list the way the thread's does (#6963), and the head
   // row offers the way back while it is hidden.
   const snap = edges.snap;
-  const showList = useShowListButton();
   const rootRef = useRef<HTMLElement | null>(null);
   const loadingRef = useRef<HTMLDivElement | null>(null);
 
@@ -160,22 +156,6 @@ export function SidePanel(): ReactNode {
         onRestore={snap?.onRestore}
       />
       <div className="side-panel-head flex items-center gap-2 shrink-0">
-        {/* #6973: the way back to the list while the panel's edge has hidden
-            it, first in the row as a private thread draws it. A request's and
-            a change's page draw their own (thread-exits.tsx); a decision's
-            page keeps this row, so the button is here. */}
-        {showList ? (
-          <button
-            type="button"
-            className="messages-thread-action messages-thread-back side-panel-show-list"
-            data-side-panel-show-list=""
-            aria-label={t('agent:sidePanel.showList')}
-            title={t('agent:sidePanel.showList')}
-            onClick={() => controller.showList()}
-          >
-            <ListBulletIcon aria-hidden="true" />
-          </button>
-        ) : null}
         {/* The column's heading as Main's own reads: the project's tile,
             what is open, and its project and number (30 Oct 2026). */}
         <PanelHeading route={s.route} place={s.place} reported={s.reported} label={s.label} head={s.head} />
@@ -507,11 +487,12 @@ export function SidePanelDivider({
     collapsed: boolean; collapseX: number | null;
   } | null>(null);
 
-  // Resolved at each use, not at mount: the side panel is a single element
-  // mounted once, and it is the bot page's own column whenever that page is
-  // up. `widthKey` pins it for a caller that knows which column it draws.
+  // Resolved at each use, not at mount. `widthKey` pins it for a caller that
+  // knows which column it draws. (10 Dec 2026: beside All workshop threads
+  // the panel stands in the Workshop's column, whose edge is the Workshop's,
+  // so it no longer has a width of the bot page's own.)
   const resolveKey = useCallback(
-    () => widthKey ?? (aiPageUp() ? AI_MAIN_WIDTH_KEY : WIDTH_KEY),
+    () => widthKey ?? WIDTH_KEY,
     [widthKey],
   );
 

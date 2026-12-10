@@ -524,7 +524,7 @@ test('the tab takes the target and opens a project\'s own reply thread in place'
   assert.match(PD, /<div ref=\{host\} className="dev-ws-discussion-host dev-ws-topic-host" data-topic-channel=\{topic\.id\} \/>/);
   assert.match(PD, /className=\{`dev-ws-discussion dev-ws-topic-channel\$\{thread \? ' dev-ws-discussion-threaded' : ''\}`\}/);
   assert.match(CSS, /\.dev-ws-discussion-threaded > \.messages-reply-pane \{ margin: 0; \}/);
-  assert.match(CSS, /\.messages-layout,\s*\.dev-ws-discussion,[\s\S]*?\.side-panel-head,\s*#ai-screen \.ai-askbar \{/, 'the pane\'s surface tokens reach the tab (the AI tab\'s Ask bar, and the column\'s heading, #6431)');
+  assert.match(CSS, /\.messages-layout,\s*\.dev-ws-discussion,[\s\S]*?\.side-panel-head \{/, 'the pane\'s surface tokens reach the column\'s heading (#6431)');
 });
 
 test('the group chat opens a reply thread in the page it is on, not in Messages', () => {

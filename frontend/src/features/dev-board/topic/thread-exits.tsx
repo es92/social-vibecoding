@@ -29,7 +29,7 @@ import { isEmbeddedPanel } from '../../../lib/side-panel-mode';
 import { setWsListClosed } from '../workshop/list-closed';
 import { workshopSideActions } from '../workshop/side-actions';
 
-type TopPanel = { close?: () => void; expand?: () => void; showList?: () => void };
+type TopPanel = { close?: () => void; expand?: () => void };
 
 function topPanel(): TopPanel | null {
   if (typeof window === 'undefined' || !isEmbeddedPanel()) return null;
@@ -55,10 +55,11 @@ export function act(event: Pick<MouseEvent<HTMLButtonElement>, 'currentTarget'>,
 }
 
 /**
- * The way back to the bot's thread list while the list is hidden (#6973).
+ * The way back to the Workshop's list while it is put away (1 Dec 2026).
  * Drawn first in the head, as a private thread draws it, on every surface
- * and shown by app.css only beside the bot page's hidden list, or in the
- * Workshop's panel while the Workshop's list is put away (1 Dec 2026).
+ * and shown by app.css only in the Workshop's panel. (10 Dec 2026: the bot
+ * page's own list, which it once brought back from the side panel's frame,
+ * #6973, went with that page's own shell.)
  */
 export function ThreadShowList(): ReactNode {
   const t = useMessages('project');
@@ -69,11 +70,8 @@ export function ThreadShowList(): ReactNode {
       data-thread-show-list=""
       aria-label={t('project:sidePanel.showList')}
       title={t('project:sidePanel.showList')}
-      onClick={(e) => {
-        // In the Workshop's panel it is the Workshop's list (../workshop/list-closed.ts).
-        if (e.currentTarget.closest('.dev-ws-side')) setWsListClosed(false);
-        else topPanel()?.showList?.();
-      }}
+      // The Workshop's list (../workshop/list-closed.ts).
+      onClick={() => setWsListClosed(false)}
     >
       <ListBulletIcon aria-hidden="true" />
     </button>

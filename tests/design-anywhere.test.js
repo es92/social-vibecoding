@@ -309,11 +309,11 @@ test('the chat draws a screen in place of the screen picker: start_design, in th
 });
 
 test('the preview: its own column beside the thread, three where they fit, halves where not, the screen on a phone', () => {
-  const preview = loadTsx('frontend/src/features/ai/preview.ts');
-  assert.equal(preview.previewLayout({ phone: true, three: true }), 'full');
-  assert.equal(preview.previewLayout({ phone: false, three: true }), 'three');
-  assert.equal(preview.previewLayout({ phone: false, three: false }), 'halves');
-  assert.equal(preview.THREE_COLUMNS, '(min-width: 1500px)');
+  // The rule itself is ./detail.ts detailLayout, which the Workshop's column
+  // asks (tests/workshop-preview-column.test.js).
+  const detail = loadTsx('frontend/src/features/ai/detail.ts');
+  assert.equal(detail.THREE_COLUMNS, '(min-width: 1500px)');
+  assert.equal(loadTsx('frontend/src/features/ai/preview.ts').previewLayout, undefined, 'no layout of the bot page\'s own');
   // 10 Dec 2026 (one Workshop shell): All workshop threads' thread is the
   // Workshop's column (../dev-board/list/beside-chat.tsx), and so is the
   // preview beside it, on either page: three where they fit, halves where

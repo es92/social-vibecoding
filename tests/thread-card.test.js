@@ -112,7 +112,7 @@ test('in a side panel the thread is the same three cards, and the picture is one
   // ground of its own, and the column's pane paints nothing round it.
   assert.doesNotMatch(css, new RegExp(`${esc(priv)} > \\.dev-request-sheet \\{ background: var\\(--thread-ground-look`));
   assert.match(css, /:is\(#ai-screen, #dev-ws-chat\) \.dev-private-thread > \.dev-request-sheet \{\n  background: transparent;/);
-  assert.match(css, /:is\(#ai-screen\[data-ai-docked\], #dev-ws-chat\) \.ai-main-pane:has\(\.dev-private-thread\) \{\n  background: none;\n  border: 0;\n  border-radius: 0;\n\}/);
+  assert.match(css, /#dev-ws-chat\[data-ws-side-chat\] \.ai-main-pane:has\(\.dev-private-thread\) \{\n  background: none;\n  border: 0;\n  border-radius: 0;\n\}/);
   assert.match(css, /html\.in-side-panel\.side-panel-beside-ai \.dev-thread-kicker \{ display: none; \}/, 'the panel\'s head already names the project and the number');
   // The picture: one picture with one switch (the slider), and under it each
   // change is one quiet line; the expanded viewer says more.

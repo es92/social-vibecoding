@@ -289,12 +289,12 @@ test('rule 19: Waiting on someone is drawn only with something in it; Needs you,
 test('rules 8 to 14: the heads, the search, one Filters, one note, a failed read, and no old-style rows on the Workshop\'s cards', () => {
   const css = read('public/css/app.css');
   const pins = css.slice(css.indexOf('/* ONE TASK LIST: THE HEAD PINS FROM 768PX'));
-  // 8. The tab's head card pins from 768px on the page's own strip; the Workshop's head scrolls away on a phone.
-  assert.match(pins, /@media \(min-width: 768px\) \{\s*html:root #ai-screen \.ai-lists\[data-ai-look="cards"\] > \[data-ai-sheet="head"\] \{[^}]*position: sticky;/);
-  assert.match(pins, /\[data-ai-sheet="head"\]::after \{\s*z-index: -2; inset: calc\(-1 \* var\(--ai-head-gap\)\) 0 calc\(-1 \* var\(--list-head-fade\)\);\s*background: var\(--home-wallpaper, var\(--home-ground\)\);/);
+  // 8. One head, the Workshop's, on both pages (10 Dec 2026: the tab's own
+  // head card and its pins went with its shell); it scrolls away on a phone.
+  assert.doesNotMatch(css, /--ai-head-gap|> \[data-ai-sheet="head"\]/);
   // Below either pinned head the ground fades out rather than stopping on a line.
   assert.match(pins, /html:root \{ --list-head-fade: 20px; \}/);
-  assert.equal((pins.match(/mask-image: linear-gradient\(to bottom, #000 calc\(100% - var\(--list-head-fade\)\), transparent\);/g) || []).length, 4, 'the tab\'s and the Workshop\'s, each with its -webkit- twin');
+  assert.equal((pins.match(/mask-image: linear-gradient\(to bottom, #000 calc\(100% - var\(--list-head-fade\)\), transparent\);/g) || []).length, 2, 'the one head\'s, with its -webkit- twin');
   assert.match(pins, /@media \(max-width: 767\.98px\) \{\s*(?:[^\n{}]*#ai-screen[^\n{}]*,\n\s*)?html:root #dev-workshop \.dev-ws\[data-ws-new\]\[data-ws-tab="all"\]\[data-ws-view="list"\] \.dev-ws-pane-head \{\s*position: relative; top: auto;/);
   // 9. One placeholder, ⌘K in both, and the Workshop finds the project's messages too.
   assert.equal(message('messages:ai.search.placeholder'), 'Search requests, changes, comments or #');

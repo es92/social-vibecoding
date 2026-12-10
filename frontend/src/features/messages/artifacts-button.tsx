@@ -25,7 +25,7 @@ import type { ReactNode } from 'react';
 import { AppWindowIcon } from '@/components/ui/icons';
 
 import { useMessages } from '../../lib/i18n/react';
-import { closeDetail, lastDetail, reopenDetail, takeHeldDetail, useDetail } from '../ai/detail';
+import { closeDetail, lastDetail, reopenDetail, useDetail } from '../ai/detail';
 import { openPreview } from '../ai/preview';
 import { openLivePreview, type LiveDraft } from './live-draft-bar';
 
@@ -58,7 +58,7 @@ export function ArtifactsButton({ conversationId, rootId, hasArtifact, liveDraft
       closeDetail();
       return;
     }
-    const again = takeHeldDetail(owner) || lastDetail(owner);
+    const again = lastDetail(owner);
     if (again && (again.kind !== 'preview' || (liveDraft && !editor))) {
       reopenDetail(again);
       return;

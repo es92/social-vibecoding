@@ -92,9 +92,9 @@ export interface DetailEntry {
   /** The column key of the thread it was opened from, when the opener knew it. */
   from: string | null;
   /**
-   * The thread or page it belongs to (20 Nov 2026): `from`, else the column
-   * on screen when it opened (setDetailOwner). Null where no column claims
-   * it (a request's own page, the Workshop).
+   * The thread or page it belongs to (20 Nov 2026): `from`, else a design's
+   * or a draft's own thread. Null where none does (a request's own page, the
+   * Workshop).
    */
   owner: string | null;
   /** Counts each open, so a second press on the same thing shows it again. */
@@ -203,10 +203,6 @@ interface Shared {
   listeners: Set<() => void>;
   /** A change's before and after whose page had no column to draw it (#6315). */
   shotsArrival?: { id: number; at: number };
-  /** The column on screen, which claims what opens beside it (setDetailOwner). */
-  owner?: string | null;
-  /** What each thread had open when it was left, shown again on return. */
-  held?: Map<string, DetailEntry>;
   /** Everything opened beside each thread, for its picker, newest version kept. */
   seen?: Map<string, DetailEntry[]>;
   /** The words each opened thing was shown with, for its row in the picker. */
@@ -442,7 +438,7 @@ export function openDetail(input: {
     payload: input.payload,
     from: input.from ?? null,
     // A design or a draft is its thread's wherever it was opened from.
-    owner: input.from ?? ((kind === 'design' || kind === 'draft') && valid(ref.rootId) ? `private:${ref.rootId}` : null) ?? holder.owner ?? null,
+    owner: input.from ?? ((kind === 'design' || kind === 'draft') && valid(ref.rootId) ? `private:${ref.rootId}` : null) ?? null,
     seq: holder.seq,
   };
   holder.state = { entry, title: '', subtitle: null, canCopy: false, body: null, raw: null };
@@ -495,7 +491,6 @@ export function openDetail(input: {
 export function closeDetail(): void {
   const entry = holder.state.entry;
   if (!entry) return;
-  if (entry.owner) heldMap().delete(entry.owner);
   holder.state = CLOSED;
   notify();
 }
@@ -503,18 +498,14 @@ export function closeDetail(): void {
 // ── A detail belongs to its thread (20 Nov 2026) ───────────────────────
 //
 // The column beside a thread is the thread's: what it shows goes when
-// another thread is opened, and is there again when this one is come back
-// to. The bot page names the thread on screen (setDetailOwner), and what
-// opens then is that thread's; leaving the thread holds it (holdDetail)
-// instead of closing it, and coming back reopens it (takeHeldDetail and
-// reopenDetail). Everything a thread has opened is remembered for its
-// picker (seenDetails), as are the words it was shown with.
+// another thread is opened (../dev-board/list/beside-chat.tsx), and its
+// Artifacts button opens what it showed last again (lastDetail). Everything
+// a thread has opened is remembered for its picker (seenDetails), as are the
+// words it was shown with. (10 Dec 2026: the bot page's own column, which
+// named the thread on screen and held its detail while it was left, went
+// with that page's own shell; All workshop threads draws the Workshop's.)
 
 const MAX_SEEN = 12;
-
-function heldMap(): Map<string, DetailEntry> {
-  return (holder.held ||= new Map());
-}
 
 function seenMap(): Map<string, DetailEntry[]> {
   return (holder.seen ||= new Map());
@@ -546,25 +537,6 @@ function remember(entry: DetailEntry): void {
   seenMap().set(entry.owner, list.slice(-MAX_SEEN));
 }
 
-/** The column on screen, which claims what opens beside it; null when none is. */
-export function setDetailOwner(owner: string | null): void {
-  holder.owner = owner || null;
-}
-
-/**
- * What opened before the column knew its thread (a reload's preview,
- * reopened from its address while the page was still drawing) is the
- * thread's on screen once it is known. Answers whether it claimed one; the
- * entry is the same object, so a fetch under way for it still lands.
- */
-export function claimDetail(owner: string | null | undefined): boolean {
-  const entry = holder.state.entry;
-  if (!owner || !entry || entry.owner) return false;
-  entry.owner = owner;
-  remember(entry);
-  return true;
-}
-
 /**
  * 20 Nov 2026 (live-draft review, I): what a thread showed last, whatever
  * closed it since, so its Artifacts button opens the column on that again.
@@ -586,26 +558,6 @@ export function noteDetailLabel(entry: DetailEntry, label: { title: string; line
 
 export function detailLabel(owner: string | null | undefined, identity: string): { title: string; line: string | null } | null {
   return owner ? labelMap().get(`${owner}|${identity}`) || null : null;
-}
-
-/**
- * The thread is left: what it shows is held for it, not closed, and the
- * column empties. Only the thread's own detail: another's is left alone.
- */
-export function holdDetail(owner: string | null | undefined): void {
-  const entry = holder.state.entry;
-  if (!owner || !entry || entry.owner !== owner) return;
-  heldMap().set(owner, entry);
-  holder.state = CLOSED;
-  notify();
-}
-
-/** What a thread held when it was left, taken once (it is open again after). */
-export function takeHeldDetail(owner: string | null | undefined): DetailEntry | null {
-  if (!owner) return null;
-  const entry = heldMap().get(owner) || null;
-  heldMap().delete(owner);
-  return entry;
 }
 
 /**

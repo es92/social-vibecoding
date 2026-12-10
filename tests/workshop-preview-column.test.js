@@ -46,15 +46,15 @@ test('previewArrangement: the list steps aside for a preview in halves, and for 
   assert.equal(at({ fits: 'full', phone: true }).listAside, false, 'a phone has no list beside a column');
 });
 
-test('both pages ask the one rule: the bot tab through detailLayout and listLayout, the Workshop through useDetailLayout', () => {
+test('the one rule is asked through detailLayout, and the Workshop\'s list through previewArrangement', () => {
   const detail = read('frontend/src/features/ai/detail.ts');
   assert.match(detail, /import \{ BOT_FLOORS, WORKSHOP_FLOORS, previewFit, threeNeeds, useRoom, workshopRoom, type DetailLayout \} from '\.\.\/detail\/arrangement';/);
   assert.match(detail, /if \(surface === 'workshop'\) return previewFit\(\{ phone: flags\.phone, room, floors: WORKSHOP_FLOORS \}\);/);
   assert.match(detail, /return previewFit\(\{ phone, room: wide \? threeNeeds\(floors\) : 0, floors \}\);/);
-  assert.match(read('frontend/src/features/ai/list-closed.ts'), /const \{ snaps, oneUp, layout \} = previewArrangement\(at\);/);
-  // The bot tab's own call is unchanged, and its listLayout keeps its answers.
-  const { listLayout } = loadTsx('frontend/src/features/ai/list-closed.ts');
-  assert.deepEqual(listLayout({ closed: true, open: true, preview: true, fits: 'three', phone: false }), { snaps: true, oneUp: true, layout: 'halves' });
+  // 10 Dec 2026: All workshop threads' list is the Workshop's (its own
+  // listLayout went with its shell), so the Workshop's list is the one that asks.
+  assert.match(read('frontend/src/features/dev-board/workshop/list-closed.ts'), /const \{ layout, listAside \} = previewArrangement\(\{/);
+  assert.doesNotMatch(read('frontend/src/features/ai/list-closed.ts'), /previewArrangement|listLayout/);
 });
 
 function fakeRoot() {

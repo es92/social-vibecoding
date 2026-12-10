@@ -147,8 +147,8 @@ test('hardware insets follow the side the shell stands on in Arabic', () => {
     'and off the right in Arabic');
   assert.match(CSS, /html\[dir="rtl"\]:not\(\[data-side-strip\]\):not\(\[data-side-corner\]\) \.platform-tabs \{\s+width: calc\(var\(--platform-rail-full\) \+ var\(--platform-notch-right\)\);/,
     'the sidebar clears the island on its own side');
-  assert.match(CSS, /html\[dir="rtl"\]\[data-side-strip="left"\] body:has\(#ai-screen:not\(\.hidden\)\) \{ --ai-edge: var\(--platform-strip-w, 0px\); \}/,
-    'Main stands on the left, so that is its edge');
+  // (10 Dec 2026: the bot tab's own column and its `--ai-edge` went with its shell.)
+  assert.doesNotMatch(CSS, /--ai-edge:/);
 });
 
 test('a person\'s words in a list row keep their own direction in Arabic, and nothing changes elsewhere', () => {

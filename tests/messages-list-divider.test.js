@@ -53,11 +53,10 @@ test('09: the list\'s width is Messages\' own, clamped to 280px..42%, and never 
   mod.applyListWidth(null, root);
   assert.equal(props.has('--messages-list-chosen-w'), false);
 
-  // The pane reads it, with the inbox's measure as the default; the bot
-  // tab's floor still reads `--list-pane-w`, which is left as it was.
+  // The pane reads it, with the inbox's measure as the default, which is
+  // left as it was.
   assert.match(CSS, /:root \{ --list-pane-w: 22rem; \}/);
   assert.match(CSS, /\.messages-list-pane \{\n\s*position: relative;\n\s*flex: 0 0 var\(--messages-list-chosen-w, var\(--list-pane-w\)\);\n\s*width: var\(--messages-list-chosen-w, var\(--list-pane-w\)\);/);
-  assert.match(CSS, /--ai-list-min: var\(--list-pane-w\);/, 'the bot tab\'s list is untouched');
   assert.doesNotMatch(CSS, /--list-pane-w:\s*var\(--messages-list-chosen-w/, 'the shared measure is never the chosen width');
   // With nothing open, the standard look's two-up page keeps its 26rem default.
   assert.match(CSS, /html:root \.messages-layout\.messages-list-page > \.messages-list-pane \{ flex: none; width: var\(--messages-list-chosen-w, 26rem\); max-width: 42%;/);

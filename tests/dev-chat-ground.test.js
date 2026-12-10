@@ -296,7 +296,7 @@ test('the standard look: the pane is the page and a sheet is the kit\'s card (WH
   // takes the kit card's hairline; a row under the pointer or open takes the
   // kit's soft row ground, not the white veil it wore. And a phone's
   // Messages list stands on the card, as the conversation over it does.
-  const messages = ruleIn('html:root :is(.messages-layout, .dev-ws-discussion, .side-panel-head, #ai-screen .ai-askbar)');
+  const messages = ruleIn('html:root :is(.messages-layout, .dev-ws-discussion, .side-panel-head)');
   assert.match(messages, /--messages-selected: var\(--wip-item-hover\);/);
   assert.match(messages, /--messages-disc-shadow: inset 0 0 0 1px var\(--wip-card-line\);/);
   // One message box (27 Nov 2026): the group chat's own card is gone, and

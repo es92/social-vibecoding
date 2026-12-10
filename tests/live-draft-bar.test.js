@@ -329,12 +329,13 @@ test('New chat offers a live preview once a project of its own is picked: a butt
   // send "I want to make changes to a live preview of <app>" in their name.
   const src = read(NEW);
   assert.equal(loadTsx(NEW).leadWith, undefined, 'nothing leads the person\'s words any more');
-  const startLive = src.slice(src.indexOf('const startLive = async () => {'), src.indexOf('// The column beside (./live-start-pane.tsx)'));
+  const startLive = src.slice(src.indexOf('const startLive = async () => {'), src.indexOf('const holding = busy || dictating || uploading > 0;'));
   assert.match(startLive, /const made = await api\.startBotThread\(\{ project: project \|\| null, kind: 'any' \}\);\s+await startLiveDraft\(made\.rootId\);/);
   assert.match(startLive, /if \(carries\) \{\s+await api\.sendMessage\(conversationId, \{\s+content, threadRootId: made\.rootId,/);
   assert.match(startLive, /const content = words\.trim\(\);/);
   assert.doesNotMatch(startLive, /liveWords/, 'the live start\'s words are never sent for the person');
-  assert.match(startLive, /closeNewThread\(\);\s+openThread\(made\.rootId\);[\s\S]*?liveOpeningStore\.set\(\{ rootId: made\.rootId, name: appName \}\);/);
+  assert.match(startLive, /closeNewThread\(\);\s+openThread\(made\.rootId\);/);
+  assert.doesNotMatch(startLive, /liveOpeningStore/, 'no column waits beside the thread to say it is opening (10 Dec 2026)');
   assert.match(src, /const send = async \(event\?: FormEvent\) => \{\s+event\?\.preventDefault\(\);\s+const content = words\.trim\(\);/);
   // The draft is asked of the server, which says in the thread that it is starting; its watcher brings the preview up.
   const bar = read(BAR);
@@ -352,8 +353,8 @@ test('New chat offers a live preview once a project of its own is picked: a butt
     'The live preview of Gym could not start just now. Ask me to open it again in a minute.');
   assert.equal(drafts.startedLine({ status: 409, body: { message: 'That project has no code yet.' } }),
     'The live preview could not be opened. That project has no code yet.');
-  assert.match(read(NEW), /\{liveInHead \? \(\s+<Button type="button" variant="unstyled" size="none" ink="none" className="messages-live-start" data-bot-new-thread-live=\{reopen \? 'show' : ''\} disabled=\{reopen \? false : holding\}/);
-  assert.match(read(NEW), /onClick=\{reopen \|\| \(\(\) => \{ void startLive\(\); \}\)\}>\s+<PlayIcon aria-hidden="true" \/>\s+<span>\{t\('messages:newThread\.live\.button'\)\}<\/span>/);
+  assert.match(read(NEW), /\{liveInHead \? \(\s+<Button type="button" variant="unstyled" size="none" ink="none" className="messages-live-start" data-bot-new-thread-live="" disabled=\{holding\}/);
+  assert.match(read(NEW), /onClick=\{startLiveNow\}>\s+<PlayIcon aria-hidden="true" \/>\s+<span>\{t\('messages:newThread\.live\.button'\)\}<\/span>/);
   // A secondary action, flat in the sky tint: Send stays the one sun.
   assert.match(read('public/css/app.css'), /html:root \[data-bot-new-thread-pane\] \.messages-live-start \{\s+display: inline-flex;[^}]*background: var\(--one-sky-tint\); color: var\(--one-sky-ink\);/);
   // Homeroom bot is what opens it: the chat's tool, named for that start.
@@ -375,20 +376,15 @@ test('the column that waited beside New chat went with the bot tab\'s own shell:
   }
   const ai = read('frontend/src/features/ai/index.tsx');
   assert.doesNotMatch(ai, /LiveStartBeside|LiveStartPane|liveOpeningStore|data-ai-live-wait/);
-  // Nothing provides LiveStartBeside, so the head always has the button.
+  // New chat no longer speaks to a column beside it: the head has the button
+  // wherever a live preview can be started.
   const fresh = read('frontend/src/features/messages/new-thread.tsx');
-  assert.match(fresh, /export const LiveStartBeside = createContext\(false\);/);
-  assert.match(fresh, /const liveInHead = reopen \? !own && !setup : liveReady && !beside;/);
-  const providers = [];
-  const walk = (dir) => {
-    for (const e of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
-      const rel = `${dir}/${e.name}`;
-      if (e.isDirectory()) walk(rel);
-      else if (/\.tsx?$/.test(e.name) && read(rel).includes('<LiveStartBeside.Provider')) providers.push(rel);
-    }
-  };
-  walk('frontend/src');
-  assert.deepEqual(providers, [], 'no screen draws the button beside instead');
+  assert.doesNotMatch(fresh, /LiveStartBeside|LiveStartReopen|liveStartStore|liveOpeningStore|startLivePreview|pickLiveProject/);
+  assert.match(fresh, /const liveInHead = liveReady;/);
+  // Its words went with it.
+  const catalog = JSON.parse(read('frontend/locales/en/messages.json'));
+  for (const id of Object.keys(catalog)) assert.ok(!id.startsWith('newThread.live.pane.'), id);
+  assert.equal(catalog['newThread.live.showLabel'], undefined);
 });
 
 test('a draft that main has moved past says what went live, and offers one button (request 7506)', () => {

@@ -641,8 +641,7 @@ html.un-kb:is([data-browser-scroller="settings-screen"], [data-browser-scroller=
    a thread's, and its ⋯ menu is Messages' own (.messages-thread-menu). Those
    tokens are only declared where they are drawn, so the menu's fill resolved
    to nothing there and the page showed through it. */
-.side-panel-head,
-#ai-screen .ai-askbar {
+.side-panel-head {
   /* The OPAQUE surfaces drawn on the two planes: a bubble from the other
      side, a shared-item card, a floating disc, the composer. White on the
      light sheet. In dark it is the ladder's own raised step (--dc-raised),
@@ -666,8 +665,7 @@ html.un-kb:is([data-browser-scroller="settings-screen"], [data-browser-scroller=
 .dark .messages-layout,
 .dark .dev-ws-discussion,
 .dark .dev-feed-reply,
-.dark .side-panel-head,
-.dark #ai-screen .ai-askbar {
+.dark .side-panel-head {
   --messages-surface: var(--dc-raised);
   --messages-surface-2: #3a3a3c;
   --messages-hair: rgba(255, 255, 255, 0.08);
@@ -2408,10 +2406,7 @@ html:root .messages-message.messages-message-end .messages-message-author { flex
    (the list until a row is picked, the thread after, the header bar's back
    arrow between them) and both stay full width. */
 /* ONE LIST MEASURE (#6495, 9 Nov 2026): 22rem is the width the inbox's list
-   has always had, read by `.messages-list-pane` below. On the Homeroom bot
-   tab (#6520) the list fills the room beside the open column instead, and
-   this width is only its floor, through `--ai-list-min` (THE AI TAB'S MAIN
-   VIEW). */
+   has always had, read by `.messages-list-pane` below. */
 :root { --list-pane-w: 22rem; }
 /* A WIDTH CHOSEN BY DRAGGING (desktop polish 09, 24 Nov 2026): the line
    between the list and the pane beside it is a handle
@@ -10984,7 +10979,7 @@ html:root .gc-bubble:not(.gc-bubble-self) {
    is the card's own colour now); and a white card inside Settings' sheet
    (your profile's row, the usage cards) takes the hairline its neighbours
    already have. */
-html:root :is(.messages-layout, .dev-ws-discussion, .side-panel-head, #ai-screen .ai-askbar) {
+html:root :is(.messages-layout, .dev-ws-discussion, .side-panel-head) {
   --messages-selected: var(--wip-item-hover);
   --messages-disc-shadow: inset 0 0 0 1px var(--wip-card-line);
 }
@@ -21946,171 +21941,10 @@ html[data-browser-scroller] .dev-ws { min-height: var(--ws-area); }
   .workshop-needs-feed .dev-ws-keys { inset-inline-end: 102px; }
 }
 
-/* ── The AI tab's main view (#6019 follow-up, features/ai/) ──────────────
-   A page like Communities: the list on the wallpaper (the screen lists in
-   this file name #ai-screen beside #workshop-screen). Its Ask Homeroom bot
-   bar sits over the tab bar like a composer, on a phone; from 768px (1 Nov
-   2026; it was 1024px) the column docks beside the list instead
-   (data-ai-docked), with Main, the chat with the bot, or one thread of it. */
-#ai-screen .ai-askbar {
-  position: fixed;
-  /* Where the page's own content is (the rail and its gutter, mirrored on
-     the far edge), so on a wide window whose Main is not docked (yet, or at
-     all) the bar is the page's and never runs under the sidebar. Both are 0
-     on a phone. */
-  inset-inline-start: calc(var(--platform-rail-w, 0px) + var(--platform-gutter, 0px));
-  inset-inline-end: var(--platform-gutter, 0px);
-  bottom: var(--platform-tabs-h, 56px);
-  z-index: 25;
-  padding: 6px 12px 8px;
-}
-#ai-screen .ai-askbar-card {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  text-align: start;
-}
-/* THE BAR LIFTS OFF THE WHITE LIST (asked 21 Nov 2026): on a phone the Ask
-   Homeroom bot bar is a white pill over a mostly white list, so its thin
-   outline alone let it disappear. It keeps that outline (the first layer, the
-   Standard look's inset hairline) and takes the raised surfaces' own soft
-   shadow under it, in the app's colours. Spread all round rather than only
-   downward, because the bar sits right on the tab bar. The frame looks draw
-   this bar their own way and are left alone; the brand look wears the same
-   bar as the standard page. */
-html #ai-screen .ai-askbar-card {
-  box-shadow: var(--messages-disc-shadow),
-    0 2px 6px var(--app-sheet-shadow-near),
-    0 8px 24px -4px var(--app-sheet-shadow-far);
-}
-html #ai-screen .ai-askbar-card:focus-within {
-  box-shadow: var(--messages-disc-shadow), 0 0 0 2px var(--accent),
-    0 2px 6px var(--app-sheet-shadow-near),
-    0 8px 24px -4px var(--app-sheet-shadow-far);
-}
-#ai-screen .ai-askbar-text {
-  flex: 1;
-  min-width: 0;
-  font-size: 17px;
-  line-height: 22px;
-  padding: 9px 4px;
-  color: var(--text-faint);
-}
-#ai-screen .ai-askbar-gap { height: 76px; }
-#ai-screen[data-ai-docked] .ai-askbar,
-#ai-screen[data-ai-docked] .ai-askbar-gap { display: none; }
-/* Main's column is the side panel's width (features/side-panel/), so a page
-   opened from the list takes its place without the list moving. Held inside
-   the window here as well: that width is the one chosen beside an app, kept
-   per device and put on <html> at boot, so a width picked on a wide monitor
-   would otherwise run Main under the rail and over the list on a narrower
-   window. The list keeps the 480px an app keeps beside the panel. Set on
-   <body> while the page is up, so the panel (a sibling of the page, not in
-   it) takes the same width in Main's place.
-   UNTIL A WIDTH IS CHOSEN (30 Oct 2026), Main takes the room the list does
-   not need. Since 3 Nov 2026 that is ALL of it, with no 720px upper limit:
-   Main is the rest of the window, and only the list's own margins separate
-   them. With the old cap at 720px a 1720px window left a band of empty
-   background between the two and a narrow, tall column for plan cards. The
-   400px floor stays. THE LIST GIVES WHAT IT TAKES (#6495, 9 Nov 2026): while
-   something is open beside it the list is the inbox's own measure
-   (`--list-pane-w`), so the two list-and-open pages share one layout; with
-   nothing open it stays the centred 672px single column (`max-w-2xl`,
-   features/ai/index.tsx), as Home and Needs you are.
-   A width dragged on Main's edge is Main's own (`--ai-main-chosen-w` and its
-   own device key, features/side-panel/resize.ts), so a width chosen for the
-   side panel beside an app no longer sizes Main, and the reverse.
-   THE ROOM IS BESIDE THE DUO'S COLUMN (1 Nov 2026). `--ai-room` is the
-   window less the rail and iPhone Duo's column of system chrome
-   (`--platform-strip-w`, THE SIDE STRIP; 0 everywhere else). Unfolded and
-   held sideways the Duo is 951px with an 84px column the body pads out, so
-   sums taken from 100vw counted the column twice: Main came out 379px and
-   the list's card 220px. Since the same day the room is the page's usable
-   box (`--platform-usable-w`, THE USABLE BOX beside the rail's tokens),
-   which takes the rail and the column off once for every reader: the same
-   value, decided in one place.
-   THE PINNED COLUMNS RUN UNDER IT (1 Nov 2026), as the header does: Main,
-   the side panel in its place and a design's preview reach the screen's
-   edge. Stopped at the column instead, Main ended in a hard edge with bare
-   wallpaper beside it. The clock, the camera and the Wi-Fi ring sit at the
-   column's top, within the height of each column's head, so the heads pad
-   their contents by the column (`--ai-edge`). Below that the column is
-   plain screen (taps reach the page there, measured on the Duo simulator),
-   so Main's chat and the page in the side panel run under it: padded too,
-   they left a band of the column's own colour beside a chat that stopped
-   short. A design's preview pads the column, as its ✕ is at its top. */
-body:has(#ai-screen:not(.hidden)) {
-  --ai-room: var(--platform-usable-w);
-  --ai-list-min: var(--list-pane-w);
-  --ai-main-auto: max(400px, calc(var(--ai-room) - var(--list-pane-w)));
-  --ai-main-w: max(var(--ai-main-floor, 320px), min(var(--ai-main-chosen-w, var(--ai-main-auto)), calc(var(--ai-room) - var(--ai-list-min))));
-}
-/* THE THREAD TAKES THE SPARE ROOM (24 Nov 2026). The list beside an open
-   column is held to 42rem (`--ai-list-max`, the body rule below), and the
-   column used to be held to nothing but 320px: dragged narrower than the
-   room less 42rem, it left the list's side wider than the list, and the
-   list floated between two empty bands (about 135px each with the sidebar
-   folded at 1720px and the column at 715px). Now the column is never
-   narrower than the room less the list's 42rem, so the list's 16px card
-   margins are the only space beside it. A width stored narrower is raised
-   to it when applied and kept as stored, so a window that narrows again
-   gives it back; the divider stops there too, reading the same 42rem
-   (features/side-panel/resize.ts probeLayout). The thread's own 320px,
-   the list's floor and the snap that hides it are as they were. Declared
-   only beside the lists: a preview's columns (`[data-ai-preview]`) keep
-   their own widths, which read `--ai-main-w` as it was, and the frame's
-   looks lay the list out at a width of their own. A phone has no columns. */
-@media (min-width: 768px) {
-  body:has(#ai-screen:not(.hidden):not([data-ai-preview])) {
-    --ai-list-max: 42rem;
-    --ai-main-floor: max(320px, calc(var(--ai-room) - var(--ai-list-max)));
-  }
-}
-html[data-side-strip="right"] body:has(#ai-screen:not(.hidden)) {
-  --ai-edge: var(--platform-strip-w, 0px);
-}
-/* A NOTCH ON THE RIGHT (an iPhone held sideways, THE NOTCH below) is an
-   edge the same way, for the columns' width and their heads. Unlike the
-   Duo's column it is the camera island halfway down, not plain screen, so
-   Main's chat and the page in its place keep clear of it too. */
-html:not([data-side-strip]):not([data-side-corner]) body:has(#ai-screen:not(.hidden)) {
-  --ai-edge: var(--platform-notch-right, 0px);
-}
-/* Main stands on the left in Arabic, so the edge beside it is that side's. */
-html[dir="rtl"][data-side-strip="right"] body:has(#ai-screen:not(.hidden)) { --ai-edge: 0px; }
-html[dir="rtl"][data-side-strip="left"] body:has(#ai-screen:not(.hidden)) { --ai-edge: var(--platform-strip-w, 0px); }
-html[dir="rtl"]:not([data-side-strip]):not([data-side-corner]) body:has(#ai-screen:not(.hidden)) { --ai-edge: var(--platform-notch-left, 0px); }
-html:not([data-side-strip]):not([data-side-corner]) #ai-screen .ai-main-pane > .messages-layout,
-html:not([data-side-strip]):not([data-side-corner]) body:has(#ai-screen:not(.hidden)) .side-panel-body {
-  padding-inline-end: var(--ai-edge, 0px);
-}
-/* 1 Nov 2026: between 768 and 1024px the list keeps 280px, not 480: its
-   rows are one line (their numbers left out, as a phone's are), and the
-   column is 320px at the least. 280 rather than the 360 first chosen, so
-   Main's divider can give the chat most of an iPhone Duo held sideways;
-   at its floor the list's title wraps to two lines and its rows shorten,
-   which is the reader's choice to make. The divider reads this figure
-   (features/side-panel/resize.ts probeLayout). */
-@media (max-width: 1023.98px) {
-  body:has(#ai-screen:not(.hidden)) { --ai-list-min: 280px; }
-}
-/* THE COLUMN'S LANE IS KEPT ONLY WHILE IT IS OPEN (6 Nov 2026, #6425): a
-   desktop opens on the lists alone, and they take the room the column would
-   have. A row, New chat or a link opens it, and the list gives the lane up
-   again. */
-#ai-screen[data-ai-docked][data-ai-open] { padding-inline-end: var(--ai-main-w); }
 /* (23 Nov 2026: the number's column went while a thread was open beside the
    list. 24 Nov 2026: the three bands' row carries its number under its
    project's name, or under its title where the list is narrow: THE ROW BY
    THE LIST'S OWN WIDTH, below.) */
-/* NO GUTTER AFTER THE RAIL WHILE MAIN IS DOCKED (1 Nov 2026). Every screen
-   beside the rail pads a gutter after it and mirrors it on the far edge, so
-   a column inside centres. Here Main is the far edge, with no gutter, so the
-   list's cards sat 40px after the rail (the gutter and their own 16px) and
-   16px from Main. Without it they sit 16px from both, and the list centres
-   between them. */
-#ai-screen[data-ai-docked] { padding-inline-start: var(--platform-rail-w, 0px); }
 /* THE LIST'S EDGE GAP, ONE FIGURE FOR BOTH LISTS (1 Dec 2026). The room a
    list beside a column leaves between the rail and its cards: the bot tab's
    cards' own side margin (PLANE in features/ai/lists.tsx reads it), the gap
@@ -22119,97 +21953,6 @@ html:not([data-side-strip]):not([data-side-corner]) body:has(#ai-screen:not(.hid
    WHERE THE BOT TAB'S DOES). The gap from a list to the column beside it is
    this and the column's own 12px. */
 :root { --list-edge-gap: 16px; }
-/* THE BOT TAB'S LIST FILLS THE ROOM BESIDE THE OPEN COLUMN (#6520, 9 Nov
-   2026). With something open beside it the body has the room between the
-   rail and the open column (the `--ai-main-w` above) to itself, and it
-   takes all of that room, up to the page's own 672px single column
-   (`max-w-2xl` in features/ai/index.tsx) and centred in it, rather than
-   staying the inbox's 22rem against the rail and leaving the rest bare.
-   `--list-pane-w` remains the list's floor through `--ai-list-min`, so
-   dragging the column wider still stops where it did. With nothing open
-   beside the lists the rule does not match and the body keeps
-   `max-w-2xl mx-auto`, a single centred page as Home and Needs you are. */
-#ai-screen[data-ai-docked][data-ai-open] .ai-screen-body {
-  width: 100%;
-  max-width: var(--ai-list-max, 42rem);
-  margin-inline: auto;
-}
-/* THE LIST HIDDEN, ONE PANE (#6963). Dragging the divider past the list's
-   floor hides it, and the thread takes the room the list had: `--ai-main-w`
-   is the whole room less a 16px gap after the rail, so the pane's lane, the
-   pane and the divider (which read it) all stop 16px short of the rail, and
-   the divider stays on the thread's edge as the way to pull the list back.
-   The list's body is not drawn while it is hidden; the lane rule above
-   already pads the page by `--ai-main-w`, which is now all of it but the gap.
-   THE GAP IS THE LIST'S, FOLDED AWAY (24 Nov 2026). Reaching the rail, the
-   thread's card sat 12px from it (its own `--thread-gutter`) and the bar, on
-   the pane's edge, had no room: under 1024px it was wholly over the rail's
-   blue, above it half over the rail's edge. The 16px is the list's own card
-   margin (`mx-4`, PLANE in features/ai/lists.tsx), so the card sits 28px
-   from the rail, as it sits from the list when the list is showing, and the
-   bar is drawn in the middle of that gap (THE BAR IN THE FOLDED LIST'S GAP,
-   below). */
-#ai-screen[data-ai-docked][data-ai-open][data-ai-list-closed] {
-  --ai-main-w: calc(var(--ai-room) - var(--ai-edge, 0px) - var(--list-edge-gap, 16px));
-}
-#ai-screen[data-ai-docked][data-ai-open][data-ai-list-closed] .ai-screen-body { display: none; }
-/* A page in Main's place (the shell's side panel, features/side-panel) reads
-   the width from body, not from the page: while the list is hidden it takes
-   the room too, the way the column does, and leaves the same gap. */
-body:has(#ai-screen[data-ai-docked][data-ai-open][data-ai-list-closed]:not(.hidden)) {
-  --ai-main-w: calc(var(--ai-room) - var(--ai-edge, 0px) - var(--list-edge-gap, 16px));
-}
-/* The aside stays mounted, because a thread is opened from the place it is
-   handed (`at`); with nothing open beside the lists it is not drawn. */
-#ai-screen:not([data-ai-open]) .ai-main-pane { display: none; }
-/* #6147: 8px below the header, as the list's first card and the Workshop's
-   side panel (.dev-ws-side) are, not 8px up into its rounded lower edge. The
-   preview pane and Main's divider start on the same line. */
-#ai-screen .ai-main-pane {
-  position: fixed;
-  z-index: 20;
-  inset-inline-end: 0;
-  bottom: 0;
-  top: calc(var(--browser-banner-h, 0px) + var(--platform-header-h) + var(--platform-safe-top, 0px) + .5rem);
-  width: calc(var(--ai-main-w) + var(--ai-edge, 0px));
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: var(--home-ground);
-  border-top: 1px solid var(--app-sheet-line);
-  border-inline-start: 1px solid var(--app-sheet-line);
-  border-start-start-radius: 1.75rem;
-}
-/* THE LIST'S HEADING KEEPS ITS LINE WHERE THE LIST IS NARROW (overnight
-   audit B13, 2 November 2026). Between 768 and 1024px the list is 280px at
-   its floor (below), and its heading's mark, name and + left the name about
-   120px: "Homeroom / bot" on two lines and the counts under it a word or two
-   a line. Under 340px of heading the mark steps aside, as a phone's
-   conversation drops its avatar, and the name has the room. */
-:is(#ai-screen, #dev-board-list) [data-ai-hero] { container-type: inline-size; }
-/* 24 Nov 2026 (the three bands): the head's line is the mark, the counts
-   and New chat's round plus, so the mark keeps its place at the 352px list
-   beside a thread (a 320px line) and steps aside only at the 280px floor. */
-@container (max-width: 299.98px) {
-  :is(#ai-screen, #dev-board-list) [data-ai-hero] > img { display: none; }
-}
-@container (max-width: 260px) {
-  :is(#ai-screen, #dev-board-list) [data-ai-hero] h1 { font-size: 1.25rem; }
-}
-/* NEW CHAT KEEPS ITS WORDS WHERE THE LIST HAS ROOM FOR THEM (14 Nov 2026;
-   24 Nov 2026, the three bands: by the list's own width). It is the page's
-   one labelled button, a plus and "New chat". Where the list is narrow (THE
-   ROW BY THE LIST'S OWN WIDTH, below: the 352px beside a thread, a phone),
-   the button is the round plus alone, and the words stay its name for a
-   screen reader; a phone's Ask bar says them. */
-:is(#ai-screen, #dev-board-list) [data-ai-hero] [data-ai-new-chat] { padding-inline: 14px 16px; }
-@container ai-list (max-width: 519.98px) {
-  :is(#ai-screen, #dev-board-list) [data-ai-hero] [data-ai-new-chat] { padding-inline: 0; }
-  :is(#ai-screen, #dev-board-list) [data-ai-hero] [data-ai-new-chat] > span {
-    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
-    overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
-  }
-}
 /* THE ROW BY THE LIST'S OWN WIDTH (24 Nov 2026, the three bands,
    features/ai/lists.tsx). The list is 352px beside a thread until its divider
    is dragged, and a phone's is about as wide, so the narrow row is the
@@ -22315,18 +22058,6 @@ body:has(#ai-screen[data-ai-docked][data-ai-open][data-ai-list-closed]:not(.hidd
    THREAD IS A PUBLIC THREAD'S PAGE" below) is not held to that measure: it
    fills the column as a request's page does in the same column, and its
    cards keep the page's own 12px. */
-/* AND THE CHAT UNDER THE HEAD STOPS AT THE DUO'S COLUMN TOO (overnight
-   audit B25, 2 November 2026). Run under it (1 Nov), the chat put its Send
-   button, the "Live ›" row's chevron and the New divider's label inside the
-   84px column, where the system's own apps put nothing but their bars: every
-   other screen, and the column's head above, stop short of it. The sheet
-   still reaches the screen's edge, so no band of another colour is left
-   beside it: the chat's own sheet carries on under the column as padding,
-   and only what is drawn in it stops, its head keeping its own clearance
-   above. */
-html[data-side-strip] #ai-screen .ai-main-pane .messages-layout[data-bot-threads] > .messages-reply-pane :is(.chat-transcript, .chat-status, .chat-composer-bar):not(.dev-request *) {
-  padding-inline-end: var(--ai-edge, 0px);
-}
 /* A PRIVATE THREAD IS A PUBLIC THREAD'S PAGE (20 Nov 2026). A thread alone
    in the bot tab's column, under the standard and brand looks, is drawn on
    the page a request's thread is drawn on (group-chat/thread-page.tsx), as
@@ -22389,14 +22120,6 @@ html:root :is(#ai-screen, #dev-ws-chat) .dev-private-thread [data-thread-page-po
 html:root :is(#ai-screen, #dev-ws-chat) .dev-private-thread [data-thread-page-replies] .messages-message { padding: 8px 16px; gap: 12px; }
 html:root :is(#ai-screen, #dev-ws-chat) .dev-private-thread [data-thread-page-replies] .messages-message-self .messages-message-head { justify-content: flex-start; }
 html:root :is(#ai-screen, #dev-ws-chat) .dev-private-thread [data-thread-page-replies] .messages-message-image { max-width: min(240px, 100%); }
-/* Beside iPhone Duo's column of system chrome (`--ai-edge`) the page stops
-   short of it, as the chat it replaced did (B25 below): its ground is the
-   column's, so nothing is left there but that ground. Only the docked column
-   needs this: it is fixed at the screen's edge and runs under the strip. The
-   phone's drawer is already inside the body, which THE SIDE STRIP pads by the
-   strip, so padding it again left a band of empty ground beside the column
-   on the folded Duo, whose cover stands the tabs in that column (#6974). */
-html[data-side-strip]:root #ai-screen .ai-main-pane .messages-reply-pane > .dev-private-thread { padding-inline-end: var(--ai-edge, 0px); }
 /* #6970: the head card at the top of a request or a change opened in the
    column beside Homeroom bot's list keeps its ⋯, open as page and close out
    of Duo's column (or the folded corner) too. The panel's own document reads
@@ -22408,37 +22131,6 @@ html[data-side-strip]:root #ai-screen .ai-main-pane .messages-reply-pane > .dev-
    column (THE PINNED COLUMNS RUN UNDER IT, above). */
 html:root.in-side-panel.side-panel-beside-ai .dev-request:has(.dev-thread-card) .dev-request-bar {
   padding-inline-end: calc(var(--thread-gutter, 12px) + var(--side-panel-edge, 0px));
-}
-/* A request or a change opened from the list: the side panel in Main's
-   place, and Main back when the panel closes. It is drawn as this page's
-   own column, not as a panel of its own (29 Oct 2026): Main's width, edge
-   and header, with ‹ Main Chat and the project the page is in over it, and none
-   of the panel's own controls (side-panel.tsx) but its left edge: that is
-   the handle Main's own edge is (30 Oct 2026), and both set one width. */
-html[data-side-panel] #ai-screen .ai-main-pane { display: none; }
-@media (min-width: 768px) {
-  html[data-side-panel] #ai-screen { padding-inline-end: var(--ai-main-w); }
-}
-/* #6394: a plan, or a change's before and after, open beside a page held in
-   the panel is a third column, so the list gives up the room both columns
-   take. This outranks the rule above, which keeps the panel's lane only
-   while the panel is the whole of that lane. */
-html[data-side-panel] #ai-screen[data-ai-preview="three"] {
-  padding-inline-end: calc(var(--ai-col-w) + var(--ai-preview-w));
-}
-body:has(#ai-screen:not(.hidden)) .side-panel {
-  width: calc(var(--ai-main-w) + var(--ai-edge, 0px));
-  border-start-end-radius: 0;
-  border-start-start-radius: 1.75rem;
-}
-/* #6394: beside a page the panel holds, with a plan or a change's shots open
-   beside THAT, the panel is the middle column: as wide as a thread is in
-   three columns and ending where the preview begins, its rounded corner
-   kept. In halves the list has stepped aside and the panel takes the rest
-   of the room beside the preview. */
-body:has(#ai-screen:is([data-ai-preview="three"], [data-ai-preview="halves"]):not(.hidden)) .side-panel {
-  width: var(--ai-col-w);
-  inset-inline-end: calc(var(--ai-preview-w) + var(--ai-edge, 0px));
 }
 .side-panel-head > :is(.side-panel-ai-close, .side-panel-place, .side-panel-more) { display: none; }
 body:has(#ai-screen:not(.hidden)) .side-panel :is(.side-panel-ai-close, .side-panel-place, .side-panel-more) { display: inline-flex; }
@@ -22480,9 +22172,10 @@ html.in-side-panel.side-panel-beside-ai .dev-request-bar { display: none; }
    lie on the page's own ground, the brand look's grain and splotches
    included. The column's pane (its flat fill, its hairline, its rounded
    corner) drew a faint box round a private thread that the public one has
-   not, so it paints nothing either while it holds the thread's page. Beside
-   the lists only: on a phone the column is the drawer, and covers them. */
-:is(#ai-screen[data-ai-docked], #dev-ws-chat) .ai-main-pane:has(.dev-private-thread) {
+   not, so it paints nothing either while it holds the thread's page. (The
+   Workshop's column on either page, 10 Dec 2026; `[data-ws-side-chat]`
+   keeps the weight the bot tab's docked column gave it.) */
+#dev-ws-chat[data-ws-side-chat] .ai-main-pane:has(.dev-private-thread) {
   background: none;
   border: 0;
   border-radius: 0;
@@ -22504,7 +22197,7 @@ html.in-side-panel.side-panel-beside-ai .dev-request-bar { display: none; }
    (`data-bot-new-thread-docked`, from 768px, in the column beside a preview
    too) and in the standard and brand looks; a phone's drawer and Messages
    keep the sheet and the ✕. */
-:is(#ai-screen[data-ai-docked], #dev-ws-chat) .ai-main-pane:has([data-bot-new-thread-docked]) {
+#dev-ws-chat[data-ws-side-chat] .ai-main-pane:has([data-bot-new-thread-docked]) {
   background: none;
   border: 0;
   border-radius: 0;
@@ -22620,28 +22313,18 @@ html.in-side-panel.side-panel-beside-ai body {
 html.in-side-panel.side-panel-beside-ai body::before {
   background: none !important;
 }
-/* A DESIGN'S PREVIEW, A COLUMN OF ITS OWN (1 Nov 2026, threads, one loop
-   C1; features/ai/preview.ts). Opened from a version in a thread, the design
-   pane stands beside the thread: list | thread | preview where the three fit
-   (1500px and up: the list keeps 480px, the thread 440px at most, the
-   preview the rest), the thread and the preview in halves where they do not
-   (the list steps aside), and the whole screen on a phone.
-   BOTH EDGES ARE HANDLES (#6359, 6 Nov 2026). Each sets the width of the
-   column after it and the list takes what is left: the thread's edge
-   `--ai-col-chosen-w`, the preview's `--ai-preview-chosen-w`
-   (features/side-panel/resize.ts). Until one is dragged the widths are the
-   ones above. The floors hold here as in the drag: the list 480px, the
-   thread 320px, the preview 360px; a preview dragged wide narrows the
-   thread before it squeezes the list. In halves the list has stepped aside,
-   so only the preview's edge is a handle there, and the thread is the rest. */
+/* A PLAN, OR A CHANGE'S BEFORE AND AFTER, BESIDE A PAGE IN THE SIDE PANEL
+   (#6394): its own pane, which ALL WORKSHOP THREADS IS THE WORKSHOP (at the
+   end of this file) places in halves with the page from 768px; the whole
+   screen on a phone. (10 Dec 2026: the old page's three columns, its thread
+   column and their two dragged widths went with its own shell; a design's
+   preview beside a thread is the Workshop column's.) */
 #ai-screen .ai-preview-pane {
   position: fixed;
   z-index: 21;
   inset-inline-end: 0;
   bottom: 0;
   top: calc(var(--browser-banner-h, 0px) + var(--platform-header-h) + var(--platform-safe-top, 0px) + .5rem);
-  width: calc(var(--ai-preview-w) + var(--ai-edge, 0px));
-  padding-inline-end: var(--ai-edge, 0px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -22650,71 +22333,7 @@ html.in-side-panel.side-panel-beside-ai body::before {
   border-inline-start: 1px solid var(--app-sheet-line);
 }
 #ai-screen .ai-preview-pane > .messages-design-pane { border-radius: 0; box-shadow: none; padding-top: 4px; }
-#ai-screen:not([data-ai-preview="three"])[data-ai-preview] .ai-main-pane > .side-panel-divider { display: none; }
-/* THE WIDTHS ARE DECLARED ON THE BODY, NOT ON #ai-screen (#6394, 6 Nov
-   2026). While a page is in the side panel, that panel is the middle column
-   and it is an island of its own beside #ai-screen, so it can only read these
-   through the body the two share. Everything they are made of (`--ai-room`
-   and `--ai-main-w` on body, the `--ai-*-chosen-w` on <html>) already
-   resolves there. #ai-screen inherits them, and its own padding below still
-   takes the list down to where the columns begin. */
-body:has(#ai-screen[data-ai-preview="three"]:not(.hidden)) {
-  --ai-preview-auto: max(360px, calc(var(--ai-room) - 480px - min(var(--ai-main-w), 440px)));
-  --ai-preview-w: max(360px, min(var(--ai-preview-chosen-w, var(--ai-preview-auto)), calc(var(--ai-room) - 800px)));
-  --ai-col-w: max(320px, min(var(--ai-col-chosen-w, min(var(--ai-main-w), 440px)), calc(var(--ai-room) - 480px - var(--ai-preview-w))));
-}
-body:has(#ai-screen[data-ai-preview="halves"]:not(.hidden)) {
-  --ai-preview-w: max(320px, min(var(--ai-preview-chosen-w, calc(var(--ai-room) / 2)), calc(var(--ai-room) - 320px)));
-  --ai-col-w: calc(var(--ai-room) - var(--ai-preview-w));
-}
-#ai-screen[data-ai-preview="three"] {
-  padding-inline-end: calc(var(--ai-col-w) + var(--ai-preview-w));
-}
-/* 20 Nov 2026: the open column's lane (#6425, `[data-ai-docked][data-ai-open]`,
-   the width of the thread's column alone) outranked the rule above, so with
-   three columns up the list kept that lane: a gap before the thread, or the
-   thread over the list once a column had been dragged wider. The list gives
-   up the room both columns take. */
-#ai-screen[data-ai-docked][data-ai-open][data-ai-preview="three"] {
-  padding-inline-end: calc(var(--ai-col-w) + var(--ai-preview-w));
-}
-/* The edges' lines: the thread's and Main's on their pane's own hairline, the
-   edge each drags (and outweighing that rule, at THE DIVIDER below), the
-   preview's on the hairline where it meets the thread. */
-body:has(#ai-screen:not(.hidden)) #ai-screen[data-ai-preview="three"] #ai-main-divider {
-  --divider-at: calc(var(--ai-col-w) + var(--ai-preview-w) + var(--ai-edge, 0px));
-}
-#ai-preview-divider {
-  --divider-at: calc(var(--ai-preview-w) + var(--ai-edge, 0px));
-  top: calc(var(--browser-banner-h, 0px) + var(--platform-header-h) + var(--platform-safe-top, 0px) + .5rem);
-}
-#ai-screen[data-ai-preview="halves"] .ai-screen-body { display: none; }
-#ai-screen:is([data-ai-preview="three"], [data-ai-preview="halves"]) .ai-main-pane {
-  width: var(--ai-col-w);
-  inset-inline-end: calc(var(--ai-preview-w) + var(--ai-edge, 0px));
-}
-/* THE LIST PUT AWAY BESIDE A PREVIEW (24 Nov 2026). Where three columns fit,
-   the list's bar hides the list with a preview open too, and the thread and
-   the preview are left in halves (features/ai/index.tsx). Unlike a narrower
-   window's halves the list has only been put away, so the thread's left
-   edge stays the handle that pulls it back, on the pane's own edge as in
-   three columns. A request, change or decision page in the thread's place
-   keeps the side panel's edge the same way. */
-#ai-screen[data-ai-preview="halves"][data-ai-list-closed] .ai-main-pane > .side-panel-divider { display: block; }
-body:has(#ai-screen[data-ai-preview="halves"][data-ai-list-closed]:not(.hidden)) #side-panel-divider { display: block; }
-body:has(#ai-screen:not(.hidden)) #ai-screen[data-ai-preview="halves"][data-ai-list-closed] #ai-main-divider,
-body:has(#ai-screen[data-ai-preview="halves"][data-ai-list-closed]:not(.hidden)) #side-panel-divider {
-  --divider-at: calc(var(--ai-col-w) + var(--ai-preview-w) + var(--ai-edge, 0px));
-}
-/* …and the folded list leaves the same 16px gap after the rail as one pane
-   does (THE GAP IS THE LIST'S, FOLDED AWAY, above), with the bar in it. The
-   thread gives the 16px up; the preview keeps its half, and stops 16px
-   sooner at its widest, so the thread keeps its own 320px (MIN_PANEL_W). */
-body:has(#ai-screen[data-ai-preview="halves"][data-ai-list-closed]:not(.hidden)) {
-  --ai-preview-w: max(320px, min(var(--ai-preview-chosen-w, calc(var(--ai-room) / 2)), calc(var(--ai-room) - 16px - 320px)));
-  --ai-col-w: calc(var(--ai-room) - 16px - var(--ai-preview-w));
-}
-/* A phone: the whole of the page, over the drawer, its arrow back to the thread. */
+/* A phone: the whole of the page, its arrow back to the page in the column. */
 #ai-screen[data-ai-preview="full"] .ai-preview-pane {
   position: absolute;
   inset: 0;
@@ -22942,64 +22561,6 @@ html:root body:has(#ai-preview-pane [data-detail-body="preview"]) #staging-overl
   border-radius: inherit;
 }
 
-/* ── The AI tab on a phone, as a drawer (features/ai/phone-drawer.tsx) ──
-   The Messages drawer's strip: the list at 85% of the screen, the thread
-   beside it, peeking at the list's right until it is opened, then the whole
-   screen. The page does not scroll; the list does. */
-#ai-screen[data-ai-drawer] { overflow: hidden; }
-.ai-drawer { position: absolute; inset: 0; overflow: hidden; touch-action: pan-y; }
-.ai-drawer-strip { position: absolute; inset: 0; will-change: transform; }
-/* touch-action stops at a scroller, so the column's chat says pan-y itself, as
-   Messages' does: left to `auto`, the browser took a sideways drag there and
-   cancelled the pointer, and the swipe back did nothing. */
-.ai-drawer .messages-thread-scroll { touch-action: pan-y; }
-.ai-drawer-list {
-  position: absolute; top: 0; bottom: 0; inset-inline-start: 0; width: 85%;
-  overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
-  /* #6838: a guard only: the list scrolls up and down, never sideways. */
-  overflow-x: hidden;
-}
-/* Phone review #117 (23 Nov 2026): no hairline down the thread's inline
-   start. The drawer is a phone's alone, and with the thread in view that line
-   ran the whole height of the screen's edge; the shadow marks the edge while
-   it slides. */
-.ai-drawer-thread {
-  position: absolute; top: 0; bottom: 0; inset-inline-start: 85%; width: 100%;
-  display: flex; flex-direction: column; overflow: hidden;
-  background: var(--home-ground);
-  box-shadow: calc(-8px * var(--rtl-sign)) 0 24px rgba(0, 0, 0, 0.08);
-}
-/* And its head card stands clear of the top bar's foot, as a request's does
-   on its page (#dev-topic-thread's 12px over its sheet): it started at the
-   bar's lower edge, its border and corners under it. */
-.ai-drawer-pane { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding-top: 14px; }
-.ai-drawer-pane > .messages-layout { flex: 1 1 auto; height: auto; min-height: 0; }
-.ai-drawer-thread .messages-thread-pane { border-radius: 0; border-top: 0; box-shadow: none; }
-/* On the list a thread's arrow has nowhere to go: it arrives as the thread
-   opens. */
-.ai-drawer[data-level="0"] .messages-thread-back { opacity: 0; transform: translateX(calc(8px * var(--rtl-sign))); pointer-events: none; }
-/* The Ask bar sits at the list's foot, in its column, not over the screen.
-   ON THE TAB BAR, NOT UNDER IT (overnight audit B14, 2 November 2026). The
-   list runs to the foot of the screen, under the tab bar, and the bar stuck
-   to that foot was behind the tab bar on every phone; in the Android app its
-   words showed through under the system's navigation bar. It sticks the
-   bar's height up, and keeps that much room after the list's last row, so
-   scrolled to the end the last row still clears it. With the keys up the
-   bar's height is 0, and so is this. */
-#ai-screen .ai-drawer-list .ai-askbar {
-  position: sticky; inset-inline-start: auto; inset-inline-end: auto;
-  bottom: var(--platform-tabs-h, 0px);
-  margin-bottom: var(--platform-tabs-h, 0px);
-}
-#ai-screen .ai-drawer-list .ai-askbar-gap { display: none; }
-.ai-drawer[data-panning] { user-select: none; -webkit-user-select: none; }
-/* The list is the whole screen and the column waits off its right edge,
-   with no peek (phone-drawer.tsx, FULL_AT; Evan, 1 Nov 2026, and always
-   since 3 Nov). Its shadow would show at the list's edge, so it comes only
-   with the slide. */
-.ai-drawer:not([data-peek]) .ai-drawer-list { width: 100%; }
-.ai-drawer:not([data-peek]) .ai-drawer-thread { inset-inline-start: 100%; }
-.ai-drawer:not([data-peek])[data-level="0"]:not([data-panning]) .ai-drawer-thread { box-shadow: none; }
 /* Where the window has the room, the feed takes a project's stage width
    (720px) out of the screen's 672px column, as far as that column's own
    margins go. */
@@ -27782,8 +27343,7 @@ html[data-side-strip="left"] .un-action-sheet { left: var(--platform-strip-w, 0p
      tabs and the back button. Over the ground it slides under the strip
      instead, as off a phone's edge. Under the header (z-index 10), over
      the screens. */
-  html[data-side-strip] body:has(:is(#messages-screen, #settings-screen):not(.hidden) .dc-lift-strip:not(.messages-drawer)) .platform-side-strip-ground,
-  html[data-side-strip] body:has(#ai-screen:not(.hidden)[data-ai-drawer="1"]) .platform-side-strip-ground {
+  html[data-side-strip] body:has(:is(#messages-screen, #settings-screen):not(.hidden) .dc-lift-strip:not(.messages-drawer)) .platform-side-strip-ground {
     position: fixed;
     z-index: 9;
     top: calc(var(--browser-banner-h, 0px) + var(--platform-header-h) + var(--platform-safe-top, 0px) - 0.5rem);
@@ -27795,8 +27355,7 @@ html[data-side-strip="left"] .un-action-sheet { left: var(--platform-strip-w, 0p
     clip-path: inset(0 round 0 1.75rem 0 0);
     pointer-events: none;
   }
-  html[data-side-strip="left"] body:has(:is(#messages-screen, #settings-screen):not(.hidden) .dc-lift-strip:not(.messages-drawer)) .platform-side-strip-ground,
-  html[data-side-strip="left"] body:has(#ai-screen:not(.hidden)[data-ai-drawer="1"]) .platform-side-strip-ground {
+  html[data-side-strip="left"] body:has(:is(#messages-screen, #settings-screen):not(.hidden) .dc-lift-strip:not(.messages-drawer)) .platform-side-strip-ground {
     left: 0;
     right: auto;
     border-top-right-radius: 0;
@@ -27812,28 +27371,6 @@ html[data-side-strip="left"] .un-action-sheet { left: var(--platform-strip-w, 0p
     background:
       linear-gradient(var(--dc-strip-fill), var(--dc-strip-fill)),
       var(--home-wallpaper, var(--dc-strip-solid));
-  }
-  /* THE HOMEROOM BOT TAB TOO (phone review #71, #67, 23 Nov 2026). Its
-     thread and its New chat slide in over the list as the drawer's second
-     level (features/ai/phone-drawer.tsx), and that level's ground is not the
-     wallpaper: a thread stands on the page's own ground (`.ai-drawer-thread`,
-     --home-ground) and New chat is one full-height sheet (--dc-sheet-solid).
-     The strip beside them showed the wallpaper's washes, a straight seam the
-     full height of the screen in light and a purple column beside a navy
-     page in dark. So while that level is out the strip takes the level's own
-     fill, opaque, in either theme; the list (level 0) stands on the
-     wallpaper itself and keeps it. */
-  html[data-side-strip] body:has(#ai-screen:not(.hidden)[data-ai-drawer="1"]) .platform-side-strip-ground {
-    /* The level runs square under the header's foot, so the strip does
-       (still clipped: the fill is a viewport-sized layer). */
-    border-radius: 0;
-    clip-path: inset(0);
-  }
-  html[data-side-strip] body:has(#ai-screen:not(.hidden)[data-ai-drawer="1"]) .platform-side-strip-ground::before {
-    background: var(--home-ground);
-  }
-  html[data-side-strip] body:has(#ai-screen:not(.hidden)[data-ai-drawer="1"] [data-bot-new-thread-pane]) .platform-side-strip-ground::before {
-    background: var(--dc-sheet-solid);
   }
   /* The plane's hairline, drawn over the layer (which paints over a
      border, as the tab bar's does). */
@@ -29880,43 +29417,6 @@ html.un-android #back-btn > #back-icon-arrow:not(.hidden) + .back-icon-android {
   touch-action: none;
   outline: none;
 }
-/* Beside the bot's list: Main (and a page in Main's place) is
-   `--ai-main-w` wide plus the Duo's column it runs under. #6397: the handle
-   is centred on that pane's own edge, the hairline it drags, so it reads as
-   the edge moving and not as a line floating in the list's 16px gutter.
-   Main's own handle starts where Main does, which is not under the banner
-   the side panel clears. */
-body:has(#ai-screen:not(.hidden)) :is(#side-panel-divider, #ai-main-divider) {
-  --divider-at: calc(var(--ai-main-w) + var(--ai-edge, 0px));
-}
-/* IN THE MIDDLE OF THE GAP (#6447). Below 1024px the two sheets are close,
-   so the list's 16px gutter is the gap you see between them, and the handle
-   on the pane's edge read as stuck to the column. Half of that gutter (8px)
-   toward the list puts the line, its bar and the touch grip halfway across
-   the empty space. A desktop keeps the pane's own edge above: its gap is
-   wide and a line in it would float. This block stays before the three and
-   halves rules below so those still win. With the list hidden there is no
-   list to move towards: 8px that way put the bar over the rail's blue, so
-   the folded list's gap places it instead (THE BAR IN THE FOLDED LIST'S
-   GAP, 24 Nov 2026). */
-@media (max-width: 1023.98px) {
-  body:has(#ai-screen:not(.hidden):not([data-ai-list-closed])) :is(#side-panel-divider, #ai-main-divider) {
-    --divider-at: calc(var(--ai-main-w) + var(--ai-edge, 0px) + 8px);
-  }
-}
-/* #6394: with a plan open beside the page the panel holds, the panel's edge
-   is the thread's edge of three columns, on the line where the panel begins.
-   In halves the list has stepped aside and the preview's own handle is the
-   one that drags, so this edge is not drawn (as .ai-main-pane's is not). */
-body:has(#ai-screen[data-ai-preview="three"]:not(.hidden)) #side-panel-divider {
-  --divider-at: calc(var(--ai-col-w) + var(--ai-preview-w) + var(--ai-edge, 0px));
-}
-body:has(#ai-screen[data-ai-preview="halves"]:not(.hidden)) #side-panel-divider {
-  display: none;
-}
-#ai-main-divider {
-  top: calc(var(--browser-banner-h, 0px) + var(--platform-header-h) + var(--platform-safe-top, 0px) + .5rem);
-}
 .side-panel-divider::after {
   content: "";
   position: absolute;
@@ -29927,14 +29427,6 @@ body:has(#ai-screen[data-ai-preview="halves"]:not(.hidden)) #side-panel-divider 
   background: var(--brand-ink);
   opacity: 0;
   transition: opacity 120ms ease;
-}
-/* #6397: the bar starts where the pane's rounded top corner ends (28px), so it
-   meets the straight part of the edge instead of standing beside the curve.
-   Only the panes that have that corner: Main and the side panel beside the bot
-   page. #ai-preview-divider has none, and neither does the side panel beside a
-   running app (its top-left corner is square). */
-body:has(#ai-screen:not(.hidden)) :is(#side-panel-divider, #ai-main-divider)::after {
-  top: 1.75rem;
 }
 /* Under a pointer that hovers only: a finger's tap leaves iOS holding
    :hover on the handle, which kept the bar lit after the drag (iPhone Duo,
@@ -31555,13 +31047,11 @@ html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev
 html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) .dev-request-bar .messages-thread-action:hover { background: var(--messages-surface-2, var(--state-neutral-bg)); }
 html:root :is(#dev-topic-thread, #ai-screen, #dev-ws-chat) .dev-request:has(.dev-thread-card) .dev-request-bar .messages-thread-header > :is(.messages-thread-action, .dev-thread-exits, [data-private-thread-menu]) { margin-top: 6px; }
 .dev-thread-exits { display: none; align-items: center; gap: 2px; flex: none; }
-/* #6973: the way back to the thread list beside a request, change or decision
-   page. The page is drawn in the panel's frame, whose <html> is marked while
-   the list is hidden (features/side-panel/controller.ts LIST_HIDDEN_CLASS),
-   so the button is shown from that class alone. Everywhere else it is not
-   drawn; a private thread draws its own (#6963). */
+/* The way back to the Workshop's list beside a request, change or decision
+   page, shown only in the Workshop's panel while its list is put away (below).
+   Everywhere else it is not drawn; a private thread draws its own. (10 Dec
+   2026: All workshop threads' own hidden list, #6973, went with its shell.) */
 .dev-thread-show-list { display: none; }
-html.in-side-panel.side-panel-beside-ai.side-panel-list-hidden .dev-thread-show-list { display: inline-flex; }
 .dev-thread-exit svg { width: 18px; height: 18px; }
 :is(.dev-ws-side, html.in-side-panel.side-panel-beside-ai) .dev-thread-exits,
 :is(#ai-screen, #dev-ws-chat) .dev-private-thread .dev-thread-exits { display: inline-flex; }
@@ -31838,48 +31328,6 @@ html.in-side-panel.side-panel-beside-ai body:has(#dev-topic-thread .dev-thread-c
    2px towards the list. */
 html:root body:has(#ai-screen:not(.hidden)) .side-panel[data-thread-pill] > .side-panel-divider {
   inset-inline-end: calc(var(--divider-at, var(--side-panel-w)) - var(--divider-w) / 2 + 2px);
-}
-/* THE BOT TAB'S OTHER TWO GRIPS, IN THEIR GAPS TOO (24 Nov 2026). The rule
-   above is the side panel's bar; Main's bar and the preview's took the line
-   as it is, so on a computer the list's grip sat 2px right of its gap's
-   middle and the preview's 6px, on the preview card's own edge. Each moves
-   half the difference of the two cards' insets towards the wider side:
-     the list and the thread: the list's cards keep 16px from the line (`mx-4`,
-       PLANE in features/ai/lists.tsx), the thread's 12px (`--thread-gutter`,
-       on `#ai-screen .dev-private-thread` and New chat's
-       `[data-bot-new-thread-docked]`), so the grip sits 2px towards the list;
-     the thread and the preview: the thread's 12px again, the preview's card
-       none (`.ai-preview-pane:has(> .detail-card)` pads only its far side),
-       so the grip sits 6px towards the thread.
-   The gutter is declared on the thread's page, below the pane that holds the
-   bar, so it cannot be read here: the figures are those insets written out,
-   to be changed with them. A drag still starts from the pane's own edge
-   (side-panel.tsx reads the pane's box, not the handle's, on the press), so
-   a grab does not move it, and `inset-inline-end` mirrors it in Arabic. From
-   1024px only: below it the list's bar keeps #6447's own place, and the
-   preview's is left as it was. With the list hidden (#6963) there is no list
-   card: the rule below places the bar. */
-@media (min-width: 1024px) {
-  html:root #ai-screen:not([data-ai-list-closed]) #ai-main-divider {
-    inset-inline-end: calc(var(--divider-at, var(--side-panel-w)) - var(--divider-w) / 2 + (16px - 12px) / 2);
-  }
-  html:root #ai-screen .ai-preview-pane:has(> .detail-card) > #ai-preview-divider {
-    inset-inline-end: calc(var(--divider-at, var(--side-panel-w)) - var(--divider-w) / 2 + (12px - 0px) / 2);
-  }
-}
-/* THE BAR IN THE FOLDED LIST'S GAP (24 Nov 2026). With the list hidden the
-   pane stops 16px after the rail and the thread's card 12px inside it (THE
-   GAP IS THE LIST'S, FOLDED AWAY), so the bar moves (16px - 12px) / 2 off
-   the pane's edge towards the rail, into the middle of that 28px, at every
-   width: #6447's shift does not apply with no list to move towards. Main's
-   bar and the side panel's alike (a request, change or decision page in the
-   thread's place), in one pane and in halves beside a preview, where
-   `--divider-at` is the pane's own edge too. Unlike the rule above it is
-   not tied to a look: the gap is drawn in every look, so is its bar.
-   `inset-inline-end` mirrors it in Arabic. The grip is the one every bar
-   has, shown under the pointer and drawn at rest only on a touch screen. */
-body:has(#ai-screen[data-ai-list-closed]:not(.hidden)) :is(#ai-main-divider, #side-panel-divider) {
-  inset-inline-end: calc(var(--divider-at, var(--side-panel-w)) - var(--divider-w) / 2 + (16px - 12px) / 2);
 }
 
 /* THE LINE BETWEEN TWO COLUMNS IS A HANDLE YOU CAN SEE UNDER THE POINTER
@@ -33293,28 +32741,7 @@ html:root :is(#ai-screen, #dev-board-list) .ai-lists > :is([data-ai-search-empty
 }
 
 /* ── The head card: the mark, the counts and the +; then search and the menu chip. ── */
-/* The card is one column that can be narrower than its contents' min-content
-   (request #7231): an implicit auto track is as wide as the search field's
-   own width, which put the + and All projects past the card at the 280px
-   list floor. minmax(0, 1fr) lets the track be the card, and the two lines'
-   own min-width: 0 lets them wrap instead of overflowing.
-   10 Dec 2026: the head card is gone. All workshop threads' head is the
-   Workshop's pane (list-pane.tsx), which keeps data-ai-sheet="head" for the
-   page's checks; its box is the Workshop's, so no rule here draws it. */
-html:root :is(#ai-screen, #dev-board-list) [data-ai-hero] { gap: 10px; }
-html:root :is(#ai-screen, #dev-board-list) [data-ai-hero] > img { width: 40px; height: 40px; border-radius: 10px; }
-/* The mark keeps its place down to a 250px line (the 320px card beside a thread), as the design review drew it. */
-@container (max-width: 299.98px) {
-  html:root :is(#ai-screen, #dev-board-list) [data-ai-hero] > img { display: block; }
-}
-@container (max-width: 249.98px) {
-  html:root :is(#ai-screen, #dev-board-list) [data-ai-hero] > img { display: none; }
-}
 /* The + is the page's main action: the shared fab, at its size whatever the button's own variant says. */
-html:root :is(#ai-screen, #dev-board-list) [data-ai-hero] [data-ai-new-chat].one-fab { min-width: 40px; color: #121a0e; }
-html:root :is(#ai-screen, #dev-board-list) [data-ai-hero] [data-ai-new-chat].one-fab:hover { background: var(--one-sun); filter: brightness(.97); }
-html:root :is(#ai-screen, #dev-board-list) [data-ai-hero] [data-ai-new-chat].one-fab > svg { width: 21px; height: 21px; stroke-width: 2.1; }
-html:root :is(#ai-screen, #dev-board-list) [data-ai-hero] [data-ai-new-chat].one-fab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 html:root #ai-screen [data-ai-tools] { gap: 10px; }
 /* The search field: a white pill with the field's hairline. */
 html:root #ai-screen [data-ai-search-box] {
@@ -33329,10 +32756,6 @@ html:root #ai-screen [data-ai-search-box] > svg:first-child { width: 19px; heigh
 html:root #ai-screen [data-ai-search-box] > input { width: 0; font-size: 16px; color: var(--one-ink); }
 html:root #ai-screen [data-ai-search-box] > input::placeholder { color: var(--one-ink-3); }
 /* All projects: the shared menu chip. It says what it shows, so no filter glyph before it; a picked project keeps its tile. */
-html:root #ai-screen [data-ai-project-more].one-chip { flex: 0 1 auto; min-width: 0; max-width: 100%; }
-html:root #ai-screen [data-ai-project-more].one-chip:hover:not(:disabled) { background: var(--one-surface); }
-html:root #ai-screen [data-ai-project-more].one-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-html:root #ai-screen [data-ai-project-more].one-chip:disabled { color: var(--one-ink-3); }
 html:root #ai-screen [data-ai-project-more] > .ai-filter-glyph { display: none; }
 html:root #ai-screen [data-ai-project-more] > svg:last-child { width: 15px; height: 15px; stroke-width: 2; color: var(--one-ink); }
 
@@ -33389,19 +32812,13 @@ html:root :is(#ai-screen, #dev-board-list) .ai-lists :is([data-ai-group-more], [
 html:root :is(#ai-screen, #dev-board-list) .ai-lists :is([data-ai-group-more], [data-ai-history-more]):hover { background: transparent; color: var(--one-ink); text-decoration-thickness: 2px; }
 html:root :is(#ai-screen, #dev-board-list) .ai-lists :is([data-ai-group-more], [data-ai-history-more]) > svg { color: var(--one-ink-2); }
 @media (min-width: 768px) {
-  html:root :is(#ai-screen, #dev-board-list) [data-ai-hero] [data-ai-new-chat].one-fab { width: 36px; height: 36px; min-width: 36px; }
   html:root #ai-screen [data-ai-search-box] { height: 36px; }
   html:root #ai-screen [data-ai-search-box] > input { font-size: 15px; }
   html:root #ai-screen [data-ai-search-box] > svg:first-child { width: 17px; height: 17px; }
-  html:root #ai-screen [data-ai-project-more].one-chip { height: 30px; font-size: 13px; padding-inline: 12px 9px; }
   html:root :is(#ai-screen, #dev-board-list) .ai-lists [data-ai-row] > div > [data-ai-line] { min-height: 40px; padding-block: 8px; }
   html:root :is(#ai-screen, #dev-board-list) .ai-lists [data-ai-line-title] { font-size: 15px; line-height: 20px; }
   html:root :is(#ai-screen, #dev-board-list) .ai-lists :is([data-ai-line-why], [data-ai-line-where]) { margin-top: 0; font-size: 13px; line-height: 18px; }
   html:root :is(#ai-screen, #dev-board-list) .ai-lists :is([data-ai-group-more], [data-ai-history-more]) { font-size: 14px; }
-}
-/* With the room for its words (the list dragged past 520px) the + is a sun pill with them, as New chat was. */
-@container ai-list (min-width: 520px) {
-  html:root :is(#ai-screen, #dev-board-list) [data-ai-hero] [data-ai-new-chat].one-fab { display: inline-flex; gap: 6px; width: auto; padding-inline: 14px 16px; }
 }
 /* The wide row's project column (the list dragged past 520px) on the same ramp. */
 @container ai-list (min-width: 520px) {
@@ -33726,38 +33143,6 @@ html:root #dev-workshop .dev-ws[data-ws-new] [data-ws-weeks-page] > [data-ws-wee
 html:root #ai-screen .dev-ws[data-ws-new] :is([data-ws-weeks-page], [data-ws-week-page]) .dev-ws-since-clear,
 html:root #dev-workshop .dev-ws[data-ws-new] :is([data-ws-weeks-page], [data-ws-week-page]) .dev-ws-since-clear { color: var(--wip-ink-muted); }
 
-/* ── The Ask box on a phone: the message box it opens (+, words, mic, the quiet send), floating over the list. ── */
-html:root #ai-screen .ai-askbar { padding: 8px 12px; }
-html:root #ai-screen .ai-askbar-card {
-  min-height: 48px; gap: 4px; padding: 0 6px; border-radius: 9999px; background: var(--one-surface);
-  box-shadow: inset 0 0 0 1px var(--one-field-line), 0 6px 18px -10px rgb(18 26 14 / 0.35);
-}
-html:root #ai-screen .ai-askbar-card:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--accent), 0 6px 18px -10px rgb(18 26 14 / 0.35); }
-html:root #ai-screen .ai-askbar-text { padding: 0 4px; font-size: 16px; line-height: 20px; color: var(--one-ink-3); }
-html:root #ai-screen .ai-askbar-card > .messages-composer-action { width: 36px; height: 36px; color: var(--one-ink-2); }
-html:root #ai-screen .ai-askbar-send {
-  display: inline-grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 9999px;
-  background: var(--one-quiet); color: var(--one-ink-3);
-}
-html:root #ai-screen .ai-askbar-send > svg { width: 19px; height: 19px; stroke-width: 2.2; }
-/* THE LIST RUNS ON UNDER THE BOX TO THE TAB BAR. On the phone's drawer the
-   box is sticky at the list's foot (the earlier rule, ON THE TAB BAR, NOT
-   UNDER IT); here it lays its height and the tab bar's over the list's end
-   rather than after it, and the last card reaches to the screen's foot with
-   room inside it for its last row to scroll clear of the box. A short list's
-   last card runs on to the foot as well. */
-html:root #ai-screen .ai-drawer-list { --one-ask-h: 64px; display: flex; flex-direction: column; }
-html:root #ai-screen .ai-drawer-list > .ai-screen-body { display: flex; flex-direction: column; flex: 1 0 auto; width: 100%; padding-bottom: 0; }
-html:root #ai-screen .ai-drawer-list .ai-lists { flex: 1 0 auto; padding-top: 20px; }
-html:root #ai-screen .ai-drawer-list .ai-lists > :last-child {
-  flex-grow: 1;
-  padding-bottom: calc(var(--one-ask-h) + var(--platform-tabs-h, 0px) + 12px);
-}
-html:root #ai-screen .ai-drawer-list .ai-askbar {
-  flex: none;
-  margin-top: calc(-1 * (var(--one-ask-h) + var(--platform-tabs-h, 0px)));
-}
-
 /* ── New chat: the bot's mark and question, the five starts as flat chips, About and With, the message box. ── */
 html:root [data-bot-new-thread-pane] .messages-starts { gap: 10px; }
 html:root [data-bot-new-thread-pane] .messages-starts-hello { gap: 8px; margin-bottom: 18px; }
@@ -33823,48 +33208,6 @@ html:root [data-bot-new-thread-pane] .messages-send.messages-send-open { width: 
    starts, About and With and the message box, 10px under it, on the wash.
    It was one card with its head inside from 768px, and on a phone no card
    at all under a bar that named it. */
-/* On a phone, in the bot tab's drawer: the same two cards. The bar says the
-   tab's name beside its back disc (features/ai/new-chat-bar.ts), and the
-   title card names the chat. The card is the pane's own `::before`, laid over
-   the rows under the head, as the docked column's is (NEW CHAT IS DRAWN AS
-   CARDS). */
-html:root #ai-screen .ai-drawer-thread:has(> .ai-drawer-pane [data-bot-new-thread-pane]) { background: var(--home-washes, var(--home-ground)); }
-html:root #ai-screen .ai-drawer [data-bot-new-thread-pane] {
-  --thread-gutter: 12px;
-  --thread-card-r: 20px;
-  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; isolation: isolate;
-  /* The card ends over the tab bar and the home indicator, as a Messages conversation's does: the pane clears
-     them, not the message bar inside the card (below). */
-  padding: 12px 0 calc(max(var(--platform-tabs-h, 0px), var(--platform-safe-bottom, 0px)) + 12px);
-  background: transparent; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
-}
-html.un-kb:root #ai-screen .ai-drawer [data-bot-new-thread-pane],
-html.platform-kb-open:root #ai-screen .ai-drawer [data-bot-new-thread-pane] {
-  padding-bottom: calc(var(--un-kb-inset, 0px) + 8px);
-}
-html:root #ai-screen .ai-drawer [data-bot-new-thread-pane]::before {
-  content: ""; grid-row: 2 / -1; grid-column: 1; z-index: -1;
-  margin: 10px var(--thread-gutter) 0; border-radius: var(--thread-card-r);
-  background: var(--one-surface); box-shadow: var(--one-card-edge);
-}
-html:root #ai-screen .ai-drawer [data-bot-new-thread-pane] > * { grid-column: 1; }
-html:root #ai-screen .ai-drawer [data-bot-new-thread-pane] > .messages-thread-header {
-  position: relative; inset: auto; grid-row: 1; gap: 12px; min-height: 68px; margin-inline: var(--thread-gutter); padding: 12px 14px;
-  border-radius: var(--thread-card-r); background: var(--one-surface); box-shadow: var(--one-card-edge);
-}
-html:root #ai-screen .ai-drawer [data-bot-new-thread-pane] > .messages-thread-header .messages-thread-name { font-size: 19px; font-weight: 700; line-height: 24px; letter-spacing: -0.012em; color: var(--one-ink); }
-html:root #ai-screen .ai-drawer [data-bot-new-thread-pane] > .messages-thread-header .messages-thread-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 400; line-height: 18px; color: var(--one-ink-2); }
-html:root #ai-screen .ai-drawer [data-bot-new-thread-pane] > :is(.messages-thread-scroll, .messages-builder-setup) { grid-row: 2; margin: 10px var(--thread-gutter) 0; }
-html:root #ai-screen .ai-drawer [data-bot-new-thread-pane] > .messages-composer { grid-row: 3; margin: 0 var(--thread-gutter); padding: 0 6px 8px !important; }
-/* About and With share the card's line, a little closer set than from 768px so both fit a 390px phone; a longer
-   project's name gives way with an ellipsis before the row runs out of the card. */
-html:root #ai-screen .ai-drawer [data-bot-new-thread-pane] .messages-project-row { min-width: 0; gap: 6px; }
-html:root #ai-screen .ai-drawer [data-bot-new-thread-pane] .messages-project-chip.one-chip { padding-inline: 10px 8px; font-size: 13px; }
-html:root #ai-screen .ai-drawer [data-bot-new-thread-pane] .messages-project-chip.one-chip:has(> .messages-project-chip-tile) { padding-inline-start: 5px; }
-html:root #ai-screen .ai-drawer [data-bot-new-thread-pane] .messages-project-chip.one-chip[data-bot-new-thread-project] { flex: 0 1 auto; }
-html:root #ai-screen .ai-drawer [data-bot-new-thread-pane] .messages-project-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-html:root #ai-screen .ai-drawer [data-bot-new-thread-pane] .messages-starts { gap: 14px; padding: 16px 4px 12px; }
-html:root #ai-screen .ai-drawer [data-bot-new-thread-pane] .messages-starts-hello { margin-bottom: 0; }
 /* The bar's back disc while New chat is up is the shared one (SHARED PARTS, THE TOP BAR), and the tab's name is alone
    on its line beside it, as "Messages" is over a conversation. */
 html:root body:has(#ai-screen:not(.hidden)) #platform-header .nav-drawer-title:has(> .nav-drawer-title-page:empty) { margin-top: -10px; }
@@ -34018,31 +33361,6 @@ html:root [data-bot-new-thread-pane] .messages-live-start:focus-visible { outlin
 html:root [data-bot-new-thread-pane] .messages-live-start:disabled { opacity: .45; cursor: not-allowed; }
 @media (hover: hover) {
   html:root [data-bot-new-thread-pane] .messages-live-start:hover:not(:disabled) { background: var(--one-sky-tint-hover); }
-}
-/* WAITING, THE COLUMN HAS WIDTHS OF ITS OWN (27 Nov 2026). A real preview keeps the widths its edges were dragged
-   to, and people drag it wide: the app is what they look at, and the thread beside it is left at its 320px floor.
-   Those same widths under a column that is only waiting gave New chat 320px beside 860px of empty outline. The first
-   fix clamped the waiting column to the chat's width, which tied the two edges together: dragging one moved the
-   other, and neither followed the pointer past its clamp. So while it waits (`data-ai-live-wait`, features/ai/
-   index.tsx) the two edges remember widths of their own (`--ai-live-col-chosen-w`, `--ai-live-preview-chosen-w`,
-   features/side-panel/resize.ts), in the rules a real preview's follow, floors and all, so each drags as a
-   preview's does.
-   NEVER DRAGGED, THEY USE ALL OF THE ROOM (27 Nov 2026). They started at 440px each with the list taking the rest,
-   but the list is held to 42rem (`--ai-list-max`, THE THREAD TAKES THE SPARE ROOM), so on a wide window the rest
-   was an empty band between the list and New chat (about 90px at 1900px). The starting widths give that room away:
-   the column 440px, New chat whatever the list's 42rem and the column do not need, never under 440px. Past New
-   chat's 720px reading measure ("A WIDER COLUMN KEEPS A READABLE LINE") the column takes the rest instead. These
-   are only the widths nothing was chosen for: a dragged width is kept as dragged, and New chat's start follows the
-   column's width, so dragging the column's edge alone shares the room between the two and leaves the list be. */
-body:has(#ai-screen[data-ai-preview="three"][data-ai-live-wait]:not(.hidden)) {
-  --ai-preview-w: max(360px, min(var(--ai-live-preview-chosen-w, max(min(440px, calc(var(--ai-room) - 920px)), calc(var(--ai-room) - var(--ai-list-max, 42rem) - 720px))), calc(var(--ai-room) - 800px)));
-  --ai-col-w: max(320px, min(var(--ai-live-col-chosen-w, max(min(var(--ai-main-w), 440px), calc(var(--ai-room) - var(--ai-list-max, 42rem) - var(--ai-preview-w)))), calc(var(--ai-room) - 480px - var(--ai-preview-w))));
-}
-body:has(#ai-screen[data-ai-preview="halves"][data-ai-live-wait]:not(.hidden)) {
-  --ai-preview-w: max(320px, min(var(--ai-live-preview-chosen-w, calc(var(--ai-room) / 2)), calc(var(--ai-room) - 320px)));
-}
-body:has(#ai-screen[data-ai-preview="halves"][data-ai-live-wait][data-ai-list-closed]:not(.hidden)) {
-  --ai-preview-w: max(320px, min(var(--ai-live-preview-chosen-w, calc(var(--ai-room) / 2)), calc(var(--ai-room) - 16px - 320px)));
 }
 /* From 1500px the preview's column waits beside New chat instead (features/messages/live-start-pane.tsx), drawn as the
    column's other cards are (.detail-card: a head card, then a card): the project's tile and "Live preview" over where
@@ -36722,8 +36040,7 @@ html:root body #dev-workshop:has(> .dev-ws[data-ws-tab="all"][data-ws-list-split
     margin-block-start: calc(var(--ws-head-gap, 8px) - 1px - 4px - 10px);
   }
 }
-/* The page's gutter on the rail's side is the list's to place, as the bot
-   tab's is (#ai-screen[data-ai-docked]): the page's strip reaches back over
+/* The page's gutter on the rail's side is the list's to place: the page's strip reaches back over
    it, so the scroller does not clip the cards a margin under the gutter
    would have cut (the list's margin above counts from the rail). */
 html:root body #app-content > :has(> #dev-forum-scroll > #dev-body > #dev-workshop > .dev-ws[data-ws-tab="all"][data-ws-list-split]) {
@@ -37042,40 +36359,11 @@ html:root #dev-workshop .dev-ws[data-ws-tab="all"][data-ws-new][data-ws-view="li
 }
 
 /* ONE TASK LIST: THE HEAD PINS FROM 768PX, IN BOTH LISTS (1 Dec 2026, rule 8).
-   The Homeroom bot tab's head card and the new Workshop's List head box are
-   one head: from 768px each pins at the top of its scroller while the cards
-   scroll under it, standing on a strip of the page's own ground (the gap
-   above it, its corners and the same gap below), as the Workshop's has since
-   PR #7316: the card is drawn by `::before` and the strip by `::after`, both
-   behind the controls (the head is a stacking context), because the head's
-   own background would be clipped to its corners. On a phone both heads
-   scroll away with the list, so the cards get the whole screen. */
-@media (min-width: 768px) {
-  html:root #ai-screen .ai-lists[data-ai-look="cards"] > [data-ai-sheet="head"] {
-    --ai-head-gap: 8px;
-    position: sticky; top: var(--ai-head-gap); z-index: 20; isolation: isolate;
-    background-color: transparent; box-shadow: none;
-  }
-  html:root #ai-screen .ai-lists[data-ai-look="cards"] > [data-ai-sheet="head"]::before,
-  html:root #ai-screen .ai-lists[data-ai-look="cards"] > [data-ai-sheet="head"]::after {
-    content: ''; position: absolute; pointer-events: none;
-  }
-  html:root #ai-screen .ai-lists[data-ai-look="cards"] > [data-ai-sheet="head"]::before {
-    z-index: -1; inset: 0; border-radius: inherit;
-    background-color: var(--dc-sheet-solid);
-    box-shadow: inset 0 0 0 1px var(--app-sheet-line);
-  }
-  html:root #ai-screen .ai-lists[data-ai-look="cards"] > [data-ai-sheet="head"]::after {
-    z-index: -2; inset: calc(-1 * var(--ai-head-gap)) 0 calc(-1 * var(--list-head-fade));
-    background: var(--home-wallpaper, var(--home-ground));
-    background-attachment: fixed;
-    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--list-head-fade)), transparent);
-    mask-image: linear-gradient(to bottom, #000 calc(100% - var(--list-head-fade)), transparent);
-  }
-  html[data-browser-scroller] #ai-screen .ai-lists[data-ai-look="cards"] > [data-ai-sheet="head"]::after {
-    background: var(--home-ground);
-  }
-}
+   The Workshop's List head is the head of both pages (10 Dec 2026: All
+   workshop threads draws the Workshop's pane): from 768px it pins at the top
+   of its scroller while the cards scroll under it, standing on a strip of the
+   page's own ground, as the Workshop's has since PR #7316. On a phone it
+   scrolls away with the list, so the cards get the whole screen. */
 @media (max-width: 767.98px) {
   html:root #ai-screen .dev-ws[data-ws-new][data-ws-tab="all"][data-ws-view="list"] .dev-ws-pane-head,
   html:root #dev-workshop .dev-ws[data-ws-new][data-ws-tab="all"][data-ws-view="list"] .dev-ws-pane-head {
@@ -39776,8 +39064,7 @@ html:root body > #dev-ws-chat#dev-ws-chat .ai-main-pane .messages-layout > [data
 html:root body > #dev-ws-chat#dev-ws-chat .ai-main-pane .messages-layout > [data-bot-new-thread-look="workshop"] .messages-ws-ask-hello { align-items: center; text-align: center; }
 html:root body > #dev-ws-chat#dev-ws-chat .ai-main-pane .messages-layout > [data-bot-new-thread-look="workshop"] .messages-ws-ask-title { font-size: 1.625rem; line-height: 2rem; }
 /* ABOUT AND AGENT ON ONE LINE, OVER THE BOX, AT EVERY WIDTH (10 Dec 2026),
-   as the bot tab's phone drawer keeps them (#ai-screen .ai-drawer, above):
-   the pane's row wraps, and on a phone a project's long name put Agent on
+   as a phone keeps them: the pane's row wraps, and on a phone a project's long name put Agent on
    a line of its own. Agent keeps its words; About takes what is left, its
    project's name giving way with an ellipsis. The two are centred while
    they fit, and fill the line when they do not. Under 768px they are set
@@ -40044,11 +39331,12 @@ html:root :is(html[data-ws-chat-over] > body, body:has(.dev-ws[data-ws-view="lis
   }
   /* The List dragged away, or the chat over a List with no room beside it. */
   html:is([data-ws-list-closed], [data-ws-chat-over]) body > #ai-screen:has(> .dev-ws[data-ws-tab="all"][data-ws-view="list"]) { visibility: hidden; }
-  /* A PAGE OF ANY PROJECT, BESIDE THE LIST (from 1180px, where the Workshop
-     opens an item beside its own): the shell's side panel stands where the
-     Workshop's column does, the white rest of the card. */
+  /* A PAGE OF ANY PROJECT, BESIDE THE LIST (where the Workshop opens an item
+     beside its own): the shell's side panel stands where the Workshop's
+     column does, the white rest of the card, from the bar actually drawn
+     (`--h-bar-h`, as the column's own top reads it). */
   html:root body:has(> #ai-screen:not(.hidden) > .dev-ws[data-ws-tab="all"][data-ws-view="list"]) .side-panel {
-    top: calc(var(--browser-banner-h, 0px) + var(--platform-header-h, 3.25rem) + var(--platform-safe-top, 0px) + 8px);
+    top: calc(var(--browser-banner-h, 0px) + var(--h-bar-h, var(--platform-header-h, 3.25rem)) + var(--platform-safe-top, 0px) + 8px);
     inset-inline-start: calc(var(--dev-ws-side-start) + var(--dev-ws-list-inset) + var(--dev-ws-side-list-w) + var(--dev-ws-list-gap));
     inset-inline-end: var(--ws-card-gap-end);
     bottom: var(--ws-card-gap-foot);
@@ -40074,7 +39362,7 @@ html:root :is(html[data-ws-chat-over] > body, body:has(.dev-ws[data-ws-view="lis
   html:root body > #ai-screen[data-ai-preview="halves"]:has(> .dev-ws[data-ws-view="list"]) > #ai-preview-pane {
     visibility: visible;
     position: fixed; z-index: 20;
-    top: calc(var(--browser-banner-h, 0px) + var(--platform-header-h, 3.25rem) + var(--platform-safe-top, 0px) + 8px);
+    top: calc(var(--browser-banner-h, 0px) + var(--h-bar-h, var(--platform-header-h, 3.25rem)) + var(--platform-safe-top, 0px) + 8px);
     bottom: var(--ws-card-gap-foot);
     inset-inline-end: var(--ws-card-gap-end);
     width: calc((var(--platform-usable-w) - var(--ws-card-gap-start) - var(--ws-card-gap-end)) / 2);

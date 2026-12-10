@@ -1419,24 +1419,6 @@ test('the divider ships on the panel\'s left edge as a focusable vertical separa
   assert.doesNotMatch(divider.slice(divider.indexOf('\n  return (')), /readStoredWidth|localStorage/);
 });
 
-test('with a detail beside the page it holds, the panel\'s edge is that column\'s edge (#6394)', () => {
-  const SRC = read('frontend/src/features/side-panel/side-panel.tsx');
-  // The AI page writes this store while the panel is the middle column of
-  // three; the panel's own island reads it and hands the divider the
-  // thread's width key, its probe and the preview to watch.
-  assert.match(SRC, /import \{ panelEdgeStore \} from '\.\/edge-store';/);
-  assert.match(SRC, /const edges = useStoreState\(panelEdgeStore\);\s+const edge = edges\.slot;/);
-  assert.match(SRC, /<SidePanelDivider\s+panelRef=\{rootRef\}\s+shown=\{s\.open && !!s\.frameSrc\}\s+widthKey=\{edge\?\.widthKey\}\s+probe=\{edge\?\.probe\}\s+watch=\{edge\?\.watch\}\s+collapsed=\{snap\?\.collapsed\}\s+onCollapse=\{snap\?\.onCollapse\}\s+onRestore=\{snap\?\.onRestore\}\s+\/>/,
-    'passing undefined leaves the divider on its own defaults');
-  // The store starts empty, so the island\'s first render is the prerender.
-  const { panelEdgeStore } = loadTsx('frontend/src/features/side-panel/edge-store.ts');
-  assert.equal(panelEdgeStore.get().slot, null);
-  assert.equal(panelEdgeStore.get().snap, null, '#6973: no one-pane wiring until a page is the column');
-  // Its edge is drawn where the panel begins, as the thread\'s is in three.
-  assert.match(CSS, /body:has\(#ai-screen\[data-ai-preview="three"\]:not\(\.hidden\)\) #side-panel-divider \{\n\s+--divider-at: calc\(var\(--ai-col-w\) \+ var\(--ai-preview-w\) \+ var\(--ai-edge, 0px\)\);\n\}/);
-  assert.match(CSS, /body:has\(#ai-screen:is\(\[data-ai-preview="three"\], \[data-ai-preview="halves"\]\):not\(\.hidden\)\) \.side-panel \{\n\s+width: var\(--ai-col-w\);\n\s+inset-inline-end: calc\(var\(--ai-preview-w\) \+ var\(--ai-edge, 0px\)\);\n\}/);
-});
-
 test('the probe: beside an app, the app\'s left edge; beside the AI tab\'s page, the docked rail\'s', () => {
   const { probeLayout } = api.resize;
   const el = (box, classes = []) => ({ getBoundingClientRect: () => box, classList: { contains: (c) => classes.includes(c) } });
@@ -1449,100 +1431,6 @@ test('the probe: beside an app, the app\'s left edge; beside the AI tab\'s page,
   assert.deepEqual(probeLayout(win({ 'app-view': el({ left: 0, width: 0 }), 'platform-tabs': el({ left: 0, right: 212, width: 212 }, ['platform-tabs-peek']) })),
     { innerWidth: 1280, appLeft: 0, rightInset: 0, neighbourMin: 480 }, 'a peeking rail takes no width');
   assert.deepEqual(probeLayout(win({})), { innerWidth: 1280, appLeft: 0, rightInset: 0, neighbourMin: 480 });
-});
-
-test('beside the bot page on an iPhone Duo held sideways: the list\'s floor, and the column left out', () => {
-  // 1 Nov 2026: Main runs under the Duo's 84px column of system chrome, and
-  // the drag measured its box, column and all, so the first 84px of a drag
-  // moved nothing; and it kept the app's 480px beside the list, which the
-  // stylesheet lets go to 280.
-  const { probeLayout, bounds, shownWidth, clampWidth } = api.resize;
-  const vars = { '--platform-strip-w': '84px', '--ai-list-min': '280px' };
-  const ai = { getBoundingClientRect: () => ({ left: 0, width: 867 }), classList: { contains: () => false } };
-  const win = {
-    innerWidth: 951,
-    getComputedStyle: () => ({ getPropertyValue: (name) => vars[name] || '' }),
-    document: {
-      body: {},
-      documentElement: { getAttribute: (name) => (name === 'data-side-strip' ? 'right' : null) },
-      getElementById: (id) => (id === 'ai-screen' ? ai : null),
-    },
-  };
-  const probe = probeLayout(win);
-  assert.deepEqual(probe, { innerWidth: 951, appLeft: 0, rightInset: 84, neighbourMin: 280 });
-  // 951 less the column and the list's 280: Main may take 587px.
-  assert.deepEqual({ ...bounds(probe) }, { min: 320, max: 587 });
-  // Main drawn from x 396 to the screen's edge is 471px wide as chosen, not 555.
-  assert.equal(shownWidth(396, probe), 471);
-  assert.equal(clampWidth(shownWidth(396, probe) + 100, bounds(probe)), 571, 'a 100px drag left gives 100px');
-  // Hidden, the bot page sets nothing: the app's floor, and no column on the left edge.
-  const hidden = { ...ai, classList: { contains: (c) => c === 'hidden' } };
-  win.document.getElementById = (id) => (id === 'ai-screen' ? hidden : null);
-  assert.equal(probeLayout(win).neighbourMin, 480);
-});
-
-test('a list floor written in rem is read in pixels, against the root font size (#6495)', () => {
-  // `--ai-list-min` now resolves from the shared `--list-pane-w` (22rem), and
-  // getComputedStyle hands a custom property back as the substituted token
-  // stream, not pixels: read as a bare number it was 22, so the drag's floor
-  // was 22px. At the normal 16px root, 22rem is the inbox's 352px.
-  const { probeLayout } = api.resize;
-  const vars = { '--ai-list-min': '22rem' };
-  const ai = { getBoundingClientRect: () => ({ left: 0, width: 868 }), classList: { contains: () => false } };
-  const win = {
-    innerWidth: 1280,
-    getComputedStyle: () => ({ getPropertyValue: (name) => vars[name] || '', fontSize: '16px' }),
-    document: {
-      body: {},
-      documentElement: { getAttribute: () => null },
-      getElementById: (id) => (id === 'ai-screen' ? ai : null),
-    },
-  };
-  assert.equal(probeLayout(win).neighbourMin, 352, '22rem at a 16px root is 352px');
-  // A root with larger text gives the rem more pixels, as it does on screen.
-  assert.equal(probeLayout({ ...win, getComputedStyle: () => ({ getPropertyValue: (name) => vars[name] || '', fontSize: '20px' }) }).neighbourMin, 440);
-  // A px floor still parses as it always has, root size and all.
-  assert.equal(probeLayout({ ...win, getComputedStyle: () => ({ getPropertyValue: () => '280px', fontSize: '20px' }) }).neighbourMin, 280);
-});
-
-test('beside the bot page\'s list the column takes the spare room: a drag stops where the list is 42rem (24 Nov 2026)', () => {
-  // With the sidebar folded at 1720px the room is 1656px, and the list
-  // beside the column is held to 42rem (672px). Dragged to 715px the column
-  // left the list's side 941px for a 672px list: a band of about 135px each
-  // side of it. app.css floors the column at the room less the list's 42rem
-  // (`--ai-list-max`), and the divider reads the same figure.
-  const { probeLayout, bounds, storedBounds, clampWidth, MIN_PANEL_W } = api.resize;
-  const vars = { '--ai-list-min': '22rem', '--ai-list-max': '42rem' };
-  const ai = { getBoundingClientRect: () => ({ left: 0, width: 1656 }), classList: { contains: () => false } };
-  const rail = { getBoundingClientRect: () => ({ left: 0, right: 64, width: 64 }), classList: { contains: () => false } };
-  const win = {
-    innerWidth: 1720,
-    getComputedStyle: () => ({ getPropertyValue: (name) => vars[name] || '', fontSize: '16px' }),
-    document: {
-      body: {},
-      documentElement: { getAttribute: () => null },
-      getElementById: (id) => (id === 'ai-screen' ? ai : id === 'platform-tabs' ? rail : null),
-    },
-  };
-  const probe = probeLayout(win);
-  assert.equal(probe.floor, 1656 - 672, 'the room less the list\'s 42rem');
-  assert.deepEqual({ ...bounds(probe) }, { min: 984, max: 1304 }, 'a drag stops at the floor; the list keeps its own 22rem floor');
-  assert.equal(clampWidth(715, bounds(probe)), 984, 'dragged to 715px, the column stops at 984px');
-  // A width stored before is applied as stored: the stylesheet raises it on
-  // screen, and a preview's columns, which read the column's width, read it
-  // as chosen. The store is never rewritten.
-  assert.deepEqual({ ...storedBounds(probe) }, { min: MIN_PANEL_W, max: 1304 });
-  assert.equal(clampWidth(715, storedBounds(probe)), 715);
-  // Unfolded (212px of rail) the floor is lower, and below 42rem of room it
-  // is the column's own 320px.
-  rail.getBoundingClientRect = () => ({ left: 0, right: 212, width: 212 });
-  assert.equal(probeLayout(win).floor, 1508 - 672);
-  assert.equal(probeLayout({ ...win, innerWidth: 900 }).floor, MIN_PANEL_W);
-  // Where the stylesheet declares no list measure (a preview's columns, the
-  // frame's looks, a phone, another page) there is no floor, as before.
-  delete vars['--ai-list-max'];
-  assert.equal('floor' in probeLayout(win), false);
-  assert.deepEqual({ ...bounds(probeLayout(win)) }, { min: MIN_PANEL_W, max: 1508 - 352 });
 });
 
 test('the width\'s rules: 320px of panel and 480px of app at the least, whatever the window', () => {
@@ -1563,7 +1451,7 @@ test('the width\'s rules: 320px of panel and 480px of app at the least, whatever
 });
 
 test('the chosen width is this device\'s, and storage that fails is simply the default', () => {
-  const { readStoredWidth, writeStoredWidth, clearStoredWidth, WIDTH_KEY, AI_MAIN_WIDTH_KEY } = api.resize;
+  const { readStoredWidth, writeStoredWidth, clearStoredWidth, WIDTH_KEY, WS_PREVIEW_WIDTH_KEY } = api.resize;
   const mem = new Map();
   const store = {
     getItem: (k) => (mem.has(k) ? mem.get(k) : null),
@@ -1571,26 +1459,26 @@ test('the chosen width is this device\'s, and storage that fails is simply the d
     removeItem: (k) => { mem.delete(k); },
   };
   assert.equal(WIDTH_KEY, 'usernode_side_panel_w_v1');
-  assert.equal(AI_MAIN_WIDTH_KEY, 'usernode_ai_main_w_v1', 'Main Chat has a key of its own (3 Nov 2026)');
+  assert.equal(WS_PREVIEW_WIDTH_KEY, 'usernode_ws_preview_w_v1', 'a preview in the Workshop\'s column has a key of its own');
   assert.equal(readStoredWidth(store), null, 'nothing chosen: the stylesheet\'s default');
   writeStoredWidth(612.4, store);
   assert.equal(mem.get(WIDTH_KEY), '612');
   assert.equal(readStoredWidth(store), 612);
-  assert.equal(readStoredWidth(store, AI_MAIN_WIDTH_KEY), null, 'a panel width is not Main\'s');
-  writeStoredWidth(533.2, store, AI_MAIN_WIDTH_KEY);
-  assert.equal(mem.get(AI_MAIN_WIDTH_KEY), '533');
-  assert.equal(readStoredWidth(store, AI_MAIN_WIDTH_KEY), 533);
-  assert.equal(readStoredWidth(store), 612, 'and Main\'s width is not the panel\'s');
-  clearStoredWidth(store, AI_MAIN_WIDTH_KEY);
-  assert.equal(readStoredWidth(store, AI_MAIN_WIDTH_KEY), null, 'a double-click on Main\'s edge forgets only Main\'s width');
+  assert.equal(readStoredWidth(store, WS_PREVIEW_WIDTH_KEY), null, 'a panel width is not the preview\'s');
+  writeStoredWidth(533.2, store, WS_PREVIEW_WIDTH_KEY);
+  assert.equal(mem.get(WS_PREVIEW_WIDTH_KEY), '533');
+  assert.equal(readStoredWidth(store, WS_PREVIEW_WIDTH_KEY), 533);
+  assert.equal(readStoredWidth(store), 612, 'and the preview\'s width is not the panel\'s');
+  clearStoredWidth(store, WS_PREVIEW_WIDTH_KEY);
+  assert.equal(readStoredWidth(store, WS_PREVIEW_WIDTH_KEY), null, 'a double-click on the preview\'s edge forgets only the preview\'s width');
   assert.equal(readStoredWidth(store), 612, 'the panel beside an app keeps its own');
   clearStoredWidth(store);
   assert.equal(readStoredWidth(store), null, 'a double-click forgets it');
   for (const junk of ['', 'wide', '-4', '0', 'NaN', 'Infinity']) {
     mem.set(WIDTH_KEY, junk);
     assert.equal(readStoredWidth(store), null, `"${junk}" is not a width`);
-    mem.set(AI_MAIN_WIDTH_KEY, junk);
-    assert.equal(readStoredWidth(store, AI_MAIN_WIDTH_KEY), null, `"${junk}" is not Main's width either`);
+    mem.set(WS_PREVIEW_WIDTH_KEY, junk);
+    assert.equal(readStoredWidth(store, WS_PREVIEW_WIDTH_KEY), null, `"${junk}" is not the preview's width either`);
   }
   const throwing = {
     getItem() { throw new Error('SecurityError'); },
@@ -1598,17 +1486,17 @@ test('the chosen width is this device\'s, and storage that fails is simply the d
     removeItem() { throw new Error('SecurityError'); },
   };
   assert.equal(readStoredWidth(throwing), null);
-  assert.equal(readStoredWidth(throwing, AI_MAIN_WIDTH_KEY), null);
+  assert.equal(readStoredWidth(throwing, WS_PREVIEW_WIDTH_KEY), null);
   assert.doesNotThrow(() => writeStoredWidth(500, throwing));
-  assert.doesNotThrow(() => writeStoredWidth(500, throwing, AI_MAIN_WIDTH_KEY));
+  assert.doesNotThrow(() => writeStoredWidth(500, throwing, WS_PREVIEW_WIDTH_KEY));
   assert.doesNotThrow(() => clearStoredWidth(throwing));
-  assert.doesNotThrow(() => clearStoredWidth(throwing, AI_MAIN_WIDTH_KEY));
+  assert.doesNotThrow(() => clearStoredWidth(throwing, WS_PREVIEW_WIDTH_KEY));
   assert.equal(readStoredWidth(null), null, 'no storage at all');
-  assert.equal(readStoredWidth(null, AI_MAIN_WIDTH_KEY), null);
+  assert.equal(readStoredWidth(null, WS_PREVIEW_WIDTH_KEY), null);
 });
 
 test('a width is the layout\'s own knob on <html>, and none hands it back to the stylesheet', () => {
-  const { applyWidth, AI_MAIN_WIDTH_KEY } = api.resize;
+  const { applyWidth, WS_PREVIEW_WIDTH_KEY } = api.resize;
   const props = new Map();
   const root = { style: {
     setProperty: (k, v) => props.set(k, v),
@@ -1616,50 +1504,15 @@ test('a width is the layout\'s own knob on <html>, and none hands it back to the
   } };
   applyWidth(544.2, root);
   assert.equal(props.get('--side-panel-w'), '544px');
-  assert.equal(props.has('--ai-main-chosen-w'), false, 'the panel\'s edge does not size Main');
-  applyWidth(688.6, root, AI_MAIN_WIDTH_KEY);
-  assert.equal(props.get('--ai-main-chosen-w'), '689px');
-  assert.equal(props.get('--side-panel-w'), '544px', 'and Main\'s edge leaves the panel\'s width alone');
-  applyWidth(null, root, AI_MAIN_WIDTH_KEY);
-  assert.equal(props.has('--ai-main-chosen-w'), false, 'Main goes back to the room its list leaves');
+  assert.equal(props.has('--ws-preview-chosen-w'), false, 'the panel\'s edge does not size the preview');
+  applyWidth(688.6, root, WS_PREVIEW_WIDTH_KEY);
+  assert.equal(props.get('--ws-preview-chosen-w'), '689px');
+  assert.equal(props.get('--side-panel-w'), '544px', 'and the preview\'s edge leaves the panel\'s width alone');
+  applyWidth(null, root, WS_PREVIEW_WIDTH_KEY);
+  assert.equal(props.has('--ws-preview-chosen-w'), false, 'the preview goes back to the stylesheet\'s width');
   assert.equal(props.get('--side-panel-w'), '544px');
   applyWidth(null, root);
   assert.equal(props.has('--side-panel-w'), false);
-});
-
-test('with a preview open both edges are handles: their own keys, every column\'s floor, the thread measured to the preview (#6359)', () => {
-  const { applyWidth, bounds, shownWidth, clampWidth, AI_MAIN_WIDTH_KEY, AI_PREVIEW_COLUMN_WIDTH_KEY, AI_PREVIEW_WIDTH_KEY } = api.resize;
-  assert.equal(new Set([AI_MAIN_WIDTH_KEY, AI_PREVIEW_COLUMN_WIDTH_KEY, AI_PREVIEW_WIDTH_KEY]).size, 3, 'three widths, three keys');
-  const props = new Map();
-  const root = { style: { setProperty: (k, v) => props.set(k, v), removeProperty: (k) => props.delete(k) } };
-  applyWidth(400, root, AI_PREVIEW_COLUMN_WIDTH_KEY);
-  applyWidth(700, root, AI_PREVIEW_WIDTH_KEY);
-  assert.deepEqual([...props], [['--ai-col-chosen-w', '400px'], ['--ai-preview-chosen-w', '700px']],
-    'neither touches Main\'s width');
-  // A 1600px window with a 72px rail: the list keeps 480px.
-  // The preview's edge keeps the list's floor and the thread's (480 + 320).
-  const preview = { innerWidth: 1600, appLeft: 72, neighbourMin: 480 + 320, selfMin: 360 };
-  assert.deepEqual({ ...bounds(preview) }, { min: 360, max: 728 });
-  assert.equal(shownWidth(900, preview), 700, 'the preview runs to the window\'s edge');
-  // The thread's edge keeps the list's floor and the preview as it is drawn
-  // (480 + 468, ai/index.tsx threadProbe), the room app.css leaves the
-  // thread: 1600 - 212 (the rail) - 480 - 468 = 440px, where the column stops.
-  // Its width runs to where the preview begins, not to the window's edge.
-  const thread = { innerWidth: 1600, appLeft: 212, neighbourMin: 480 + 468, endAt: 1600 - 468 };
-  assert.deepEqual({ ...bounds(thread) }, { min: 320, max: 440 });
-  assert.equal(shownWidth(1132 - 400, thread), 400);
-  assert.equal(clampWidth(shownWidth(732, thread) + 100, bounds(thread)), 440, 'End and a drag stop where the column does');
-  assert.equal(clampWidth(0, bounds(preview)), 360, 'Home: the preview\'s own floor, not the panel\'s');
-});
-
-test('the bot page is what makes an edge Main Chat\'s, and a hidden page is not', () => {
-  const { aiPageUp } = api.resize;
-  const el = (classes = []) => ({ classList: { contains: (c) => classes.includes(c) } });
-  const doc = (node) => ({ getElementById: (id) => (id === 'ai-screen' ? node : null) });
-  assert.equal(aiPageUp(doc(el())), true);
-  assert.equal(aiPageUp(doc(el(['hidden']))), false);
-  assert.equal(aiPageUp(doc(null)), false, 'another screen up: the side panel\'s own width');
-  assert.equal(aiPageUp({ getElementById() { throw new Error('no document'); } }), false);
 });
 
 test('the divider drags, takes the keys, resets on a double-click, and lets the frames stand aside while held', () => {
@@ -1671,10 +1524,10 @@ test('the divider drags, takes the keys, resets on a double-click, and lets the 
   assert.match(divider, /const raw = d\.startW \+ \(d\.startX - e\.clientX\) \* dirSign\(\);/,
     'pinned to the right edge: moving left widens the panel, and nothing is stored mid-drag');
   assert.match(divider, /d\.width = set\(raw, false\);/, 'the drag itself is still clamped');
-  // 3 Nov 2026: this edge sets its own column's width — Main Chat's while the
-  // bot page is up, the side panel's everywhere else — resolved at each use.
-  assert.match(divider, /const resolveKey = useCallback\(\s*\(\) => widthKey \?\? \(aiPageUp\(\) \? AI_MAIN_WIDTH_KEY : WIDTH_KEY\),/,
-    'the bot page up, the same handle is Main Chat\'s, under Main\'s key');
+  // This edge sets its own column's width: the side panel's, unless the
+  // caller names a key (10 Dec 2026: the bot page's own column is gone).
+  assert.match(divider, /const resolveKey = useCallback\(\s*\(\) => widthKey \?\? WIDTH_KEY,/,
+    'the side panel\'s own key, unless a caller names one');
   assert.match(divider, /const stored = readStoredWidth\(undefined, key\);/);
   // 24 Nov 2026: a stored width is applied as stored, held to the window;
   // a floor the stylesheet keeps (the bot page's column) raises it there.
@@ -1686,7 +1539,7 @@ test('the divider drags, takes the keys, resets on a double-click, and lets the 
   assert.match(divider, /const onDoubleClick = \(\) => \{[^}]*clearStoredWidth\(undefined, resolveKey\(\)\);\s*settle\(\);/);
   for (const key of ['ArrowLeft', 'ArrowRight', 'Home', 'End']) assert.ok(divider.includes(`'${key}'`), key);
   assert.match(divider, /window\.addEventListener\('resize', settle\)/, 'a window that narrows gives the width back');
-  const block = CSS.slice(CSS.indexOf('.side-panel-divider {'), CSS.indexOf('.side-panel-head {'));
+  const block = CSS.slice(CSS.indexOf('.side-panel-divider {'), CSS.indexOf('.side-panel-head {', CSS.indexOf('.side-panel-divider {')));
   assert.match(block, /cursor: col-resize;/);
   assert.match(block, /touch-action: none;/);
   assert.match(block, /html\.side-panel-resizing iframe \{\s*pointer-events: none;/);
@@ -1719,18 +1572,10 @@ test('the divider is drawn on the line between the two halves, not inside the pa
   assert.match(rule, /position: fixed;/);
   assert.match(rule, /inset-inline-end: calc\(var\(--divider-at, var\(--side-panel-w\)\) - var\(--divider-w\) \/ 2\);/,
     'centred on the line; beside an app the line is the panel\'s own edge');
-  assert.match(CSS, /body:has\(#ai-screen:not\(\.hidden\)\) :is\(#side-panel-divider, #ai-main-divider\) \{\s*--divider-at: calc\(var\(--ai-main-w\) \+ var\(--ai-edge, 0px\)\);/,
-    'beside the bot\'s list, on the pane\'s own edge');
-  // #6447: below 1024px the list's 16px gutter is the gap you see between the
-  // two sheets, so the handle sits in the middle of it, 8px toward the list.
-  // A desktop alone keeps the pane's edge.
-  // With the list hidden there is no list to move towards (24 Nov 2026).
-  assert.match(CSS, /@media \(max-width: 1023\.98px\) \{\s*body:has\(#ai-screen:not\(\.hidden\):not\(\[data-ai-list-closed\]\)\) :is\(#side-panel-divider, #ai-main-divider\) \{\s*--divider-at: calc\(var\(--ai-main-w\) \+ var\(--ai-edge, 0px\) \+ 8px\);\s*\}\s*\}/,
-    'a narrow window centres the handle in the gap between the two cards');
+  // (10 Dec 2026: beside All workshop threads the panel's edge is not
+  // drawn; the Workshop's column there has its own, ../dev-board.)
+  assert.doesNotMatch(CSS, /#ai-main-divider|--ai-main-w/);
   assert.match(CSS, /\.side-panel-divider::after \{[^}]*inset-inline-start: calc\(50% - 1\.5px\);/, 'the bar on the line too');
-  // #6397: below the pane's 28px rounded top corner, not beside the curve.
-  assert.match(CSS, /body:has\(#ai-screen:not\(\.hidden\)\) :is\(#side-panel-divider, #ai-main-divider\)::after \{\s*top: 1\.75rem;\s*\}/,
-    'the bar starts where the pane\'s corner ends');
 });
 
 test('beside the bot page the column\'s heading links the item to its own page, and ⋯ copies it', () => {
@@ -2024,7 +1869,7 @@ test('#6988: the column\'s ⋯ runs Propose to close from the frame, opening its
 test('the column\'s ⋯ menu is a solid sheet above the page, in both looks (#6431)', () => {
   // The menu is drawn in the shell's own document, where Messages' surface
   // tokens are not declared (they live on .messages-layout,
-  // .dev-ws-discussion, .dev-request and #ai-screen .ai-askbar). Its fill and
+  // .dev-ws-discussion and .dev-request). Its fill and
   // hover resolved to nothing, so the page's rows showed straight through it
   // under its shadow (Evan, 6 Nov 2026: "overlapping weirdly... fully
   // transparent"). The wrapper declares the same pair, opaque in each look,
@@ -2041,11 +1886,11 @@ test('the column\'s ⋯ menu is a solid sheet above the page, in both looks (#64
   // fill (and the ⋯ button's hover step) is the opaque one Messages draws.
   const tokens = (start) => CSS.slice(CSS.indexOf(start), CSS.indexOf('}', CSS.indexOf(start)));
   const light = tokens('.messages-layout,');
-  assert.match(light, /\.side-panel-head,/);
+  assert.match(light, /\.side-panel-head \{/);
   assert.match(light, /--messages-surface: #ffffff;/, 'the menu\'s fill, light');
   assert.match(light, /--messages-surface-2: var\(--bg-secondary\);/, 'and its hover step');
   const dark = tokens('.dark .messages-layout,');
-  assert.match(dark, /\.dark \.side-panel-head,/);
+  assert.match(dark, /\.dark \.side-panel-head \{/);
   assert.match(dark, /--messages-surface: var\(--dc-raised\);/, 'the menu\'s fill, dark');
   assert.match(dark, /--messages-surface-2: #3a3a3c;/, 'and its hover step');
   // A hairline on top of the base rule's lift, so it reads as a sheet over the
@@ -2209,32 +2054,36 @@ test('Open in workshop leaves the item for the Workshop and opens it, and on a n
 // features/ai/list-closed) brings it back. The choice is this device's,
 // beside the width.
 
-test('the list hidden is this device\'s choice, stored beside the width', () => {
-  const { readListClosed, writeListClosed, AI_LIST_CLOSED_KEY, SNAP_PX } = api.resize;
+test('a list hidden is this device\'s choice, stored beside the width, under the key its page names', () => {
+  // 10 Dec 2026: the Workshop's list is the one that can be put away now
+  // (../dev-board/workshop/list-closed.ts names its key); the bot page's own
+  // key went with that page's shell.
+  const { readListClosed, writeListClosed, SNAP_PX } = api.resize;
+  assert.equal(api.resize.AI_LIST_CLOSED_KEY, undefined);
+  const KEY = 'usernode_ws_list_closed_v1';
   const mem = new Map();
   const store = {
     getItem: (k) => (mem.has(k) ? mem.get(k) : null),
     setItem: (k, v) => { mem.set(k, String(v)); },
     removeItem: (k) => { mem.delete(k); },
   };
-  assert.equal(AI_LIST_CLOSED_KEY, 'usernode_ai_list_closed_v1');
   assert.equal(SNAP_PX, 48, 'the distance past the floor that hides the list');
-  assert.equal(readListClosed(store), false, 'nothing chosen: the split, as today');
-  writeListClosed(true, store);
-  assert.equal(mem.get(AI_LIST_CLOSED_KEY), '1');
-  assert.equal(readListClosed(store), true);
-  writeListClosed(false, store);
-  assert.equal(mem.has(AI_LIST_CLOSED_KEY), false, 'a split is the default, so nothing is kept');
-  assert.equal(readListClosed(store), false);
+  assert.equal(readListClosed(store, KEY), false, 'nothing chosen: the split, as today');
+  writeListClosed(true, store, KEY);
+  assert.equal(mem.get(KEY), '1');
+  assert.equal(readListClosed(store, KEY), true);
+  writeListClosed(false, store, KEY);
+  assert.equal(mem.has(KEY), false, 'a split is the default, so nothing is kept');
+  assert.equal(readListClosed(store, KEY), false);
   const throwing = {
     getItem() { throw new Error('SecurityError'); },
     setItem() { throw new Error('QuotaExceededError'); },
     removeItem() { throw new Error('SecurityError'); },
   };
-  assert.equal(readListClosed(throwing), false);
-  assert.doesNotThrow(() => writeListClosed(true, throwing));
-  assert.doesNotThrow(() => writeListClosed(false, throwing));
-  assert.equal(readListClosed(null), false, 'no storage at all');
+  assert.equal(readListClosed(throwing, KEY), false);
+  assert.doesNotThrow(() => writeListClosed(true, throwing, KEY));
+  assert.doesNotThrow(() => writeListClosed(false, throwing, KEY));
+  assert.equal(readListClosed(null, KEY), false, 'no storage at all');
 });
 
 test('pulling the list back opens it at the width last chosen, never a sliver', () => {
@@ -2252,7 +2101,7 @@ test('the chart: a drag past the list\'s floor hides it, and back out brings it 
 
   const width = 1280;
   let paneLeft = 480;            // the pane is 800 wide here; 1000 at its floor
-  const neighbourMin = 280;      // the list's floor (--ai-list-min below 1024px)
+  const neighbourMin = 280;      // the neighbour's floor
   const props = new Map();
   const mem = new Map();
   const classes = new Set();
@@ -2284,8 +2133,8 @@ test('the chart: a drag past the list\'s floor hides it, and back out brings it 
 
   const calls = [];
   const draw = (collapsed) => inRender(() => SidePanelDivider({
-    panelRef, shown: true, id: 'ai-main-divider', controls: 'ai-main-pane',
-    widthKey: api.resize.AI_MAIN_WIDTH_KEY, probe: measure,
+    panelRef, shown: true, id: 'ws-preview-divider', controls: 'dev-ws-chat-preview',
+    widthKey: api.resize.WS_PREVIEW_WIDTH_KEY, probe: measure,
     collapsed, onCollapse: () => calls.push('collapse'), onRestore: () => calls.push('restore'),
   }));
 
@@ -2299,24 +2148,24 @@ test('the chart: a drag past the list\'s floor hides it, and back out brings it 
   let el = draw(false);
   el.props.onPointerDown(down(500));
   el.props.onPointerMove(move(300));           // raw 1000 + 0: at the floor
-  props.delete('--ai-main-chosen-w');
+  props.delete('--ws-preview-chosen-w');
   el.props.onPointerMove(move(260));           // raw 1040: 40 past, not 48
   assert.deepEqual(calls, [], 'inside the snap distance the list stays, and the drag stops at its floor');
-  assert.equal(props.get('--ai-main-chosen-w'), '1000px');
+  assert.equal(props.get('--ws-preview-chosen-w'), '1000px');
   el.props.onPointerUp(up(260));
 
   // Past it by SNAP_PX, the list hides.
   el.props.onPointerDown(down(500));
   el.props.onPointerMove(move(200));           // raw 1100, 100 past
   assert.deepEqual(calls, ['collapse'], 'the list snaps away past its floor');
-  assert.equal(props.get('--ai-main-chosen-w'), '1000px', 'a hidden list chose no width');
-  const chosenBefore = mem.get(api.resize.AI_MAIN_WIDTH_KEY);
+  assert.equal(props.get('--ws-preview-chosen-w'), '1000px', 'a hidden list chose no width');
+  const chosenBefore = mem.get(api.resize.WS_PREVIEW_WIDTH_KEY);
   el.props.onPointerUp(up(200));
-  assert.equal(mem.get(api.resize.AI_MAIN_WIDTH_KEY), chosenBefore, 'and none is written');
+  assert.equal(mem.get(api.resize.WS_PREVIEW_WIDTH_KEY), chosenBefore, 'and none is written');
 
   // The same drag back out brings it back at the width last chosen.
-  mem.set(api.resize.AI_MAIN_WIDTH_KEY, '620');
-  props.delete('--ai-main-chosen-w');
+  mem.set(api.resize.WS_PREVIEW_WIDTH_KEY, '620');
+  props.delete('--ws-preview-chosen-w');
   const draw2 = calls.length;
   el = draw(true);
   el.props.onPointerDown(down(200));
@@ -2324,7 +2173,7 @@ test('the chart: a drag past the list\'s floor hides it, and back out brings it 
   assert.equal(calls.length, draw2, 'backing out starts at SNAP_PX');
   el.props.onPointerMove(move(260));           // 60 back out
   assert.deepEqual(calls.slice(draw2), ['restore'], 'and brings the list back');
-  assert.equal(props.get('--ai-main-chosen-w'), '620px', 'at the width last chosen, not a sliver');
+  assert.equal(props.get('--ws-preview-chosen-w'), '620px', 'at the width last chosen, not a sliver');
 
   // The keyboard: one widening press at the floor hides it, and the opposite
   // arrow brings it back.
@@ -2361,132 +2210,23 @@ test('the chart: a drag past the list\'s floor hides it, and back out brings it 
   delete globalThis.document;
 });
 
-test('beside a preview, pulling the list back opens the thread inside the three columns it returns to (24 Nov 2026)', () => {
-  // With the list put away beside a preview, the thread and the preview are
-  // in halves; the list's return makes three columns again. The width the
-  // thread reopens at is read once that is drawn (flushSync), so it is the
-  // width last chosen, not one squeezed into the halves the drag left.
-  const { SidePanelDivider } = loadTsx('frontend/src/features/side-panel/side-panel.tsx');
-  const { renderToHtml, createElement } = require('./lib/render-tsx');
-  const inRender = (fn) => { let out; const Probe = () => { out = fn(); return null; }; renderToHtml(createElement(Probe)); return out; };
-  const width = 1720;
-  const props = new Map();
-  const mem = new Map([[api.resize.AI_PREVIEW_COLUMN_WIDTH_KEY, '420']]);
-  const doc = {
-    documentElement: {
-      dir: 'ltr',
-      classList: { add() {}, remove() {}, contains: () => false },
-      style: { setProperty: (k, v) => props.set(k, v), removeProperty: (k) => props.delete(k) },
-    },
-    body: null,
-    getElementById: () => null,
-  };
-  globalThis.window = {
-    innerWidth: width,
-    localStorage: { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) },
-    document: doc,
-  };
-  globalThis.document = doc;
-  // Halves: the preview is half of the 1476px room, so beside a 480px list
-  // the thread would have no room at all. Three columns: a 556px preview.
-  let three = false;
-  const measure = () => {
-    const preview = three ? 556 : 738;
-    return { innerWidth: width, appLeft: 244, neighbourMin: 480 + preview, endAt: width - preview };
-  };
-  const panel = { getBoundingClientRect: () => ({ left: 244, right: width - 738, width: 738 }) };
-  const calls = [];
-  const el = inRender(() => SidePanelDivider({
-    panelRef: { current: panel }, shown: true, id: 'ai-main-divider', controls: 'ai-main-pane',
-    widthKey: api.resize.AI_PREVIEW_COLUMN_WIDTH_KEY, probe: measure,
-    collapsed: true,
-    onCollapse: () => calls.push('collapse'),
-    onRestore: () => { calls.push('restore'); three = true; },
-  }));
-  const target = { setPointerCapture() {}, releasePointerCapture() {} };
-  el.props.onPointerDown({ button: 0, pointerId: 1, clientX: 244, preventDefault() {}, currentTarget: target });
-  el.props.onPointerMove({ pointerId: 1, clientX: 300, currentTarget: target });
-  assert.deepEqual(calls, ['restore'], 'back out past the snap distance');
-  assert.equal(props.get('--ai-col-chosen-w'), '420px', 'the thread reopens at the width last chosen');
-  el.props.onPointerUp({ pointerId: 1, clientX: 300, currentTarget: target });
-  assert.equal(mem.get(api.resize.AI_PREVIEW_COLUMN_WIDTH_KEY), '420', 'and that is the width kept');
-  delete globalThis.window;
-  delete globalThis.document;
-  const src = read('frontend/src/features/side-panel/side-panel.tsx');
-  assert.match(src, /import \{ flushSync \} from 'react-dom';/);
-  assert.match(src, /flushSync\(\(\) => \{ onRestore\?\.\(\); \}\);\s+const key = resolveKey\(\);\s+const back = bounds\(measure\(\)\);\s+const next = reopenWidth\(readStoredWidth\(undefined, key\), back\);/,
-    'the room is read after the list is drawn back');
-});
-
-test('beside a request, change or decision page the same edge hides the list, and the frame is told (#6973)', () => {
-  // The page in the panel is another document: it cannot read the list store,
-  // so the controller marks its <html> (LIST_HIDDEN_CLASS) and app.css shows
-  // the page's own list button from that class. Its press comes back through
-  // the bridge as SidePanel.showList().
-  const classes = new Set();
-  const root = {
-    classList: {
-      toggle: (c, on) => { if (on) classes.add(c); else classes.delete(c); },
-      contains: (c) => classes.has(c),
-    },
-  };
-  topWindow();
-  api.sidePanelRefs.frame = { contentDocument: { documentElement: root } };
-  const { setListClosed, setDocked, isListClosed } = api.listClosed;
-
-  // Hidden, but no page docked: the frame is told nothing.
-  setDocked(false);
-  setListClosed(true);
-  api.appPresence(true);
-  assert.equal(isListClosed(), true);
-  assert.equal(classes.has(api.LIST_HIDDEN_CLASS), false, 'no split, so no button on the page');
-
-  // A page is the column: the class follows the choice.
-  setDocked(true);
-  api.appPresence(true);
-  assert.equal(classes.has(api.BESIDE_AI_CLASS), true, 'the page knows it is beside the bot page');
-  assert.equal(classes.has(api.LIST_HIDDEN_CLASS), true, 'and that the list is hidden');
-
-  // The page's button, through the bridge, brings the list back.
-  assert.equal(typeof api.SidePanel.showList, 'function');
-  api.SidePanel.showList();
-  assert.equal(isListClosed(), false);
-  api.appPresence(true);
-  assert.equal(classes.has(api.LIST_HIDDEN_CLASS), false, 'the class goes with the list');
-
-  // The bot page leaves: nothing is marked, even with the choice still hidden.
-  setListClosed(true);
-  topWindow({ screen: null });
-  api.sidePanelRefs.frame = { contentDocument: { documentElement: root } };
-  api.appPresence(true);
-  assert.equal(classes.has(api.LIST_HIDDEN_CLASS), false, 'not beside the bot page');
-
-  const controller = read('frontend/src/features/side-panel/controller.ts');
-  assert.match(controller, /export const LIST_HIDDEN_CLASS = 'side-panel-list-hidden';/);
-  assert.match(controller, /subscribeListClosed\(markBeside\)/, 'the frame is re-marked when the list hides or comes back');
-  assert.match(controller, /export function showList\(\): void \{\s+setListClosed\(false\);\s+\}/);
-  assert.match(controller, /showList,/);
-  cleanup();
-});
-
-test('the page\'s list button is the same one a private thread draws, and only a panel with the list hidden shows it (#6973)', () => {
+test('the page\'s list button is the same one a private thread draws, and only the Workshop\'s panel with its list put away shows it (#6973)', () => {
   const exits = read('frontend/src/features/dev-board/topic/thread-exits.tsx');
   assert.match(exits, /export function ThreadShowList\(\): ReactNode \{/);
   assert.match(exits, /className="messages-thread-action messages-thread-back dev-thread-show-list"\s+data-thread-show-list=""\s+aria-label=\{t\('project:sidePanel\.showList'\)\}/,
     'the round list button, named by its tooltip');
-  assert.match(exits, /if \(e\.currentTarget\.closest\('\.dev-ws-side'\)\) setWsListClosed\(false\);\s+else topPanel\(\)\?\.showList\?\.\(\);/,
-    'pressing it asks the top document\'s panel controller, or in the Workshop\'s panel brings the Workshop\'s list back');
+  assert.match(exits, /onClick=\{\(\) => setWsListClosed\(false\)\}/,
+    'pressing it brings the Workshop\'s list back (10 Dec 2026: the bot page\'s own list, which the top document\'s panel brought back, is gone)');
   for (const file of ['request-head.tsx', 'change-head.tsx']) {
     const src = read(`frontend/src/features/dev-board/topic/${file}`);
     assert.match(src, /import \{ ThreadExits, ThreadShowList \} from '\.\/thread-exits';/);
     assert.match(src, /<ThreadHeadCard\s+lead=\{<ThreadShowList \/>\}/,
       `${file}: first in the head, before the tile`);
   }
-  assert.match(read('frontend/src/features/side-panel/side-panel.tsx'),
-    /\{showList \? \(\s+<button\s+type="button"\s+className="messages-thread-action messages-thread-back side-panel-show-list"[\s\S]*?onClick=\{\(\) => controller\.showList\(\)\}/,
-    'a decision\'s page keeps the column\'s row, so the button is there too');
+  assert.doesNotMatch(read('frontend/src/features/side-panel/side-panel.tsx'), /side-panel-show-list|controller\.showList/);
   const css = read('public/css/app.css');
   assert.match(css, /\.dev-thread-show-list \{ display: none; \}/);
-  assert.match(css, /html\.in-side-panel\.side-panel-beside-ai\.side-panel-list-hidden \.dev-thread-show-list \{ display: inline-flex; \}/,
-    'shown only in the panel, with the list hidden');
+  assert.match(css, /html\[data-ws-list-closed\] \.dev-ws-side \.dev-thread-show-list \{ display: inline-flex; \}/,
+    'shown only in the Workshop\'s panel, with its list put away');
+  assert.doesNotMatch(css, /side-panel-list-hidden/);
 });

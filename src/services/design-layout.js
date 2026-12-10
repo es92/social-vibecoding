@@ -15,27 +15,21 @@ const DESKTOP = 1280;
 // The desktop rail is `--platform-rail-full` from 768px (public/css/app.css,
 // THE RAIL); below that the rail is 0 and the tab bar is the way around.
 const RAIL_FULL = 212;
-// The AI page's own rules (public/css/app.css, `#ai-screen`):
-//   :root --list-pane-w: 22rem (352px at the default text size)
-//   --ai-list-min: var(--list-pane-w)
-//   --ai-main-auto: max(400px, calc(var(--ai-room) - var(--list-pane-w)))
-//   --ai-main-w: max(320px, min(...))
-// The room is the window less the rail. While something is open beside the
-// list, the list is the inbox's measure (352px) and the thread takes the rest;
-// with nothing open, the list is the centred 672px single column
-// (`max-w-2xl`, frontend/src/features/ai/index.tsx). At 1280: room 1068,
-// the list 352 and the thread 716. (14 Nov 2026: what opens beside the list
-// is a thread; Main Chat, which used to, is gone.)
+// The Homeroom bot page (All workshop threads) is a project's Workshop with
+// every project in it (10 Dec 2026, public/css/app.css THE WORKSHOP IS ONE
+// CARD and ALL WORKSHOP THREADS IS THE WORKSHOP): from 768px one card, the
+// room less `--ws-card-gap-start` (8px) and `--ws-card-gap-end` (12px); the
+// list is its `--ws-panel-w` (380px) panel, and the chat or a thread takes
+// the rest of the card beside it. At 1280: room 1068, card 1048, the list
+// 380 and the thread 668.
 const AI_ROOM = DESKTOP - RAIL_FULL;
-const AI_MAIN_MIN = 400;
-const AI_LIST_MIN = 352;
-const AI_LIST_CONTENT_MAX = 672;
-const AI_MAIN_DESKTOP = Math.max(AI_MAIN_MIN, AI_ROOM - AI_LIST_MIN);
-const AI_LIST_DESKTOP = AI_ROOM - Math.min(AI_MAIN_DESKTOP, AI_ROOM - AI_LIST_MIN);
+const WS_CARD_GAPS = 8 + 12;
+const AI_LIST_DESKTOP = 380;
+const AI_MAIN_DESKTOP = AI_ROOM - WS_CARD_GAPS - AI_LIST_DESKTOP;
 
 // Messages: the list is a fixed pane and the thread takes the rest
 // (public/css/app.css `.messages-list-pane` and `.messages-layout`). It is the
-// same measure as the AI tab's list beside Main (#6495, `--list-pane-w`).
+// inbox's own measure (#6495, `--list-pane-w`).
 const MESSAGES_LIST_DESKTOP = 352;
 // The Workshop's places list and its side panel
 // (frontend/src/features/dev-board/workshop/project-places.tsx, `.dev-ws-side`).
@@ -61,11 +55,9 @@ const WIDTHS = Object.freeze({
   }),
   'homeroom-bot': Object.freeze({
     name: 'the Homeroom bot page',
-    phone: Object.freeze({ list: PHONE_FULL, thread: PHONE_FULL, drawer: true }),
-    desktop: Object.freeze({
-      list: AI_LIST_DESKTOP, thread: AI_MAIN_DESKTOP, threadMin: 320, singleColumn: AI_LIST_CONTENT_MAX,
-    }),
-    source: ':root --list-pane-w (22rem, 352px), #ai-screen --ai-list-min and --ai-main-auto, max-w-2xl (672px)',
+    phone: Object.freeze({ list: PHONE_FULL, thread: PHONE_FULL }),
+    desktop: Object.freeze({ list: AI_LIST_DESKTOP, thread: AI_MAIN_DESKTOP }),
+    source: 'the Workshop\'s card: --ws-panel-w (380px), --ws-card-gap-start and --ws-card-gap-end',
   }),
   messages: Object.freeze({
     name: 'Messages',

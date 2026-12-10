@@ -15,22 +15,22 @@ const { designPrompt } = require('../src/services/design-bot');
 const CSS = fs.readFileSync(path.join(__dirname, '..', 'public', 'css', 'app.css'), 'utf8');
 
 test('the bot page\'s numbers are the ones the stylesheet sets', () => {
-  // The AI page's rules, as public/css/app.css writes them.
+  // 10 Dec 2026: the bot page is the Workshop's card (app.css, ALL WORKSHOP
+  // THREADS IS THE WORKSHOP), as public/css/app.css writes it.
   assert.match(CSS, /--list-pane-w: 22rem;/);
-  assert.match(CSS, /--ai-list-min: var\(--list-pane-w\);/);
-  assert.match(CSS, /--ai-main-auto: max\(400px, calc\(var\(--ai-room\) - var\(--list-pane-w\)\)\);/);
+  assert.match(CSS, /--ws-card-gap-start: 8px;/);
+  assert.match(CSS, /--ws-card-gap-end: 12px;/);
+  assert.match(CSS, /--ws-panel-w: 380px;/);
   assert.match(CSS, /--platform-rail-full: 212px;/);
 
   const bot = layout.WIDTHS['homeroom-bot'];
   const room = layout.DESKTOP - layout.RAIL_FULL;
   assert.equal(layout.RAIL_FULL, 212, 'the desktop rail is --platform-rail-full');
-  assert.equal(bot.desktop.list, 352, 'the list is --list-pane-w, 22rem');
-  // 14 Nov 2026: what opens beside the list is a thread (Main Chat is gone).
-  assert.equal(bot.desktop.thread, room - bot.desktop.list, 'the thread takes the room the list does not');
-  assert.equal(bot.desktop.thread, 716, '--ai-main-auto at 1280: 1068 less the 352px list');
+  assert.equal(bot.desktop.list, 380, 'the list is the Workshop\'s --ws-panel-w panel');
+  assert.equal(bot.desktop.thread, room - 20 - bot.desktop.list, 'the thread takes the rest of the card');
+  assert.equal(bot.desktop.thread, 668, 'at 1280: a 1048px card less the 380px list');
   assert.equal(layout.WIDTHS['main-chat'], undefined, 'Main Chat is no page any more');
-  assert.equal(bot.desktop.singleColumn, 672, 'with nothing open the list is a centred max-w-2xl');
-  assert.equal(layout.WIDTHS.messages.desktop.list, 352, 'Messages shares --list-pane-w with the bot tab (#6495)');
+  assert.equal(layout.WIDTHS.messages.desktop.list, 352, 'Messages keeps --list-pane-w (#6495)');
   assert.equal(bot.phone.list, 390, 'a phone has no columns: the list is the screen');
 });
 
@@ -50,7 +50,7 @@ test('every page designPrompt lists has a phone and a desktop width', () => {
 test('layoutLines names each page, its widths and the rule', () => {
   const lines = layout.layoutLines();
   assert.match(lines[0], /^REAL SIZES/);
-  assert.match(lines.join('\n'), /the Homeroom bot page:[^\n]*thread 716px/);
+  assert.match(lines.join('\n'), /the Homeroom bot page:[^\n]*thread 668px/);
   assert.doesNotMatch(lines.join('\n'), /Main Chat|mainChat/);
   assert.match(lines.join('\n'), /never make a column wider than the real one/);
   assert.doesNotMatch(lines.join('\n'), /—/);

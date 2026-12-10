@@ -65,14 +65,11 @@ test('--list-edge-gap is one figure, declared once on :root', () => {
   assert.equal(found[0].value, '16px');
 });
 
-test('the bot tab reads it: its cards\' side margin and its folded list\'s gap', () => {
+test('the bot tab reads it: its cards\' side margin', () => {
   assert.match(lists, /const PLANE = `mx-\[var\(--list-edge-gap,16px\)\] \$\{SHEET\}`;/);
-  const folded = decls('--ai-main-w').filter((d) => /data-ai-list-closed/.test(d.parent.selector));
-  assert.ok(folded.length >= 2, 'the folded list sets the column width twice (pane and page)');
-  for (const d of folded) {
-    assert.match(d.value, GAP, `${d.parent.selector} leaves the shared gap`);
-    assert.doesNotMatch(d.value, /-\s*16px\)/, `${d.parent.selector} spells the gap out`);
-  }
+  // 10 Dec 2026: the tab's own folded list (and the column widths it set) went
+  // with its shell; its list is the Workshop's, placed by the same sum.
+  assert.equal(decls('--ai-main-w').length, 0);
 });
 
 test('the List view takes its inset and gap from it, on a window of 768px or more', () => {

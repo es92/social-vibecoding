@@ -95,10 +95,11 @@ test('the box is declared once, on body, beside the rail\'s tokens', () => {
   assert.match(CSS, /@media \(min-width: 768px\) \{\n  html:not\(\[data-side-strip\]\):not\(\[data-side-corner\]\) body \{\n    --platform-notch-left: var\(--un-safe-inset-left, env\(safe-area-inset-left, 0px\)\);\n    --platform-notch-right: var\(--un-safe-inset-right, env\(safe-area-inset-right, 0px\)\);[^}]*--platform-float-left: var\(--platform-notch-left\);\n    --platform-float-right: var\(--platform-notch-right\);/);
 });
 
-test('the bot tab\'s room is the page\'s box, the value it always had', () => {
-  // It was `100vw - rail - strip`: the same three things, now taken off in
-  // one place (tests/ai-screen.test.js pins the rest of the block).
-  assert.match(CSS, /body:has\(#ai-screen:not\(\.hidden\)\) \{\s+--ai-room: var\(--platform-usable-w\);/);
+test('the bot tab\'s card is the page\'s box less its gaps, as the Workshop\'s is', () => {
+  // It was `--ai-room` (`100vw - rail - strip`); since 10 Dec 2026 the page is
+  // the Workshop's card, sized from the same usable box.
+  assert.doesNotMatch(CSS, /--ai-room:/);
+  assert.match(CSS, /html:root body > #ai-screen:has\(> \.dev-ws\[data-ws-tab="all"\]\[data-ws-view="list"\]\) \{[^}]*width: calc\(var\(--platform-usable-w\) - var\(--ws-card-gap-start\) - var\(--ws-card-gap-end\)\);/);
 });
 
 // ── Nothing else takes a width from the window ──────────────────────────
