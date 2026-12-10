@@ -11430,15 +11430,7 @@ html:root :is(#profile-identity-card #profile-edit-btn, .profile-inline-form but
 html:root #profile-root #profile-stats > [data-profile-stat] > :first-child { font-family: var(--wip-font); font-weight: 650; }
 html:root #profile-root #profile-stats > [data-profile-stat] > :last-child { color: var(--ed-muted); }
 html:root #profile-root > div:has(> div > #profile-identity-card) { row-gap: 0; column-gap: 2rem; }
-html:root #profile-root .profile-preferences-card {
-  padding: 1rem 1.25rem;
-  background: var(--ed-paper);
-  border: 1px solid var(--ed-line);
-  border-radius: 1rem;
-  margin-bottom: 1rem;
-}
-html:root :is(#profile-root, #settings-root) .profile-details-card h2,
-html:root .profile-preferences-card h2 {
+html:root :is(#profile-root, #settings-root) .profile-details-card h2 {
   font-family: var(--ed-serif);
   font-weight: 460;
   font-size: 1.5rem;
@@ -11469,10 +11461,6 @@ html:root :is(#profile-root, #settings-root) .profile-details-card .profile-deta
 html:root :is(#profile-root, #settings-root) .profile-details-card .profile-details-actions { display: flex; justify-content: space-between; gap: 0.75rem; margin-top: 0.75rem; }
 html:root :is(#profile-root, #settings-root) .profile-details-card .profile-details-actions button[type="button"] { border: 0; padding-inline: 0.5rem; background: none; box-shadow: none; color: var(--ed-muted); font-weight: 400; }
 html:root :is(#profile-root, #settings-root) .profile-details-card [role="alert"] { color: var(--state-blocked); font-size: 0.8125rem; }
-html:root #profile-root #profile-preferences > a { display: flex; align-items: center; gap: 0.75rem; padding-block: 0.625rem; font-size: 0.8125rem; border-bottom: 1px solid var(--ed-rule); }
-html:root #profile-root #profile-preferences > a:last-child { border-bottom: 0; }
-html:root #profile-preferences > a > svg { width: 1.125rem; height: 1.125rem; }
-html:root #profile-preferences > a > span { flex: 1; }
 html:root #profile-root .profile-section-links { display: flex; gap: 1.75rem; overflow-x: auto; border-bottom: 1px solid var(--ed-line); margin-bottom: 1.5rem; }
 html:root #profile-root .profile-section-links > :is(a, button) { padding: 0.5rem 0.5rem 0.75rem; white-space: nowrap; font-family: var(--ed-serif); font-weight: 460; font-size: 1.0625rem; border-bottom: 3px solid transparent; }
 html:root #profile-root .profile-section-links > [aria-current="page"] { border-bottom-color: var(--ed-sun); }
@@ -35952,7 +35940,7 @@ html:root :is(#profile-root, #settings-root) .profile-details-card .profile-deta
 html:root :is(#profile-root, #settings-root) .profile-details-card input[readonly] { background: var(--one-quiet); box-shadow: inset 0 0 0 1px var(--one-hair); color: var(--one-ink-2); }
 html:root :is(#profile-root, #settings-root) .profile-details-card .profile-details-label { color: var(--one-ink); font-size: 13px; font-weight: 500; }
 /* Its cards are the shared card. */
-html:root #profile-root :is(#profile-activity, #profile-impact, .profile-details-card, .profile-preferences-card, #public-profile-card, section[id^="profile-"] > .ui-glist),
+html:root #profile-root :is(#profile-activity, #profile-impact, .profile-details-card, #public-profile-card, section[id^="profile-"] > .ui-glist),
 html:root #profile-recent-activity ul {
   border: 0;
   border-radius: 20px;
