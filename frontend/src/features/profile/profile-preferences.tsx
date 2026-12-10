@@ -1,17 +1,92 @@
-/** The reference's preference card and page links, using existing destinations. */
-import { BellIcon, ChevronRightIcon, CogIcon, ShieldCheckIcon } from '@/components/ui/icons';
+/** You's Preferences: three doors into Settings, drawn like the Rewards and
+ *  Account sections beside them (./account-panel.tsx). */
+import { useState } from 'react';
+import { GroupedList, ListRow, SectionHeader } from '@/components/ui/grouped-list';
+import { IconTile } from '@/components/ui/icon-tile';
+import { BellIcon, ShieldCheckIcon, SunIcon } from '@/components/ui/icons';
 import { useMessages } from '../../lib/i18n/react';
+import { useIsomorphicLayoutEffect } from '../../lib/legacy-dom';
 import { tabAddress, type YouTab } from './you-tabs';
 import { Profile } from './profile.js';
 
+/** The rows' two lines, as account-panel.tsx sets them. */
+const TITLE = 'text-base font-semibold';
+const SUBTITLE = 'text-[0.8125rem]';
+
+type ThemeMode = 'light' | 'dark' | 'system';
+const THEME_LINES: Record<ThemeMode, string> = {
+  light: 'profile:preferences.appearanceLight',
+  dark: 'profile:preferences.appearanceDark',
+  system: 'profile:preferences.appearanceSystem',
+};
+
+/**
+ * The theme this device is set to: what Appearance's line says. Read from
+ * `window.Theme`, the inline head block Settings' own theme control reads and
+ * writes (settings/sections/theme.tsx), and read again when it changes. Null
+ * until read, and wherever there is no such block.
+ */
+function useThemeMode(): ThemeMode | null {
+  const [mode, setMode] = useState<ThemeMode | null>(null);
+  useIsomorphicLayoutEffect(() => {
+    if (typeof window === 'undefined') return;
+    const theme = (window as { Theme?: { get?: () => string; onChange?: (fn: () => void) => void } }).Theme;
+    const sync = () => {
+      const current = theme?.get?.();
+      setMode(current === 'light' || current === 'dark' || current === 'system' ? current : null);
+    };
+    sync();
+    theme?.onChange?.(sync);
+  }, []);
+  return mode;
+}
+
+/**
+ * Appearance, Notifications and Privacy, each a door to its Settings page.
+ * The heading sits over the card and the rows are the shared list rows, the
+ * same as Rewards and Account (it was a card with the heading inside and bare
+ * glyph rows). Appearance's glyph is the sun Settings gives its page; each
+ * row's second line says what is behind it, Appearance's the theme this
+ * device uses. Push state is not at hand without asking the browser, so
+ * Notifications says what the page holds instead.
+ */
 export function ProfilePreferences() {
   const t = useMessages('profile');
-  return <section id="profile-preferences" className="profile-preferences-card">
-    <h2>{t('profile:preferences.title')}</h2>
-    <a href="#settings/theme"><CogIcon aria-hidden="true"/><span>{t('profile:preferences.appearance')}</span><ChevronRightIcon aria-hidden="true"/></a>
-    <a href="#settings/alerts"><BellIcon aria-hidden="true"/><span>{t('profile:settings.notifications.title')}</span><ChevronRightIcon aria-hidden="true"/></a>
-    <a href="#settings/contact-privacy"><ShieldCheckIcon aria-hidden="true"/><span>{t('profile:preferences.privacy')}</span><ChevronRightIcon aria-hidden="true"/></a>
-  </section>;
+  const theme = useThemeMode();
+  return (
+    <section id="profile-preferences" className="mt-2">
+      <SectionHeader>{t('profile:preferences.title')}</SectionHeader>
+      <GroupedList className="mx-0" tone="plane">
+        <ListRow
+          as="a"
+          href="#settings/theme"
+          leading={<IconTile size="sm"><SunIcon /></IconTile>}
+          title={t('profile:preferences.appearance')}
+          titleClassName={TITLE}
+          subtitle={theme ? t(THEME_LINES[theme]) : t('profile:preferences.appearanceHint')}
+          subtitleClassName={SUBTITLE}
+        />
+        <ListRow
+          as="a"
+          href="#settings/alerts"
+          leading={<IconTile size="sm"><BellIcon /></IconTile>}
+          title={t('profile:settings.notifications.title')}
+          titleClassName={TITLE}
+          subtitle={t('profile:preferences.notificationsHint')}
+          subtitleClassName={SUBTITLE}
+        />
+        <ListRow
+          as="a"
+          href="#settings/contact-privacy"
+          leading={<IconTile size="sm"><ShieldCheckIcon /></IconTile>}
+          title={t('profile:preferences.privacy')}
+          titleClassName={TITLE}
+          subtitle={t('profile:preferences.privacyHint')}
+          subtitleClassName={SUBTITLE}
+        />
+      </GroupedList>
+    </section>
+  );
 }
 
 /** The five tabs of the standard profile (#7134). The row looks like tabs, so
