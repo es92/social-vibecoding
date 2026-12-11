@@ -106,7 +106,8 @@ test('the list as wired: a visit per project while it is on screen, the tab\'s m
   assert.equal((list.match(/since=\{newSince\}/g) || []).length, 1, 'the cards are told when the visit was; Done\'s weeks are not');
   const shared = read('frontend/src/features/dev-board/list/task-cards.tsx');
   // 11 Dec 2026: both lists are quiet (the card form went), so neither hands its rows a time.
-  assert.equal((shared.match(/<BandRows /g) || []).length, 3, 'each open card\'s rows');
+  // 11 Dec 2026: and the half-open tray's one row, the thread open beside the list (list-tray.tsx HALF OPEN).
+  assert.equal((shared.match(/<BandRows /g) || []).length, 4, 'each open card\'s rows, and the half-open tray\'s one row');
   assert.doesNotMatch(shared, /<BandRows [^>]*since=/, 'the rows are handed no time, so they draw no line');
   assert.match(shared, /const fresh = newCount\(lines\);/);
   assert.match(shared, /const freshWords = since\s+\? tp\('project:boardList\.card\.freshSince', \{ count: fresh, time: since \}\)\s+: tp\('project:boardList\.card\.fresh', \{ count: fresh \}\);/, 'the tag says how many and since when');
