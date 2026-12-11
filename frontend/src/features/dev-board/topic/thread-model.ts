@@ -549,6 +549,13 @@ export function requestPill(
    * (`pastTheVote`), as the timeline's last step does.
    */
   phase: ChangePhase | null = null,
+  /**
+   * 11 Dec 2026: what happened to the one change's checks, when they did
+   * not pass and the page knows how (./card-model.ts failedChecks,
+   * failedTitle): said in place of the row's "Checking", as the status card
+   * and the timeline say it.
+   */
+  failed: Phrase | null = null,
 ): RequestPill | null {
   // 10 Dec 2026 (one status card): the head ALWAYS says where the request
   // stands once a row says it, closed included, Reading it included; the
@@ -572,7 +579,11 @@ export function requestPill(
   // stage the header used to leave unnamed (reading, planning, waiting for
   // its requester) says the row's own words now.
   if (!named) return items || rowPill(work, say, yours, null);
-  return rowPill(work, say, yours, items && items.key === 'choosing' ? say('project:topic.thread.pill.choosing') : null);
+  const pill = rowPill(work, say, yours, items && items.key === 'choosing' ? say('project:topic.thread.pill.choosing') : null);
+  if (!failed || work.stage !== 'checking') return pill;
+  const said: RequestPill = { ...pill, label: say(failed.id, failed.values), tone: 'blocked' };
+  delete said.spinner;
+  return said;
 }
 
 const wordsOf = (id: string): WorkWords => ({ stage: { id }, stageOthers: { id }, line: null });

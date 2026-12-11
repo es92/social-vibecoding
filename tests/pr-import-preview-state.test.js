@@ -275,7 +275,9 @@ test('dapp.json asserts the text the new pills render', () => {
   const texts = mine.map((t) => t.expectText).filter(Boolean);
   assert.ok(texts.some((t) => /Preview building/.test(t)), 'building pill checked');
   // #4455: a change's page says it in its Testing card, beside the retry.
-  assert.ok(texts.some((t) => /Preview unavailable|The preview didn’t start/.test(t)), 'unavailable chip checked');
+  // 11 Dec 2026: its status card says it in its own words, "Preview didn't
+  // start" (tests/failed-checks-words.test.js).
+  assert.ok(texts.some((t) => /Preview unavailable|The preview didn’t start|Preview didn't start/.test(t)), 'unavailable chip checked');
 });
 
 // ── what replaced the leader's sweeper passes ──────────────────────────

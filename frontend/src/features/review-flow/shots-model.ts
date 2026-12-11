@@ -14,11 +14,15 @@
  *     new app's first version, which has no before; a run from before the
  *     screens were worked out) gets one picture per change and screen size,
  *     drawn whole;
- *   - the declared changes, numbered, each with what its shots leave out,
- *     what the shots agent did to both builds to reach it, and its clips;
+ *   - the declared changes, numbered, each with what the shots agent did to
+ *     both builds to reach it, and its clips. The agent's own note on what
+ *     its shots leave out stays in the stored verdict for agents (get_proposal);
+ *     the viewer does not draw it;
  *   - the changes no screen shows (skipped, failed, or only a clip at a size
  *     no screen has), listed under the picture;
- *   - the problems noticed on the after build.
+ *   - the problems noticed on the after build;
+ *   - each screen size's width, so a size the catalog has no name for is
+ *     called by its width.
  *
  * Every address is checked again here: a still or clip is drawn only from
  * this change's own shots route, never from an absolute URL.
@@ -69,8 +73,6 @@ export interface ShotClaim {
   status: ShotStatus | null;
   /** Why it was skipped or failed, in the shots agent's words. */
   reason: string;
-  /** What its shots leave out ("Not in these shots: …"). */
-  note: string;
   conditions: ShotCondition[];
   clips: ShotClip[];
 }
@@ -111,6 +113,12 @@ export interface ShotsModel {
   /** The changes listed under the picture, by number, and the clips each still needs there. */
   rest: { n: number; clips: ShotClip[] }[];
   notices: ShotNotice[];
+  /**
+   * Each screen size's width in CSS pixels, by its name, where the run says:
+   * a screen it worked out, or a still taken at that size. A size the
+   * catalog has no name for is called by its width ("900px wide").
+   */
+  widths: Record<string, number>;
   baseSha: string | null;
   headSha: string | null;
   planHash: string | null;
@@ -148,6 +156,28 @@ function viewportsOf(claim: Raw): string[] {
   return Array.isArray(claim.viewports) && claim.viewports.length
     ? claim.viewports.slice(0, 2).map(String)
     : ['desktop'];
+}
+
+/**
+ * Pure: each screen size's width in CSS pixels, by its name: the run's own
+ * screens first, then a whole-screen still taken at that size (its file's
+ * width over its density). A size neither names is left out.
+ */
+export function widthsOf(raw: Raw, artifacts: Raw[]): Record<string, number> {
+  const widths: Record<string, number> = {};
+  const keep = (viewport: unknown, width: number) => {
+    const name = typeof viewport === 'string' ? viewport : '';
+    if (name && !Object.hasOwn(widths, name) && Number.isFinite(width) && width >= 1) widths[name] = Math.round(width);
+  };
+  for (const screen of Array.isArray(raw.screens) ? raw.screens : []) {
+    if (screen && typeof screen === 'object') keep(screen.viewport, Number(screen.width));
+  }
+  for (const a of artifacts) {
+    if (a.variant !== 'context' || a.media !== 'png') continue;
+    const density = Number(a.density) >= 1 ? Number(a.density) : 1;
+    keep(a.viewport, Number(a.width) / density);
+  }
+  return widths;
 }
 
 /** The verified run a change shows: its own, or the previous version's while this one has none. */
@@ -240,7 +270,6 @@ export function readShots(
       absentBefore: claim.baseState === 'not_present',
       status,
       reason: result && typeof result.reason === 'string' ? result.reason : '',
-      note: shown && typeof result!.note === 'string' ? result!.note : '',
       conditions,
       clips,
     };
@@ -320,6 +349,7 @@ export function readShots(
 
   const sha = (value: unknown) => (typeof value === 'string' && value ? value : null);
   return {
+    widths: widthsOf(raw, artifacts),
     previousVersion: raw.previousVersion === true,
     afterOnly,
     themes,

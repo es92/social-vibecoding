@@ -68,6 +68,7 @@ import { closeStep, openStep, useLead, useOpenStep, useParts } from './step-stor
 import { StatusCard, StatusHead, StatusVoteRow, bringIntoThread, goToStatus, joinButton, useStatusViewer, type StatusButtons } from './status-card';
 import { useActionPlaces } from './action-places';
 import { statusView } from './status-card-model';
+import { failedChecks, failedTitle } from './card-model';
 import { changeButtons, changeCan, mayStop, stopButton } from './status-parts';
 import { shortDate } from '../../../lib/timestamp';
 import { StepLayer, ThreadBarTile, ThreadCardContext, ThreadFoot, ThreadKicker, WordsBy, threadProjectName } from './thread-card';
@@ -742,11 +743,16 @@ export function RequestHead({ r }: { r: RequestView }): ReactNode {
   const asked = (r.standing as { mine?: boolean } | null | undefined)?.mine !== false;
   const headYours = headRow === standing ? asked : true;
   const leadPhase = leadParts ? leadParts.phase : null;
+  // 11 Dec 2026: its one change's checks did not pass, and its Testing card
+  // says how: the head says what happened, as the status card and the
+  // timeline do (./card-model.ts failedChecks).
+  const leadFailure = leadParts ? failedChecks({ phase: leadPhase, failure: leadParts.failure, fix: leadParts.fix, row: headRow }) : null;
   // 10 Dec 2026: and always one, once the thread is read: with no row and
   // nothing in its thread, nobody has started on it (the status card says
   // the same).
   const pill = requestPill(
     layout, r.status.closed ? 'closed' : headRow, (id, values) => translate(id, values), headYours, leadPhase,
+    leadFailure ? failedTitle(leadFailure) : null,
   ) || (holding ? null : {
     tier: 1, yes: 0, no: 0, majority: 1, advisory: 0, lock: false, key: 'not_started', label: translate('core:work.stage.notStarted'), tone: 'neutral',
   });
@@ -916,6 +922,8 @@ export function RequestHead({ r }: { r: RequestView }): ReactNode {
     closed: !!r.status.closed,
     phase: leadPhase,
     fix: leadParts ? leadParts.fix : null,
+    // 11 Dec 2026: what its one change's checks came to, when they did not pass.
+    failure: leadParts ? leadParts.failure : null,
     changes: layout.changes,
     tally: leadParts ? leadParts.tally : null,
     waiting: leadParts ? leadParts.waiting : null,

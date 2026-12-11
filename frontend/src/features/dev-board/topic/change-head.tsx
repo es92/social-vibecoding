@@ -67,7 +67,7 @@ import type { ChangeGateView, ChangeMergeView, ChangeThreadView, ChangeUpstreamV
 import { shortDate } from '../../../lib/timestamp';
 import { changeRail, leadRow, type RailOpen } from './rail-model';
 import type { Standing } from '../../../lib/work-state';
-import { changeFoot, changePhase, fixStanding, type ChangePhase } from './card-model';
+import { changeFoot, changePhase, failedChecks, failedTitle, fixStanding, type ChangePhase } from './card-model';
 import { closeStep, isGates, openStep, useOpenStep } from './step-store';
 import { NoPicture, StepLayer, ThreadBarTile, ThreadCardContext, ThreadFoot, ThreadKicker, WordsBy, threadProjectName } from './thread-card';
 import { ThreadExits, ThreadShowList } from './thread-exits';
@@ -100,9 +100,21 @@ function host(id: string): Element | null {
 /**
  * T2.3: the pill a change's header wears: the stored row's words while that
  * row is not up for a vote (AppView._workPill), else the vote's own pill.
+ *
+ * 11 Dec 2026: a row's "Checking" over checks that did not pass says what
+ * happened instead ("Preview didn't start", "Tests failed"), in the words
+ * the status card and the timeline say it with (./card-model.ts
+ * failedChecks). Only the row's pill: the vote's own pill already says its
+ * own thing about the change.
  */
-export function headPill(v: Pick<ChangeThreadView, 'pill' | 'status'>): StatusPillState | null {
-  return v.pill || v.status || null;
+export function headPill(v: Pick<ChangeThreadView, 'pill' | 'status'> & Partial<Pick<ChangeThreadView, 'votes' | 'testing' | 'merge' | 'work'>>): StatusPillState | null {
+  const pill = v.pill || v.status || null;
+  if (!pill || !v.pill || !v.testing || !v.votes || !String(pill.key || '').startsWith('work_')) return pill;
+  const phase = changePhase({ status: v.status ? { key: v.status.key, label: v.status.label } : null, votes: v.votes, testing: v.testing, merge: v.merge || null });
+  const failure = failedChecks({ phase, failure: v.testing.failure, fix: fixStanding(v.testing), row: v.work || null });
+  if (!failure) return pill;
+  const title = failedTitle(failure);
+  return { ...pill, label: translate(title.id, title.values), tone: 'blocked', spinner: false };
 }
 
 /**
@@ -961,9 +973,15 @@ function ChecksSummary({ v, actions }: { v: ChangeThreadView; actions: ReactNode
  * The card's title says where it stands and its tally ("0 of 1 yes"), so
  * neither is said again. Null when there is nothing more to say.
  */
-export function panelDetail(v: Pick<ChangeThreadView, 'votes' | 'testing' | 'merge' | 'work'>, phase: ChangePhase, { myVote = null, release = null }: {
+export function panelDetail(v: Pick<ChangeThreadView, 'votes' | 'testing' | 'merge' | 'work'>, phase: ChangePhase, { myVote = null, release = null, row }: {
   myVote?: 'yes' | 'no' | null;
   release?: string | null;
+  /**
+   * The row the card is worded from, where it is not the change's own: a
+   * request's page with one change words its card from the request's row
+   * (./rail-model.ts leadRow). Absent: the change's own row (`v.work`).
+   */
+  row?: Standing | null;
 } = {}): string | null {
   const bare = (text: string | null | undefined) => String(text || '').replace(/[.\s]+$/, '');
   const facts = (v.votes.facts || [])
@@ -981,7 +999,21 @@ export function panelDetail(v: Pick<ChangeThreadView, 'votes' | 'testing' | 'mer
     // Tests still running, or failed: how far they are, or what failed, then
     // the open vote's facts, as the panel said them.
     case 'testing': lead = [bare(v.testing.figure), ...facts]; break;
-    case 'failed': lead = [counted ? '' : bare(v.testing.figure), ...facts]; rest = v.testing.note || []; break;
+    case 'failed': {
+      // 11 Dec 2026 (PR 7721's page): checks that did not pass are said by
+      // the card's own title and sentence ("Preview didn't start", and what
+      // to press), so the line keeps the open vote's facts and who has to
+      // fix failed tests. The failure's own account (a preview's error, the
+      // test that failed) is in the layer See what failed opens, never here.
+      const failure = failedChecks({ phase, failure: v.testing.failure, fix: fixStanding(v.testing), row: row === undefined ? v.work || null : row });
+      if (failure) {
+        lead = facts;
+        rest = failure === 'tests' && v.testing.authorNote ? [v.testing.authorNote] : [];
+        break;
+      }
+      lead = [counted ? '' : bare(v.testing.figure), ...facts]; rest = v.testing.note || [];
+      break;
+    }
     case 'approved': lead = merge ? [bare(merge.figure)] : []; rest = merge ? [] : notes; break;
     case 'going':
       lead = merge ? [bare(merge.figure)] : [];
@@ -1030,7 +1062,7 @@ export function ChangeFoot({ id, card, v, page, ballot = false, tail = null, row
   // The line under the headline: short facts, then the card's own sentences.
   // The long account of what failed is in the layer See what failed opens,
   // and what an approved change waits on is the timeline's note.
-  let lines = foot.sub;
+  let lines = foot.say ? [t(foot.say.id, foot.say.values), ...foot.sub] : foot.sub;
   if (foot.gate === 'votes' && release) lines = [...lines, t('project:topic.change.gate.release', { release })];
   const facts = foot.facts.map((f) => (typeof f === 'string' ? f : t(f.id, f.values)));
   // "Live · Since Nov 14": the day it went live leads its line.
@@ -1182,6 +1214,8 @@ export function ChangeThreadHead({ id, card, body, v, linkedIssues, onIssuesSave
     row: v.work || null,
     phase,
     fix: parts ? parts.fix : null,
+    // 11 Dec 2026: what its checks came to, when they did not pass.
+    failure: parts ? parts.failure : null,
     tally: parts ? parts.tally : null,
     waiting: parts ? parts.waiting : null,
     myVote,

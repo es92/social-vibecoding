@@ -441,6 +441,10 @@ const STAGING_SEEDS = Object.freeze([
   // answering 503, so the Testing card says the preview looks at fault (and
   // never "Its author needs to fix this").
   stagingSeed('seedStagingBotFixesPlatform', async (pool, config) => { await seedStagingBotFixesPlatform(pool); }),
+  // 11 Dec 2026's shots (PR 7721's page): a person's change whose preview
+  // never started, so its page says "Preview didn't start" rather than
+  // "Checking" over the server's error.
+  stagingSeed('seedStagingPreviewDidntStart', async (pool, config) => { await seedStagingPreviewDidntStart(pool); }),
   // #6389's shots: the capture member's OWN change, made in Claude Code, its
   // vote met but its tests failing and conflicting with main. A fresh
   // staging copy has no such change (it comes from a coding agent outside
@@ -8512,6 +8516,71 @@ async function seedStagingBotFixesPlatform(pool) {
     );
   } catch (err) {
     log.warn('db', 'Staging Homeroom bot platform-fix seeding failed', { message: err.message });
+  }
+}
+
+/**
+ * 11 Dec 2026's shots (PR 7721's page): a person's change on Homeroom whose
+ * preview never started, so none of its tests ran. Its stored row is the
+ * one such a change gets (Checking, its tests failing), and its Testing card
+ * says the preview did not start (services/staging.js previewDisplayState:
+ * no preview, its checks in error, and why), with the preview's own error
+ * behind See what failed: the page the owner saw, which a fresh staging copy cannot
+ * reach on its own because nothing there builds previews or runs checks.
+ *
+ * Its author is an obviously fake person, so the shots' member reads it as
+ * a voter does (Vote, Retry preview, See what failed). Its head is not a
+ * 40-character sha on purpose: the preview machine adopts every promoted
+ * change with a real head and builds it, and this one has no branch. Its id
+ * and its request's number are fixed, in ranges no real session or request
+ * reaches, because the declared start path names them. Obviously fake,
+ * idempotent, and strictly a no-op outside staging.
+ */
+async function seedStagingPreviewDidntStart(pool) {
+  if (process.env.USERNODE_ENV !== 'staging') return;
+  const SESSION_ID = 999_999_986;
+  const NUMBER = 900092;
+  const title = 'Staging demo: a change whose preview didn\'t start';
+  const error = 'Staging demo: the preview\'s database did not start (an obviously fake error).';
+  const head = 'staging-fixture-head';
+  try {
+    const apps = await pool.query('SELECT id FROM apps WHERE self_hosted = TRUE ORDER BY id ASC LIMIT 1');
+    if (!apps.rows.length) return seedSkipped('no self-hosted project');
+    const appId = apps.rows[0].id;
+    const author = (await pool.query(
+      `INSERT INTO users (username, password, has_platform_access)
+       VALUES ('staging-demo-preview-author', 'staging-demo-not-a-login', TRUE)
+       ON CONFLICT (username) DO UPDATE SET username = EXCLUDED.username
+       RETURNING id`)).rows[0];
+    await pool.query(
+      `INSERT INTO requests (app_id, number, title, body, created_by, created_at, updated_at)
+       SELECT $1::int, $2::int, $3::text, 'Staging demo: obviously fake. A change for it was built, and its preview did not start.', $4::int,
+              NOW() - INTERVAL '3 days', NOW() - INTERVAL '3 days'
+        WHERE NOT EXISTS (SELECT 1 FROM requests WHERE app_id = $1::int AND number = $2::int)`,
+      [appId, NUMBER, title, author.id],
+    );
+    const session = await pool.query(
+      `INSERT INTO chat_sessions
+         (id, app_id, user_id, branch_name, session_title, pr_title, status, linked_issues, promoted_at,
+          staging_url, check_state, check_phase, check_error_detail,
+          reviewed_head_sha, checks_commit_sha, test_results, pr_summary_md, created_at, last_activity_at)
+       SELECT $7::int, $1::int, $2::int, $3::text, $4::text, $4::text, 'promoted', ARRAY[$5::int]::int[], NOW() - INTERVAL '2 hours',
+              NULL, 'error', 'done', $8::text,
+              $6::text, $6::text, '[]'::jsonb,
+              'Staging demo: a change whose preview did not start, so none of its tests ran.',
+              NOW() - INTERVAL '2 days', NOW() - INTERVAL '2 hours'
+        WHERE NOT EXISTS (SELECT 1 FROM chat_sessions WHERE id = $7::int)
+        RETURNING id`,
+      [appId, author.id, 'staging-fixture/preview-didnt-start', title, NUMBER, head, SESSION_ID, error],
+    );
+    if (!session.rows.length) {
+      const taken = await pool.query('SELECT branch_name FROM chat_sessions WHERE id = $1', [SESSION_ID]);
+      if (taken.rows[0]?.branch_name !== 'staging-fixture/preview-didnt-start') {
+        log.warn('db', 'Staging preview-didn\'t-start fixture id is taken', { sessionId: SESSION_ID });
+      }
+    }
+  } catch (err) {
+    log.warn('db', 'Staging preview-didn\'t-start seeding failed', { message: err.message });
   }
 }
 
@@ -21997,10 +22066,12 @@ async function migrateAppDbsToPerRole(pool, config) {
 
   log.info('db', 'Running per-app role migration');
 
+  // Tables projects provision a NOLOGIN database owner and a separate Wasm
+  // login. Neither adoption nor repair may turn that owner into an app login.
   const { rows } = await pool.query(
     `SELECT id, slug, name, container_id, manifest_snapshot, db_password, status, self_hosted
        FROM apps
-       WHERE COALESCE(self_hosted, FALSE) = FALSE
+       WHERE framework = 1 AND COALESCE(self_hosted, FALSE) = FALSE
          AND status NOT IN ('deleted', 'creating', 'awaiting_secrets')`
   );
 
@@ -22658,6 +22729,8 @@ module.exports = {
   // #6599: the ready draft the thread card's Put it up for a vote has to show.
   seedStagingReadyDraftChange,
   seedStagingBotFixesPlatform,
+  // 11 Dec 2026: the change whose preview never started (PR 7721's page).
+  seedStagingPreviewDidntStart,
   // #6563: the approved change GitHub is holding, the Merging card's shot.
   seedStagingGithubChecksHold,
   seedStagingGithubChecksFailing,

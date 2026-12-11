@@ -27,6 +27,14 @@ export interface GateLike {
   segments?: { weight: number; pct: number; state: string }[];
   /** Testing only, on a change Homeroom bot built whose tests failed: where its own fix stands. */
   botFix?: string | null;
+  /** Testing only, when its checks did not pass: what they came to (`ChecksFailure`, model.ts ChangeGateView). */
+  failure?: string | null;
+  /** Testing only: Fix it, for the change's author, when it is offered. */
+  fix?: unknown;
+  /** Testing only: its re-run, or the preview's retry. */
+  actions?: readonly unknown[];
+  /** Testing only: who has to fix its failed tests, in the card's own words. */
+  authorNote?: string | null;
 }
 
 export interface ChangeFootInput {
@@ -113,6 +121,11 @@ export interface ChangeFoot {
   facts: (string | Phrase)[];
   /** The rest of that line, as its sentences. */
   sub: string[];
+  /**
+   * 11 Dec 2026: a sentence of the catalog's that leads `sub`: what a change
+   * whose checks did not pass waits on, and what to press (`failedSentence`).
+   */
+  say?: Phrase | null;
   tone: FootTone;
   /** 0 to 1 while something is running; null otherwise. */
   progress: number | null;
@@ -138,11 +151,36 @@ export function barProgress(segments: GateLike['segments']): number | null {
  * the timeline's current step (./rail-model.ts), not a paragraph here.
  */
 export function changeFoot(input: ChangeFootInput): ChangeFoot {
-  const { status, votes, testing, merge } = input;
+  const { status, testing } = input;
   const key = status?.key || '';
   const label = status?.label || '';
+  const phase = changePhase(input);
+  // 11 Dec 2026: checks that did not pass say what happened, in the words
+  // the status card and the timeline say it with (`failedChecks`).
+  const failure = failedChecks({ phase, failure: testing.failure, fix: fixStanding(testing), row: input.work || null });
+  if (failure) return failedFoot(input, failure);
   const foot = liveFoot(input, key, label);
-  return storedFoot(foot, input.work || null, changePhase(input), input.yours !== false);
+  return storedFoot(foot, input.work || null, phase, input.yours !== false);
+}
+
+/**
+ * Pure: the foot of a change whose checks did not pass, in the failure's
+ * own words (`failedChecks`): what happened as its headline, then what to
+ * press, and who has to fix its tests where the Testing card names them.
+ * The failure's own account (a preview's error, the failed test) is in the
+ * layer See what failed opens, never on the foot.
+ */
+function failedFoot(input: ChangeFootInput, failure: ChecksFailure): ChangeFoot {
+  const { testing } = input;
+  const next: FailedNext = testing.fix ? 'fix' : (testing.actions || []).length ? 'rerun' : null;
+  return {
+    gate: 'testing', key: 'failed', headline: '',
+    title: failedTitle(failure),
+    facts: [],
+    say: failedSentence(failure, { count: failingCount(input.work), next }),
+    sub: failure === 'tests' && testing.authorNote ? [testing.authorNote] : [],
+    tone: 'bad', progress: null,
+  };
 }
 
 /** The phases a change's own status settles: merged, merging, a stalled release, closed. */
@@ -372,7 +410,129 @@ export function stageNote(standing: WorkState): Phrase | null {
     if (id) return { id };
   }
   if (stage === 'checking' && standing.line?.code === 'shots') return { id: 'project:topic.rail.note.shots' };
+  // 11 Dec 2026: a change whose tests failed (or whose preview never
+  // started: the row says both alike) is not running them.
+  if (stage === 'checking' && testsFailing(standing)) return { id: 'project:topic.rail.note.waitingFix' };
   return { id: STAGE_NOTES[stage] };
+}
+
+// ── A change whose checks did not pass ───────────────────────────────────
+
+/**
+ * What a change's checks came to when they did not pass, as its Testing card
+ * tells them apart (model.ts ChangeGateView `failure`, from
+ * AppView._changeTestingView): its preview never started, so no test ran
+ * (`preview`); its tests ran and failed (`tests`); or the run itself broke
+ * before they finished (`run`).
+ */
+export type ChecksFailure = 'preview' | 'tests' | 'run';
+
+const CHECKS_FAILURES: ReadonlySet<string> = new Set<ChecksFailure>(['preview', 'tests', 'run']);
+
+/**
+ * The lines of a checking row whose own words stand even over a preview that
+ * did not start: Homeroom or its bot is at it (syncing it with main, fixing a
+ * check, taking its screenshots).
+ */
+const AT_IT_LINES: ReadonlySet<string> = new Set(['shots', 'fixing_check', 'syncing', 'sync_wait']);
+
+/**
+ * Pure (11 Dec 2026, PR 7721's page): which failure a change whose checks
+ * did not pass is said by, or null where its words stay as they were.
+ *
+ * Nothing is stored for "its tests failed" or "its preview didn't start":
+ * the server keeps such a change Checking, with the line that its tests fail
+ * (services/work-state.js promotedChange). So the page said "Checking" and
+ * "Its tests are running" from the row, beside a red cross, a red bar and
+ * See what failed from its Testing card, and the preview's own error under
+ * them. The Testing card knows what happened, so it words the change
+ * wherever its status is said (the status card, the description card's row,
+ * the timeline's last step, the foot, the head's pill) when:
+ *
+ *   - its phase is `failed` (./card-model.ts changePhase: the Testing card
+ *     is red) and the card says which failure (`checksFailure`);
+ *   - Homeroom bot is not fixing it and has not stopped trying (`fix`, from
+ *     `fixStanding`): those keep their own words (Fixing, Stopped);
+ *   - the stored row, if there is one, is the change still Checking and says
+ *     its tests fail (lib/work-stages.ts FAILING_LINES), or, for a preview
+ *     that did not start, says nothing that Homeroom or its bot is at it.
+ *     A row of checks that are only still to come (a failing verdict about
+ *     an older version reads that way, decided 19 Nov 2026) is not a failure
+ *     of this one, so it reads as it did; one that moved on (building a fix,
+ *     up for a vote, stopped) says so in its own words.
+ */
+export function failedChecks(input: {
+  phase: ChangePhase | null | undefined;
+  failure: unknown;
+  fix: 'fixing' | 'stopped' | 'waiting' | null | undefined;
+  row: WorkState | null | undefined;
+}): ChecksFailure | null {
+  if (input.phase !== 'failed') return null;
+  const failure = typeof input.failure === 'string' && CHECKS_FAILURES.has(input.failure) ? input.failure as ChecksFailure : null;
+  if (!failure || input.fix === 'fixing' || input.fix === 'stopped') return null;
+  const row = input.row;
+  if (!row) return failure;
+  if (row.stage !== 'checking') return null;
+  const code = row.line?.code || '';
+  if (FAILING_LINES.has(code)) return failure;
+  return failure === 'preview' && !AT_IT_LINES.has(code) ? failure : null;
+}
+
+/** Pure: the failure a Testing card says its checks came to, or null. */
+export function checksFailure(testing: Pick<GateLike, 'failure'> | null | undefined): ChecksFailure | null {
+  const f = testing?.failure;
+  return typeof f === 'string' && CHECKS_FAILURES.has(f) ? f as ChecksFailure : null;
+}
+
+/** Each failure's title: what happened. Each id is written whole so the language inventory finds it. */
+const FAILED_TITLES: Readonly<Record<ChecksFailure, string>> = Object.freeze({
+  preview: 'project:topic.status.failed.preview',
+  tests: 'project:topic.rail.testsFailedPlain',
+  run: 'project:topic.status.failed.run',
+});
+
+/** Pure: what happened to a change's checks, as a title ("Preview didn't start", "Tests failed"). */
+export function failedTitle(failure: ChecksFailure): Phrase {
+  return { id: FAILED_TITLES[failure] };
+}
+
+/**
+ * What the viewer can do about it, as the page offers it: Fix it (its
+ * author asks Homeroom bot to fix the tests), else the re-run (run the
+ * checks again, or start the preview again), else nothing.
+ */
+export type FailedNext = 'fix' | 'rerun' | null;
+
+/** Each failure's sentence, by what the viewer can press. Written whole for the language inventory. */
+const FAILED_NOTES: Readonly<Record<ChecksFailure, Readonly<Record<'plain' | 'rerun' | 'fix', string>>>> = Object.freeze({
+  preview: { plain: 'project:topic.status.failed.note.preview', rerun: 'project:topic.status.failed.note.previewRetry', fix: 'project:topic.status.failed.note.preview' },
+  run: { plain: 'project:topic.status.failed.note.run', rerun: 'project:topic.status.failed.note.runRerun', fix: 'project:topic.status.failed.note.run' },
+  tests: { plain: 'project:topic.status.failed.note.tests', rerun: 'project:topic.status.failed.note.testsRerun', fix: 'project:topic.status.failed.note.testsFix' },
+});
+
+/** The same sentences for failed tests that were counted, in a `_one`/`_other` pair each. */
+const COUNTED_NOTES: Readonly<Record<'plain' | 'rerun' | 'fix', string>> = Object.freeze({
+  plain: 'project:topic.status.failed.note.testsCount',
+  rerun: 'project:topic.status.failed.note.testsRerunCount',
+  fix: 'project:topic.status.failed.note.testsFixCount',
+});
+
+/**
+ * Pure: the one sentence under a failure's title: that it can't merge yet
+ * and why, how many tests failed where that is counted, and what to press
+ * (`next`) where the viewer has that button. With no button to press it says
+ * what happened and what happens next, never a press the viewer cannot make.
+ */
+export function failedSentence(failure: ChecksFailure, { count = null, next = null }: { count?: number | null; next?: FailedNext } = {}): Phrase {
+  const how = next || 'plain';
+  const n = failure === 'tests' && Number(count) > 0 ? Math.floor(Number(count)) : 0;
+  return n ? { id: COUNTED_NOTES[how], values: { count: n } } : { id: FAILED_NOTES[failure][how] };
+}
+
+/** Pure: how many tests the stored row says failed, or null when it does not count them. */
+export function failingCount(row: WorkState | null | undefined): number | null {
+  const line = row?.line;
+  return line && line.code === 'checks_failing' && Number(line.failing) > 0 ? Number(line.failing) : null;
 }
 
 /**

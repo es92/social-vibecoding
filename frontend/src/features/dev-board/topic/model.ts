@@ -756,6 +756,14 @@ export interface ChangeGateView {
    */
   botFix?: 'fixing' | 'queued' | 'platform' | 'handed_off' | 'stopped' | null;
   /**
+   * 11 Dec 2026: Testing only, when its checks did not pass: what they came
+   * to (AppView._changeTestingView). `preview`: its preview never started,
+   * so no test ran; `tests`: its tests ran and failed; `run`: the run itself
+   * broke before they finished. The status card, the timeline and the head
+   * say it in these words (./card-model.ts failedChecks).
+   */
+  failure?: 'preview' | 'tests' | 'run' | null;
+  /**
    * Votes only, on a merge of Homeroom itself that is not live yet: the
    * server's `release` block, which the card words after the note and keeps
    * counting down ("Merged; goes live in the next release (about 8

@@ -32348,10 +32348,29 @@ a.dev-thread-tile-link:focus-visible { outline: 2px solid var(--accent); outline
 .shots-one .shots-view-meta { margin-top: 8px; }
 .shots-after-only { margin: 0 0 6px; font-size: 13px; font-weight: 650; color: var(--text-primary); }
 .shots-missing { margin: 0; padding: 12px 14px; font-size: 13px; color: var(--state-err-ink, #b91c1c); }
-.shots-clips { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; margin-top: 8px; }
-.shots-clip { flex: 1 1 200px; min-width: 0; margin: 0; }
-.shots-clip-caption { margin-bottom: 4px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted); }
-.shots-clip-video { display: block; width: 100%; max-height: 360px; border-radius: 8px; background: rgba(0, 0, 0, 0.35); }
+/* The screen's clips sit under its tiles and the list of changes beside
+   them, at the card's full width (shots-viewer.tsx ScreenClips). Inside that
+   list a pair had a column a row of tiles and a number narrower than the
+   card, so a desktop panel stacked them into ~300px slivers. */
+.shots-clip-set { display: grid; gap: 14px; margin-top: 12px; padding: 0 2px; }
+.shots-clip-set > .shots-clips, .shots-clip-set > .shots-clip-paired { margin-top: 0; }
+/* Before and after side by side, the same width each, starting together;
+   they stack only where two would each be narrower than 13rem (a phone's
+   card). A wide clip is never wider than 36rem, where 360px of height
+   already holds a 16:10 screen. */
+.shots-clips { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; margin-top: 8px; }
+.shots-clip { flex: 1 1 13rem; min-width: 0; max-width: 36rem; margin: 0; }
+/* A phone's clip is tall and narrow: no wider than 15rem, so a card never
+   blows it up to a desktop's width, and a pair stays side by side even on a
+   phone, where two still fit at 9.5rem each. */
+.shots-clips[data-shots-clips-shape="tall"] .shots-clip { flex-basis: 9.5rem; max-width: 15rem; }
+.shots-clips[data-shots-clips-shape="tall"] .shots-clip-video { max-height: 32rem; }
+.shots-clip-caption { display: flex; align-items: center; gap: 6px; min-height: 18px; margin-bottom: 4px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted); }
+/* Where the screen shows more than one change, a clip carries its number. */
+.shots-clip-caption .shots-change-n, .shots-clip-paired summary .shots-change-n { width: 18px; height: 18px; margin: 0; font-size: 11px; letter-spacing: 0; }
+.shots-clip-paired summary .shots-change-n { display: inline-grid; margin-inline-end: 6px; vertical-align: middle; }
+/* The clip keeps its own shape inside the box: never stretched or cut. */
+.shots-clip-video { display: block; width: 100%; height: auto; max-height: 360px; object-fit: contain; border-radius: 8px; background: rgba(0, 0, 0, 0.35); }
 .shots-clip-paired .shots-clip-video { margin-top: 6px; }
 .shots-clip-none { display: grid; place-items: center; height: 120px; border-radius: 8px; border: 1px dashed var(--app-sheet-line); font-size: 12px; color: var(--text-muted); }
 /* #7180: the row wraps, so the caption is never squeezed to a few letters by

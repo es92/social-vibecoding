@@ -460,7 +460,7 @@ test('a stored "Up for a vote" gives way once the change\'s votes are in, in the
   // change's phase, for its pill, its steps and its status card.
   const head = read(`${TOPIC}/request-head.tsx`);
   assert.match(head, /const headRow = useMemo\(\s*\(\) => \(lead && !r\.status\.closed \? leadRow\(standing, lead\.work \|\| null, lead\.id\) : standing\),/);
-  assert.match(head, /const pill = requestPill\(\s*layout, r\.status\.closed \? 'closed' : headRow, \(id, values\) => translate\(id, values\), headYours, leadPhase,\s*\)/);
+  assert.match(head, /const pill = requestPill\(\s*layout, r\.status\.closed \? 'closed' : headRow, \(id, values\) => translate\(id, values\), headYours, leadPhase,\s*leadFailure \? failedTitle\(leadFailure\) : null,\s*\)/);
   assert.match(head, /requestSteps\(\{ standing: headRow, changes: layout\.changes, closed: !!r\.status\.closed \}\)/);
   assert.match(head, /const status = statusView\(\{\s*kind: 'request',\s*\/\/[^\n]*\n\s*row: headRow,\s*yours: headYours,/);
 });

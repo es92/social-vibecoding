@@ -6969,7 +6969,7 @@
   },
   "topic.rail.testsFailedPlain": {
     "text": "Tests failed",
-    "description": "Name of a step in the \"How it got here\" timeline on a request's or a change's page (the list of the thread's big events, beside its card), drawn in red, when the number of failed tests is not known."
+    "description": "Name of a step in the \"How it got here\" timeline on a request's or a change's page (the list of the thread's big events, beside its card), drawn in red, when the number of failed tests is not known. Also the title of the status card over the reply box, and of the pill in the page's header, when the change's tests ran and failed."
   },
   "topic.card.foot.stoppedTests": {
     "text": "Stopped: its tests still fail",
@@ -7146,6 +7146,66 @@
   "topic.status.note.stuck": {
     "text": "It was approved but couldn't go live. See what's wrong says why.",
     "description": "Sentence under \"Stuck going live\" in the status card over the reply box on a request's or a change's page: the approved change did not reach everyone. \"See what's wrong\" is the name of the button beside it."
+  },
+  "topic.status.failed.preview": {
+    "text": "Preview didn't start",
+    "description": "Title of the status card over the reply box on a change's page (and of the last step of its \"How it got here\" timeline, and the pill in its header) when the change's preview, the running test copy of the app with the change, could not be started, so none of its tests ran. Drawn in red with a cross."
+  },
+  "topic.status.failed.run": {
+    "text": "Tests couldn't finish",
+    "description": "Title of the status card over the reply box on a change's page (and of the last step of its \"How it got here\" timeline, and the pill in its header) when the run of the change's tests broke before it finished. Drawn in red with a cross."
+  },
+  "topic.status.failed.note.preview": {
+    "text": "Its tests couldn't run, so it can't merge yet.",
+    "description": "Sentence under \"Preview didn't start\" in the status card over the reply box on a change's page, or on a request's page with one change, and the note of that step in its \"How it got here\" timeline: the change's preview could not be started, so its tests did not run, and it cannot be merged until they pass. Said to a person who has no Retry preview button."
+  },
+  "topic.status.failed.note.previewRetry": {
+    "text": "Its tests couldn't run, so it can't merge yet. Retry the preview to run them.",
+    "description": "Sentence under \"Preview didn't start\" in the status card over the reply box on a change's page, or on a request's page with one change: the change's preview could not be started, so its tests did not run. \"Retry preview\" is the name of the button beside it, which starts the preview again so the tests can run."
+  },
+  "topic.status.failed.note.run": {
+    "text": "Its tests couldn't finish, so it can't merge yet.",
+    "description": "Sentence under \"Tests couldn't finish\" in the status card over the reply box on a change's page, or on a request's page with one change, and the note of that step in its \"How it got here\" timeline: the run of its tests broke before it finished, and it cannot be merged until they pass. Said to a person who has no button to run them again."
+  },
+  "topic.status.failed.note.runRerun": {
+    "text": "Its tests couldn't finish, so it can't merge yet. Re-run the checks to try again.",
+    "description": "Sentence under \"Tests couldn't finish\" in the status card over the reply box on a change's page, or on a request's page with one change: the run of its tests broke before it finished. \"Re-run checks\" is the name of the button beside it."
+  },
+  "topic.status.failed.note.tests": {
+    "text": "Its tests failed, so it can't merge yet. It is tested again when a new version arrives.",
+    "description": "Sentence under \"Tests failed\" in the status card over the reply box on a change's page, or on a request's page with one change, and the note of that step in its \"How it got here\" timeline, when how many failed is not known: it cannot be merged until its tests pass, and a new version of the change is tested again. Said to a person who has no button to fix it or run the tests again."
+  },
+  "topic.status.failed.note.testsRerun": {
+    "text": "Its tests failed, so it can't merge yet. Re-run the checks to test it again.",
+    "description": "Sentence under \"Tests failed\" in the status card over the reply box on a change's page, or on a request's page with one change, when how many failed is not known. \"Re-run checks\" is the name of the button beside it, which runs the change's tests again."
+  },
+  "topic.status.failed.note.testsFix": {
+    "text": "Its tests failed, so it can't merge yet. Press Fix it to ask Homeroom bot to fix them.",
+    "description": "Sentence under \"Tests failed\" in the status card over the reply box on a change's page, or on a request's page with one change, said to the change's author, when how many failed is not known. \"Fix it\" is the name of the button beside it, which asks Homeroom bot (the platform's AI helper) to fix the failed tests."
+  },
+  "topic.status.failed.note.testsCount_one": {
+    "text": "{{count}} test failed, so it can't merge yet. It is tested again when a new version arrives.",
+    "description": "Sentence under \"Tests failed\" in the status card over the reply box on a change's page, or on a request's page with one change, and the note of that step in its \"How it got here\" timeline: one of the change's tests failed, it cannot be merged until its tests pass, and a new version of the change is tested again. Said to a person who has no button to fix it or run the tests again. {{count}} is 1, available although English writes it as a number; a language whose singular form is also used for 21 or 101 should print the number."
+  },
+  "topic.status.failed.note.testsCount_other": {
+    "text": "{{count}} tests failed, so it can't merge yet. It is tested again when a new version arrives.",
+    "description": "Sentence under \"Tests failed\" in the status card over the reply box on a change's page, or on a request's page with one change, and the note of that step in its \"How it got here\" timeline: {{count}} of the change's tests failed, it cannot be merged until its tests pass, and a new version of the change is tested again. Said to a person who has no button to fix it or run the tests again."
+  },
+  "topic.status.failed.note.testsRerunCount_one": {
+    "text": "{{count}} test failed, so it can't merge yet. Re-run the checks to test it again.",
+    "description": "Sentence under \"Tests failed\" in the status card over the reply box on a change's page, or on a request's page with one change: one of the change's tests failed. \"Re-run checks\" is the name of the button beside it, which runs the change's tests again. {{count}} is 1; a language whose singular form is also used for 21 or 101 should print the number."
+  },
+  "topic.status.failed.note.testsRerunCount_other": {
+    "text": "{{count}} tests failed, so it can't merge yet. Re-run the checks to test it again.",
+    "description": "Sentence under \"Tests failed\" in the status card over the reply box on a change's page, or on a request's page with one change: {{count}} of the change's tests failed. \"Re-run checks\" is the name of the button beside it, which runs the change's tests again."
+  },
+  "topic.status.failed.note.testsFixCount_one": {
+    "text": "{{count}} test failed, so it can't merge yet. Press Fix it to ask Homeroom bot to fix it.",
+    "description": "Sentence under \"Tests failed\" in the status card over the reply box on a change's page, or on a request's page with one change, said to the change's author: one of its tests failed. \"Fix it\" is the name of the button beside it, which asks Homeroom bot (the platform's AI helper) to fix the failed test. {{count}} is 1; a language whose singular form is also used for 21 or 101 should print the number."
+  },
+  "topic.status.failed.note.testsFixCount_other": {
+    "text": "{{count}} tests failed, so it can't merge yet. Press Fix it to ask Homeroom bot to fix them.",
+    "description": "Sentence under \"Tests failed\" in the status card over the reply box on a change's page, or on a request's page with one change, said to the change's author: {{count}} of its tests failed. \"Fix it\" is the name of the button beside it, which asks Homeroom bot (the platform's AI helper) to fix the failed tests."
   },
   "topic.status.note.youApproved": {
     "text": "You approved it. It goes live once it has all the yes votes it needs.",

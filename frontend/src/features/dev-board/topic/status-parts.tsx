@@ -49,7 +49,7 @@ import type { Standing } from '../../../lib/work-state';
 import { ActionButton, Preview, VoteButton, isVoteSpec } from '../card/dev-card';
 import type { ActionSpec, DevCardModel, PreviewSpec } from '../card/model';
 import { votedSide } from '../card/model';
-import { changePhase, fixStanding, type ChangePhase } from './card-model';
+import { changePhase, checksFailure, fixStanding, type ChangePhase, type ChecksFailure } from './card-model';
 import { askFix } from './failed-checks';
 import type { ChangeThreadView, FixChecksView } from './model';
 import type { RailOpen } from './rail-model';
@@ -62,6 +62,8 @@ export interface ChangeParts {
   number: number | null;
   phase: ChangePhase;
   fix: 'fixing' | 'stopped' | 'waiting';
+  /** 11 Dec 2026: what its checks came to when they did not pass, as its Testing card says (./card-model.ts checksFailure). */
+  failure: ChecksFailure | null;
   /** The vote's two specs, while it may be cast (no update on its way). */
   yes: ActionSpec | null;
   no: ActionSpec | null;
@@ -115,6 +117,7 @@ export function changePartsOf(id: number, card: Pick<DevCardModel, 'actions'>, v
     number,
     phase: changePhase({ status, votes: v.votes, testing: v.testing, merge: v.merge || null }),
     fix: fixStanding(v.testing),
+    failure: checksFailure(v.testing),
     yes: v.votes.hold ? null : yes,
     no: v.votes.hold ? null : no,
     mine: votedSide(yes) || votedSide(no) || v.work?.myVote || null,

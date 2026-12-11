@@ -14,7 +14,7 @@
 import { lineWords, stageWords, type Phrase, type Stage, type Standing, type WorkState } from '../../../lib/work-state';
 import { lookOf, stagePhrase } from '../../../lib/work-stages';
 import type { RequestSpecCard } from './request-model';
-import { changePhase, fixStanding, stageNote, SETTLED_PHASES, type ChangePhase, type GateLike } from './card-model';
+import { changePhase, failedChecks, failedSentence, failedTitle, failingCount, fixStanding, stageNote, testsFailing, SETTLED_PHASES, type ChangePhase, type GateLike } from './card-model';
 import type { ThreadItem } from './thread-model';
 
 /** Which glyph a step's marker wears. */
@@ -104,6 +104,20 @@ export const STAGE_ICON: Readonly<Record<Stage, RailIcon>> = {
   closed: 'closed',
 };
 
+/**
+ * Pure: how a last step worded from a stored row looks: its stage's icon,
+ * tint and spin. 11 Dec 2026: a change whose tests fail (or whose preview
+ * never started: the row says both alike) is not running them, so its step
+ * wears the failed mark, red, and does not spin, whatever its stage word.
+ */
+function storedLook(standing: WorkState): Pick<RailStep, 'icon' | 'tone' | 'busy'> {
+  const stage = standing.stage;
+  const look = lookOf(stage);
+  if (stage === 'checking' && testsFailing(standing)) return { icon: 'failed', tone: 'bad', busy: false };
+  const shots = stage === 'checking' && standing.line?.code === 'shots';
+  return { icon: shots ? 'shots' : STAGE_ICON[stage] || 'working', tone: look.tone, busy: look.busy };
+}
+
 function planStep(plan: RequestSpecCard): RailStep {
   return step({
     key: `plan:${plan.key}`,
@@ -125,19 +139,16 @@ function planStep(plan: RequestSpecCard): RailStep {
 function nowStep(standing: WorkState, yours: boolean, track = false, ballot: RequestRailInput['ballot'] = null): RailStep {
   const stage = standing.stage;
   const lead = standing.change || null;
-  const shots = stage === 'checking' && standing.line?.code === 'shots';
   const choosing = !!ballot && stage === 'up_for_vote';
   const look = lookOf(stage);
   return step({
     key: `now:${stage}`,
-    icon: shots ? 'shots' : STAGE_ICON[stage] || 'working',
+    ...storedLook(standing),
     title: choosing ? { id: 'project:topic.card.ballot.choosing', values: { count: ballot!.count } }
       : stage === 'stopped' ? { id: stagePhrase('stopped') } : stageWords(standing, { yours }),
     at: standing.since || null,
     since: stage !== 'live' && stage !== 'closed',
     now: true,
-    tone: look.tone,
-    busy: look.busy,
     // The rule of a ballot; else the server's own second line, else the
     // plain sentence for the stage.
     note: choosing ? ballot!.about : lineWords(standing) || stageNote(standing),
@@ -470,6 +481,24 @@ export function changeRail(input: ChangeRailInput): RailStep[] {
       });
       break;
     case 'failed': {
+      // 11 Dec 2026 (PR 7721's page): checks that did not pass, and the
+      // Testing card says how: one last step says what happened ("Preview
+      // didn't start", "Tests failed"), with the failed mark and no spin,
+      // and what it means; never a stored row's busy "Checking" after a
+      // "Tests failed" for tests that never ran (./card-model.ts
+      // failedChecks). Fixing and Stopped keep their own words below.
+      const failure = failedChecks({ phase, failure: testing.failure, fix: fixStanding(testing), row: input.work || null });
+      if (failure) {
+        now({
+          icon: 'failed', tone: 'bad', title: failedTitle(failure),
+          link: checks ? { label: { id: 'project:topic.rail.seeFailed' }, open: checks } : null,
+          // Who has to fix them, in the Testing card's own words where it
+          // names them; else that it can't merge yet, and why.
+          note: (failure === 'tests' && input.fixNote) || failedSentence(failure, { count: failingCount(input.work || null) }),
+          noteTone: 'act', open: checks,
+        });
+        return steps;
+      }
       steps.push(step({
         key: 'failed',
         icon: 'failed',
@@ -548,7 +577,6 @@ function withStoredNow(steps: RailStep[], work: Standing | null, phase: ChangePh
   const at = steps.findIndex((s) => s.now);
   if (at < 0) return steps;
   const stage = work.stage;
-  const shots = stage === 'checking' && work.line?.code === 'shots';
   // Approved, and GitHub holds its merge (the Merging card): the row titles
   // the step, and its note stays the card's own account ("GitHub is now
   // building and scanning the release images, which usually takes about 6
@@ -558,10 +586,8 @@ function withStoredNow(steps: RailStep[], work: Standing | null, phase: ChangePh
   const look = lookOf(stage);
   steps[at] = {
     ...steps[at],
-    icon: shots ? 'shots' : STAGE_ICON[stage] || 'working',
+    ...storedLook(work),
     title: stage === 'stopped' ? { id: stagePhrase('stopped') } : stageWords(work, { yours }),
-    tone: look.tone,
-    busy: look.busy,
     // The row's second line; a stop of the bot's fixes keeps the card's own
     // words for who fixes it now, which the row has no line for.
     note: held ? steps[at].note

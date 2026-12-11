@@ -6087,6 +6087,30 @@
     "text": "Screen",
     "description": "Name shown in the before/after viewer on a proposal for a screenshot whose screen size was not recorded. A noun: a device's screen."
   },
+  "shots.size.desktopLarge": {
+    "text": "Large desktop",
+    "description": "Name of a screen size in the before/after viewer on a proposal: screenshots taken at a large desktop window, wider than an ordinary desktop's (the author named it desktop-large). Shown on the size switch, beside a problem the screenshot agent noticed and in the line under the screenshot."
+  },
+  "shots.size.desktopMedium": {
+    "text": "Small desktop",
+    "description": "Name of a screen size in the before/after viewer on a proposal: screenshots taken at a desktop window narrower than an ordinary desktop's, about 900 to 1100 pixels wide (the author named it desktop-medium). Shown on the size switch, beside a problem the screenshot agent noticed and in the line under the screenshot."
+  },
+  "shots.size.desktopSmall": {
+    "text": "Narrow desktop",
+    "description": "Name of a screen size in the before/after viewer on a proposal: screenshots taken at a narrow desktop window, narrower still than a small desktop's (the author named it desktop-small). Shown on the size switch, beside a problem the screenshot agent noticed and in the line under the screenshot."
+  },
+  "shots.size.laptop": {
+    "text": "Laptop",
+    "description": "Name of a screen size in the before/after viewer on a proposal: screenshots taken at a laptop's window size. Shown on the size switch, beside a problem the screenshot agent noticed and in the line under the screenshot."
+  },
+  "shots.size.tablet": {
+    "text": "Tablet",
+    "description": "Name of a screen size in the before/after viewer on a proposal: screenshots taken at a tablet's screen size. Shown on the size switch, beside a problem the screenshot agent noticed and in the line under the screenshot."
+  },
+  "shots.size.width": {
+    "text": "{{width}}px wide",
+    "description": "Name of a screen size in the before/after viewer on a proposal when Homeroom has no word for it: the width of the screen in pixels, {{width}}, for example \"900px wide\". Shown on the size switch and beside a problem the screenshot agent noticed."
+  },
   "shots.sizeWord.desktop": {
     "text": "desktop",
     "description": "A screen size named inside a line of text about a proposal's before/after screenshots, for example \"Before clip · desktop\" or \"desktop, phone · member\". Lower case in English because it sits mid-line."
@@ -6094,6 +6118,34 @@
   "shots.sizeWord.phone": {
     "text": "phone",
     "description": "A screen size named inside a line of text about a proposal's before/after screenshots, for example \"Before clip · phone\" or \"desktop, phone · member\". Lower case in English because it sits mid-line."
+  },
+  "shots.sizeWord.desktopLarge": {
+    "text": "large desktop",
+    "description": "The screen size of a large desktop window, wider than an ordinary desktop's, named inside a line of text about a proposal's before/after screenshots, for example \"After clip · large desktop\" or \"large desktop, phone · member\". Lower case in English because it sits mid-line."
+  },
+  "shots.sizeWord.desktopMedium": {
+    "text": "small desktop",
+    "description": "The screen size of a desktop window narrower than an ordinary desktop's, about 900 to 1100 pixels wide, named inside a line of text about a proposal's before/after screenshots, for example \"After clip · small desktop\" or \"small desktop, phone · member\". Lower case in English because it sits mid-line."
+  },
+  "shots.sizeWord.desktopSmall": {
+    "text": "narrow desktop",
+    "description": "The screen size of a narrow desktop window, narrower still than a small desktop's, named inside a line of text about a proposal's before/after screenshots, for example \"After clip · narrow desktop\" or \"narrow desktop, phone · member\". Lower case in English because it sits mid-line."
+  },
+  "shots.sizeWord.laptop": {
+    "text": "laptop",
+    "description": "The screen size of a laptop's window, named inside a line of text about a proposal's before/after screenshots, for example \"After clip · laptop\" or \"laptop, phone · member\". Lower case in English because it sits mid-line."
+  },
+  "shots.sizeWord.tablet": {
+    "text": "tablet",
+    "description": "The screen size of a tablet's screen, named inside a line of text about a proposal's before/after screenshots, for example \"After clip · tablet\" or \"tablet, phone · member\". Lower case in English because it sits mid-line."
+  },
+  "shots.sizeWord.screen": {
+    "text": "screen",
+    "description": "A screen size named inside a line of text about a proposal's before/after screenshots when nothing says which size it was, for example \"After clip · screen\". A noun: a device's screen. Lower case in English because it sits mid-line."
+  },
+  "shots.sizeWord.width": {
+    "text": "{{width}}px wide",
+    "description": "A screen size named inside a line of text about a proposal's before/after screenshots when Homeroom has no word for it: the width of the screen in pixels, {{width}}, for example \"After clip · 900px wide\"."
   },
   "shots.viewer.previousScreen": {
     "text": "Previous screen",
@@ -6197,7 +6249,7 @@
   },
   "shots.viewer.pickOther": {
     "text": "Screen {{index}} of {{total}}: {{size}}",
-    "description": "Accessible name of the hidden option in the before/after viewer that picks one screenshot. {{index}} is its number, {{total}} how many screenshots the viewer holds, and {{size}} the screen size as the server named it."
+    "description": "Accessible name of the hidden option in the before/after viewer that picks one screenshot. {{index}} is its number, {{total}} how many screenshots the viewer holds, and {{size}} the screen size in words, for example \"small desktop\" or \"900px wide\"."
   },
   "shots.card.unknownCommit": {
     "text": "unknown",
@@ -6550,10 +6602,6 @@
   "shots.screen.sized": {
     "text": "{{size}}, {{width}} × {{height}}",
     "description": "First fact in the line under a before/after screenshot of a change: the screen size's name, for example \"Desktop\", then the screenshot's {{width}} and {{height}} in pixels. \"Seen as …\" follows it after a middle dot."
-  },
-  "shots.claim.notInShots": {
-    "text": "<0>Not in these screenshots:</0> {{note}}",
-    "description": "Note under a declared change on a proposal's screenshots card. {{note}} is what the screenshot agent wrote about the part of the change its screenshots do not show. The tags make the lead-in bold."
   },
   "shots.claim.requestHeld": {
     "text": "<0>Controlled test:</0> the screenshot agent kept {{request}} waiting on both builds, to show it loading.",

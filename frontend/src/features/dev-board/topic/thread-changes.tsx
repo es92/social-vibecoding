@@ -74,6 +74,7 @@ import type { Standing } from '../../../lib/work-state';
 import type { ActionSpec, DevCardModel } from '../card/model';
 import { ChangeFoot, ChangeGates, PreviousShotsLine, ShotsCard , headPill, phaseOf, panelDetail } from './change-head';
 import { ballotHeadline, fixStanding } from './card-model';
+import { leadRow } from './rail-model';
 import { StepLayer, ThreadCardContext, ThreadFoot , NoPicture } from './thread-card';
 import { closeStep, openStep, publishLead, publishParts, useOpenStep } from './step-store';
 import { changePartsOf } from './status-parts';
@@ -907,7 +908,10 @@ function ChangeBlock({ item, plan = null, request, onChanged, sole = false }: {
   const partsText = leads && view ? JSON.stringify((() => {
     const parts = changePartsOf(item.id, view.card, view.v, item.number ?? view.v.number ?? null);
     const release = view.v.votes.release ? releaseSentence(view.v.votes.release, releaseNow) : null;
-    return { ...parts, detail: panelDetail(view.v, parts.phase, { myVote: parts.mine, release }) };
+    // The card is worded from the request's row while it is about this
+    // change (./rail-model.ts leadRow), and so is what its line leaves out.
+    const row = leadRow<Standing>(thread.row || null, view.v.work || null, item.id);
+    return { ...parts, detail: panelDetail(view.v, parts.phase, { myVote: parts.mine, release, row }) };
   })()) : '';
   useEffect(() => { publishParts(thread.page, partsText ? JSON.parse(partsText) : null); }, [partsText, thread.page]);
   useEffect(() => () => publishParts(thread.page, null), [thread.page]);

@@ -3476,9 +3476,9 @@
       "expectText": "Preview building"
     },
     {
-      "name": "Imported proposal whose preview failed: the status card over the reply box says it failed and why (\"The preview didn’t start\"), with See what failed and the preview's retry (#866, #4455; one place to vote, 10 Dec 2026)",
+      "name": "Imported proposal whose preview failed: the status card over the reply box says what happened in its own words (\"Preview didn't start\", 11 Dec 2026: the server's error is left to See what failed), with See what failed and the preview's retry (#866, #4455; one place to vote, 10 Dec 2026)",
       "path": "/?demo=1&panel=1#app/usernode-2d5619/dev/proposals/9000043",
-      "expectText": "The preview didn’t start",
+      "expectText": "Preview didn't start",
       "expectSelector": ".dev-change:has(.dev-change-root [data-change-gate=\"testing\"][data-tone=\"bad\"] .dev-change-gate-figure):not(:has(.dev-change-root .dev-thread-foot)) #gc-thread-status > .dev-status-card[data-status-failed] .dev-status-acts:has(> [data-status-act=\"seeFailed\"]) > [data-status-act=\"rerun\"] [data-act=\"swapToStagingForSession\"]"
     },
     {

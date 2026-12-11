@@ -105,7 +105,7 @@ const statusCard = (av, item, kind = 'proposal', viewer = { signedIn: true, memb
   const v = t.body.thread;
   const p = parts.changePartsOf(item.id, t.card, v);
   const view = model.statusView({
-    kind: 'change', row: v.work || null, phase: p.phase, fix: p.fix, tally: p.tally, myVote: p.mine,
+    kind: 'change', row: v.work || null, phase: p.phase, fix: p.fix, failure: p.failure, tally: p.tally, myVote: p.mine,
     detail: panelDetail(v, p.phase, { myVote: p.mine }), viewer,
     can: { ...parts.changeCan(p, { onRequestPage: false }), takeBack: !!(p.yes && p.mine) },
   });
@@ -639,7 +639,12 @@ test('a failed run says what went wrong in plain words, and offers its author Fi
   assert.ok(status.ids.includes('seeFailed'));
   assert.ok(!status.ids.includes('rerun'), 'with Fix it, the re-run waits in the layer See what failed opens');
   assert.match(status.html, /<span class="contents" data-status-act="fix" data-status-primary=""><button type="button" class="dev-request-primary" data-change-fix-checks="4090">Fix it<\/button><\/span>/);
-  assert.match(unescape(status.html), /<p class="dev-status-detail" data-status-detail="">Found a problem · [^<]*One of this change’s tests failed\.<\/p>/, 'what failed, as the foot said it');
+  // 11 Dec 2026 (PR 7721's page): it says what happened and what to press,
+  // in one voice; what failed is the layer's, so the line under it keeps the
+  // vote's facts and never says the figure or the failure again.
+  assert.equal(status.parts.failure, 'tests');
+  assert.match(unescape(status.html), /<b class="dev-status-state">Tests failed<\/b><\/p><p class="dev-status-sentence">Its tests failed, so it can't merge yet\. Press Fix it to ask Homeroom bot to fix them\.<\/p><p class="dev-status-detail" data-status-detail="">1 yes · 4 waiting · You haven’t voted<\/p>/);
+  assert.doesNotMatch(unescape(status.html), /Found a problem|One of this change’s tests failed|Waiting for a fix|Its tests are running/);
   assert.doesNotMatch(status.html, /castRecheck/);
   assert.doesNotMatch(testing.slice(0, testing.indexOf('dev-change-gate-why')), /castRecheck/);
   assert.match(testing, /<p class="dev-change-gate-why" data-change-gate-why="own-words">One of this change’s tests failed\. The test “every message the server can send has a Spanish wording” failed with: Spanish for: Pick a date, or choose I don't remember\.<\/p>/);
@@ -1091,6 +1096,42 @@ test('nothing draws after the gates: a failed preview is the Checks step’s, wi
   assert.ok(checks.actions.some((a) => a.label === 'Retry preview'), 'the retry rides on the step');
   assert.equal(v.body.hero.verb, 'imported');
   assert.equal(v.body.hero.provenance, 'imported from GitHub (octo)');
+});
+
+// 11 Dec 2026 (PR 7721's page): a change whose preview never built read
+// "Checking" with a red cross, "Its tests are running", and the server's own
+// error under it. Its Testing card tells the failures apart, and the page
+// words the change from it (card-model.ts failedChecks;
+// tests/failed-checks-words.test.js holds the models).
+test('a preview that never started reads "Preview didn\'t start" everywhere, with the server\'s error only in the layer', () => {
+  const { withWords } = require('./lib/work-words');
+  const error = 'Database provisioner login does not match its required privileges';
+  const av = context();
+  const item = {
+    ...PR, staging_url: null, staging_error: error, check_state: 'error', check_error_detail: error,
+    work: withWords({ stage: 'checking', line: { code: 'checks_failing' } }),
+  };
+  const view = av._topicViewFor('proposal', item).body.thread;
+  assert.equal(view.testing.failure, 'preview', 'the Testing card says which failure it is');
+  assert.equal(view.pill.label, 'Checking', 'the row\'s own word, which the page says in the failure\'s');
+  const { headPill } = loadTsx('frontend/src/features/dev-board/topic/change-head.tsx');
+  assert.equal(headPill(view).label, 'Preview didn\'t start');
+
+  const status = statusCard(av, item);
+  const html = unescape(status.html).replace(/&#x27;/g, "'");
+  assert.equal(status.view.icon, 'failed');
+  assert.match(html, /<b class="dev-status-state">Preview didn't start<\/b><\/p><p class="dev-status-sentence">Its tests couldn't run, so it can't merge yet\. Retry the preview to run them\.<\/p><p class="dev-status-detail" data-status-detail="">1 yes · 4 waiting · You haven’t voted<\/p>/);
+  assert.ok(!html.includes(error), 'the server\'s error is the layer\'s');
+  assert.doesNotMatch(html, /Checking|Its tests are running|The preview didn’t start/, 'said once, in the failure\'s words');
+  assert.deepEqual(status.ids, ['approve', 'rerun', 'seeFailed'], 'Vote, Retry preview and See what failed');
+  assert.match(html, /data-act="swapToStagingForSession"[^>]*>Retry preview</);
+  // The layer See what failed opens still says what the server said.
+  assert.deepEqual(plain(view.testing.note), [error]);
+
+  // The other failures, as the Testing card tells them apart.
+  assert.equal(av._changeTestingView({ ...PR, check_state: 'error', check_error_detail: 'the run broke' }).failure, 'run');
+  assert.equal(av._changeTestingView({ ...PR, check_state: 'failing', test_results: [{ name: 'Home loads', path: '/', status: 'fail' }] }).failure, 'tests');
+  assert.equal(av._changeTestingView(PR).failure, undefined, 'passed: nothing failed');
 });
 
 test('buttons only for whoever can clear the step: Sync with main is the author’s, and only when the sync is theirs', () => {

@@ -12,12 +12,16 @@
  *
  *   - the run's screens as tiles, when it has more than one (each screen size
  *     is a screen of its own), with "Screen 2 of 3";
- *   - the declared changes the screen shows, numbered, each with what its
- *     shots leave out, what the shots agent did to both builds to reach it,
- *     and its before and after clips when it is motion;
+ *   - the declared changes the screen shows, numbered, each with what the
+ *     shots agent did to both builds to reach it;
+ *   - under those, at the card's full width, the screen's before and after
+ *     clips of each motion change, side by side where there is room;
  *   - the changes no screen shows: skipped or failed, with the reason, or
  *     only a clip at a size no screen has;
  *   - "Also noticed": problems the shots agent saw on the after build.
+ *
+ * Every screen size is named in words: the sizes runs use by the catalog,
+ * any other by its width ("900px wide").
  *
  * A run that took dark shots too offers the other mode (a moon or a sun at
  * the picture's foot); it starts in the page's mode. Expand, where the page
@@ -78,18 +82,38 @@ export function wholeFrame(pair: NonNullable<ShotScreen['pair']>, width: number,
   return Math.max(120, Math.round(Math.min(width * shape, max - strips))) + strips;
 }
 
+/**
+ * The screen sizes the catalog names, by the name a declaration gives them.
+ * A declaration names its sizes freely (services/visible-changes.js), so
+ * these are the names runs use; `mobile` is another name for a phone. A size
+ * named none of these is called by its width (sizeName, sizeWord).
+ */
 const SIZE_NAME_IDS: Record<string, string> = {
   desktop: 'changes:shots.size.desktop',
+  'desktop-large': 'changes:shots.size.desktopLarge',
+  'desktop-medium': 'changes:shots.size.desktopMedium',
+  'desktop-small': 'changes:shots.size.desktopSmall',
+  laptop: 'changes:shots.size.laptop',
+  tablet: 'changes:shots.size.tablet',
   phone: 'changes:shots.size.phone',
+  mobile: 'changes:shots.size.phone',
   screen: 'changes:shots.size.screen',
 };
 const SIZE_WORD_IDS: Record<string, string> = {
   desktop: 'changes:shots.sizeWord.desktop',
+  'desktop-large': 'changes:shots.sizeWord.desktopLarge',
+  'desktop-medium': 'changes:shots.sizeWord.desktopMedium',
+  'desktop-small': 'changes:shots.sizeWord.desktopSmall',
+  laptop: 'changes:shots.sizeWord.laptop',
+  tablet: 'changes:shots.sizeWord.tablet',
   phone: 'changes:shots.sizeWord.phone',
+  mobile: 'changes:shots.sizeWord.phone',
+  screen: 'changes:shots.sizeWord.screen',
 };
 const PICK_IDS: Record<string, string> = {
   desktop: 'changes:shots.viewer.pickDesktop',
   phone: 'changes:shots.viewer.pickPhone',
+  mobile: 'changes:shots.viewer.pickPhone',
 };
 const PERSONA_IDS: Record<ShotsPersona, string> = {
   member: 'changes:shots.persona.member',
@@ -177,18 +201,53 @@ const SEEN_AS_IDS: Record<string, string> = {
 
 type T = ReturnType<typeof useMessages>;
 
-/** A screen size's name ("Desktop"); one this build has no name for is shown as the server named it. */
-export function sizeName(t: T, size: string): string {
-  const id = SIZE_NAME_IDS[size];
-  if (id) return t(id);
-  const value = String(size || 'screen');
-  return value.charAt(0).toUpperCase() + value.slice(1);
+/**
+ * Pure: the named size a size nobody named is read as when its width is not
+ * known either, by the words in its name ("phone-landscape" is a phone's);
+ * `screen` when they say nothing.
+ */
+export function sizeFamily(size: string): string {
+  const value = String(size || '').toLowerCase();
+  return /phone|mobile/.test(value) ? 'phone'
+    : /tablet|ipad/.test(value) ? 'tablet'
+      : /laptop/.test(value) ? 'laptop'
+        : /desktop|wide/.test(value) ? 'desktop' : 'screen';
 }
 
-/** The same size inside a line of text ("desktop"). */
-export function sizeWord(t: T, size: string): string {
-  const id = SIZE_WORD_IDS[size];
-  return id ? t(id) : String(size);
+const named = (ids: Record<string, string>, size: string) => (Object.hasOwn(ids, size) ? ids[size] : '');
+
+/**
+ * A screen size's name ("Desktop", "Small desktop"). One the catalog does not
+ * name is called by its width when the run says it ("900px wide"), else by
+ * the size its name reads as; never by the name the server sent.
+ */
+export function sizeName(t: T, size: string, width?: number | null): string {
+  const value = String(size || 'screen');
+  const id = named(SIZE_NAME_IDS, value);
+  if (id) return t(id);
+  if (width && width > 0) return t('changes:shots.size.width', { width: Math.round(width) });
+  return t(SIZE_NAME_IDS[sizeFamily(value)]);
+}
+
+/** The same size inside a line of text ("desktop", "small desktop", "900px wide"). */
+export function sizeWord(t: T, size: string, width?: number | null): string {
+  const value = String(size || 'screen');
+  const id = named(SIZE_WORD_IDS, value);
+  if (id) return t(id);
+  if (width && width > 0) return t('changes:shots.sizeWord.width', { width: Math.round(width) });
+  return t(SIZE_WORD_IDS[sizeFamily(value)]);
+}
+
+/** A screen narrower than this is a phone's (services/visible-changes.js PHONE_WIDTH_BELOW). */
+const PHONE_WIDTH_BELOW = 768;
+
+/**
+ * Pure: the shape of a size's clips. A phone's is tall and narrow and is
+ * never drawn wider than a phone's own screen on a card; any other is wide.
+ */
+export function clipShape(size: string, width?: number | null): 'tall' | 'wide' {
+  if (width && width > 0) return width < PHONE_WIDTH_BELOW ? 'tall' : 'wide';
+  return sizeFamily(size) === 'phone' ? 'tall' : 'wide';
 }
 
 /**
@@ -213,15 +272,15 @@ function legacyShape(): ShotsShape | null {
 
 const lead = <span className="font-medium text-zinc-700 dark:text-zinc-300" />;
 
-/** What the shots leave out of a change, and what the shots agent did to both builds to reach it. */
+/**
+ * What the shots agent did to both builds to reach a change: an API GET it
+ * held, made fail or answered, or sample files it uploaded. The agent's note
+ * on what its shots leave out is not drawn: it stays in the stored verdict,
+ * where an author's agent reads it (get_proposal's shotResults).
+ */
 function ClaimNotes({ claim }: { claim: ShotClaim }): ReactNode {
   return (
     <>
-      {claim.note ? (
-        <p data-shots-shot-note="1" className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
-          <RichMessage id="changes:shots.claim.notInShots" values={{ note: claim.note }} components={[lead]} />
-        </p>
-      ) : null}
       {claim.conditions.map((entry, i) => (
         <p key={`${entry.kind}:${i}`} data-shots-condition={entry.kind} className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
           <RichMessage
@@ -238,19 +297,26 @@ function ClaimNotes({ claim }: { claim: ShotClaim }): ReactNode {
   );
 }
 
-/** A motion change's clips at the given sizes: a before and an after player, or an older run's one recording. */
-function Clips({ claim, clips }: { claim: ShotClaim; clips: ShotClip[] }): ReactNode {
+/**
+ * A motion change's clips at the given sizes: a before and an after player
+ * side by side, or an older run's one recording. `n`, when the screen shows
+ * more than one change, puts the change's number on each caption, as the
+ * list beside the tiles numbers it.
+ */
+function Clips({ claim, clips, widths, n = 0 }: { claim: ShotClaim; clips: ShotClip[]; widths: Record<string, number>; n?: number }): ReactNode {
   const t = useMessages('changes');
   if (!clips.length) return null;
+  const number = n ? <span className="shots-change-n" aria-hidden="true">{n}</span> : null;
   return (
     <>
       {clips.map((clip) => {
+        const width = widths[clip.viewport];
         if (clip.paired) {
           const motion = clip.motion;
           return (
-            <details key={`${clip.viewport}:paired`} className="mt-2 shots-clip-paired">
+            <details key={`${clip.viewport}:paired`} className="mt-2 shots-clip-paired" data-shots-clips-for={claim.id}>
               <summary className="cursor-pointer text-xs font-medium text-violet-700 dark:text-violet-400">
-                {t(motion ? 'changes:shots.clip.playAnimation' : 'changes:shots.clip.playInteraction')}
+                {number}{t(motion ? 'changes:shots.clip.playAnimation' : 'changes:shots.clip.playInteraction')}
               </summary>
               <video
                 className="shots-clip-video"
@@ -269,7 +335,7 @@ function Clips({ claim, clips }: { claim: ShotClaim; clips: ShotClip[] }): React
           return (
             <figure key={which} className="shots-clip">
               <figcaption className="shots-clip-caption">
-                {t(which === 'before' ? 'changes:shots.clip.beforeCaption' : 'changes:shots.clip.afterCaption', { size: sizeWord(t, clip.viewport) })}
+                {number}{t(which === 'before' ? 'changes:shots.clip.beforeCaption' : 'changes:shots.clip.afterCaption', { size: sizeWord(t, clip.viewport, width) })}
               </figcaption>
               {media ? (
                 <video
@@ -287,13 +353,39 @@ function Clips({ claim, clips }: { claim: ShotClaim; clips: ShotClip[] }): React
           );
         };
         return (
-          <div key={clip.viewport} data-shots-clips="1" className="shots-clips">
+          <div
+            key={clip.viewport}
+            data-shots-clips="1"
+            data-shots-clips-for={claim.id}
+            data-shots-clips-shape={clipShape(clip.viewport, width)}
+            data-shots-clips-sides={clip.beforeShown ? 2 : 1}
+            className="shots-clips"
+          >
             {clip.beforeShown ? side('before') : null}
             {side('after')}
           </div>
         );
       })}
     </>
+  );
+}
+
+/**
+ * The clips of the screen shown, under its tiles and the list beside them,
+ * at the card's full width. Inside that list a pair had a column a row of
+ * tiles and a number narrower than the card, and stacked into slivers.
+ */
+function ScreenClips({ claims, viewport, widths }: { claims: ShotClaim[]; viewport: string; widths: Record<string, number> }): ReactNode {
+  const groups = claims
+    .map((claim) => ({ claim, clips: claim.clips.filter((clip) => clip.viewport === viewport) }))
+    .filter((group) => group.clips.length);
+  if (!groups.length) return null;
+  return (
+    <div className="shots-clip-set" data-shots-clip-set={viewport}>
+      {groups.map(({ claim, clips }) => (
+        <Clips key={claim.id || claim.n} claim={claim} clips={clips} widths={widths} n={claims.length > 1 ? claim.n : 0} />
+      ))}
+    </div>
   );
 }
 
@@ -321,7 +413,7 @@ function Noticed({ model }: { model: ShotsModel }): ReactNode {
         {model.notices.map((entry, i) => {
           const meta = [
             model.claims.length > 1 && entry.n > 0 ? t('changes:shots.noticed.change', { number: entry.n }) : '',
-            entry.screen ? sizeName(t, entry.screen) : '',
+            entry.screen ? sizeName(t, entry.screen, model.widths[entry.screen]) : '',
             entry.alsoBefore === 'true' ? t('changes:shots.noticed.alsoBefore') : entry.alsoBefore === 'false' ? t('changes:shots.noticed.notBefore') : '',
           ].filter(Boolean);
           const line = meta.length ? meta.reduce((first, second) => t('changes:facts.pair', { first, second })) : '';
@@ -365,12 +457,12 @@ function RestClaims({ model, steps }: { model: ShotsModel; steps: boolean }): Re
                 <>
                   {steps ? (
                     <div className="mt-0.5 text-[0.68rem] text-zinc-500 dark:text-zinc-400">
-                      {t('changes:shots.claim.where', { sizes: listText(claim.viewports.map((v) => sizeWord(t, v))), persona: personaText(t, claim.persona) })}
+                      {t('changes:shots.claim.where', { sizes: listText(claim.viewports.map((v) => sizeWord(t, v, model.widths[v]))), persona: personaText(t, claim.persona) })}
                     </div>
                   ) : null}
                   {steps ? <Flow steps={claim.steps} className="mt-1 text-xs text-zinc-600 dark:text-zinc-400" /> : null}
                   <ClaimNotes claim={claim} />
-                  <Clips claim={claim} clips={clips} />
+                  <Clips claim={claim} clips={clips} widths={model.widths} />
                 </>
               )}
             </div>
@@ -505,9 +597,9 @@ export function ShotsViewer({ source, captions = null, expanded = false, steps =
               className="dev-thread-tile"
               data-shots-screen={one.viewport}
               aria-pressed={i === at}
-              aria-label={PICK_IDS[one.viewport]
+              aria-label={Object.hasOwn(PICK_IDS, one.viewport)
                 ? t(PICK_IDS[one.viewport], { index: i + 1, total: screens.length })
-                : t('changes:shots.viewer.pickOther', { index: i + 1, total: screens.length, size: one.viewport })}
+                : t('changes:shots.viewer.pickOther', { index: i + 1, total: screens.length, size: sizeWord(t, one.viewport, model.widths[one.viewport]) })}
               onClick={() => setPicked(i)}
             >
               {one.thumb ? <img src={(one.screen ? shotThumb(one.screen.after) : null) || one.thumb} alt="" loading="lazy" decoding="async" /> : null}
@@ -527,7 +619,6 @@ export function ShotsViewer({ source, captions = null, expanded = false, steps =
                         <strong className="text-sm leading-snug">{claim.text}</strong>
                         {steps ? <Flow steps={claim.steps} className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400" /> : null}
                         <ClaimNotes claim={claim} />
-                        <Clips claim={claim} clips={claim.clips.filter((clip) => clip.viewport === shown.viewport)} />
                       </div>
                     </li>
                   ))}
@@ -539,7 +630,7 @@ export function ShotsViewer({ source, captions = null, expanded = false, steps =
                 {t('changes:facts.pair', {
                   first: shown.size
                     ? t('changes:shots.screen.sized', { size: sizeName(t, shown.viewport), width: shown.size.width, height: shown.size.height })
-                    : sizeName(t, shown.viewport),
+                    : sizeName(t, shown.viewport, model.widths[shown.viewport]),
                   second: seenAsText(t, shown.seenAs),
                 })}
               </div>
@@ -547,6 +638,7 @@ export function ShotsViewer({ source, captions = null, expanded = false, steps =
           </div>
         </div>
       ) : null}
+      {shown ? <ScreenClips claims={onIt} viewport={shown.viewport} widths={model.widths} /> : null}
       <RestClaims model={model} steps={steps} />
       <Noticed model={model} />
     </section>

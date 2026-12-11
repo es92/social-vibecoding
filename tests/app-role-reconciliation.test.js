@@ -46,7 +46,10 @@ test('fleet reconciliation keeps adoption and missing-role repair with one inven
   db.databaseExists = async () => true;
   db.adoptExistingDatabase = async () => ({ password: 'synthetic-adopted' });
   const pool = { query: async (sql, values) => {
-    if (sql.includes('SELECT id, slug')) return { rows: apps };
+    if (sql.includes('SELECT id, slug')) {
+      assert.match(sql, /WHERE framework = 1 AND/, 'tables owners must stay out of both adoption and repair');
+      return { rows: apps };
+    }
     updates.push(values); return { rows: [] };
   } };
   await migrateAppDbsToPerRole(pool, {});

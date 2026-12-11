@@ -38,7 +38,7 @@
 
 import { lineWords, stageWords, waitsForAnswer, waitsForChoices, waitsForPlan, type Phrase, type WorkState } from '../../../lib/work-state';
 import { FAILING_LINES, NOT_STARTED, READY, WAITING_LINES } from '../../../lib/work-stages';
-import { SETTLED_PHASES, pastTheVote, stageNote, type ChangePhase } from './card-model';
+import { SETTLED_PHASES, failedChecks, failedSentence, failedTitle, failingCount, pastTheVote, stageNote, type ChangePhase, type ChecksFailure, type FailedNext } from './card-model';
 import { changeSteps, requestSteps, type RequestSteps } from './request-steps';
 
 /** Every state the card draws. */
@@ -136,6 +136,13 @@ export interface StatusInput {
   phase?: ChangePhase | null;
   /** Homeroom bot is fixing the change's failed tests, or has stopped (card-model.ts fixStanding). */
   fix?: 'fixing' | 'stopped' | 'waiting' | null;
+  /**
+   * 11 Dec 2026: what the change's checks came to when they did not pass,
+   * as its Testing card says (card-model.ts ChecksFailure): its preview
+   * never started, its tests failed, or the run broke. The card then says
+   * it in those words (card-model.ts failedChecks).
+   */
+  failure?: string | null;
   /** A request's page: its thread's changes, for its five steps (./request-steps.ts). */
   changes?: readonly { state?: 'underway' | 'review' | 'merged' | null; liveAt?: string | null }[];
   /** The vote, when it is up for one: the yes it has and the yes it needs. */
@@ -221,7 +228,7 @@ const READ_LINES: ReadonlySet<string> = new Set(['syncing', 'sync_wait']);
  * give the state), except where the change's own status is newer: once it is
  * live, merging or stuck, and on its own page once it is closed.
  */
-export function statusKey(input: Pick<StatusInput, 'kind' | 'row' | 'closed' | 'phase' | 'fix'>): StatusKey {
+export function statusKey(input: Pick<StatusInput, 'kind' | 'row' | 'closed' | 'phase' | 'fix' | 'failure'>): StatusKey {
   const { kind, row, closed = false, phase = null, fix = null } = input;
   if (closed) return 'closed';
   if (phase && SETTLED_PHASES.has(phase) && (phase !== 'closed' || kind === 'change')) {
@@ -249,6 +256,9 @@ export function statusKey(input: Pick<StatusInput, 'kind' | 'row' | 'closed' | '
       if (code === 'fixing_check') return 'fixing';
       if (READ_LINES.has(code)) return 'syncing';
       if (FAILING_LINES.has(code)) return 'waitingFix';
+      // 11 Dec 2026: its preview never started, so nothing is running,
+      // whatever the row says is still to come (card-model.ts failedChecks).
+      if (failedChecks({ phase, failure: input.failure, fix, row })) return 'waitingFix';
       return 'checking';
     case 'up_for_vote': return 'vote';
     case 'going_live':
@@ -520,6 +530,24 @@ export function statusActions(key: StatusKey, input: Pick<StatusInput, 'viewer' 
   return ordered.map((id) => ({ id, primary: id === primary }));
 }
 
+/**
+ * Pure (11 Dec 2026): the short fact beside a failure's title: the row's own
+ * line where it says more than that its tests fail ("Homeroom bot couldn't
+ * fix it"); never the count of failed tests, which the sentence says.
+ */
+function failedFact(row: WorkState | null): Phrase | null {
+  const code = row?.line?.code || '';
+  if (!row || !code || FACT_LINES.has(code)) return null;
+  return lineWords(row);
+}
+
+/** Pure: what the viewer can press about a failure, as the card offers it: Fix it, else the re-run. */
+function failedNext(actions: readonly StatusAction[]): FailedNext {
+  if (actions.some((a) => a.id === 'fix')) return 'fix';
+  if (actions.some((a) => a.id === 'rerun')) return 'rerun';
+  return null;
+}
+
 /** Pure: the card for one thread, whole. */
 export function statusView(input: StatusInput, sinceText: string | null = null): StatusView {
   const key = statusKey(input);
@@ -530,11 +558,16 @@ export function statusView(input: StatusInput, sinceText: string | null = null):
   const said: StatusInput = over ? { ...input, row: null } : input;
   const row = said.row;
   const code = row?.line?.code || '';
+  // 11 Dec 2026 (PR 7721's page): checks that did not pass say what
+  // happened ("Preview didn't start", "Tests failed") and what to press,
+  // never "Checking" and "Its tests are running" beside a red cross.
+  const failure: ChecksFailure | null = failedChecks({ phase: input.phase, failure: input.failure, fix: input.fix, row });
   // The row gives the words, unless the change's own status is newer, or
   // nothing is stored yet.
   const settled = !!input.phase && SETTLED_PHASES.has(input.phase) && (input.phase !== 'closed' || input.kind === 'change');
   const rowSays = !!row && !settled && !input.closed;
-  const title: Phrase = rowSays ? stageWords(row!, { yours: input.yours !== false }) : { id: KEY_WORDS[key] };
+  const title: Phrase = failure ? failedTitle(failure)
+    : rowSays ? stageWords(row!, { yours: input.yours !== false }) : { id: KEY_WORDS[key] };
   const actions = statusActions(key, said);
   const owed = key === 'vote' && !input.myVote && actions.some((a) => a.id === 'approve');
   const steps = key === 'notStarted' || key === 'closed' ? null
@@ -549,8 +582,8 @@ export function statusView(input: StatusInput, sinceText: string | null = null):
     key,
     icon: statusIcon(key, { owed, waits: rowSays && WAITING_LINES.has(code) }),
     title,
-    fact: statusFact(key, said, sinceText),
-    sentence: statusSentence(key, said),
+    fact: failure ? failedFact(row) : statusFact(key, said, sinceText),
+    sentence: failure ? failedSentence(failure, { count: failingCount(row), next: failedNext(actions) }) : statusSentence(key, said),
     detail: input.detail && input.detail.trim() ? input.detail.trim() : null,
     steps,
     failed: FAILED.has(key),

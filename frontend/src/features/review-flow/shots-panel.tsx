@@ -212,7 +212,7 @@ export function ShotDetails({ source, canRetake = false }: { source: ShotsSource
             <li key={claim.id || claim.n} className="dev-shot-details-claim" data-shots-detail={claim.id}>
               <strong>{claim.text}</strong>
               <div className="dev-shot-details-meta">
-                {t('changes:facts.pair', { first: listText(claim.viewports.map((v) => sizeName(t, v))), second: seenAsText(t, [claim.persona]) })}
+                {t('changes:facts.pair', { first: listText(claim.viewports.map((v) => sizeName(t, v, model.widths[v]))), second: seenAsText(t, [claim.persona]) })}
               </div>
               {claim.steps.length ? (
                 <div className="dev-shot-details-flow">

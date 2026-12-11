@@ -119,7 +119,9 @@ test('a legacy paired recording still plays, labelled by what the change declare
   const interaction = viewer(steps);
   assert.match(interaction, /Play interaction/);
   assert.match(interaction, new RegExp(`<video class="shots-clip-video" src="${url('5')}"`));
-  assert.doesNotMatch(interaction, /data-shots-clips/);
+  assert.doesNotMatch(interaction, /data-shots-clips="1"/, 'one recording, not a pair');
+  // It plays under the tiles at the card's full width, as a pair does.
+  assert.match(interaction, /<div class="shots-clip-set" data-shots-clip-set="desktop"><details class="mt-2 shots-clip-paired" data-shots-clips-for="dialog">/);
 
   const motion = shots();
   motion.claims[0].animation = 'motion';
@@ -135,8 +137,16 @@ test('a motion change with a clip per side shows a before and an after player', 
   value.artifacts.push(...clipArtifacts());
   const html = card(value);
   const change = /<li class="shots-change" data-shots-n="1" data-shots-change="dialog">[\s\S]*?<\/li>/.exec(html)[0];
-  assert.match(change, /data-shots-clips="1"/, 'the clips sit with their change');
-  const players = change.match(/<video [^>]*>/g) || [];
+  // The clips are not in the list beside the tiles, where a pair had a
+  // column a row of tiles narrower than the card: they follow the tiles, at
+  // the card's full width, and name the change they are of.
+  assert.doesNotMatch(change, /data-shots-clips|<video/, 'not squeezed into the list beside the tiles');
+  const set = /<div class="shots-clip-set" data-shots-clip-set="desktop">[\s\S]*?<\/figure><\/div><\/div>/.exec(html);
+  assert.ok(set, 'the screen\'s clips are one block of their own');
+  assert.ok(html.indexOf('shots-clip-set') > html.indexOf('class="dev-thread-tiles"'), 'under the tiles');
+  assert.ok(html.indexOf('shots-clip-set') > html.indexOf('</ol>'), 'after the list of changes');
+  assert.match(set[0], /<div data-shots-clips="1" data-shots-clips-for="dialog" data-shots-clips-shape="wide" data-shots-clips-sides="2" class="shots-clips">/);
+  const players = set[0].match(/<video [^>]*>/g) || [];
   assert.equal(players.length, 2);
   assert.match(players[0], new RegExp(`src="${url('7')}"`));
   assert.match(players[0], new RegExp(`poster="${url('3')}"`), 'the before screen shot is the before poster');
@@ -146,8 +156,9 @@ test('a motion change with a clip per side shows a before and an after player', 
     assert.match(player, / controls="" preload="none" muted="" playsInline=""/);
     assert.doesNotMatch(player, /\bautoplay\b/i);
   }
-  assert.match(change, /Before clip/);
-  assert.match(change, /After clip/);
+  assert.match(set[0], /<figcaption class="shots-clip-caption">Before clip · desktop<\/figcaption>/);
+  assert.match(set[0], /<figcaption class="shots-clip-caption">After clip · desktop<\/figcaption>/);
+  assert.doesNotMatch(set[0], /shots-change-n/, 'one change on the screen: no number to tell them apart');
   // Side-by-side clips replace the legacy paired player.
   assert.doesNotMatch(html, /Play animation|Play interaction/);
   assert.match(html, /Look at the screenshots and clips/);
@@ -166,6 +177,161 @@ test('a motion change with a clip per side shows a before and an after player', 
   foreign.claims[0].animation = 'motion';
   foreign.artifacts.push(...clipArtifacts().map((clip) => ({ ...clip, url: clip.url.replace('/42/', '/43/') })));
   assert.doesNotMatch(viewer(foreign), /<video|data-shots-clips/);
+});
+
+// PR 7707's run, as its page drew it: two motion changes at four screen
+// sizes its author named freely (desktop-medium, desktop, mobile, tablet),
+// each with a still and a clip of both sides at every size.
+const seq = (n) => n.toString(16).padStart(32, '0');
+const seqUrl = (n) => `/api/apps/demo/proposals/42/shots/${seq(n)}`;
+function sizedRun() {
+  const sizes = { 'desktop-medium': [900, 800], desktop: [1440, 900], mobile: [390, 844], tablet: [768, 900] };
+  const claims = [
+    { id: 'threads-reload', claim: 'Reloading All workshop threads draws its settled layout from the first frame.', persona: 'member',
+      viewports: ['desktop-medium', 'desktop'], steps: ['Reload the page'], baseState: 'present', animation: 'motion' },
+    { id: 'settings-reload', claim: 'Reloading Settings shows its back arrow from the first frame.', persona: 'member',
+      viewports: ['mobile', 'tablet'], steps: ['Reload the page'], baseState: 'present', animation: 'motion' },
+  ];
+  let n = 0;
+  const artifacts = [];
+  for (const claim of claims) {
+    for (const viewport of claim.viewports) {
+      const [width, height] = sizes[viewport];
+      for (const side of ['base', 'head']) {
+        n += 1;
+        artifacts.push({ id: seq(n), storyId: claim.id, viewport, side, variant: 'context', media: 'png', url: seqUrl(n), width: width * 3, height: height * 3, density: 3 });
+        n += 1;
+        artifacts.push({ id: seq(n), storyId: claim.id, viewport, side, variant: 'animation', media: 'webm', url: seqUrl(n), width: null, height: null, density: 1 });
+      }
+    }
+  }
+  const screens = claims.flatMap((claim) => claim.viewports.map((viewport) => ({
+    viewport, shot: claim.id, stories: [claim.id], width: sizes[viewport][0],
+    widthBefore: sizes[viewport][0], widthAfter: sizes[viewport][0], heightBefore: sizes[viewport][1], heightAfter: sizes[viewport][1],
+    regions: [{ story: claim.id, b: [0, 48, 64, 600], a: [0, 48, 64, 600], bMark: null, aMark: null }],
+  })));
+  return shots({
+    claims,
+    shotResults: claims.map((claim) => ({ id: claim.id, status: 'ready', reason: null,
+      note: 'The change is about the first frames of a reload, so the settled stills look alike on both sides.' })),
+    screens,
+    artifacts,
+  });
+}
+
+// A declaration names its screen sizes freely (services/visible-changes.js),
+// so the ones runs use have names in the catalog, and any other is called by
+// its width, else by what its name reads as: never by the id itself.
+test('every screen size is named in words, never by the id a declaration gave it', () => {
+  const t = globalThis.PlatformI18n.t;
+  const names = {
+    desktop: ['Desktop', 'desktop'],
+    'desktop-large': ['Large desktop', 'large desktop'],
+    'desktop-medium': ['Small desktop', 'small desktop'],
+    'desktop-small': ['Narrow desktop', 'narrow desktop'],
+    laptop: ['Laptop', 'laptop'],
+    tablet: ['Tablet', 'tablet'],
+    phone: ['Phone', 'phone'],
+    mobile: ['Phone', 'phone'],
+    screen: ['Screen', 'screen'],
+  };
+  for (const [size, [name, word]] of Object.entries(names)) {
+    assert.equal(viewerModule.sizeName(t, size), name, size);
+    assert.equal(viewerModule.sizeWord(t, size), word, size);
+    assert.equal(viewerModule.sizeWord(t, size, 900), word, `${size}: its name wins over its width`);
+    assert.equal(AppView._shotsSizeName(size), name, `${size}, in the spec's viewer`);
+  }
+  // A size nobody named: its width, when the run says it…
+  assert.equal(viewerModule.sizeName(t, 'desktop-xl', 1600), '1600px wide');
+  assert.equal(viewerModule.sizeWord(t, 'kiosk', 1080), '1080px wide');
+  assert.equal(AppView._shotsSizeName('kiosk', 1080), '1080px wide');
+  // …else what its name reads as, and a screen when it says nothing.
+  assert.equal(viewerModule.sizeWord(t, 'phone-landscape'), 'phone');
+  assert.equal(viewerModule.sizeWord(t, 'ipad-pro'), 'tablet');
+  assert.equal(viewerModule.sizeName(t, 'desktop-xl'), 'Desktop');
+  assert.equal(viewerModule.sizeWord(t, 'kiosk'), 'screen');
+  assert.equal(viewerModule.sizeName(t, ''), 'Screen');
+  assert.equal(viewerModule.sizeWord(t, 'constructor'), 'screen', 'never a property of the map itself');
+  assert.equal(AppView._shotsSizeName('kiosk'), 'Screen');
+
+  // A phone's clips are tall; a tablet's and any desktop's are wide.
+  assert.deepEqual(['mobile', 'phone', 'phone-landscape', 'tablet', 'desktop-medium', 'kiosk'].map((size) => viewerModule.clipShape(size)),
+    ['tall', 'tall', 'tall', 'wide', 'wide', 'wide']);
+  assert.deepEqual([[390], [767], [768], [900]].map(([width]) => viewerModule.clipShape('kiosk', width)), ['tall', 'tall', 'wide', 'wide'],
+    'by its width when the run says it (narrower than 768 is a phone)');
+});
+
+test('a run\'s sizes read in words on its card: "Before clip · small desktop", never "desktop-medium"', () => {
+  const value = sizedRun();
+  const model = read(value);
+  assert.deepEqual(model.widths, { 'desktop-medium': 900, desktop: 1440, mobile: 390, tablet: 768 }, 'each size\'s width, from the run');
+  assert.deepEqual(model.screens.map((screen) => screen.viewport), ['desktop-medium', 'desktop', 'mobile', 'tablet']);
+  const words = (html) => html.replace(/<[^>]*>/g, ' ');
+  for (const html of [viewer(value), viewer(value, { expanded: true }), viewer(value, { steps: true }), card(value), details(value)]) {
+    assert.doesNotMatch(words(html), /desktop-medium|\bmobile\b/, 'no raw size id in the words on screen');
+    assert.doesNotMatch(html, /aria-label="[^"]*(?:desktop-medium|mobile)[^"]*"/, 'nor in what a screen reader says');
+  }
+  const html = viewer(value);
+  assert.match(html, /<figcaption class="shots-clip-caption">Before clip · small desktop<\/figcaption>/);
+  assert.match(html, /<figcaption class="shots-clip-caption">After clip · small desktop<\/figcaption>/);
+  assert.match(html, /aria-label="Screen 1 of 4: small desktop"/);
+  assert.match(html, /aria-label="Screen 3 of 4: phone"/);
+  assert.match(html, /aria-label="Screen 4 of 4: tablet"/);
+  assert.match(viewer(value, { steps: true }), /<div class="shots-view-meta">Small desktop, 900 × 800 · seen as a member<\/div>/);
+  assert.match(details(value), /Small desktop(?:, | and )Desktop · seen as a member/);
+  assert.match(details(value), /Phone(?:, | and )Tablet · seen as a member/);
+  // The agent's note on what the stills leave out is not drawn.
+  assert.doesNotMatch(html, /Not in these screenshots|first frames of a reload/);
+  // The clips are a pair of their own under the tiles, wide at a desktop's size.
+  assert.match(html, /<div class="dev-thread-tiles" data-thread-tiles="4">[\s\S]*<\/div><div class="shots-clip-set" data-shots-clip-set="desktop-medium"><div data-shots-clips="1" data-shots-clips-for="threads-reload" data-shots-clips-shape="wide" data-shots-clips-sides="2" class="shots-clips">/);
+});
+
+test('a phone\'s clips are drawn tall, and a screen with two motion changes numbers each clip', () => {
+  // The phone and tablet change alone: its first screen is the phone's.
+  const phoneOnly = sizedRun();
+  phoneOnly.claims = [phoneOnly.claims[1]];
+  phoneOnly.shotResults = [phoneOnly.shotResults[1]];
+  phoneOnly.screens = phoneOnly.screens.filter((screen) => screen.shot === 'settings-reload');
+  phoneOnly.artifacts = phoneOnly.artifacts.filter((artifact) => artifact.storyId === 'settings-reload');
+  const phone = viewer(phoneOnly);
+  assert.match(phone, /data-shots-clip-set="mobile"><div data-shots-clips="1" data-shots-clips-for="settings-reload" data-shots-clips-shape="tall" data-shots-clips-sides="2"/);
+  assert.match(phone, /Before clip · phone/);
+
+  // Two motion changes on one screen: each caption carries its change's number.
+  const value = shots({
+    claims: [
+      { ...shots().claims[0], animation: 'motion' },
+      { id: 'list', claim: 'The list slides in.', persona: 'member', viewports: ['desktop'], steps: ['Open the list'], baseState: 'present', animation: 'motion' },
+    ],
+    shotResults: [{ id: 'dialog', status: 'ready' }, { id: 'list', status: 'ready' }],
+    screens: [{
+      viewport: 'desktop', shot: 'dialog', stories: ['dialog', 'list'], width: 1000, heightBefore: 500, heightAfter: 500,
+      regions: [{ story: 'dialog', b: [100, 50, 200, 40], a: [100, 50, 250, 40], bMark: null, aMark: null }],
+    }],
+    artifacts: [...shots().artifacts, ...clipArtifacts('dialog'),
+      { id: id('c'), storyId: 'list', viewport: 'desktop', side: 'base', variant: 'animation', media: 'webm', url: url('c') },
+      { id: id('d'), storyId: 'list', viewport: 'desktop', side: 'head', variant: 'animation', media: 'webm', url: url('d') }],
+  });
+  const html = viewer(value);
+  const set = /<div class="shots-clip-set" data-shots-clip-set="desktop">[\s\S]*$/.exec(html)[0];
+  assert.deepEqual([...set.matchAll(/data-shots-clips-for="([a-z]+)"/g)].map((match) => match[1]), ['dialog', 'list'], 'in the order the list numbers them');
+  assert.match(set, /<figcaption class="shots-clip-caption"><span class="shots-change-n" aria-hidden="true">1<\/span>Before clip · desktop<\/figcaption>/);
+  assert.match(set, /<figcaption class="shots-clip-caption"><span class="shots-change-n" aria-hidden="true">2<\/span>After clip · desktop<\/figcaption>/);
+  assert.match(set, /aria-label="Before clip: The list slides in\."/, 'the player names its change');
+});
+
+// The clips' room (public/css/app.css): a pair side by side wherever two fit
+// at 13rem each and stacked where they do not (a phone's card); a phone's
+// clip no wider than 15rem; a wide one no wider than 36rem; the video kept to
+// its own shape. tests/shots-clips-browser.test.js measures it in Chromium.
+test('the clips\' block spans the card and lays a pair side by side, a phone\'s capped', () => {
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '../public/css/app.css'), 'utf8');
+  assert.match(css, /\.shots-clip-set \{ display: grid; gap: 14px; margin-top: 12px; padding: 0 2px; \}/);
+  assert.match(css, /\.shots-clips \{ display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; margin-top: 8px; \}/);
+  assert.match(css, /\.shots-clip \{ flex: 1 1 13rem; min-width: 0; max-width: 36rem; margin: 0; \}/);
+  assert.match(css, /\.shots-clips\[data-shots-clips-shape="tall"\] \.shots-clip \{ flex-basis: 9\.5rem; max-width: 15rem; \}/);
+  assert.match(css, /\.shots-clip-video \{ display: block; width: 100%; height: auto; max-height: 360px; object-fit: contain;/);
+  assert.doesNotMatch(css, /\.shots-clip \{ flex: 1 1 200px;/, 'the old basis that stacked a pair in a 314px column');
 });
 
 test('each screen is one picture for the slider, both sides from the run, starting on After', () => {
@@ -435,26 +601,26 @@ test('a skipped change shows its reason and no media, beside a ready one', () =>
   assert.equal(summary.after, url('4'));
 });
 
-test('a ready change shows the shots agent\'s note on what its shots leave out, as text', () => {
-  const noted = viewer(shots({
-    shotResults: [{ id: 'dialog', status: 'ready', reason: null, note: 'The <b>Show more</b> fold needs a hidden app.' }],
-  }));
-  const change = /<li class="shots-change" data-shots-n="1" data-shots-change="dialog">[\s\S]*?<\/li>/.exec(noted)[0];
-  assert.match(change, /<p data-shots-shot-note="1"[^>]*><span[^>]*>Not in these screenshots:<\/span> The &lt;b&gt;Show more&lt;\/b&gt; fold needs a hidden app\.<\/p>/);
-  // No note, a skipped change's note, or a non-string note renders nothing.
-  for (const shotResults of [
-    [{ id: 'dialog', status: 'ready', reason: null }],
-    [{ id: 'dialog', status: 'ready', reason: null, note: null }],
-    [{ id: 'dialog', status: 'ready', reason: null, note: { html: '<b>x</b>' } }],
-  ]) {
-    assert.doesNotMatch(viewer(shots({ shotResults })), /data-shots-shot-note/);
+// The shots agent's note on what its shots leave out ("Not in these
+// screenshots: …") stays in the stored verdict, where an author's agent reads
+// it (get_proposal's shotResults); no surface draws it.
+test('the shots agent\'s note on what its shots leave out is not drawn, on any surface', () => {
+  const note = 'The <b>Show more</b> fold needs a hidden app.';
+  for (const status of ['ready', 'unchanged']) {
+    const value = shots({ shotResults: [{ id: 'dialog', status, reason: null, note }] });
+    for (const html of [viewer(value), viewer(value, { expanded: true }), viewer(value, { steps: true }), card(value), details(value)]) {
+      assert.doesNotMatch(html, /data-shots-shot-note|Not in these screenshots|Show more|fold needs a hidden app/, status);
+    }
+    assert.equal(Object.hasOwn(read(value).claims[0], 'note'), false, 'the viewer\'s model does not carry it');
   }
+  const ids = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '../frontend/locales/en/changes.json'), 'utf8'));
+  assert.equal(Object.hasOwn(ids, 'shots.claim.notInShots'), false, 'its message is gone from the catalog');
 });
 
 // An unchanged change (its before and after came out the same) is shown as
-// a ready one was before it had its own status: its shots, then its note,
-// then what the shots agent did to both builds to reach it.
-test('an unchanged change shows its shots and the note that they came out the same, as a ready one', () => {
+// a ready one was before it had its own status: its shots, then what the
+// shots agent did to both builds to reach it.
+test('an unchanged change shows its shots as a ready one', () => {
   const note = 'any visible difference. The before and after screens came out the same, so these shots cannot show this change.';
   const conditions = [{ kind: 'request_failed', request: '/api/items' }];
   const unchanged = card(shots({
@@ -463,8 +629,8 @@ test('an unchanged change shows its shots and the note that they came out the sa
   const ready = card(shots({
     shotResults: [{ id: 'dialog', status: 'ready', reason: null, note, conditions }],
   }));
-  assert.equal(unchanged, ready, 'the card reads it exactly as a ready change with that note');
-  assert.match(unchanged, /<p data-shots-shot-note="1"[^>]*><span[^>]*>Not in these screenshots:<\/span> any visible difference\. The before and after screens came out the same/);
+  assert.equal(unchanged, ready, 'the card reads it exactly as a ready change');
+  assert.doesNotMatch(unchanged, /data-shots-shot-note|Not in these screenshots|came out the same/, 'its note is not drawn');
   assert.match(unchanged, /<p data-shots-condition="request_failed"[^>]*><span[^>]*>Controlled test:<\/span> the screenshot agent made GET \/api\/items fail on both builds/);
   assert.doesNotMatch(unchanged, /data-shots-shot-status="skipped"|>Skipped</);
 });
@@ -488,7 +654,7 @@ test('a ready change says what the shots agent did to both builds to reach it, a
   assert.match(change, /Controlled test:<\/span> the screenshot agent kept GET \/api\/items\?q=&lt;b&gt; waiting on both builds, to show it loading\./);
   assert.match(change, /Controlled test:<\/span> the screenshot agent made GET \/api\/items fail on both builds, to show what happens when it does\./);
   assert.match(change, /Sample file:<\/span> the screenshot agent uploaded landscape\.png(?:, | and )table\.csv on both builds, from Homeroom(?:&#x27;|&#39;|')s own sample files\./);
-  assert.ok(change.indexOf('data-shots-shot-note') < change.indexOf('data-shots-condition'), 'after what the shots leave out');
+  assert.doesNotMatch(change, /data-shots-shot-note|fold needs a hidden app/, 'the note beside them is not drawn');
   // None recorded, or a change that is not ready: nothing is said.
   assert.doesNotMatch(viewer(shots()), /data-shots-condition/);
   const skipped = viewer(shots({
