@@ -725,7 +725,7 @@ test('7 Dec 2026: a reload of the panel\'s entry is the Workshop with the row be
 
   // The router reads it on the document's first route only, before the address.
   const route = read('public/js/app.js');
-  assert.match(route, /restoreFromHash\(\) \{\n\s*App\._isRestoring = true;\n\s*try \{\n(?:\s*\/\/.*\n)*\s*if \(!App\._panelResumeChecked\) \{\s*App\._panelResumeChecked = true;\s*if \(typeof AppView !== 'undefined'\) AppView\._resumePanelAddress\?\.\(\);\s*\}\s*const rawHash = location\.hash/,
+  assert.match(route, /restoreFromHash\(\) \{\n\s*App\._isRestoring = true;\n\s*try \{\n(?:\s*\/\/.*\n)*\s*if \(!App\._panelResumeChecked\) \{\s*App\._panelResumeChecked = true;\s*if \(typeof AppView !== 'undefined'\) AppView\._resumePanelAddress\?\.\(\);\s*\}\s*(?:\/\/.*\n\s*)*(?:App\._healWorkshopAddress\?\.\(\);\s*)?const rawHash = location\.hash/,
     'first, once a document');
   // The same room the Workshop asks for before it opens a row beside its list.
   const target = read('frontend/src/features/dev-board/workshop/panel-target.ts');

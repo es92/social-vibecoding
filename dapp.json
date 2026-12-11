@@ -793,16 +793,28 @@
   "bootParams": ["shot", "details", "side-strip"],
   "routingBoundaries": [
     {
-      "route": "#homeroom-bot",
-      "reason": "The Homeroom bot tab's page (#ai, its old address, lands here): on a desktop the side panel opens a request, a change or a conversation beside it, in the place of the docked chat (frontend/src/features/side-panel/controller.ts canTake), so the next address change is not drawn in the page."
+      "route": "#workshop",
+      "reason": "All workshop threads, the Homeroom bot tab's page (11 Dec 2026; #homeroom-bot and #ai, its old addresses, are rewritten here): on a desktop the side panel opens a request, a change or a conversation beside it, in the place of the docked chat (frontend/src/features/side-panel/controller.ts canTake), so the next address change is not drawn in the page."
     },
     {
-      "route": "#homeroom-bot/main",
+      "route": "#workshop/main",
       "reason": "The same page with Main Chat in its column (frontend/src/features/ai/door.ts): the side panel takes the next address change the same way."
     },
     {
-      "route": "#homeroom-bot/thread/*",
+      "route": "#workshop/thread/*",
       "reason": "The same page with one of its chat's threads in the column (frontend/src/features/ai/door.ts): the side panel takes the next address change the same way."
+    },
+    {
+      "route": "#homeroom-bot",
+      "reason": "The same page by its old address, which checks still visit and the shell rewrites to #workshop in place (public/js/app.js _workshopAddressFor): the side panel takes the next address change the same way."
+    },
+    {
+      "route": "#homeroom-bot/main",
+      "reason": "Main Chat's old address on the same page, rewritten to #workshop/main in place: the side panel takes the next address change the same way."
+    },
+    {
+      "route": "#homeroom-bot/thread/*",
+      "reason": "A thread's old address on the same page, rewritten to #workshop/thread/<id> in place: the side panel takes the next address change the same way."
     },
     {
       "route": "#messages/910005",
@@ -907,7 +919,7 @@
       "name": "Me: Your work's rows open the Homeroom bot tab's History on Changes and Requests, the Your feedback sheet, and History on Votes",
       "path": "/?demo=1#profile",
       "expectText": "Your work",
-      "expectSelector": "#profile-row-proposals[href=\"#homeroom-bot/history?kind=change\"]+#profile-row-feedback[href=\"#homeroom-bot/history?kind=request\"]+#profile-row-feedback-history[href=\"#profile?feedback\"]+#profile-row-votes[href=\"#homeroom-bot/history?kind=vote\"]"
+      "expectSelector": "#profile-row-proposals[href=\"#workshop/history?kind=change\"]+#profile-row-feedback[href=\"#workshop/history?kind=request\"]+#profile-row-feedback-history[href=\"#profile?feedback\"]+#profile-row-votes[href=\"#workshop/history?kind=vote\"]"
     },
     {
       "name": "The retired History address opens the Challenges tab, and the tabs are Challenges and Standings",
@@ -2367,8 +2379,8 @@
       "expectSelector": "#dev-workshop [data-rf-project=\"usernode-2d5619\"] [data-review-flow]"
     },
     {
-      "name": "Needs you draws the review flow's change card in place in the pane, not over the shell, with no vote-type chips above it: its top row led by its own back, its vote row by the previous-change arrow (#6276; the card redone, Dec 2026); the old #workshop?ws=needs address lands on it (One Home, #6361)",
-      "path": "/?demo=1&ws=needs#workshop",
+      "name": "Needs you draws the review flow's change card in place in the pane, not over the shell, with no vote-type chips above it: its top row led by its own back, its vote row by the previous-change arrow (#6276; the card redone, Dec 2026); the Communities page's ?ws=needs address lands on it (One Home, #6361; #workshop, the address this check used, is All workshop threads since 11 Dec 2026)",
+      "path": "/?demo=1&ws=needs#communities",
       "expectSelector": "body:not(:has(> [data-rf-page])) #workshop-screen:not(.hidden) [data-workshop-pane=\"needs\"]:not(:has([data-needs-vote-chips])) [data-rf-page]:has([data-rf-top] > [data-rf-back]:first-child) [data-rf-vrow] > [data-rf-prev]:first-child"
     },
     {
@@ -2770,7 +2782,7 @@
     {
       "name": "The sidebar's markup order: Home, then Messages, then Communities, then Recents (the pinned group, then the rest, in the middle that scrolls, 10 Dec 2026), then you; app.css draws Communities second on every layout (phone review #81); no Homeroom bot tab on either bar, its page under Communities (1 Dec 2026)",
       "path": "/?shot=app-context&demo=1",
-      "expectSelector": "#platform-tabs:not(:has(#platform-tab-ai, a.platform-tab[href=\"#homeroom-bot\"])) #platform-tab-home + #platform-tab-messages + #platform-tab-workshop[href=\"#communities\"] + .platform-rail-scroll:has(> #platform-rail-pinned:first-child + #platform-rail-communities:last-child) + #platform-tab-me"
+      "expectSelector": "#platform-tabs:not(:has(#platform-tab-ai, a.platform-tab[href=\"#workshop\"])) #platform-tab-home + #platform-tab-messages + #platform-tab-workshop[href=\"#communities\"] + .platform-rail-scroll:has(> #platform-rail-pinned:first-child + #platform-rail-communities:last-child) + #platform-tab-me"
     },
     {
       "name": "Messages is a tab on the bar, with a seat for its count (#2718)",
@@ -2961,9 +2973,9 @@
       "expectText": "Go to community"
     },
     {
-      "name": "#communities opens the Communities tab's page with its tab lit: New community in the top row, then All communities (1 Dec 2026: Needs you, opening #needs, beside All workshop threads, opening #homeroom-bot, each the task lists' shut card), Pinned, Joined and the communities to join",
+      "name": "#communities opens the Communities tab's page with its tab lit: New community in the top row, then All communities (1 Dec 2026: Needs you, opening #needs, beside All workshop threads, opening #workshop, each the task lists' shut card), Pinned, Joined and the communities to join",
       "path": "/?demo=1#communities",
-      "expectSelector": "body:has(#platform-tab-workshop[aria-current=\"page\"]) #communities-screen:not(.hidden):has(#communities-overview-section:not([hidden]) + #communities-pinned-section:not([hidden]) [data-home-community]):has(#communities-all-cards > [data-ai-sheet=\"needs\"] + [data-ai-sheet=\"threads\"] a[href=\"#homeroom-bot\"] [data-board-card-n]:not(:empty)):has(#communities-all-cards a[href=\"#needs\"] [data-board-card-n]:not(:empty)):has(#communities-all-section) button#communities-new-top[data-create-enabled]",
+      "expectSelector": "body:has(#platform-tab-workshop[aria-current=\"page\"]) #communities-screen:not(.hidden):has(#communities-overview-section:not([hidden]) + #communities-pinned-section:not([hidden]) [data-home-community]):has(#communities-all-cards > [data-ai-sheet=\"needs\"] + [data-ai-sheet=\"threads\"] a[href=\"#workshop\"] [data-board-card-n]:not(:empty)):has(#communities-all-cards a[href=\"#needs\"] [data-board-card-n]:not(:empty)):has(#communities-all-section) button#communities-new-top[data-create-enabled]",
       "expectText": "New community"
     },
     {
@@ -4546,14 +4558,14 @@
       "expectText": "New chat"
     },
     {
-      "name": "Homeroom bot: your own change whose checks failed is Needs you's, with Fix it, not Waiting for checks, and the search field is always on the head card (#6398)",
-      "path": "/?demo=1#homeroom-bot",
+      "name": "Homeroom bot: your own change whose checks failed is Needs you's, with Fix it, not Waiting for checks, and the search field is always on the head card (#6398); at its address, #workshop (11 Dec 2026)",
+      "path": "/?demo=1#workshop",
       "expectSelector": "#ai-screen:has([data-ai-sheet=head] input[data-ai-search]) [data-ai-sheet=\"open\"] [data-ai-line=\"fix_yours\"] [data-ai-row-end=\"act\"]",
       "expectText": "Fix it"
     },
     {
-      "name": "Homeroom bot opened from a project's Your work is narrowed to that project: the project filter names it",
-      "path": "/?demo=1#homeroom-bot?project=staging-demo-your-app",
+      "name": "Homeroom bot opened from a project's Your work is narrowed to that project: the project filter names it (#workshop?project=<slug>, the address the product writes)",
+      "path": "/?demo=1#workshop?project=staging-demo-your-app",
       "expectSelector": "#ai-screen [data-ai-sheet=head] button[data-ai-project-more][data-ai-picked=\"staging-demo-your-app\"]",
       "expectText": "Staging demo app"
     },

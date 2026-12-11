@@ -7,7 +7,7 @@
 // The weeks are the server's (GET /api/ai/history/weeks, services/
 // ai-history.js weeksFor), filed by Monday 00:00 UTC; a week's page reads
 // GET /api/ai/history/week (weekFor). History stays as it was for a search,
-// a filter and #homeroom-bot/history.
+// a filter and #workshop/history.
 
 'use strict';
 
@@ -105,14 +105,14 @@ test('the client reads the weeks as the Workshop\'s weeks, and names a week by i
   assert.equal(hist.weekPath(Date.parse('2026-11-23T00:00:00Z'), { projects: [], kind: null }), '/api/ai/history/week?start=2026-11-23');
 
   const page = loadTsx('frontend/src/features/ai/week-page.tsx');
-  assert.equal(page.weekAsked('#homeroom-bot/week/2026-11-23'), Date.parse('2026-11-23T00:00:00Z'));
-  assert.equal(page.weekAsked('#homeroom-bot/week/2026-11-23?project=garden'), Date.parse('2026-11-23T00:00:00Z'), 'the filter rides on it');
-  assert.equal(page.weekAsked('#homeroom-bot/week/2026-11-24'), null, 'only a Monday');
-  assert.equal(page.weekAsked('#homeroom-bot/history'), null);
-  assert.equal(page.weeksAsked('#homeroom-bot/weeks'), true);
-  assert.equal(page.weeksAsked('#homeroom-bot/weeks?kind=vote'), true);
-  assert.equal(page.weeksAsked('#homeroom-bot'), false);
-  assert.equal(page.weekAddress(Date.parse('2026-11-23T00:00:00Z')), '#homeroom-bot/week/2026-11-23');
+  assert.equal(page.weekAsked('#workshop/week/2026-11-23'), Date.parse('2026-11-23T00:00:00Z'));
+  assert.equal(page.weekAsked('#workshop/week/2026-11-23?project=garden'), Date.parse('2026-11-23T00:00:00Z'), 'the filter rides on it');
+  assert.equal(page.weekAsked('#workshop/week/2026-11-24'), null, 'only a Monday');
+  assert.equal(page.weekAsked('#workshop/history'), null);
+  assert.equal(page.weeksAsked('#workshop/weeks'), true);
+  assert.equal(page.weeksAsked('#workshop/weeks?kind=vote'), true);
+  assert.equal(page.weeksAsked('#workshop'), false);
+  assert.equal(page.weekAddress(Date.parse('2026-11-23T00:00:00Z')), '#workshop/week/2026-11-23');
   const known = { key: 'lastWeek', startMs: 5, endMs: 6, counts: { closed: 1, partial: false } };
   assert.equal(page.weekFor([known], 5), known, 'the list\'s own week');
   assert.equal(page.weekFor([], Date.parse('2026-11-09T00:00:00Z')).counts, null, 'a week the list has not read: its count unknown');
@@ -163,7 +163,7 @@ test('the tab draws its week pages with the Workshop\'s pieces, and the addresse
   assert.match(page, /import \{ EarlierWeeks, WeekTop \} from '\.\.\/dev-board\/workshop\/week-pages';/);
   const lists = read('frontend/src/features/ai/lists.tsx');
   assert.match(lists, /<DoneWeeks\s+items=\{doneItems\}\s+narrowed=\{false\}\s+footer=\{null\}\s+weeks=\{pastWeeks\}/);
-  assert.match(lists, /const byWeek = !narrowed && !doneAsked && !!weeks;/, 'a search, a filter or #homeroom-bot/history keeps History\'s run');
+  assert.match(lists, /const byWeek = !narrowed && !doneAsked && !!weeks;/, 'a search, a filter or #workshop/history keeps History\'s run');
   assert.match(lists, /\{page \? page\(lines\) : \(/, 'a page in place of the cards');
   const index = read('frontend/src/features/ai/index.tsx');
   assert.match(index, /: weekOpen != null \? weekAddress\(weekOpen\)\s+: weeksOpen \? WEEKS_ADDRESS/, 'the column keeps the page\'s address');

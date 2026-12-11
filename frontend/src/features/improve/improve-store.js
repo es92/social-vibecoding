@@ -97,7 +97,8 @@ export function topicBackHref({ slug, tab, subTab, boardView, topicOrigin = null
  * tab AppView._workshopTab remembers), so the chip says so.
  *
  * 29 Oct 2026: and one opened from the Homeroom bot tab's page goes back to
- * that page, named for the bot (`#homeroom-bot`, features/ai/).
+ * that page, named for the bot (`#workshop`, `#homeroom-bot` until 11 Dec
+ * 2026, features/ai/).
  *
  * @param {string|null} href
  * @param {string|null} [workshopTab]
@@ -118,7 +119,7 @@ function backsToMessages(href) {
 
 /** Whether `href` goes back to the Homeroom bot tab's page rather than a board. */
 export function backsToBot(href) {
-  return typeof href === 'string' && /^#homeroom-bot(\/|$)/.test(href);
+  return typeof href === 'string' && /^#(?:workshop|homeroom-bot)(\/|$)/.test(href);
 }
 
 /**

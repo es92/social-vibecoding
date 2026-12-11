@@ -5,7 +5,7 @@
 //
 // What this pins:
 //   1. The view has its own address (frontend/src/features/ai/filter-address.ts):
-//      `#homeroom-bot/progress` is asked, keeps the project filter, and is
+//      `#workshop/progress` is asked, keeps the project filter, and is
 //      neither the bare tab nor Waiting on you.
 //   2. The head's In progress count is a button that opens it, only when
 //      something is in progress; a zero stays plain text.
@@ -55,16 +55,16 @@ function lists(extra = {}) {
 
 test('In progress has its own address, kept beside the project filter', () => {
   const a = loadTsx(ADDRESS);
-  assert.equal(a.progressAsked('#homeroom-bot/progress'), true);
-  assert.equal(a.progressAsked('#homeroom-bot/progress?project=garden,book-swap'), true);
-  assert.equal(a.progressAsked('#homeroom-bot/progress/'), true, 'a trailing slash is the same place');
-  assert.equal(a.progressAsked('#homeroom-bot'), false);
-  assert.equal(a.progressAsked('#homeroom-bot/waiting'), false, 'not Waiting on you');
-  assert.equal(a.progressAsked('#homeroom-bot/history'), false);
-  assert.equal(a.progressAsked('#homeroom-bot/request/garden/1'), false);
-  assert.equal(a.waitingAsked('#homeroom-bot/progress'), false, 'and Waiting on you is not it');
-  assert.equal(a.progressAddress(['garden', 'book-swap']), '#homeroom-bot/progress?project=garden,book-swap');
-  assert.equal(a.progressAddress(), '#homeroom-bot/progress');
+  assert.equal(a.progressAsked('#workshop/progress'), true);
+  assert.equal(a.progressAsked('#workshop/progress?project=garden,book-swap'), true);
+  assert.equal(a.progressAsked('#workshop/progress/'), true, 'a trailing slash is the same place');
+  assert.equal(a.progressAsked('#workshop'), false);
+  assert.equal(a.progressAsked('#workshop/waiting'), false, 'not Waiting on you');
+  assert.equal(a.progressAsked('#workshop/history'), false);
+  assert.equal(a.progressAsked('#workshop/request/garden/1'), false);
+  assert.equal(a.waitingAsked('#workshop/progress'), false, 'and Waiting on you is not it');
+  assert.equal(a.progressAddress(['garden', 'book-swap']), '#workshop/progress?project=garden,book-swap');
+  assert.equal(a.progressAddress(), '#workshop/progress');
 });
 
 // 1 Dec 2026 (one task list): the tab's head says no counts any more (its

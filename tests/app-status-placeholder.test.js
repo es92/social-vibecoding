@@ -708,7 +708,7 @@ test('#15: the chat button opens the project\'s first-version thread; nothing fr
   sandbox.UsernodeReact = null;
   sandbox.location = { hash: '' };
   AppView.openBotChat('plant-pal', 7);
-  assert.equal(sandbox.location.hash, '#homeroom-bot', 'without the bundle, the bot\'s own page');
+  assert.equal(sandbox.location.hash, '#workshop', 'without the bundle, the bot\'s own page');
 
   // #4053: "Show the starter for now" is gone, so a first version on its way
   // is pending for the whole visit, until the server says it is not.

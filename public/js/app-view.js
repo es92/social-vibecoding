@@ -4341,7 +4341,7 @@ const AppView = {
     const messages = window.UsernodeReact && window.UsernodeReact.messages;
     if (slug && messages && typeof messages.openBotFirstVersion === 'function') messages.openBotFirstVersion(slug);
     else if (messages && typeof messages.open === 'function') messages.open(id);
-    else location.hash = '#homeroom-bot';
+    else location.hash = '#workshop';
   },
 
   _stopFirstVersionWatch() {
@@ -5926,11 +5926,11 @@ const AppView = {
     // which replaces the top's entry with it and drops this frame with the
     // panel. Nothing here moves or reveals a screen.
     if (typeof App !== 'undefined' && App.embeddedPanel) {
-      window.UsernodeReact?.sidePanelEmbed?.handTop?.('homeroom-bot/thread/' + root);
+      window.UsernodeReact?.sidePanelEmbed?.handTop?.('workshop/thread/' + root);
       return true;
     }
     try {
-      history.replaceState(null, '', `#homeroom-bot/thread/${root}`);
+      history.replaceState(null, '', `#workshop/thread/${root}`);
     } catch (err) { /* opaque origin: the page still opens below */ }
     if (typeof App !== 'undefined' && App.navigateToAi) App.navigateToAi();
     window.UsernodeReact?.ai?.openAt?.({ threadRootId: root, focusMessageId: null });
@@ -24926,7 +24926,7 @@ const AppView = {
         body: JSON.stringify({ kind: 'request' }),
       });
       const data = await resp.json().catch(() => ({}));
-      if (!resp.ok || typeof data.href !== 'string' || !data.href.startsWith('#homeroom-bot/thread/')) {
+      if (!resp.ok || typeof data.href !== 'string' || !/^#(?:workshop|homeroom-bot)\/thread\//.test(data.href)) {
         PlatformUI.toast(PlatformI18n.errorText(data) || PlatformI18n.t('changes:issue.bot.threadFailed'));
         return;
       }
@@ -25026,7 +25026,7 @@ const AppView = {
       number: Number(number) > 0 ? Number(number) : undefined,
     };
     if (messages && typeof messages.openBot === 'function') messages.openBot(reference);
-    else location.hash = '#homeroom-bot';
+    else location.hash = '#workshop';
   },
 
   /** B8: whether Homeroom bot builds requests here, for this viewer ({ typicalMinutes }), or null. */

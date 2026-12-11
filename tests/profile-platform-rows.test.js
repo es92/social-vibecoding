@@ -46,10 +46,10 @@ function rowSource(src, id) {
 const ROWS = [
   // Your work: the three views of the Your work screen, at addresses no
   // username can have (a username has no hyphen).
-  ['profile-row-proposals', '#homeroom-bot/history?kind=change'],
-  ['profile-row-feedback', '#homeroom-bot/history?kind=request'],
+  ['profile-row-proposals', '#workshop/history?kind=change'],
+  ['profile-row-feedback', '#workshop/history?kind=request'],
   ['profile-row-feedback-history', '#profile?feedback'],
-  ['profile-row-votes', '#homeroom-bot/history?kind=vote'],
+  ['profile-row-votes', '#workshop/history?kind=vote'],
   // Rewards.
   ['profile-row-challenges', '#leaderboard/challenges'],
   ['profile-row-kudos', '#leaderboard/kudos'],

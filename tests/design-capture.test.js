@@ -37,8 +37,13 @@ test('findPage matches a key, a name and a demo route, with any app slug', () =>
   // 14 Nov 2026: Main Chat is gone; there is no such page to copy.
   assert.equal(capture.findPage('main chat'), null);
   assert.equal(capture.findPage('Main Chat'), null);
+  assert.equal(capture.findPage('/?demo=1#workshop').key, 'homeroom-bot');
+  // 11 Dec 2026: the page's old address still names it.
   assert.equal(capture.findPage('/?demo=1#homeroom-bot').key, 'homeroom-bot');
+  assert.equal(capture.findPage('#homeroom-bot').key, 'homeroom-bot');
+  assert.equal(capture.findPage('#workshop').key, 'homeroom-bot');
   assert.equal(capture.findPage('#homeroom-bot/main'), null);
+  assert.equal(capture.findPage('#workshop/main'), null);
   assert.equal(capture.findPage('messages').key, 'messages');
   assert.equal(capture.findPage('/?demo=1#app/some-other-slug/dev').key, 'project');
   assert.equal(capture.findPage('/app/some-other-slug/workshop?demo=1').key, 'workshop');
@@ -57,7 +62,7 @@ test('every page the bot can copy is a demo route', () => {
 
 test('the bot page and Main Chat routes are ones the platform already checks', () => {
   const dapp = fs.readFileSync(path.join(__dirname, '..', 'dapp.json'), 'utf8');
-  assert.ok(dapp.includes('"/?demo=1#homeroom-bot"'), 'the bot page demo route is a declared check');
+  assert.ok(dapp.includes('"/?demo=1#workshop"'), 'the bot page demo route is a declared check');
   assert.ok(dapp.includes('"/?demo=1#homeroom-bot/main"'), 'Main Chat\'s demo route is a declared check');
 });
 
@@ -95,7 +100,7 @@ test('capturePage copies the demo route at the asked size, signed in as the fixt
   assert.equal(result.height, 844);
   assert.match(result.html, /href="\/css\/app\.css"/);
   const spec = JSON.parse(payload.env.PAGE_CAPTURE);
-  assert.equal(spec.url, 'http://copy:3000/?demo=1&token=FIXTURE#homeroom-bot');
+  assert.equal(spec.url, 'http://copy:3000/?demo=1&token=FIXTURE#workshop');
   assert.deepEqual(spec.viewport, { width: 390, height: 844 });
   assert.equal(minted.user.username, 'usernode-capture', 'always the seeded fixture');
   assert.equal(minted.appId, 3);

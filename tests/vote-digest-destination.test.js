@@ -90,7 +90,7 @@ test('the Monday row opens History on its Votes', () => {
   N.items = [{ id: 4, readAt: null, kind: 'voted_digest', detail: '3', appSlug: null, sessionId: null }];
   N._onItemClick(4);
   assert.deepEqual(nav(calls), []);
-  assert.equal(location.hash, '#homeroom-bot/history?kind=vote');
+  assert.equal(location.hash, '#workshop/history?kind=vote');
   assert.equal(calls[0][0], 'dismiss', 'the sheet gets out of the way first');
 });
 

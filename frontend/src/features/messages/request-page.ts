@@ -102,7 +102,7 @@ export function openRequestPage(page: RequestPage): void {
     /* the page instead */
   }
   try {
-    w.Improve?.enterTopicFrom?.(window.location.hash || '#homeroom-bot');
+    w.Improve?.enterTopicFrom?.(window.location.hash || '#workshop');
   } catch {
     /* the page opens all the same */
   }

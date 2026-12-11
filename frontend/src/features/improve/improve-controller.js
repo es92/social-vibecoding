@@ -509,8 +509,8 @@ const Improve = {
     Improve.close();
     const { slug } = improveStore.get();
     window.location.hash = slug
-      ? `#homeroom-bot/new?project=${encodeURIComponent(slug)}`
-      : '#homeroom-bot/new';
+      ? `#workshop/new?project=${encodeURIComponent(slug)}`
+      : '#workshop/new';
   },
 
   /**

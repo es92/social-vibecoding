@@ -680,7 +680,7 @@ export function rankProjects(rows: WorkRow[], progress: AiThread[], waiting: AiT
 /**
  * Pure (5 Nov 2026): the ranking, then any project it does not name, once
  * each and in their order, needing nothing: History's projects, and one a
- * link picked (#homeroom-bot?project=…) that no list names yet. Their chips
+ * link picked (#workshop?project=…) that no list names yet. Their chips
  * come after the rest, under More; a picked one leads the rail (railProjects).
  */
 export function withProjects(ranked: ProjectTally[], apps: readonly (AiApp | null | undefined)[]): ProjectTally[] {

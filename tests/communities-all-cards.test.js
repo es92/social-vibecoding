@@ -3,7 +3,7 @@
 // ALL COMMUNITIES (1 Dec 2026): the Communities page's first section, two
 // cards, each a link (features/communities/all-cards.tsx): Needs you, which
 // opens #needs and counts what that page lists, and All workshop threads,
-// which opens #homeroom-bot and counts what its cards hold, by the page's own
+// which opens #workshop and counts what its cards hold, by the page's own
 // reads and rules (features/ai/tally.ts).
 //
 // 10 Dec 2026 (option B, "twins with a breakdown bar on both"): the two are
@@ -74,7 +74,7 @@ test('the section\'s first render is the shipped markup: hidden, both cards link
   assert.match(html, /<section id="communities-overview-section" class="px-3" hidden=""/);
   assert.match(html, />All communities</);
   assert.match(html, /<div id="communities-all-cards"><div class="all-card" data-ai-sheet="needs" data-all-card-tone="accent"><h3 class="m-0"><a href="#needs" class="all-card-head" data-board-card-door="">/);
-  assert.match(html, /<div class="all-card" data-ai-sheet="threads" data-all-card-tone="ink"><h3 class="m-0"><a href="#homeroom-bot" class="all-card-head" data-board-card-door="">/);
+  assert.match(html, /<div class="all-card" data-ai-sheet="threads" data-all-card-tone="ink"><h3 class="m-0"><a href="#workshop" class="all-card-head" data-board-card-door="">/);
   assert.match(html, /<span class="all-card-n" aria-hidden="true" data-board-card-n=""><\/span>/, 'no number until it is read');
   assert.doesNotMatch(html, /aria-expanded|aria-label|data-all-card-bar/, 'a link, never a disclosure; named by its words and drawn with no bar until it is read');
   // Read in effects, each showing, and again when the shell says who is signed in.
@@ -101,7 +101,7 @@ test('a card is its number, its name over one line of its parts, a bar of them a
 
   // Ink: each part keeps its own grey when another is left out, and a short form waits for a narrow card.
   const threads = renderComponent(CARD, 'SummaryCard', {
-    sheet: 'threads', href: '#homeroom-bot', name: 'All workshop threads', count: 138, tone: 'ink',
+    sheet: 'threads', href: '#workshop', name: 'All workshop threads', count: 138, tone: 'ink',
     line: '8 running · 130 done this week', shortLine: '8 running · 130 done',
     parts: [{ key: 'running', n: 8, shade: 1 }, { key: 'done', n: 130, shade: 3 }],
     label: 'All workshop threads: 138. 8 running · 130 done this week',

@@ -1817,8 +1817,9 @@ let revealedAppFocus: string | null = null;
  */
 export function openAddress(href: string): void {
   if (typeof window === 'undefined') return;
-  // 1 Nov 2026: the chat with Homeroom bot is its tab's, by either address.
-  if (/^#homeroom-bot(?:\/|$)/.test(href)) { goBotAddress(href); return; }
+  // 1 Nov 2026: the chat with Homeroom bot is its tab's, by either address
+  // (`#workshop…`, or `#homeroom-bot…` in a message written before 11 Dec 2026).
+  if (/^#(?:workshop|homeroom-bot)(?:\/|$)/.test(href)) { goBotAddress(href); return; }
   if (!/^#messages(?:\/|$)/.test(href)) return;
   const botTab = botTabFromMessages(href, botConversationId());
   if (botTab) { goBotAddress(botTab); return; }

@@ -12,7 +12,7 @@ export function ProfileRecentActivity({ changes, limit = 3, empty = false }: { c
   return <section id="profile-recent-activity">
     <div className="profile-recent-heading">
       <h2>{t('profile:recent.title')}</h2>
-      {changes.length ? <a href="#homeroom-bot/history?kind=change">{t('profile:recent.all')}</a> : null}
+      {changes.length ? <a href="#workshop/history?kind=change">{t('profile:recent.all')}</a> : null}
     </div>
     {changes.length ? <ul>
       {changes.slice(0, limit).map((change) => {

@@ -19,8 +19,8 @@
  *                        the two groups fit a screen or two.
  *   All communities      two cards above the groups (./all-cards.tsx, 1 Dec
  *                        2026): Needs you, which opens `#needs`, and All
- *                        workshop threads, which opens `#homeroom-bot`, the
- *                        Homeroom bot tab's page until the tab left the bars.
+ *                        workshop threads, which opens `#workshop` (the
+ *                        Homeroom bot tab's page until the tab left the bars).
  *   Pinned               `home_community_pins` (services/home-pins.js), the
  *                        account's list. Edit lets each be unpinned, which
  *                        moves it to Joined when you are a member; a pin made

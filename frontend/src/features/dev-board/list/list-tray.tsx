@@ -25,7 +25,7 @@
  * is the tray, so a short list or an empty one leaves its space above the
  * bar, never under it; a long one scrolls behind it. Whether it is open
  * is the cards' own store (./open-cards.ts): open while In progress or Done
- * is, so `?cards=progress`, `?cards=done`, #homeroom-bot/history and a
+ * is, so `?cards=progress`, `?cards=done`, #workshop/history and a
  * door that opens Done open it, and it stays as it was left. A save from
  * before the tray opens nothing: it starts shut for everyone.
  *

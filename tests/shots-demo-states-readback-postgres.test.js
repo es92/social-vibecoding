@@ -485,7 +485,7 @@ test("the member's chat with Homeroom bot and its threads read back", { timeout:
     context: { saw: 'the insights page' },
     undecided: ['Whether a week starts on Monday or on Sunday'],
     doneWhen: ['Insights show week by week, not only as a total', 'The same weeks are counted however the list is sorted'],
-    chatHref: '#homeroom-bot',
+    chatHref: '#workshop',
   });
   assert.deepEqual(fileOffer.metadata.homeroomBot.actions.map((a) => a.label), ['File it', 'Not now']);
 });

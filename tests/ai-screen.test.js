@@ -22,9 +22,9 @@
 //   3. The screen's first render is the prerender: hidden, the bot's name,
 //      New chat, no rows; the lists load in effects, the column is docked
 //      only after mount.
-//   4. The routes: #homeroom-bot is the page, #homeroom-bot/thread/<id> a
+//   4. The routes: #workshop is the page, #workshop/thread/<id> a
 //      thread in its column (1 Nov 2026: never the Messages screen), and
-//      #homeroom-bot/new a new chat; #ai, the old address, lands there, and
+//      #workshop/new a new chat; #ai, the old address, lands there, and
 //      so do a Messages address of the bot's chat and the old Main Chat
 //      address, which the server resolves to a thread (./door.ts, ./where.ts).
 //   5. A request, a change or a decision opens beside the list (the side
@@ -1345,18 +1345,22 @@ test('a page drawn before sign-in is confirmed asks again once it is', () => {
     'the confirmation it waits for');
 });
 
-test('#homeroom-bot is the page; /thread/<id> is a thread in its column; the old /main is resolved to one; #ai lands there', () => {
+test('#workshop is the page; /thread/<id> is a thread in its column; the old /main is resolved to one; #ai lands there', () => {
   const app = read('public/js/app.js');
   // 1 Nov 2026: every address is the page's, and says where in its chat.
-  assert.match(app, /if \(parts\[0\] === 'homeroom-bot'\) \{[\s\S]*?App\.setChromeless\(false\);\s+App\.navigateToAi\(\);\s+(?:\/\/[^\n]*\n\s+)*if \(parts\.length === 1\) \{\s+window\.UsernodeReact\?\.ai\?\.closeColumn\?\.\(\);\s+\}\s+if \(parts\[1\] === 'request' \|\| parts\[1\] === 'change' \|\| parts\[1\] === 'decision'\) \{\s+window\.UsernodeReact\?\.ai\?\.openItem\?\.\('#' \+ parts\.join\('\/'\)\);\s+\}\s+if \(parts\[1\] === 'main' \|\| parts\[1\] === 'old' \|\| parts\[1\] === 'thread' \|\| parts\[1\] === 'm'\) \{\s+const at = parts\[1\] === 'old' \? \{\}\s+: App\._messagesExtras\(parts\[1\] === 'main' \? parts\.slice\(2\) : parts\.slice\(1\)\);\s+if \(at\.threadRootId\) \{\s+window\.UsernodeReact\?\.ai\?\.openAt\?\.\(\{/);
+  assert.match(app, /if \(parts\[0\] === 'workshop'\) \{[\s\S]*?App\.setChromeless\(false\);\s+App\.navigateToAi\(\);\s+(?:\/\/[^\n]*\n\s+)*if \(parts\.length === 1\) \{\s+window\.UsernodeReact\?\.ai\?\.closeColumn\?\.\(\);\s+\}\s+if \(parts\[1\] === 'request' \|\| parts\[1\] === 'change' \|\| parts\[1\] === 'decision'\) \{\s+window\.UsernodeReact\?\.ai\?\.openItem\?\.\('#' \+ parts\.join\('\/'\)\);\s+\}\s+if \(parts\[1\] === 'main' \|\| parts\[1\] === 'old' \|\| parts\[1\] === 'thread' \|\| parts\[1\] === 'm'\) \{\s+const at = parts\[1\] === 'old' \? \{\}\s+: App\._messagesExtras\(parts\[1\] === 'main' \? parts\.slice\(2\) : parts\.slice\(1\)\);\s+if \(at\.threadRootId\) \{\s+window\.UsernodeReact\?\.ai\?\.openAt\?\.\(\{/);
   // 14 Nov 2026: an address with no thread is from before (Main Chat, a
   // message named alone, or an agent chat's `old/agent/<id>`): the tab asks
   // the server which thread it is now.
   assert.match(app, /\} else \{\s+(?:\/\/[^\n]*\n\s+)*window\.UsernodeReact\?\.ai\?\.openOld\?\.\('#' \+ parts\.join\('\/'\)\);\s+\}/);
   assert.doesNotMatch(app, /messages\.openBotThread\(root\)/, 'never the Messages screen');
-  assert.match(app, /case 'homeroom-bot':[^\n]*\n\s+case 'ai': return 'ai-screen';/);
-  // The old address is an alias: rewritten in place, then routed as the new one.
-  assert.match(app, /if \(parts\[0\] === 'ai'\) \{[\s\S]*?history\.replaceState\(null, '', '#homeroom-bot' \+ \(parts\.length > 1 \? '\/' \+ parts\.slice\(1\)\.join\('\/'\) : ''\)\);[\s\S]*?parts\[0\] = 'homeroom-bot';\s+\}\s+if \(parts\[0\] === 'homeroom-bot'\) \{/);
+  assert.match(app, /if \(route === 'workshop' \|\| route === 'homeroom-bot' \|\| route === 'ai'[\s\S]{0,120}?\{\s+return 'ai-screen';\s+\}/);
+  // 11 Dec 2026: the page's old addresses, `#homeroom-bot` and `#ai`, are
+  // aliases: rewritten in place before the pass reads the address (driven
+  // for real in tests/workshop-address.test.js), and routed as the new one
+  // where the browser refused that.
+  assert.match(app, /restoreFromHash\(\) \{\s+App\._isRestoring = true;\s+try \{[\s\S]{0,900}?App\._healWorkshopAddress\?\.\(\);\s+const rawHash = location\.hash/);
+  assert.match(app, /if \(parts\[0\] === 'homeroom-bot' \|\| parts\[0\] === 'ai'\) \{[\s\S]*?parts\[0\] = 'workshop';\s+\}\s+if \(parts\[0\] === 'workshop'\) \{/);
   // A Messages address of the bot's chat is swapped in place for the tab's.
   assert.match(app, /const botTab = validConversation \? window\.UsernodeReact\?\.ai\?\.botTabFromMessages\?\.\(`#\$\{hash\}`\) : null;\s+if \(botTab\) \{\s+try \{ history\.replaceState\(null, '', App\._rootUrl\(botTab\)\); \} catch \(_\) \{ return; \}\s+App\.restoreFromHash\(\);\s+return;\s+\}/);
   assert.match(read('frontend/src/features/nav-drawer/messages-drawer.ts'), /if \(at\.conversationId && at\.bot\) return false;/);
@@ -1375,7 +1379,7 @@ test('#7140: a thread beside the list sits on the tab\'s own ground, never a whi
   assert.match(rule[1], /border-radius: 0;/);
   // And the panel's document never mounts the bot page's lists at all.
   const app = read('public/js/app.js');
-  assert.match(app, /if \(App\.embeddedPanel\) \{\s+const hash = String\(location\.hash \|\| ''\)\.replace\(\/\^#\/, ''\);\s+const route = \/\^homeroom-bot\(\?:\\\/\|\$\)\/\.test\(hash\) \? hash\.split\('\?'\)\[0\] : 'homeroom-bot';\s+window\.UsernodeReact\?\.sidePanelEmbed\?\.handTop\?\.\(route\);\s+return;\s+\}/);
+  assert.match(app, /if \(App\.embeddedPanel\) \{\s+const hash = String\(location\.hash \|\| ''\)\.replace\(\/\^#\/, ''\);\s+const route = \/\^workshop\(\?:\\\/\|\$\)\/\.test\(hash\) \? hash\.split\('\?'\)\[0\] : 'workshop';\s+window\.UsernodeReact\?\.sidePanelEmbed\?\.handTop\?\.\(route\);\s+return;\s+\}/);
 });
 
 test('the way into the bot\'s chat: each address and each door names a place in it, on its tab', () => {
@@ -1384,26 +1388,26 @@ test('the way into the bot\'s chat: each address and each door names a place in 
   // 14 Nov 2026: a place is a thread; with none, the page itself (there is
   // no Main Chat), and a message named alone is `/m/<id>`, whose thread the
   // tab asks the server for.
-  assert.equal(door.botTabAddress(null), '#homeroom-bot');
-  assert.equal(door.botTabAddress({ threadRootId: 139 }), '#homeroom-bot/thread/139');
-  assert.equal(door.botTabAddress({ threadRootId: 139, focusMessageId: 150 }), '#homeroom-bot/thread/139/m/150');
-  assert.equal(door.botTabAddress({ focusMessageId: 150 }), '#homeroom-bot/m/150');
-  assert.equal(door.botTabAddress({ threadRootId: 139, focusMessageId: 139 }), '#homeroom-bot/thread/139', 'the root is no message to land on in its own thread');
-  assert.equal(door.botTabAddress({ threadRootId: -4 }), '#homeroom-bot', 'nothing that is not an id');
+  assert.equal(door.botTabAddress(null), '#workshop');
+  assert.equal(door.botTabAddress({ threadRootId: 139 }), '#workshop/thread/139');
+  assert.equal(door.botTabAddress({ threadRootId: 139, focusMessageId: 150 }), '#workshop/thread/139/m/150');
+  assert.equal(door.botTabAddress({ focusMessageId: 150 }), '#workshop/m/150');
+  assert.equal(door.botTabAddress({ threadRootId: 139, focusMessageId: 139 }), '#workshop/thread/139', 'the root is no message to land on in its own thread');
+  assert.equal(door.botTabAddress({ threadRootId: -4 }), '#workshop', 'nothing that is not an id');
   // An address from before names the same place: the chat itself was Main Chat.
-  assert.equal(door.BOT_OLD_MAIN, '#homeroom-bot/main');
-  assert.equal(door.botOldAddress(null), '#homeroom-bot/main');
-  assert.equal(door.botOldAddress({ focusMessageId: 150 }), '#homeroom-bot/m/150');
-  assert.equal(door.botOldAddress({ threadRootId: 139 }), '#homeroom-bot/thread/139');
-  assert.deepEqual(plain(door.botTabAt('#homeroom-bot/thread/139/m/150')), { threadRootId: 139, focusMessageId: 150 });
-  assert.deepEqual(plain(door.botTabAt('#homeroom-bot/main')), { threadRootId: null, focusMessageId: null });
-  assert.deepEqual(plain(door.botTabAt('#homeroom-bot/m/150')), { threadRootId: null, focusMessageId: 150 });
-  assert.equal(door.botTabAt('#homeroom-bot'), null, 'the page itself: the column as it was');
+  assert.equal(door.BOT_OLD_MAIN, '#workshop/main');
+  assert.equal(door.botOldAddress(null), '#workshop/main');
+  assert.equal(door.botOldAddress({ focusMessageId: 150 }), '#workshop/m/150');
+  assert.equal(door.botOldAddress({ threadRootId: 139 }), '#workshop/thread/139');
+  assert.deepEqual(plain(door.botTabAt('#workshop/thread/139/m/150')), { threadRootId: 139, focusMessageId: 150 });
+  assert.deepEqual(plain(door.botTabAt('#workshop/main')), { threadRootId: null, focusMessageId: null });
+  assert.deepEqual(plain(door.botTabAt('#workshop/m/150')), { threadRootId: null, focusMessageId: 150 });
+  assert.equal(door.botTabAt('#workshop'), null, 'the page itself: the column as it was');
   // A Messages address of the bot's chat is the same place, by its old address.
-  assert.equal(door.botTabFromMessages('#messages/2', 2), '#homeroom-bot/main');
-  assert.equal(door.botTabFromMessages('#messages/2/thread/139', 2), '#homeroom-bot/thread/139');
-  assert.equal(door.botTabFromMessages('messages/2/thread/139/m/141', 2), '#homeroom-bot/thread/139/m/141');
-  assert.equal(door.botTabFromMessages('#messages/2/m/141', 2), '#homeroom-bot/m/141');
+  assert.equal(door.botTabFromMessages('#messages/2', 2), '#workshop/main');
+  assert.equal(door.botTabFromMessages('#messages/2/thread/139', 2), '#workshop/thread/139');
+  assert.equal(door.botTabFromMessages('messages/2/thread/139/m/141', 2), '#workshop/thread/139/m/141');
+  assert.equal(door.botTabFromMessages('#messages/2/m/141', 2), '#workshop/m/141');
   assert.equal(door.botTabFromMessages('#messages/3/thread/139', 2), null, 'any other chat is Messages\'');
   assert.equal(door.botTabFromMessages('#messages/2', null), null, 'nor while which chat is the bot\'s is not known');
   assert.equal(door.botTabFromMessages('#messages/app/garden', 2), null);
@@ -1418,7 +1422,7 @@ test('the way into the bot\'s chat: each address and each door names a place in 
   }
   // The page takes the router's ask once, in its column.
   const src = read('frontend/src/features/ai/index.tsx');
-  // A refresh on `#homeroom-bot/thread/<id>` (or that link in a new tab): a
+  // A refresh on `#workshop/thread/<id>` (or that link in a new tab): a
   // thread's ask waits until the page knows the bot's chat, which the chat
   // beside or over the list opens it in (10 Dec 2026, one Workshop shell). A
   // page is taken at once.
@@ -1438,7 +1442,7 @@ test('every door into the bot\'s chat lands on its tab, never the Messages scree
   // open(), openAddress(), the bot doors, a quote and a request's See progress.
   // 14 Nov 2026: a door that only knows the chat opens a new one.
   assert.match(store, /if \(validId\(conversationId\) && conversationId === botConversationId\(\)\) \{ goBotAddress\(botNewAddress\(null\)\); return; \}/);
-  assert.match(store, /if \(\/\^#homeroom-bot\(\?:\\\/\|\$\)\/\.test\(href\)\) \{ goBotAddress\(href\); return; \}/);
+  assert.match(store, /if \(\/\^#\(\?:workshop\|homeroom-bot\)\(\?:\\\/\|\$\)\/\.test\(href\)\) \{ goBotAddress\(href\); return; \}/);
   assert.match(store, /const botTab = botTabFromMessages\(href, botConversationId\(\)\);\s+if \(botTab\) \{ goBotAddress\(botTab\); return; \}/);
   const openBot = store.slice(store.indexOf('export async function openBot('), store.indexOf('export async function openBotRequest('));
   assert.match(openBot, /goBotAddress\(thread\.href\);/, 'the thread about a change');
@@ -1455,7 +1459,7 @@ test('every door into the bot\'s chat lands on its tab, never the Messages scree
   const botToTab = store.slice(store.indexOf('function botToTab('), store.indexOf('function resolvePendingChannel('));
   assert.match(botToTab, /const parts = window\.location\.hash\.replace\(\/\^#\/, ''\)\.split\('\?'\)\[0\]\.split\('\/'\);\s+if \(parts\[0\] !== 'messages' \|\| Number\(parts\[1\]\) !== conversationId\) return false;/);
   // Design threads, bell rows and the first session name the tab.
-  assert.match(read('src/services/design-threads.js'), /href: `#homeroom-bot\/thread\/\$\{Number\(opened\.messageId\)\}`,/);
+  assert.match(read('src/services/design-threads.js'), /href: `#workshop\/thread\/\$\{Number\(opened\.messageId\)\}`,/);
   assert.match(read('frontend/src/features/first-session/index.tsx'), /else if \(screen === 'bot' && conversationId\) void openFirstVersion\(slug\);/);
   // The inbox does not list it.
   const { buildInbox } = loadTsx('frontend/src/features/messages/inbox.ts');
@@ -1837,7 +1841,7 @@ test('the chat stands beside the list where a project\'s Workshop has room for i
 });
 
 test('the tab\'s bare address closes what is open beside the lists (#6425)', () => {
-  // Pressing the tab, or Back to `#homeroom-bot`, asks the page to close the
+  // Pressing the tab, or Back to `#workshop`, asks the page to close the
   // column; a link to a thread or an item still opens it.
   const app = read('public/js/app.js');
   assert.match(app, /if \(parts\.length === 1\) \{\s+window\.UsernodeReact\?\.ai\?\.closeColumn\?\.\(\);\s+\}/);
@@ -1865,7 +1869,7 @@ test('a thread opens on this page: beside the list in its column, or on its page
   assert.match(src, /if \(isTopicHref\(href\)\) improve\(\)\?\.enterTopicFrom\?\.\(BOT_PAGE\);\s+go\(href\);/,
     'a topic page opened from here goes back here');
   assert.match(src, /const BOT_PAGE = BOT_TAB;/);
-  assert.equal(loadTsx('frontend/src/features/ai/door.ts').BOT_TAB, '#homeroom-bot');
+  assert.equal(loadTsx('frontend/src/features/ai/door.ts').BOT_TAB, '#workshop');
   // #6153: a request filed from a private thread opens that thread first.
   assert.match(src, /const openThread = \(th: AiThread\) => \{(\s+\/\/[^\n]*)*\s+seeOpened\(openedThread\(th\)\);\s+markThreadRead\(th\.threadId, th\.app, th\.rootId\);(\s+\/\/[^\n]*)*\s+if \(th\.rootId\) \{\s+openPrivate\(th\.rootId\);\s+return;\s+\}\s+openPage\(th\.href, th\.app, th\.title, aboutRow\(th\)\);/,
     'In progress, Waiting and Live this week');
@@ -2237,13 +2241,13 @@ test('one column state: where each row goes, the row it lights and its address',
   assert.equal(column.columnKey({ at: 'new' }), 'new');
   assert.equal(column.columnKey(null), null);
   // The address names what is open (#6215); a reload reopens it.
-  assert.equal(column.columnAddress({ at: 'new' }), '#homeroom-bot', 'a new chat is the tab itself: nothing is saved yet');
-  assert.equal(column.columnAddress({ at: 'thread', rootId: 139 }), '#homeroom-bot/thread/139');
-  assert.equal(column.columnAddress({ at: 'page', route: 'app/usernode-2d5619/dev/issues/6214' }), '#homeroom-bot/request/usernode-2d5619/6214');
-  assert.equal(column.columnAddress({ at: 'page', route: 'app/garden/dev/changes/2151' }), '#homeroom-bot/change/garden/2151');
-  assert.equal(column.columnAddress({ at: 'page', route: 'app/garden/dev/governance/7' }), '#homeroom-bot/decision/garden/7');
-  assert.equal(column.columnAddress({ at: 'page', route: 'app/garden/workshop' }), '#homeroom-bot', 'a page that is no item is the tab');
-  assert.equal(column.columnAddress(null), '#homeroom-bot', 'the lists alone, on a phone or a desktop');
+  assert.equal(column.columnAddress({ at: 'new' }), '#workshop', 'a new chat is the tab itself: nothing is saved yet');
+  assert.equal(column.columnAddress({ at: 'thread', rootId: 139 }), '#workshop/thread/139');
+  assert.equal(column.columnAddress({ at: 'page', route: 'app/usernode-2d5619/dev/issues/6214' }), '#workshop/request/usernode-2d5619/6214');
+  assert.equal(column.columnAddress({ at: 'page', route: 'app/garden/dev/changes/2151' }), '#workshop/change/garden/2151');
+  assert.equal(column.columnAddress({ at: 'page', route: 'app/garden/dev/governance/7' }), '#workshop/decision/garden/7');
+  assert.equal(column.columnAddress({ at: 'page', route: 'app/garden/workshop' }), '#workshop', 'a page that is no item is the tab');
+  assert.equal(column.columnAddress(null), '#workshop', 'the lists alone, on a phone or a desktop');
   // 14 Nov 2026: there is no Main Chat for the column to be, and so no
   // attachment in its box to move as the column moves (#6212's attachmentFor).
   assert.equal(column.attachmentFor, undefined);
@@ -2262,7 +2266,7 @@ test('one column state: where each row goes, the row it lights and its address',
   assert.match(src, /: progressOpen \? progressAddress\(\)/);
   assert.match(src, /showAddress\(withFilter\(base, \{ projects: filterRef\.current\.picked, kind: filterRef\.current\.historyKind \}\)\);/);
   assert.match(src, /showAddress\(withFilter\(window\.location\.hash, \{ projects: next\.picked, kind: next\.historyKind \}\)\);/);
-  assert.match(src, /showAddress\(withFilter\('#homeroom-bot', \{ projects: picked \}\)\);/);
+  assert.match(src, /showAddress\(withFilter\('#workshop', \{ projects: picked \}\)\);/);
   // 1 Dec 2026 (one task list): and Done's weeks, a week's page and Earlier
   // weeks opened (openWeek, openEarlierWeeks) and left (closeWeek, twice, and
   // closeWeeks).
@@ -2313,7 +2317,7 @@ test('#6227: a Vote row opens and lights its change\'s request page, whatever it
   assert.equal(row.href, '#app/garden/dev/issues/6215');
   const open = { at: 'page', route: 'app/garden/dev/issues/6215' };
   assert.equal(column.rowKey(row), column.columnKey(open), 'so the row is lit while that page is open beside the list');
-  assert.equal(column.columnAddress(open), '#homeroom-bot/request/garden/6215', 'and a reload reopens the page and lights it again');
+  assert.equal(column.columnAddress(open), '#workshop/request/garden/6215', 'and a reload reopens the page and lights it again');
   // A change with no request keeps its own page, as today.
   const [own] = needsYou([{ kind: 'proposal', id: 2, number: 403, title: 'Dark mode', app }], null);
   assert.equal(own.href, '#app/garden/dev/changes/403');
@@ -2331,9 +2335,9 @@ test('#6227: a Vote row opens and lights its change\'s request page, whatever it
 test('an item in the bot page\'s column has an address of its own, and its own page as the fallback (#6215)', () => {
   const door = loadTsx('frontend/src/features/ai/door.ts');
   const plain = (v) => JSON.parse(JSON.stringify(v));
-  assert.deepEqual(plain(door.botItemAt('#homeroom-bot/request/usernode-2d5619/6214')), { kind: 'request', slug: 'usernode-2d5619', number: 6214 });
+  assert.deepEqual(plain(door.botItemAt('#workshop/request/usernode-2d5619/6214')), { kind: 'request', slug: 'usernode-2d5619', number: 6214 });
   assert.deepEqual(plain(door.botItemAt('#ai/change/usernode-2d5619/2151')), { kind: 'change', slug: 'usernode-2d5619', number: 2151 });
-  assert.equal(door.botItemAt('#homeroom-bot/thread/5'), null, 'a chat place is not an item');
+  assert.equal(door.botItemAt('#workshop/thread/5'), null, 'a chat place is not an item');
   assert.equal(door.botItemRoute({ kind: 'decision', slug: 'garden', number: 7 }), 'app/garden/dev/governance/7');
   assert.equal(door.pageLinkFor('app/usernode-2d5619/dev/issues/6214'), '/app/usernode-2d5619/dev/issues/6214');
   // #6718: a change's address carries its own id after the number, and the
@@ -2342,7 +2346,7 @@ test('an item in the bot page\'s column has an address of its own, and its own p
   assert.deepEqual(plain(door.botItemFromRoute('app/usernode-2d5619/dev/changes/2151/4223')),
     { kind: 'change', slug: 'usernode-2d5619', number: 2151 },
     'the number the column names is the one people see');
-  assert.equal(door.botTabAt('#homeroom-bot/request/usernode-2d5619/6214'), null);
+  assert.equal(door.botTabAt('#workshop/request/usernode-2d5619/6214'), null);
   const src = read('frontend/src/features/ai/index.tsx');
   assert.match(src, /if \(sidePanel\(\)\?\.take\?\.\(route, \{ place: appFromLists\(item\.slug\), label: null \}\)\) \{ underPanel\(\); return; \}/);
   assert.match(src, /improve\(\)\?\.enterTopicFrom\?\.\(BOT_PAGE\);\s+window\.location\.replace\(`#\$\{route\}`\);/,
@@ -2516,9 +2520,9 @@ test('the search lists the messages that match under the threads, each a link to
   // A thread: the thread at that message. One whose thread the answer does
   // not name (14 Nov 2026: every message is in one; an older answer) is the
   // message alone, and the tab asks the server which thread it is in.
-  assert.equal(chat[1], '#homeroom-bot/m/71');
+  assert.equal(chat[1], '#workshop/m/71');
   assert.equal(chat[5], 'chat');
-  assert.equal(inThread[1], '#homeroom-bot/thread/60/m/88');
+  assert.equal(inThread[1], '#workshop/thread/60/m/88');
   assert.equal(inThread[5], 'thread');
   // The found words are a <mark>, the rest plain text.
   assert.match(chat[6], /I want to <mark class="[^"]*">improve<\/mark> my app\./);
@@ -2619,8 +2623,8 @@ test('#6738: the words a result was opened by stay marked in the message it open
     defaultPrevented: false, button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false,
     preventDefault() { this.defaultPrevented = true; }, ...over,
   });
-  followFound(press(), '#homeroom-bot/thread/60/m/88', { messageId: 88, q: 'improve' });
-  assert.deepEqual(seen, [['mark', { messageId: 88, q: 'improve' }], ['go', '#homeroom-bot/thread/60/m/88']]);
+  followFound(press(), '#workshop/thread/60/m/88', { messageId: 88, q: 'improve' });
+  assert.deepEqual(seen, [['mark', { messageId: 88, q: 'improve' }], ['go', '#workshop/thread/60/m/88']]);
   seen.length = 0;
   followFound(press({ metaKey: true }), '#elsewhere', { messageId: 88, q: 'improve' });
   assert.deepEqual(seen, [], 'a new tab is the browser\'s, and marks nothing');
@@ -2675,19 +2679,19 @@ test('#6389: Needs you says what your own change waits on instead of Vote', () =
   assert.equal(whyOf(plainVote), null);
 });
 
-test('10 Nov 2026: `#homeroom-bot/new` is New chat pressed for you, and may name the project and who works on it', () => {
+test('10 Nov 2026: `#workshop/new` is New chat pressed for you, and may name the project and who works on it', () => {
   const door = loadTsx('frontend/src/features/ai/door.ts');
   const plain = (v) => JSON.parse(JSON.stringify(v));
-  assert.equal(door.botNewAddress(null), '#homeroom-bot/new');
-  assert.equal(door.botNewAddress({ project: 'run-club-1a2b3c', builder: 'claude-code' }), '#homeroom-bot/new?project=run-club-1a2b3c&with=claude-code');
-  assert.equal(door.botNewAddress({ project: 'run-club-1a2b3c', builder: 'homeroom' }), '#homeroom-bot/new?project=run-club-1a2b3c', 'Homeroom bot is the default and is not said');
-  assert.equal(door.botNewAddress({ project: 'Not A Slug!', builder: 'someone-else' }), '#homeroom-bot/new', 'only a slug the platform mints and a builder it knows');
-  assert.deepEqual(plain(door.botNewAt('#homeroom-bot/new?project=run-club-1a2b3c&with=chatgpt')), { project: 'run-club-1a2b3c', builder: 'chatgpt' });
-  assert.deepEqual(plain(door.botNewAt('#homeroom-bot/new')), { project: null, builder: 'homeroom' });
-  assert.deepEqual(plain(door.botNewAt('#homeroom-bot/new?project=..%2Fx&with=root')), { project: null, builder: 'homeroom' }, 'an address is anybody\'s to write');
-  assert.equal(door.botNewAt('#homeroom-bot/thread/5'), null);
-  assert.equal(door.botNewAt('#homeroom-bot/new/extra'), null);
-  assert.equal(door.botTabAt('#homeroom-bot/new?project=run-club-1a2b3c'), null, 'not a place in the chat');
+  assert.equal(door.botNewAddress(null), '#workshop/new');
+  assert.equal(door.botNewAddress({ project: 'run-club-1a2b3c', builder: 'claude-code' }), '#workshop/new?project=run-club-1a2b3c&with=claude-code');
+  assert.equal(door.botNewAddress({ project: 'run-club-1a2b3c', builder: 'homeroom' }), '#workshop/new?project=run-club-1a2b3c', 'Homeroom bot is the default and is not said');
+  assert.equal(door.botNewAddress({ project: 'Not A Slug!', builder: 'someone-else' }), '#workshop/new', 'only a slug the platform mints and a builder it knows');
+  assert.deepEqual(plain(door.botNewAt('#workshop/new?project=run-club-1a2b3c&with=chatgpt')), { project: 'run-club-1a2b3c', builder: 'chatgpt' });
+  assert.deepEqual(plain(door.botNewAt('#workshop/new')), { project: null, builder: 'homeroom' });
+  assert.deepEqual(plain(door.botNewAt('#workshop/new?project=..%2Fx&with=root')), { project: null, builder: 'homeroom' }, 'an address is anybody\'s to write');
+  assert.equal(door.botNewAt('#workshop/thread/5'), null);
+  assert.equal(door.botNewAt('#workshop/new/extra'), null);
+  assert.equal(door.botTabAt('#workshop/new?project=run-club-1a2b3c'), null, 'not a place in the chat');
   assert.deepEqual([...door.BOT_NEW_BUILDERS], [...loadTsx('frontend/src/features/messages/thread-builder.tsx', { stubs: { './api': {} } }).BUILDERS], 'the builders a thread knows');
   // The router hands the address to the page, which takes it once the chat it opens beside is known.
   const app = read('public/js/app.js');
@@ -2752,12 +2756,12 @@ test('#6600: a takeover that failed says the bot could not fix it, with Ask agai
 // (../frontend/src/features/ai/filter-address.ts).
 test('#6714: the AI tab\'s address from a project\'s page is narrowed to that project', () => {
   const a = loadTsx('frontend/src/features/ai/filter-address.ts');
-  assert.equal(a.botTabAddress('garden'), '#homeroom-bot?project=garden');
+  assert.equal(a.botTabAddress('garden'), '#workshop?project=garden');
   assert.deepEqual(a.projectsOf(a.botTabAddress('garden')), ['garden'], 'the filter reads it back');
-  assert.equal(a.botTabAddress(null), '#homeroom-bot', 'nowhere in particular is All');
-  assert.equal(a.botTabAddress(undefined), '#homeroom-bot');
-  assert.equal(a.botTabAddress(''), '#homeroom-bot');
-  assert.equal(a.botTabAddress('not a slug'), '#homeroom-bot', 'never anything but a slug');
+  assert.equal(a.botTabAddress(null), '#workshop', 'nowhere in particular is All');
+  assert.equal(a.botTabAddress(undefined), '#workshop');
+  assert.equal(a.botTabAddress(''), '#workshop');
+  assert.equal(a.botTabAddress('not a slug'), '#workshop', 'never anything but a slug');
 });
 
 // #6838: on a phone the list stays the width of the screen and never slides

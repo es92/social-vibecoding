@@ -506,7 +506,7 @@ async function listThread(client, ctx, chat, { rootId, kind, appId = null, readT
      VALUES ($1, $2, $3, $4, $5, 'open', $6)`,
     [ctx.member.id, chat.conversationId, rootId, appId, kind, readTo]
   );
-  return `/#homeroom-bot/thread/${Number(rootId)}`;
+  return `/#workshop/thread/${Number(rootId)}`;
 }
 
 // The bot's message to the member, and its record as news about one of
@@ -1518,7 +1518,7 @@ const STATES = [
         // lists it beside the words: request-draft-pane.tsx).
         undecided: ['Whether a week starts on Monday or on Sunday'],
         doneWhen: ['Insights show week by week, not only as a total', 'The same weeks are counted however the list is sorted'],
-        chatHref: '#homeroom-bot',
+        chatHref: '#workshop',
       };
       const { rows: [ask] } = await client.query(
         `INSERT INTO conversation_messages (id, conversation_id, sender_id, content, idempotency_key, metadata, created_at)
@@ -2496,7 +2496,7 @@ const STATES = [
       return {
         shows: [{
           state: `Homeroom bot's tab, its main view: under "Waiting & in progress", a row for your request #${number} on Homeroom ("${title}"), which the bot read and found ready to build, and whose build is waiting its turn ("Ready to build", with its place in line). This is where a request waiting its turn is listed now: a request's news is on its page, not in the chat with the bot. The row's own page does not open on these copies.`,
-          path: '/#homeroom-bot',
+          path: '/#workshop',
         }],
       };
     },
@@ -2550,9 +2550,9 @@ const STATES = [
       return {
         shows: [
           { state: `Homeroom bot's tab, its main view: at the foot of "Waiting & in progress", the folded "Not moving" head, which opens to a row for your request #${number} on Homeroom ("${title}"): nobody has picked it up and the bot has not read it.`,
-            path: '/#homeroom-bot' },
+            path: '/#workshop' },
           { state: `The same request open in the column beside the lists, as its row opens it: its row is the one lit, under Not moving.`,
-            path: `/#homeroom-bot/request/${ctx.selfAppSlug}/${number}` },
+            path: `/#workshop/request/${ctx.selfAppSlug}/${number}` },
         ],
       };
     },
@@ -2640,7 +2640,7 @@ const STATES = [
           { state: `A change of yours on ${APPROVED_APP_NAME}, a project ${maker.username} runs that you are in, whose rule is one yes: ${maker.username}'s yes is in, so its votes are all in while its checks still run (${ran} of ${expected} declared checks done). Its Votes card is complete and its Testing card shows the bar; it waits only on its checks.`,
             path: `/#app/${APPROVED_APP_SLUG}/dev/proposals/${IDS.approvedProposal}` },
           { state: 'The same change on Homeroom bot\'s tab, under "Waiting & in progress": approved, and waiting on its checks.',
-            path: '/#homeroom-bot' },
+            path: '/#workshop' },
         ],
       };
     },
@@ -2704,7 +2704,7 @@ const STATES = [
       return {
         shows: [
           { state: 'Homeroom bot\'s tab, under Next: your change "[shots fixture] A louder chorus" says Updating, because an update you asked for is running on it.',
-            path: '/#homeroom-bot' },
+            path: '/#workshop' },
           { state: 'Needs you does not list it while the update runs, though the vote is still open.',
             path: '/#needs' },
           { state: 'The change\'s Votes card says an update is on its way, so no vote is asked for now.',
@@ -2768,7 +2768,7 @@ const STATES = [
           { state: 'Your change "[shots fixture] Keep time on the second verse", approved: its Votes card says it is syncing with main, and that Homeroom asks for votes again once it is caught up and its checks pass.',
             path: `/#app/${WORK_STATUS_APP_SLUG}/dev/proposals/${IDS.approvedSyncingProposal}` },
           { state: 'The same change on Homeroom bot\'s tab, under Waiting & in progress: its line says it is syncing with main.',
-            path: '/#homeroom-bot' },
+            path: '/#workshop' },
         ],
       };
     },
@@ -2817,7 +2817,7 @@ const STATES = [
           { state: 'Needs you for your project "[shots fixture] Songbook": the change "[shots fixture] A louder chorus, updated", whose update has landed and whose checks passed, asks for your Vote.',
             path: '/#needs' },
           { state: 'Homeroom bot\'s tab: the same change under its vote group, saying Vote.',
-            path: '/#homeroom-bot' },
+            path: '/#workshop' },
         ],
       };
     },

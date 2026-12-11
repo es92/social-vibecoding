@@ -4,7 +4,7 @@
 //
 // What this pins:
 //   1. The view has its own address (frontend/src/features/ai/filter-address.ts):
-//      `#homeroom-bot/waiting` is asked, keeps the project filter, and the
+//      `#workshop/waiting` is asked, keeps the project filter, and the
 //      bare tab (any query) is not it.
 //   2. The head's Needs you count is a button that opens it, only when
 //      something needs the person; a zero stays plain text.
@@ -57,19 +57,19 @@ function lists(extra = {}) {
 
 test('Waiting on you has its own address, kept beside the project filter', () => {
   const a = loadTsx(ADDRESS);
-  assert.equal(a.waitingAsked('#homeroom-bot/waiting'), true);
-  assert.equal(a.waitingAsked('#homeroom-bot/waiting?project=garden,book-swap'), true);
-  assert.equal(a.waitingAsked('#homeroom-bot/waiting/'), true, 'a trailing slash is the same place');
-  assert.equal(a.waitingAsked('#homeroom-bot'), false);
-  assert.equal(a.waitingAsked('#homeroom-bot/history'), false);
-  assert.equal(a.waitingAsked('#homeroom-bot/request/garden/1'), false);
-  assert.equal(a.historyAsked('#homeroom-bot/waiting'), false, 'not History');
-  assert.equal(a.waitingAddress(['garden', 'book-swap']), '#homeroom-bot/waiting?project=garden,book-swap');
-  assert.equal(a.waitingAddress(), '#homeroom-bot/waiting');
-  assert.equal(a.bareTab('#homeroom-bot'), true);
-  assert.equal(a.bareTab('#homeroom-bot?project=garden'), true, 'the tab itself, narrowed');
-  assert.equal(a.bareTab('#homeroom-bot/waiting'), false);
-  assert.equal(a.bareTab('#homeroom-bot/request/garden/1'), false);
+  assert.equal(a.waitingAsked('#workshop/waiting'), true);
+  assert.equal(a.waitingAsked('#workshop/waiting?project=garden,book-swap'), true);
+  assert.equal(a.waitingAsked('#workshop/waiting/'), true, 'a trailing slash is the same place');
+  assert.equal(a.waitingAsked('#workshop'), false);
+  assert.equal(a.waitingAsked('#workshop/history'), false);
+  assert.equal(a.waitingAsked('#workshop/request/garden/1'), false);
+  assert.equal(a.historyAsked('#workshop/waiting'), false, 'not History');
+  assert.equal(a.waitingAddress(['garden', 'book-swap']), '#workshop/waiting?project=garden,book-swap');
+  assert.equal(a.waitingAddress(), '#workshop/waiting');
+  assert.equal(a.bareTab('#workshop'), true);
+  assert.equal(a.bareTab('#workshop?project=garden'), true, 'the tab itself, narrowed');
+  assert.equal(a.bareTab('#workshop/waiting'), false);
+  assert.equal(a.bareTab('#workshop/request/garden/1'), false);
 });
 
 // 1 Dec 2026 (one task list): the tab's head says no counts (its cards

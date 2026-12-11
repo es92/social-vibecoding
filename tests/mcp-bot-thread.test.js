@@ -2,7 +2,7 @@
 
 // get_bot_thread (19 Nov 2026): the hosted connector reads the person's OWN
 // private threads with Homeroom bot, the conversations at
-// #homeroom-bot/thread/<n>, through the services the conversation routes
+// #workshop/thread/<n>, through the services the conversation routes
 // call (src/services/private-threads.js readOwnThread and listOwnThreads,
 // src/services/conversations.js listThread), never with access rules of its
 // own. These tests drive the registered handler against an in-memory copy of
@@ -310,7 +310,7 @@ test('the person reads their own thread whole, oldest first', async () => {
   assert.equal(out.thread.kind, 'design');
   assert.equal(out.thread.state, 'open');
   assert.equal(out.thread.project.slug, 'recipe-box');
-  assert.equal(out.thread.link, `${ORIGIN}/#homeroom-bot/thread/1000`);
+  assert.equal(out.thread.link, `${ORIGIN}/#workshop/thread/1000`);
 
   // The tool's own schema accepts what it answers.
   const { z } = require('zod');
@@ -457,7 +457,7 @@ test('the list holds the caller\'s threads and nobody else\'s', async () => {
   assert.equal(open.project.slug, 'recipe-box');
   assert.equal(open.replyCount, 4, 'deleted replies are not counted');
   assert.equal(open.unread, 2);
-  assert.equal(open.link, `${ORIGIN}/#homeroom-bot/thread/1000`);
+  assert.equal(open.link, `${ORIGIN}/#workshop/thread/1000`);
   assert.equal(done.status, 'finished');
   assert.equal(done.outcome, 'done');
   assert.equal(done.finishedAt, w.at(5));
@@ -508,13 +508,18 @@ test('a thread is named by its number or by a pasted link of the chat with the b
   const parse = tools.parseBotThreadId;
   assert.equal(parse(58922), 58922);
   assert.equal(parse(' 58922 '), 58922);
+  assert.equal(parse('https://app.onhomeroom.com/#workshop/thread/58922/design/1'), 58922);
+  assert.equal(parse('#workshop/m/58930'), 58930, 'the page\'s address since 11 Dec 2026');
+  assert.equal(parse('https://app.onhomeroom.com/workshop/thread/58922'), 58922, 'its clean path');
+  assert.equal(parse('https://app.onhomeroom.com/app/garden/workshop/thread/58922'), 58922, 'a project Workshop\'s address for the same private thread');
+  // A link from before 11 Dec 2026 still names its thread.
   assert.equal(parse('https://app.onhomeroom.com/#homeroom-bot/thread/58922/design/1'), 58922);
   assert.equal(parse('#homeroom-bot/thread/58922/m/58930'), 58922, 'the thread, not the message in it');
   assert.equal(parse('#homeroom-bot/m/58930'), 58930, 'a message, whose thread opens');
   assert.equal(parse('https://app.onhomeroom.com/#messages/44/thread/9'), 9, 'the old Messages address of the chat');
   assert.equal(parse('#messages/app/recipe-box/thread/9'), null, 'a project\'s reply thread is get_discussion\'s');
   assert.equal(parse('#homeroom-bot/thread/58922x'), null);
-  for (const bad of [0, -3, 1.5, '99999999999', '', null, {}, '#homeroom-bot']) assert.equal(parse(bad), null, String(bad));
+  for (const bad of [0, -3, 1.5, '99999999999', '', null, {}, '#homeroom-bot', '#workshop']) assert.equal(parse(bad), null, String(bad));
 });
 
 test('a bot message with nothing to draw says nothing, and junk in its metadata is dropped', () => {

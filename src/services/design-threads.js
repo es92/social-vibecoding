@@ -377,8 +377,9 @@ async function startDesign(pool, config, {
     ok: true,
     conversationId: Number(opened.conversationId),
     rootId: Number(opened.messageId),
-    // 1 Nov 2026: on the Homeroom bot tab, the chat's only place (frontend/src/features/ai/door.ts).
-    href: `#homeroom-bot/thread/${Number(opened.messageId)}`,
+    // 1 Nov 2026: on the Homeroom bot tab, the chat's only place (frontend/src/features/ai/door.ts);
+    // All workshop threads, at `#workshop`, since 11 Dec 2026.
+    href: `#workshop/thread/${Number(opened.messageId)}`,
   };
 }
 

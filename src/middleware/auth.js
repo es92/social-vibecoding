@@ -252,6 +252,13 @@ function isSpaDocumentPath(pathname) {
     // The public changelog (routes/project-preview.js, services/
     // changelog-page.js): what went live on Homeroom, for visitors.
     || pathname === '/changelog'
+    // All workshop threads (11 Dec 2026): `/workshop` is the page `#workshop`
+    // is, as a path that can be typed or sent. The shell rewrites it to the
+    // fragment before it routes (public/js/app.js _workshopAddressFor), so a
+    // visitor with no session is asked to sign in for it rather than bounced
+    // to `/`, and a waiting account lands in the waiting room with it
+    // remembered. Under it, `/workshop/<rest>` is `#workshop/<rest>`.
+    || /^\/workshop(?:\/.*)?$/.test(pathname)
     || /^\/app\/[a-z0-9][a-z0-9-]{0,254}(?:\/.*)?$/.test(pathname)
     || /^\/invite\/[^/]+$/.test(pathname)
     // An admin's invite link to Homeroom (routes/access-links.js), opened

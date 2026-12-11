@@ -603,8 +603,10 @@ test('Homeroom declares its boot parameters and its routing boundary, and no che
   // thread in its column, and the demo chat's Messages address, which lands there.
   // 18 Nov 2026: a running app's App tab is not one any more (the side panel
   // no longer stands beside an app).
+  // 11 Dec 2026: the page is at `#workshop`; its old addresses stay
+  // boundaries while checks still visit them (the shell rewrites them).
   assert.deepEqual(dapp.routingBoundaries.map((b) => b.route),
-    ['#homeroom-bot', '#homeroom-bot/main', '#homeroom-bot/thread/*', '#messages/910005']);
+    ['#workshop', '#workshop/main', '#workshop/thread/*', '#homeroom-bot', '#homeroom-bot/main', '#homeroom-bot/thread/*', '#messages/910005']);
   const marked = dapp.tests.filter((t) => Object.prototype.hasOwnProperty.call(t, 'coldLoad'));
   assert.deepEqual(marked.map((t) => t.name), [],
     'per-check "coldLoad" is retired and ignored: declare the app\'s "bootParams" or "routingBoundaries" (src/prompts/app-conventions.md)');

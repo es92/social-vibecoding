@@ -163,21 +163,21 @@ test('one story: a bell row or push tap opens the request\'s thread in the chat 
   // 1 Nov 2026: on the bot's tab, the chat's only place (features/ai/door.ts).
   // The thread its message is in.
   assert.equal(N._conversationHref(row({ kind: 'build_ready', conversationMessageId: 80, conversationThreadRootId: 77, detail: D({ moment: 'ready' }) })),
-    '#homeroom-bot/thread/77');
+    '#workshop/thread/77');
   // Or the card the detail names.
   assert.equal(N._conversationHref(row({ kind: 'build_needs_you', conversationMessageId: 80, detail: D({ moment: 'needs_you', threadRootId: 76 }) })),
-    '#homeroom-bot/thread/76');
+    '#workshop/thread/76');
   // Or the message itself. 14 Nov 2026: Main Chat is gone, and a message
   // that is not a reply is its own thread's first message, so it opens as
   // that thread; with no message at all, the Homeroom bot page.
-  assert.equal(N._conversationHref(row({ kind: 'build_live', conversationMessageId: 80, detail: 'hrbot:live:Plant Pal' })), '#homeroom-bot/thread/80');
-  assert.equal(N._conversationHref(row({ kind: 'build_live', detail: null })), '#homeroom-bot');
+  assert.equal(N._conversationHref(row({ kind: 'build_live', conversationMessageId: 80, detail: 'hrbot:live:Plant Pal' })), '#workshop/thread/80');
+  assert.equal(N._conversationHref(row({ kind: 'build_live', detail: null })), '#workshop');
   assert.doesNotMatch(fs.readFileSync(require.resolve('../frontend/src/features/notifications/notifications.js'), 'utf8'),
-    /#homeroom-bot\/main/, 'nothing opens Main Chat');
+    /#workshop\/main/, 'nothing opens Main Chat');
   // A moment that rang as a message (an older row) lands the same way; a
   // person's message still opens the chat (the Messages store and the router
   // take a Messages address of the bot's chat to its tab).
-  assert.equal(N._conversationHref(row({ kind: 'conversation_message', conversationMessageId: 80, detail: 'hrbot:question:Plant Pal' })), '#homeroom-bot/thread/80');
+  assert.equal(N._conversationHref(row({ kind: 'conversation_message', conversationMessageId: 80, detail: 'hrbot:question:Plant Pal' })), '#workshop/thread/80');
   assert.equal(N._conversationHref(row({ kind: 'conversation_message', conversationMessageId: 80, detail: null })), '#messages/9');
 });
 
@@ -210,11 +210,11 @@ test('the account notices and the invite nudge are bell rows: their words and wh
     detail: notices.detailFor('allowance', { appName: 'Plant Pal', appSlug: 'plant-pal', count: 1, issueNumber: 4, requestTitle: 'Dark mode' }),
     appSlug: 'plant-pal',
   });
-  assert.equal(N._conversationHref(one), '#homeroom-bot/request/plant-pal/4');
+  assert.equal(N._conversationHref(one), '#workshop/request/plant-pal/4');
   assert.equal(N._rowView(one).segments[0].v, 'Dark mode');
   // On hold until Monday, the bot's own budget: the Homeroom bot page.
   const paused = row({ detail: notices.detailFor('paused') });
-  assert.equal(N._conversationHref(paused), '#homeroom-bot');
+  assert.equal(N._conversationHref(paused), '#workshop');
   assert.deepEqual([N._rowView(paused).label, N._rowView(paused).note],
     ['On hold', 'Until Monday: Homeroom bot\'s budget for this week is used up.']);
   // The words the phone's push says are the same ones.
@@ -252,31 +252,31 @@ test('4 Nov 2026 (#6290): a moment about a request opens that request\'s own thr
   const N = loadBell();
   const row = (extra) => ({ id: 1, createdAt: AT, conversationId: 9, conversationKind: 'direct', ...extra });
   // #6207: a request's news is in its own thread, so the bell opens it there
-  // (#homeroom-bot/request/<slug>/<n>, features/ai/door.ts botItemAddress).
+  // (#workshop/request/<slug>/<n>, features/ai/door.ts botItemAddress).
   assert.equal(N._conversationHref(row({
     kind: 'build_stopped', conversationMessageId: 80, appSlug: 'homeroom', storyIssueNumber: 6256,
     detail: D({ moment: 'stopped', said: 'build_other', issueNumber: 6256 }),
-  })), '#homeroom-bot/request/homeroom/6256', 'the row\'s own project');
+  })), '#workshop/request/homeroom/6256', 'the row\'s own project');
   // The project the moment's detail carries is the fallback.
   assert.equal(N._conversationHref(row({
     kind: 'build_needs_you', conversationMessageId: 80,
     detail: D({ moment: 'needs_you', said: 'plan', issueNumber: 6256, appSlug: 'homeroom' }),
-  })), '#homeroom-bot/request/homeroom/6256', 'the detail\'s project');
+  })), '#workshop/request/homeroom/6256', 'the detail\'s project');
   // A thread root still opens its thread first.
   assert.equal(N._conversationHref(row({
     kind: 'build_ready', conversationMessageId: 80, conversationThreadRootId: 77, appSlug: 'homeroom', storyIssueNumber: 6256,
     detail: D({ moment: 'ready', said: 'ready', issueNumber: 6256, appSlug: 'homeroom', threadRootId: 77 }),
-  })), '#homeroom-bot/thread/77');
+  })), '#workshop/thread/77');
   // A request number with no project anywhere keeps the message's own place.
   assert.equal(N._conversationHref(row({
     kind: 'build_stopped', conversationMessageId: 80, storyIssueNumber: 6256,
     detail: D({ moment: 'stopped', said: 'build_other', issueNumber: 6256 }),
-  })), '#homeroom-bot/thread/80');
+  })), '#workshop/thread/80');
   // The bot's reply on a request's thread names it by the row's story.
   assert.equal(N._conversationHref(row({
     kind: 'conversation_reply', conversationMessageId: 80, sourceUsername: 'homeroom_bot',
     appSlug: 'homeroom', storyIssueNumber: 6256, detail: 'hrbot:reply:',
-  })), '#homeroom-bot/request/homeroom/6256');
+  })), '#workshop/request/homeroom/6256');
 });
 
 test('B4: the push and the bell keep one copy of the words', () => {

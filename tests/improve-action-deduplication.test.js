@@ -396,7 +396,7 @@ for (const currentApp of ['demo', 'other']) {
     const { Improve, calls } = h;
     h.sandbox.location = { hash: '' };
     Improve.startSession();
-    assert.equal(h.sandbox.location.hash, '#homeroom-bot/new?project=demo');
+    assert.equal(h.sandbox.location.hash, '#workshop/new?project=demo');
     assert.deepEqual(calls, [['close']], 'no board, no classic screen, and nothing is created by the click');
   });
 }

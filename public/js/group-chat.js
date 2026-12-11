@@ -3501,7 +3501,7 @@ const GroupChat = {
     const n = Number(issueNumber);
     if (messages && n && GroupChat.appSlug && typeof messages.openBotRequest === 'function') messages.openBotRequest(GroupChat.appSlug, n);
     else if (messages && typeof messages.openBot === 'function') messages.openBot(GroupChat.appSlug ? { type: 'app', appSlug: GroupChat.appSlug } : undefined);
-    else location.hash = '#homeroom-bot';
+    else location.hash = '#workshop';
   },
 
   // Fix in place: the change a fix went to, on its page (See change).

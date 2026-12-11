@@ -28,7 +28,8 @@ test('the place a link names: a screen, a project, or a page', () => {
   assert.deepEqual(deepLinkPlace('#messages'), { kind: 'screen', screen: 'messages' });
   assert.deepEqual(deepLinkPlace('#chat/12'), { kind: 'screen', screen: 'messages' });
   assert.deepEqual(deepLinkPlace('#communities'), { kind: 'screen', screen: 'communities' });
-  assert.deepEqual(deepLinkPlace('#workshop'), { kind: 'screen', screen: 'communities' });
+  // 11 Dec 2026: `#workshop` is All workshop threads, a page the sheet names as one.
+  assert.deepEqual(deepLinkPlace('#workshop'), { kind: 'page' });
   assert.deepEqual(deepLinkPlace('#notifications'), { kind: 'screen', screen: 'notifications' });
   assert.deepEqual(deepLinkPlace('#settings/account'), { kind: 'screen', screen: 'settings' });
   assert.deepEqual(deepLinkPlace('#app/demo-app/board'), { kind: 'project', slug: 'demo-app' });

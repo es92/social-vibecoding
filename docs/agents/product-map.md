@@ -14,16 +14,24 @@ are in `AGENTS.md` ("Communities own projects"), which every session loads.
   both bars on 1 Dec 2026** (it had one since #6019; `#platform-tab-ai` is
   retired): the bot's chat is not a row of Messages and is never drawn on
   the Messages screen, and its page, **All workshop threads**
-  (`#homeroom-bot`, `#ai-screen`, `frontend/src/features/ai/`, its head and
-  the header named so), is a page under Communities: the Communities tab is
+  (`#workshop`, `#ai-screen`, `frontend/src/features/ai/`, its head and
+  the header named so; the clean path `/workshop` too), is a page under
+  Communities: the Communities tab is
   lit on it and on a topic opened from it (`App._isBotTopic` publishes
   `ai`, which `tab-bar.tsx` lights as Communities), its header's arrow and
   the lit tab go up to `#communities`, and the bot conversation's unread
   count rides Communities' grey count (`#platform-tabs-badge-communities`).
   It is reached from the Communities page's All workshop threads card and
-  the Workshop switcher's All projects; every old door (`#homeroom-bot…`,
+  the Workshop switcher's All projects; every door (`#workshop…`,
   `/thread/<id>`, `/new`, `/request/…`, a bell row, Ask Homeroom bot)
-  lands there as before (`features/ai/door.ts`), and New chat stays in its
+  lands there (`features/ai/door.ts`). **Its address was `#homeroom-bot`
+  until 11 Dec 2026** (`#ai` before that): every address under either keeps
+  its shape under `#workshop` and is rewritten to it in place, before
+  anything reads it (`App._workshopAddressFor`, `_healWorkshopAddress`), so
+  links already sent still land and Back never bounces; everything the
+  product writes says `#workshop`. Internal names keep `homeroom-bot` and
+  `ai` (`#ai-screen`, `/api/conversations/homeroom-bot`, message ids).
+  New chat stays in its
   head and in each project's Workshop. It is the new Workshop's list for
   everyone, scoped to all your threads (`lists.tsx` `AiCards`): one head
   card, pinned from 768px on a strip of the page's ground and scrolling away
@@ -48,9 +56,9 @@ are in `AGENTS.md` ("Communities own projects"), which every session loads.
   `dev-board/list/done-weeks.tsx` `DoneWeeks`): this week's rows, one Show
   more, then a row a week before it (`GET /api/ai/history/weeks`, filed by
   Monday UTC), each opening that week's page across every project
-  (`#homeroom-bot/week/<Monday>`, `features/ai/week-page.tsx` on
+  (`#workshop/week/<Monday>`, `features/ai/week-page.tsx` on
   `week-pages.tsx` `WeekTop`), and All earlier weeks the list of them
-  (`#homeroom-bot/weeks`). A search, a filter or `#homeroom-bot/history`
+  (`#workshop/weeks`). A search, a filter or `#workshop/history`
   keeps History's run.
   Then from 768px a column beside them
   holding one private thread or a new chat, alone under its own head; on a
@@ -70,15 +78,15 @@ are in `AGENTS.md` ("Communities own projects"), which every session loads.
   project's first-version thread, or a new chat set to its project, with
   the item it carried attached in the new chat's box
   (`messages/new-chat-carry.ts`); `#messages/<the bot's chat>` is swapped
-  for `/thread/<id>`, or for the old `#homeroom-bot/main`. That address and
-  `#homeroom-bot/main/m/<id>` still land: `features/ai/where.ts` asks
+  for `/thread/<id>`, or for the old `#workshop/main`. That address and
+  `#workshop/main/m/<id>` still land: `features/ai/where.ts` asks
   `GET /api/ai/where` which thread, and rewrites the address in place to
   the person's "Earlier chat" (their old Main Chat messages, one private
   thread), the thread a message is in, or a new chat. A request, a change
   or a decision opens in the column through the side panel, or on its own
   page, never in the drawer. What the column shows is one state
   (`features/ai/column.ts`: a private thread, a new chat, or a page), which
-  the lit row and the address (`#homeroom-bot/request/<slug>/<n>` and the
+  the lit row and the address (`#workshop/request/<slug>/<n>` and the
   like) read; every row opens its own place, a ▷ plan row its request's
   page. A request's news is on the request's page, its thread, where
   Homeroom bot's plan is drawn for everyone and any member may press Build
@@ -114,13 +122,13 @@ are in `AGENTS.md` ("Communities own projects"), which every session loads.
   (`lib/back-stack.ts`, `messages/thread-return.ts`).
   A new chat has no address of its own (it is the bare tab's), and a link
   runs the router twice, on popstate and then hashchange: `door.ts`
-  `askBotClose` drops the second pass of a link to `#homeroom-bot/new…`
+  `askBotClose` drops the second pass of a link to `#workshop/new…`
   (`isNewChatEcho`), which would otherwise close what the first opened.
   New chat opens "What do you want to do?" (`messages/new-thread.tsx`) with
   its project already set: the one chip picked on the page, else the
   project page the person last left (`workshop/community-scope.ts`), else
   Any project; nothing is saved until the first message, which makes the
-  thread. It also has an address, `#homeroom-bot/new`, which may name the
+  thread. It also has an address, `#workshop/new`, which may name the
   project and who works on the thread (`?project=<slug>&with=claude-code` or
   `chatgpt`; `features/ai/door.ts` `botNewAddress`). Who works on it is a
   second chip beside the project's (`features/messages/thread-builder.tsx`):
@@ -155,7 +163,7 @@ are in `AGENTS.md` ("Communities own projects"), which every session loads.
   accent, opens `#needs` and counts what that page lists (its feed,
   `readNeedsFeed`, the decisions owed to you: votes, answers to Homeroom
   bot's questions), and **All workshop threads**, in ink, opens
-  `#homeroom-bot` and counts what its cards hold, by the page's own reads
+  `#workshop` and counts what its cards hold, by the page's own reads
   and rules (`features/ai/tally.ts` `threadsTally`: need you, running,
   waiting, done this week). The two Needs you numbers
   can differ: the page's own Needs you also holds your work nobody started,
@@ -168,8 +176,9 @@ are in `AGENTS.md` ("Communities own projects"), which every session loads.
   votes and merges is `app_stakes` (members who pinned its app or its
   community), not every favorite. Discover's screen is gone: its addresses
   are rewritten in place by the router, `#apps` to Home and `#apps/<slug>`
-  to that project's hub; `#workshop` is rewritten to `#communities`, and
-  `#communities?ws=needs` to `#needs`. A Home
+  to that project's hub, and `#communities?ws=needs` to `#needs`. The
+  Communities page is `#communities` only: `#workshop`, its older address,
+  is All workshop threads' since 11 Dec 2026, whatever its query says. A Home
   card's "Go to community" opens the hub (`Home.openHub`), and "All
   communities" anywhere (the switcher, the lit tab's last step) is the
   Communities page (`goToCommunity(null)`, `openCommunitiesPage` in

@@ -4291,8 +4291,8 @@ async function draftContext(pool, { app, value }) {
 /** The server's own part: the thread the message is in, and the bot message it quotes. */
 async function draftPlace(pool, { ctx }) {
   // 14 Nov 2026: there is no Main Chat to link to; a place that cannot be
-  // read is the Homeroom bot page.
-  const href = '#homeroom-bot';
+  // read is the Homeroom bot page (All workshop threads).
+  const href = '#workshop';
   try {
     const { rows: [own] } = await pool.query(
       'SELECT id, thread_root_id, reply_to_id FROM conversation_messages WHERE id = $1 AND conversation_id = $2',
@@ -4312,7 +4312,7 @@ async function draftPlace(pool, { ctx }) {
         if (excerpt) quoted = { excerpt };
       }
     }
-    return { href: root ? `#homeroom-bot/thread/${root}` : href, quoted };
+    return { href: root ? `#workshop/thread/${root}` : href, quoted };
   } catch {
     return { href, quoted: null };
   }
@@ -8232,7 +8232,7 @@ function requestBody({ details, username, extras = null, screenshotIds = [], fil
   if (extras.context?.quoted?.excerpt) where.push(`- Homeroom bot's message: "${extras.context.quoted.excerpt}"`);
   if (extras.context?.saw) where.push(`- ${extras.context.saw}`);
   if (where.length) sections.push(['**Where it happened**', ...where].join('\n'));
-  const href = extras.chatHref || '#homeroom-bot';
+  const href = extras.chatHref || '#workshop';
   const chatFooter = `Filed from ${username}'s [chat with Homeroom bot](${base}/${href}).`;
   const embed = Array.isArray(screenshotIds) && screenshotIds.length
     ? require('../routes/feedback').buildScreenshotsEmbed(screenshotIds, domain)

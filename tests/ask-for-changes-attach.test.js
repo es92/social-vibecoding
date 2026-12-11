@@ -63,7 +63,7 @@ test('openBot opens the thread about a change it can name, and carries any other
         async startThreadAbout(slug, number, kind) {
           started.push([slug, number, kind]);
           if (fails) throw new Error('nope');
-          return { rootId: 900, href: '#homeroom-bot/thread/900', holds: false };
+          return { rootId: 900, href: '#workshop/thread/900', holds: false };
         },
       },
       '../ai/door': { ...loadTsx('frontend/src/features/ai/door.ts'), goBotAddress: (href) => went.push(href) },
@@ -83,36 +83,36 @@ test('openBot opens the thread about a change it can name, and carries any other
   const change = { type: 'proposal', sessionId: 6269, appId: 12, appSlug: 'flat-4b-chores-e98ecd', title: 'Show whose turn each chore is' };
   await store.openBot({ ...change, number: 31 });
   assert.deepEqual(started, [['flat-4b-chores-e98ecd', 31, 'change']]);
-  assert.deepEqual(went, ['#homeroom-bot/thread/900']);
+  assert.deepEqual(went, ['#workshop/thread/900']);
   assert.equal(carry.takeCarried(), null, 'nothing is carried into a thread that exists');
 
   // No number (or the thread could not be started): a new chat set to its
   // project, with the change attached in its box and the box asking.
   await store.openBot(change);
   assert.equal(started.length, 1, 'no number, no thread asked for');
-  assert.equal(went[1], '#homeroom-bot/new?project=flat-4b-chores-e98ecd');
+  assert.equal(went[1], '#workshop/new?project=flat-4b-chores-e98ecd');
   assert.deepEqual(carry.takeCarried(), { object: change, placeholder: 'What should change?', words: null, start: null, send: false, project: null });
   assert.equal(carry.takeCarried(), null, 'once');
   fails = true;
   await store.openBot({ ...change, number: 31 });
-  assert.equal(went[2], '#homeroom-bot/new?project=flat-4b-chores-e98ecd', 'a thread that could not be started falls back to the new chat');
+  assert.equal(went[2], '#workshop/new?project=flat-4b-chores-e98ecd', 'a thread that could not be started falls back to the new chat');
   assert.deepEqual(carry.takeCarried(), { object: change, placeholder: 'What should change?', words: null, start: null, send: false, project: null }, 'its number is the door\'s, never the item\'s');
 
   // A group decision has no thread about it: the same new chat, carrying it.
   const decision = { type: 'governance', proposalId: 8, appSlug: 'flat-4b-chores-e98ecd', title: 'Close #4' };
   await store.openBot(decision);
-  assert.equal(went[3], '#homeroom-bot/new?project=flat-4b-chores-e98ecd');
+  assert.equal(went[3], '#workshop/new?project=flat-4b-chores-e98ecd');
   assert.deepEqual(carry.takeCarried(), { object: decision, placeholder: 'What should change?', words: null, start: null, send: false, project: null });
 
   // A project alone: a new chat set to it, with nothing attached; nothing at all: a new chat.
   await store.openBot({ type: 'app', appSlug: 'plant-pal', title: 'Plant Pal' });
-  assert.equal(went[4], '#homeroom-bot/new?project=plant-pal');
+  assert.equal(went[4], '#workshop/new?project=plant-pal');
   assert.equal(carry.takeCarried(), null);
   await store.openBot({ type: 'proposal', sessionId: 6269 });
-  assert.equal(went[5], '#homeroom-bot/new', 'an item that names no project carries nothing');
+  assert.equal(went[5], '#workshop/new', 'an item that names no project carries nothing');
   assert.equal(carry.takeCarried(), null);
   await store.openBot();
-  assert.equal(went[6], '#homeroom-bot/new');
+  assert.equal(went[6], '#workshop/new');
   assert.equal(store.takePendingAttach, undefined, 'the bot chat\'s composer takes no attachment: there is none');
 });
 

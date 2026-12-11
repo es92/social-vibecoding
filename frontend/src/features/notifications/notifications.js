@@ -1534,7 +1534,7 @@ const Notifications = {
     // them, narrowed to votes (it was Me › Your votes until 5 Nov 2026).
     if (item.kind === 'voted_digest') {
       Notifications._dismissSheetForNav();
-      window.location.hash = '#homeroom-bot/history?kind=vote';
+      window.location.hash = '#workshop/history?kind=vote';
       return;
     }
     if (item.appSlug) {
@@ -2390,13 +2390,13 @@ function conversationNotificationHref(n) {
     const detail = parseBotDetail(n.detail) || {};
     const slug = BOT_SLUG_RE.test(String(n.appSlug || '')) ? String(n.appSlug) : (detail.appSlug || '');
     const issue = storyIssueOf(n) || detail.issueNumber;
-    if (slug && valid(Number(issue))) return `#homeroom-bot/request/${slug}/${Number(issue)}`;
+    if (slug && valid(Number(issue))) return `#workshop/request/${slug}/${Number(issue)}`;
     // 14 Nov 2026: Homeroom bot's account notices are bell rows with no chat
     // message behind them (src/services/homeroom-bot-notices.js). The two
     // about the reader's own building time open where it is shown, in
     // Settings; the bot's own budget opens the Homeroom bot page.
     if (detail.moment === 'on_hold' && (detail.said === 'low' || detail.said === 'allowance')) return '#settings/usage';
-    if (detail.moment === 'on_hold' && detail.said === 'paused') return '#homeroom-bot';
+    if (detail.moment === 'on_hold' && detail.said === 'paused') return '#workshop';
     return null;
   }
   if (!valid(conversationId)) return null;
@@ -2412,21 +2412,21 @@ function conversationNotificationHref(n) {
   // tab, the chat's only place (features/ai/door.ts botTabAddress).
   // 4 Nov 2026 (#6290): a request's news lives in the request's OWN thread
   // since #6207, so a moment (or a bot reply) that names a request opens it
-  // there (#homeroom-bot/request/<slug>/<n>, features/ai/door.ts
+  // there (#workshop/request/<slug>/<n>, features/ai/door.ts
   // botItemAddress) rather than landing in Main Chat with nothing about it.
   if (BUILD_KIND_MOMENTS[n.kind] || isBotMomentDetail(n.detail)
       || (isBotUsername(n.sourceUsername) && storyIssueOf(n) && n.appSlug)) {
     const root = valid(rootId) ? rootId : (parseBotDetail(n.detail) || {}).threadRootId;
-    if (valid(root)) return `#homeroom-bot/thread/${root}`;
+    if (valid(root)) return `#workshop/thread/${root}`;
     const detail = parseBotDetail(n.detail) || {};
     const slug = BOT_SLUG_RE.test(String(n.appSlug || '')) ? String(n.appSlug) : (detail.appSlug || '');
     const issue = storyIssueOf(n) || detail.issueNumber;
-    if (slug && valid(Number(issue))) return `#homeroom-bot/request/${slug}/${Number(issue)}`;
+    if (slug && valid(Number(issue))) return `#workshop/request/${slug}/${Number(issue)}`;
     // 14 Nov 2026: Main Chat is gone and every message is in a thread. A
     // message that is not a reply (no root above) is its own thread's first
     // message, so it opens as that thread.
-    if (valid(messageId)) return `#homeroom-bot/thread/${messageId}`;
-    return '#homeroom-bot';
+    if (valid(messageId)) return `#workshop/thread/${messageId}`;
+    return '#workshop';
   }
   if (['conversation_mention', 'conversation_reply', 'conversation_reaction'].includes(n.kind)
       && valid(messageId)) {
@@ -2843,7 +2843,7 @@ function screenViews(items) {
 const BOT_DETAIL_PREFIX = 'hrbot2:';
 const BOT_LEGACY_RE = /^hrbot:([a-z_]{1,20}):(.*)$/;
 // A project slug, as features/ai/door.ts reads one (SLUG there): a request's
-// address is `#homeroom-bot/request/<slug>/<n>`, so both parts must be its shape.
+// address is `#workshop/request/<slug>/<n>`, so both parts must be its shape.
 const BOT_SLUG_RE = /^[a-z0-9][a-z0-9-]{0,254}$/;
 const BOT_MOMENT_ALIASES = { question: 'needs_you', held: 'on_hold' };
 const BOT_LABEL_IDS = {

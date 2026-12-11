@@ -60,7 +60,7 @@ test('B8: the doors that open the chat with Homeroom bot, and what they are call
     ['Build it now', 'With a coding agent, then ask for approval']);
   assert.match(row, /data-plus="new-change"[\s\S]{0,300}?onClick=\{\(\) => \{ callAppView\('_closePlusMenu'\); void Improve\.startSession\(\); \}\}/);
   assert.match(read('frontend/src/features/improve/improve-controller.js'),
-    /startSession\(\) \{[\s\S]{0,200}?`#homeroom-bot\/new\?project=\$\{encodeURIComponent\(slug\)\}`\s*: '#homeroom-bot\/new';/);
+    /startSession\(\) \{[\s\S]{0,200}?`#workshop\/new\?project=\$\{encodeURIComponent\(slug\)\}`\s*: '#workshop\/new';/);
   // The tour no longer sends a newcomer to the menu's Build it now
   // (first-session run-through, 5 Oct 2026). The hub's ⋯ still offers it,
   // above.

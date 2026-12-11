@@ -8,10 +8,10 @@
 // a project's first version. The server says which thread each is
 // (GET /api/ai/where), and the tab lands there:
 //
-//   #homeroom-bot/main            the person's "Earlier chat" thread (their
+//   #workshop/main            the person's "Earlier chat" thread (their
 //                                 old Main Chat messages), else a new chat
-//   #homeroom-bot/main/m/<id>     the thread that message is in, at it,
-//   #homeroom-bot/m/<id>          else the page itself
+//   #workshop/main/m/<id>     the thread that message is in, at it,
+//   #workshop/m/<id>          else the page itself
 //   a project's first version     its first-version thread, else the page
 //
 // The address is rewritten in place (no step for Back), only while it is
@@ -33,7 +33,7 @@ const WHERE = 'frontend/src/features/ai/where.ts';
 const plain = (v) => JSON.parse(JSON.stringify(v));
 
 /** The module over a fake window: what it asked the server, wrote to the bar and asked the tab. */
-function load({ hash = '#homeroom-bot/main', search = '', answer = {}, status = 200, fails = false } = {}) {
+function load({ hash = '#workshop/main', search = '', answer = {}, status = 200, fails = false } = {}) {
   const seen = { fetched: [], replaced: [], tab: [], fresh: [], went: [], closed: 0 };
   const location = { hash, search, pathname: '/' };
   const had = { window: globalThis.window, fetch: globalThis.fetch, history: globalThis.history };
@@ -108,62 +108,62 @@ test('where an old address lands: a thread, a new chat or the page', () => {
   } finally { restore(); }
 });
 
-test('#homeroom-bot/main opens Earlier chat, rewriting the address in place', async () => {
-  const { mod, seen, location, host, restore } = load({ hash: '#homeroom-bot/main', answer: { rootId: null, earlierRootId: 12 } });
+test('#workshop/main opens Earlier chat, rewriting the address in place', async () => {
+  const { mod, seen, location, host, restore } = load({ hash: '#workshop/main', answer: { rootId: null, earlierRootId: 12 } });
   try {
     assert.equal(typeof host.ai.openOld, 'function', 'the router\'s half is published for app.js');
-    host.ai.openOld('#homeroom-bot/main');
+    host.ai.openOld('#workshop/main');
     await settle();
     assert.deepEqual(seen.fetched, ['/api/ai/where']);
-    assert.deepEqual(seen.replaced, ['/#homeroom-bot/thread/12'], 'replaceState: no hashchange, no second pass through the router, no step for Back');
-    assert.equal(location.hash, '#homeroom-bot/thread/12');
+    assert.deepEqual(seen.replaced, ['/#workshop/thread/12'], 'replaceState: no hashchange, no second pass through the router, no step for Back');
+    assert.equal(location.hash, '#workshop/thread/12');
     assert.deepEqual(seen.tab, [{ threadRootId: 12, focusMessageId: null }], 'and the page is asked for the thread, once');
     assert.deepEqual(seen.fresh, []);
     assert.deepEqual(seen.went, [], 'never by assigning the hash');
   } finally { restore(); }
 });
 
-test('#homeroom-bot/main with no Earlier chat opens a new chat on the page\'s own address', async () => {
-  const { mod, seen, location, restore } = load({ hash: '#homeroom-bot/main?project=garden', answer: { rootId: null, earlierRootId: null } });
+test('#workshop/main with no Earlier chat opens a new chat on the page\'s own address', async () => {
+  const { mod, seen, location, restore } = load({ hash: '#workshop/main?project=garden', answer: { rootId: null, earlierRootId: null } });
   try {
-    mod.openOldMain('#homeroom-bot/main');
+    mod.openOldMain('#workshop/main');
     await settle();
-    assert.deepEqual(seen.replaced, ['/#homeroom-bot?project=garden'], 'the chips\' filter rides along');
+    assert.deepEqual(seen.replaced, ['/#workshop?project=garden'], 'the chips\' filter rides along');
     assert.equal(seen.fresh.length, 1, 'New chat, as its button opens it');
     assert.deepEqual(seen.tab, []);
-    assert.equal(location.hash, '#homeroom-bot?project=garden');
+    assert.equal(location.hash, '#workshop?project=garden');
   } finally { restore(); }
 });
 
 test('a message named without its thread opens the thread it is in, at it; in none, the page', async () => {
-  const found = load({ hash: '#homeroom-bot/main/m/71', answer: { rootId: 60, earlierRootId: 12 } });
+  const found = load({ hash: '#workshop/main/m/71', answer: { rootId: 60, earlierRootId: 12 } });
   try {
-    found.mod.openOldMain('#homeroom-bot/main/m/71');
+    found.mod.openOldMain('#workshop/main/m/71');
     await settle();
     assert.deepEqual(found.seen.fetched, ['/api/ai/where?message=71']);
-    assert.deepEqual(found.seen.replaced, ['/#homeroom-bot/thread/60/m/71']);
+    assert.deepEqual(found.seen.replaced, ['/#workshop/thread/60/m/71']);
     assert.deepEqual(found.seen.tab, [{ threadRootId: 60, focusMessageId: 71 }]);
   } finally { found.restore(); }
   // The newer spelling, which the tab's own search rows use for a message whose thread is not named.
-  const bare = load({ hash: '#homeroom-bot/m/71', search: '?demo=1', answer: { rootId: 60, earlierRootId: null } });
+  const bare = load({ hash: '#workshop/m/71', search: '?demo=1', answer: { rootId: 60, earlierRootId: null } });
   try {
-    bare.mod.openOldMain('#homeroom-bot/m/71');
+    bare.mod.openOldMain('#workshop/m/71');
     await settle();
     assert.deepEqual(bare.seen.fetched, ['/api/ai/where?message=71&demo=1']);
-    assert.deepEqual(bare.seen.replaced, ['/?demo=1#homeroom-bot/thread/60/m/71'], 'the page\'s own query stays');
+    assert.deepEqual(bare.seen.replaced, ['/?demo=1#workshop/thread/60/m/71'], 'the page\'s own query stays');
   } finally { bare.restore(); }
-  const lost = load({ hash: '#homeroom-bot/main/m/71', answer: { rootId: null, earlierRootId: 12 } });
+  const lost = load({ hash: '#workshop/main/m/71', answer: { rootId: null, earlierRootId: 12 } });
   try {
-    lost.mod.openOldMain('#homeroom-bot/main/m/71');
+    lost.mod.openOldMain('#workshop/main/m/71');
     await settle();
-    assert.deepEqual(lost.seen.replaced, ['/#homeroom-bot']);
+    assert.deepEqual(lost.seen.replaced, ['/#workshop']);
     assert.deepEqual(lost.seen.tab, []);
     assert.deepEqual(lost.seen.fresh, [], 'the page itself: nothing is opened for a message that is nowhere');
   } finally { lost.restore(); }
 });
 
 test('the column\'s own address write waits while an old address is being resolved', async () => {
-  const { mod, seen, restore } = load({ hash: '#homeroom-bot/main' });
+  const { mod, seen, restore } = load({ hash: '#workshop/main' });
   let land;
   globalThis.fetch = (url) => {
     seen.fetched.push(url);
@@ -172,14 +172,14 @@ test('the column\'s own address write waits while an old address is being resolv
     });
   };
   try {
-    mod.openOldMain('#homeroom-bot/main');
+    mod.openOldMain('#workshop/main');
     assert.equal(mod.oldAddressPending(), true,
-      'showAddress must not write the bare tab over #homeroom-bot/main while the server is still saying where it lands');
+      'showAddress must not write the bare tab over #workshop/main while the server is still saying where it lands');
     assert.deepEqual(seen.fetched, ['/api/ai/where']);
     land();
     await settle();
     assert.equal(mod.oldAddressPending(), false, 'and the hold ends with the answer');
-    assert.deepEqual(seen.replaced, ['/#homeroom-bot/thread/12']);
+    assert.deepEqual(seen.replaced, ['/#workshop/thread/12']);
     assert.deepEqual(seen.tab, [{ threadRootId: 12, focusMessageId: null }]);
   } finally { restore(); }
   // The writer the hold protects: the tab's own address effect asks before it writes.
@@ -188,27 +188,27 @@ test('the column\'s own address write waits while an old address is being resolv
 });
 
 test('an answer that comes after the reader moved on is dropped, and a read that fails falls back to a new chat or the page', async () => {
-  const moved = load({ hash: '#homeroom-bot/main', answer: { rootId: null, earlierRootId: 12 } });
+  const moved = load({ hash: '#workshop/main', answer: { rootId: null, earlierRootId: 12 } });
   try {
-    moved.mod.openOldMain('#homeroom-bot/main');
+    moved.mod.openOldMain('#workshop/main');
     moved.location.hash = '#messages';
     await settle();
     assert.deepEqual(moved.seen.replaced, []);
     assert.deepEqual(moved.seen.tab, []);
   } finally { moved.restore(); }
   for (const how of [{ fails: true }, { status: 404 }, { status: 500 }]) {
-    const down = load({ hash: '#homeroom-bot/main', ...how });
+    const down = load({ hash: '#workshop/main', ...how });
     try {
-      down.mod.openOldMain('#homeroom-bot/main');
+      down.mod.openOldMain('#workshop/main');
       await settle();
-      assert.deepEqual(down.seen.replaced, ['/#homeroom-bot'], JSON.stringify(how));
+      assert.deepEqual(down.seen.replaced, ['/#workshop'], JSON.stringify(how));
       assert.equal(down.seen.fresh.length, 1, 'a server from before the route, or no network: a new chat, never an error');
     } finally { down.restore(); }
   }
   // An address that already names a thread asks nobody.
-  const named = load({ hash: '#homeroom-bot/main/thread/5' });
+  const named = load({ hash: '#workshop/main/thread/5' });
   try {
-    named.mod.openOldMain('#homeroom-bot/main/thread/5');
+    named.mod.openOldMain('#workshop/main/thread/5');
     await settle();
     assert.deepEqual(named.seen.fetched, []);
     assert.deepEqual(named.seen.tab, [{ threadRootId: 5, focusMessageId: null }]);
@@ -220,19 +220,19 @@ test('a project\'s first-version thread, and a message from a door that is not a
   try {
     await first.mod.openFirstVersion('run-club');
     assert.deepEqual(first.seen.fetched, ['/api/ai/where?project=run-club&firstVersion=1']);
-    assert.deepEqual(first.seen.went, ['#homeroom-bot/thread/44']);
+    assert.deepEqual(first.seen.went, ['#workshop/thread/44']);
     await first.mod.openBotMessage(71);
-    assert.equal(first.seen.went[1], '#homeroom-bot/thread/44/m/71');
+    assert.equal(first.seen.went[1], '#workshop/thread/44/m/71');
   } finally { first.restore(); }
   const none = load({ answer: { rootId: null, earlierRootId: 12 } });
   try {
     await none.mod.openFirstVersion('run-club');
-    assert.deepEqual(none.seen.went, ['#homeroom-bot'], 'the Homeroom bot page when it has none: never Earlier chat, which is not about this project');
+    assert.deepEqual(none.seen.went, ['#workshop'], 'the Homeroom bot page when it has none: never Earlier chat, which is not about this project');
     await none.mod.openFirstVersion(null);
-    assert.equal(none.seen.went[1], '#homeroom-bot');
+    assert.equal(none.seen.went[1], '#workshop');
     assert.equal(none.seen.fetched.length, 1, 'no project, nothing asked');
     await none.mod.openBotMessage(null);
-    assert.equal(none.seen.went[2], '#homeroom-bot');
+    assert.equal(none.seen.went[2], '#workshop');
   } finally { none.restore(); }
 });
 
@@ -308,10 +308,10 @@ test('a quote goes to the thread its message is in, into that thread\'s own box'
 });
 
 // A NEW CHAT ASKED FOR BY A LINK IS NOT CLOSED BY ITS OWN NAVIGATION. A link
-// to `#homeroom-bot/new…` (a project's Workshop row) fires popstate and then
+// to `#workshop/new…` (a project's Workshop row) fires popstate and then
 // hashchange, and the router runs on each. Where the page already knew the
 // bot's chat it opened the new chat on the first pass and wrote its own
-// address in place (`#homeroom-bot`, with its filter); the second pass read
+// address in place (`#workshop`, with its filter); the second pass read
 // that bare address as the tab pressed and closed it again, so the row
 // landed on the lists alone. Only a browser shows the two passes, so this
 // drives the door the way the router does, with the event it is handling.
@@ -325,16 +325,16 @@ test('a link to a new chat: the second pass of its own navigation does not close
     });
     const ai = globalThis.window.UsernodeReact.ai;
     const asked = () => plain(door.useBotTabAsk());
-    const asking = 'http://homeroom.test/?demo=1#homeroom-bot/new?project=run-club-1a2b3c';
+    const asking = 'http://homeroom.test/?demo=1#workshop/new?project=run-club-1a2b3c';
 
     // Pass one (popstate): the router hands the address over, and the page
     // opens the new chat and puts its own address in the bar.
-    location.hash = '#homeroom-bot/new?project=run-club-1a2b3c';
+    location.hash = '#workshop/new?project=run-club-1a2b3c';
     globalThis.window.event = { type: 'popstate' };
     ai.openNew(location.hash);
     const first = asked();
     assert.deepEqual(first.fresh, { project: 'run-club-1a2b3c', builder: 'homeroom' });
-    location.hash = '#homeroom-bot?project=run-club-1a2b3c';
+    location.hash = '#workshop?project=run-club-1a2b3c';
 
     // Pass two (hashchange, for the same navigation): the router sees a bare
     // tab address and asks to close. That ask is dropped.
@@ -343,32 +343,32 @@ test('a link to a new chat: the second pass of its own navigation does not close
     assert.deepEqual(asked(), first, 'the new chat stays asked for: nothing closed it');
 
     // The tab pressed afterwards is a navigation of its own, and closes it.
-    location.hash = '#homeroom-bot';
-    globalThis.window.event = { type: 'hashchange', newURL: 'http://homeroom.test/?demo=1#homeroom-bot' };
+    location.hash = '#workshop';
+    globalThis.window.event = { type: 'hashchange', newURL: 'http://homeroom.test/?demo=1#workshop' };
     ai.closeColumn();
     assert.equal(asked().close, true, 'the tab pressed still closes the column');
     assert.equal(asked().seq, first.seq + 1);
 
     // With the address in the bar already the page's own, the tab pressed
     // runs the router with no event at all.
-    ai.openNew('#homeroom-bot/new');
+    ai.openNew('#workshop/new');
     globalThis.window.event = undefined;
     ai.closeColumn();
     assert.equal(asked().close, true);
 
     // The rule itself: only a hashchange, only one that went to a new chat,
     // and only once the address has been replaced.
-    assert.equal(door.isNewChatEcho({ type: 'hashchange', newURL: asking }, '#homeroom-bot?project=run-club-1a2b3c'), true);
-    assert.equal(door.isNewChatEcho({ type: 'hashchange', newURL: asking }, '#homeroom-bot/new?project=run-club-1a2b3c'), false,
+    assert.equal(door.isNewChatEcho({ type: 'hashchange', newURL: asking }, '#workshop?project=run-club-1a2b3c'), true);
+    assert.equal(door.isNewChatEcho({ type: 'hashchange', newURL: asking }, '#workshop/new?project=run-club-1a2b3c'), false,
       'the address still asks for the new chat: the page has not taken it, and the router asks again');
-    assert.equal(door.isNewChatEcho({ type: 'popstate', newURL: asking }, '#homeroom-bot'), false);
-    assert.equal(door.isNewChatEcho({ type: 'hashchange', newURL: 'http://homeroom.test/#homeroom-bot/thread/5' }, '#homeroom-bot'), false);
-    assert.equal(door.isNewChatEcho({ type: 'hashchange' }, '#homeroom-bot'), false);
-    assert.equal(door.isNewChatEcho(null, '#homeroom-bot'), false);
+    assert.equal(door.isNewChatEcho({ type: 'popstate', newURL: asking }, '#workshop'), false);
+    assert.equal(door.isNewChatEcho({ type: 'hashchange', newURL: 'http://homeroom.test/#workshop/thread/5' }, '#workshop'), false);
+    assert.equal(door.isNewChatEcho({ type: 'hashchange' }, '#workshop'), false);
+    assert.equal(door.isNewChatEcho(null, '#workshop'), false);
 
     // A thread asked for after the new chat is the last ask: a bare address
     // then is the tab pressed, whatever event carries it.
-    ai.openNew('#homeroom-bot/new');
+    ai.openNew('#workshop/new');
     ai.openAt({ threadRootId: 5, focusMessageId: null });
     globalThis.window.event = { type: 'hashchange', newURL: asking };
     ai.closeColumn();

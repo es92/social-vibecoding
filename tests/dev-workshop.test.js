@@ -1225,7 +1225,7 @@ test('#4896: the button opens a new chat with Homeroom bot already set to this p
   assert.equal(plain(startHereBotReference('demo-app', '')).title, null);
   // 14 Nov 2026: it attached the project in Main Chat's box. There is no
   // Main Chat: a reference that is a project opens a new chat set to it
-  // (#homeroom-bot/new?project=<slug>), with nothing attached.
+  // (#workshop/new?project=<slug>), with nothing attached.
   const fakeApi = new Proxy({},
     { get: (t, k) => (k in t ? t[k] : () => { throw new Error(`api.${String(k)} not stubbed`); }) });
   const went = [];
@@ -1239,7 +1239,7 @@ test('#4896: the button opens a new chat with Homeroom bot already set to this p
   });
   assert.equal(store.stagedComplete(ref), true);
   await store.openBot(ref);
-  assert.deepEqual(went, ['#homeroom-bot/new?project=demo-app']);
+  assert.deepEqual(went, ['#workshop/new?project=demo-app']);
   assert.equal(carry.takeCarried(), null, 'a project is the chat\'s chip, not an item in its box');
 });
 
@@ -3999,9 +3999,9 @@ test('10 Nov 2026: somebody who has made nothing here is asked who should build,
   assert.match(html, /data-ws-card-close="first"/, 'closed for good, like the hub\'s cards');
   const rows = [...html.matchAll(/<a [^>]*href="([^"]+)"[^>]*data-ws-first-builder="([^"]+)"/g)].map((m) => [m[2], m[1].replace(/&amp;/g, '&')]);
   assert.deepEqual(rows, [
-    ['homeroom', '#homeroom-bot/new?project=demo-app'],
-    ['claude-code', '#homeroom-bot/new?project=demo-app&with=claude-code'],
-    ['chatgpt', '#homeroom-bot/new?project=demo-app&with=chatgpt'],
+    ['homeroom', '#workshop/new?project=demo-app'],
+    ['claude-code', '#workshop/new?project=demo-app&with=claude-code'],
+    ['chatgpt', '#workshop/new?project=demo-app&with=chatgpt'],
   ], 'three links, each to a new thread set to this project and that builder');
   assert.doesNotMatch(html, /data-ws-first-setup/, 'no Set up until the connections are read');
   for (const id of ['project:workshop.first.text', 'project:workshop.first.homeroom.sub']) {

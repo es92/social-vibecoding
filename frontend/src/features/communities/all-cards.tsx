@@ -24,7 +24,7 @@
  *                         also holds your own work nobody started, plans and
  *                         replies, which #needs does not, so the two numbers
  *                         can differ.
- *   All workshop threads  opens `#homeroom-bot` (../ai/), and says what its
+ *   All workshop threads  opens `#workshop` (../ai/), and says what its
  *                         cards hold, from its own two reads and rules
  *                         (../ai/tally.ts threadsTally): N need you · N
  *                         running · N waiting · N done this week, in ink,

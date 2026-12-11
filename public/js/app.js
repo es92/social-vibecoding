@@ -4588,6 +4588,7 @@ const App = {
   // before anything reads the address (AppView._leavePanelAddress).
   _routeFromHash() {
     if (typeof AppView !== 'undefined') AppView._leavePanelAddress?.(); // #6110
+    App._healWorkshopAddress?.(); // `#homeroom-bot…` → `#workshop…`, before it is recorded below
     // Recorded before the router runs, and guarded on a real change: one
     // history traversal fires popstate AND hashchange, so this runs twice in
     // a tick with the address already settled (#1102). Without the guard the
@@ -4609,6 +4610,40 @@ const App = {
     if (pageTab) AppView._showHistoryWorkshopTab(pageTab.slug, pageTab.tab);
     else if (typeof AppView !== 'undefined' && AppView._stampArrivedWorkshopTab) AppView._stampArrivedWorkshopTab();
     App._applyRouteShots();
+  },
+
+  // ALL WORKSHOP THREADS LIVES AT `#workshop` (11 Dec 2026). Its addresses
+  // were `#homeroom-bot…` (from 29 Oct 2026) and `#ai…` before that; each
+  // keeps its shape under the new head, query and all
+  // (`#homeroom-bot/request/<slug>/<n>?x` → `#workshop/request/<slug>/<n>?x`).
+  // The clean path `/workshop[/…]` is the same page (src/middleware/auth.js
+  // isSpaDocumentPath lets it boot the shell signed out too); a fragment
+  // beside it wins, as it does beside an app path. Returns the fragment the
+  // address should say instead, or null when it says it already. `#workshop`
+  // named the Communities page before; that page is `#communities` only now.
+  _workshopAddressFor(hash, pathname) {
+    const raw = String(hash || '').replace(/^#/, '');
+    const old = /^(?:homeroom-bot|ai)(?=$|[/?])/.exec(raw);
+    if (old) return `#workshop${raw.slice(old[0].length)}`;
+    const onPath = /^\/workshop(\/.*)?$/.exec(String(pathname || ''));
+    if (!onPath) return null;
+    if (raw) return `#${raw}`;
+    return `#workshop${String(onPath[1] || '').replace(/\/+$/, '')}`;
+  },
+
+  // Swap an old address of All workshop threads for its `#workshop` twin, in
+  // place: replaceState adds no Back step and fires no event, so Back never
+  // bounces onto the old address and the route pass already under way reads
+  // the new one. Run before anything reads the address: at module scope
+  // ahead of the boot screen, so a cold load paints the page once and React
+  // hydrates against the address it will keep, and at the top of every
+  // route pass (a link in an old message, Back onto an entry from before).
+  _healWorkshopAddress() {
+    let next = null;
+    try { next = App._workshopAddressFor(location.hash, location.pathname); } catch (_) { return false; }
+    if (!next) return false;
+    try { history.replaceState(history.state ?? null, '', App._rootUrl(next)); } catch (_) { return false; }
+    return true;
   },
 
   // Clean app URLs live in the pathname while the rest of the platform keeps
@@ -5152,6 +5187,10 @@ const App = {
         App._panelResumeChecked = true;
         if (typeof AppView !== 'undefined') AppView._resumePanelAddress?.();
       }
+      // An old address of All workshop threads says `#workshop` before it is
+      // read (_workshopAddressFor), the signed-out shell's remembered link
+      // included.
+      App._healWorkshopAddress?.();
       const rawHash = location.hash.replace('#', '');
       const pathRoute = App._appRouteFromPath(location.pathname);
       // The first route of a page load that names a place came from an
@@ -5523,7 +5562,7 @@ const App = {
         App.navigateToWorkshop();
         return;
       }
-      if (parts[0] === 'communities' || parts[0] === 'workshop') {
+      if (parts[0] === 'communities') {
         // THE COMMUNITIES TAB'S PAGE (`#communities`): the communities you
         // pinned and the others you are in, with New community and the way
         // to the ones to join (features/communities/index.tsx). One Home
@@ -5532,8 +5571,9 @@ const App = {
         // your communities. Needs you, the feed the old list's top row
         // opened, stays its own page: with `?ws=needs` (in the query or the
         // fragment's) the address is rewritten in place to #needs, which
-        // adds no Back step. `#workshop`, the tab's older address, is
-        // rewritten to `#communities` the same way.
+        // adds no Back step. `#workshop`, the tab's older address, is All
+        // workshop threads' since 11 Dec 2026 (below), whatever the query
+        // says: this page is `#communities` only.
         App.setChromeless(false);
         let toNeeds = false;
         try {
@@ -5544,9 +5584,6 @@ const App = {
           try { history.replaceState(null, '', App._rootUrl('#needs')); } catch (err) { /* non-fatal */ }
           App.navigateToWorkshop();
           return;
-        }
-        if (parts[0] === 'workshop') {
-          try { history.replaceState(null, '', App._rootUrl('#communities')); } catch (err) { /* non-fatal */ }
         }
         App.navigateToCommunities();
         return;
@@ -5716,18 +5753,17 @@ const App = {
         );
         return;
       }
-      if (parts[0] === 'ai') {
-        // The Homeroom bot tab's OLD address (29 Oct 2026): an ALIAS, as
-        // `#discover` is for `#apps`. Rewritten in place (replaceState fires
-        // no hashchange, so it neither re-routes nor adds a Back step), and
-        // handled below as the new address.
-        try {
-          history.replaceState(null, '', '#homeroom-bot' + (parts.length > 1 ? '/' + parts.slice(1).join('/') : ''));
-        } catch (err) { /* non-fatal: navigation below still works */ }
-        parts[0] = 'homeroom-bot';
+      if (parts[0] === 'homeroom-bot' || parts[0] === 'ai') {
+        // All workshop threads' OLD addresses, `#homeroom-bot…` and `#ai…`
+        // before it: ALIASES, as `#discover` is for `#apps`. The top of this
+        // pass has already rewritten the address in place
+        // (_healWorkshopAddress); where the browser refused that, the page
+        // still opens, as the new address below.
+        parts[0] = 'workshop';
       }
-      if (parts[0] === 'homeroom-bot') {
-        // #6019: the Homeroom bot tab. `#homeroom-bot` is its own page
+      if (parts[0] === 'workshop') {
+        // #6019: the Homeroom bot tab, All workshop threads since. `#workshop`
+        // (11 Dec 2026; `#homeroom-bot` before) is its own page
         // (features/ai/): what needs you, your private threads, In progress.
         // 1 Nov 2026: the chat is this page's alone, in the column beside the
         // list (or a phone's drawer), never the Messages screen's. 14 Nov
@@ -5742,7 +5778,7 @@ const App = {
         App.navigateToAi();
         // 6 Nov 2026 (#6425): on a desktop the tab's own page is its lists
         // alone. The bare address closes whatever was open beside them — the
-        // tab pressed, or Back to `#homeroom-bot` — and the page takes it
+        // tab pressed, or Back to `#workshop` — and the page takes it
         // once, as it takes every ask.
         if (parts.length === 1) {
           window.UsernodeReact?.ai?.closeColumn?.();
@@ -7106,7 +7142,7 @@ const App = {
   _isBotTopic() {
     if (!(App.currentTab === 'dev' && App.currentSubTab === 'topic')) return false;
     const origin = window.Improve?.topicOrigin?.();
-    return typeof origin === 'string' && /^#homeroom-bot(\/|$)/.test(origin);
+    return typeof origin === 'string' && /^#(?:workshop|homeroom-bot)(\/|$)/.test(origin);
   },
 
   // The project's CHANNEL at `/app/<slug>/dev/chat`: a level inside the
@@ -7844,10 +7880,10 @@ const App = {
     'your-requests': 'request',
     'your-votes': 'vote',
   },
-  /** The History address an old Your work address lands on: `#homeroom-bot/history?kind=<kind>`. */
+  /** The History address an old Your work address lands on: `#workshop/history?kind=<kind>`. */
   profileWorkAddress(segment) {
     const kind = App.PROFILE_WORK[segment];
-    return kind ? `#homeroom-bot/history?kind=${kind}` : '#homeroom-bot/history';
+    return kind ? `#workshop/history?kind=${kind}` : '#workshop/history';
   },
 
   // The Workshop screen (#workshop): every app you have, with how much of its
@@ -7976,7 +8012,7 @@ const App = {
     // dropped with the panel.
     if (App.embeddedPanel) {
       const hash = String(location.hash || '').replace(/^#/, '');
-      const route = /^homeroom-bot(?:\/|$)/.test(hash) ? hash.split('?')[0] : 'homeroom-bot';
+      const route = /^workshop(?:\/|$)/.test(hash) ? hash.split('?')[0] : 'workshop';
       window.UsernodeReact?.sidePanelEmbed?.handTop?.(route);
       return;
     }
@@ -8423,11 +8459,11 @@ const App = {
   // Agent chats and dev chats are gone. Their addresses still arrive, from a
   // bookmark, an email or an old bell row, and each has somewhere to go:
   //
-  //   #agent/new, #messages/agent/new         -> #homeroom-bot/new
-  //   #agent/<id>[/…], #messages/agent/<id>   -> #homeroom-bot/old/agent/<id>
+  //   #agent/new, #messages/agent/new         -> #workshop/new
+  //   #agent/<id>[/…], #messages/agent/<id>   -> #workshop/old/agent/<id>
   //   #messages/session/<slug>/<id>           -> #app/<slug>/dev/proposals/<id>
   //   #app/<slug>/dev/sessions/<id>           -> #app/<slug>/dev/proposals/<id>
-  //   #app/<slug>/dev/sessions/new            -> #homeroom-bot/new?project=<slug>
+  //   #app/<slug>/dev/sessions/new            -> #workshop/new?project=<slug>
   //   #app/<slug>/dev/sessions                -> #app/<slug>/dev
   //
   // `#app/<slug>/individual-chat[/<id>]`, the dev chat's address before
@@ -8445,10 +8481,10 @@ const App = {
     };
     if (parts[0] === 'agent' || (parts[0] === 'messages' && parts[1] === 'agent')) {
       const named = parts[0] === 'agent' ? parts[1] : parts[2];
-      if (named === 'new') return '#homeroom-bot/new';
+      if (named === 'new') return '#workshop/new';
       const id = serial(named);
-      if (id != null) return `#homeroom-bot/old/agent/${id}`;
-      return parts[0] === 'agent' ? '#homeroom-bot' : null;
+      if (id != null) return `#workshop/old/agent/${id}`;
+      return parts[0] === 'agent' ? '#workshop' : null;
     }
     if (parts[0] === 'messages' && parts[1] === 'session' && parts[2]) {
       const id = serial(parts[3]);
@@ -8462,7 +8498,7 @@ const App = {
     if (named === 'new') {
       let slug = parts[1];
       try { slug = decodeURIComponent(slug); } catch (_) { /* the raw segment */ }
-      return `#homeroom-bot/new?project=${encodeURIComponent(slug)}`;
+      return `#workshop/new?project=${encodeURIComponent(slug)}`;
     }
     const id = serial(named);
     return id != null ? `#app/${parts[1]}/dev/proposals/${id}` : `#app/${parts[1]}/dev`;
@@ -10101,6 +10137,16 @@ App._bootScreenFor = function _bootScreenFor(hash, pathname, signedIn) {
 
   if (head === 'app' || appPath) return 'app-view';
 
+  // All workshop threads (11 Dec 2026): `#workshop`, its old `#homeroom-bot`
+  // and `#ai` (rewritten in place before the router reads them), and the
+  // clean path `/workshop`, with or without a query (`#workshop?project=…`
+  // is what a project's Your work links to).
+  const route = head.split('?')[0];
+  if (route === 'workshop' || route === 'homeroom-bot' || route === 'ai'
+      || (!frag && /^\/workshop(?:\/|$)/.test(String(pathname || '')))) {
+    return 'ai-screen';
+  }
+
   switch (head) {
     case '': return null;                    // home: the prerender is right
     // One Home (#6361): #apps and #discover rewrite to Home, #apps/<slug>
@@ -10114,14 +10160,21 @@ App._bootScreenFor = function _bootScreenFor(hash, pathname, signedIn) {
     case 'settings': return 'settings-screen';
     case 'admin': return 'admin-screen';
     case 'messages': return 'messages-screen';
-    case 'homeroom-bot':                     // the Homeroom bot tab's own page, and a thread of its chat
-    case 'ai': return 'ai-screen';           // in its column included (1 Nov 2026; #ai: its old address)
     case 'chat': return 'messages-screen';   // Global Chat's, removed: the inbox
     case 'agent': return 'ai-screen';        // an agent chat's old address (App._oldChatAddress)
     case 'leaderboard': return 'leaderboard-screen';
     default: return null;                    // #notifications is a sheet over home
   }
 };
+
+// All workshop threads' old addresses (`#homeroom-bot…`, `#ai…`) and the clean
+// path `/workshop` say `#workshop…` before anything reads the address: the boot
+// screen below, the bundle's first render and the router (App._healWorkshopAddress).
+// Guarded like the boot screen: a harness's stub `location` or `history` must
+// not take the file down.
+try {
+  if (typeof history !== 'undefined' && typeof location !== 'undefined') App._healWorkshopAddress();
+} catch (err) { /* the router's first pass heals it instead */ }
 
 // GUARDED, because this is a module-scope side effect in a file a dozen test
 // harnesses load as a plain script into a `vm` context with a stub document.

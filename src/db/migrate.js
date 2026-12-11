@@ -14166,7 +14166,7 @@ async function seedStagingCapturedPageThread(pool) {
     if (!thread) return;
     await pool.query(
       `INSERT INTO design_threads (private_thread_id, title, surface, route, width, height)
-       VALUES ($1, $2, 'platform', '/?demo=1#homeroom-bot', 1280, 800)
+       VALUES ($1, $2, 'platform', '/?demo=1#workshop', 1280, 800)
        ON CONFLICT (private_thread_id) DO NOTHING`,
       [thread.id, named]
     );

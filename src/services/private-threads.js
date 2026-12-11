@@ -362,9 +362,9 @@ const MAX_ABOUT_REPLY = 600;
 
 function loopRules() { return require('../workflow/rules/bot-loop.ts'); }
 
-/** Where a thread of the chat with the bot opens: the bot tab, at that thread. */
+/** Where a thread of the chat with the bot opens: All workshop threads, at that thread. */
 function threadHref(rootId) {
-  return `#homeroom-bot/thread/${Number(rootId)}`;
+  return `#workshop/thread/${Number(rootId)}`;
 }
 
 /** Pure: the bot's line a thread about a request or a change starts with. */

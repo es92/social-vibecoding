@@ -316,7 +316,7 @@ export function recordObjectOrigin(event: MouseEvent<Element>, href: string, inb
  * that never lists that thread. The origin is the place on screen:
  *
  *   - a Messages address (`#messages…`): that conversation, as before;
- *   - the Homeroom bot tab (`#homeroom-bot…`): that page, at its thread, and
+ *   - All workshop threads (`#workshop…`, once `#homeroom-bot…`): that page, at its thread, and
  *     the chip says Homeroom bot (../improve/improve-store.js backsToBot);
  *   - a private thread in a project's Workshop column, whose address is
  *     `/app/<slug>/workshop/thread/<id>` (../dev-board/workshop/thread-address.ts):

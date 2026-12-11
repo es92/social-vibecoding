@@ -64,26 +64,26 @@ test('the address names the detail, and a text plan writes none', () => {
   const { botDetailAt, botItemAt, botTabAt } = loadTsx('frontend/src/features/ai/door.ts');
   // A request, with its plan at version 3.
   const page = { at: 'page', route: 'app/garden/dev/issues/6227', detail: { kind: 'plan', sessionId: 912, version: 3 } };
-  assert.equal(columnAddress(page), '#homeroom-bot/request/garden/6227/plan/912/3');
+  assert.equal(columnAddress(page), '#workshop/request/garden/6227/plan/912/3');
   // The same request's plain page, with nothing beside it.
-  assert.equal(columnAddress({ at: 'page', route: 'app/garden/dev/issues/6227' }), '#homeroom-bot/request/garden/6227');
+  assert.equal(columnAddress({ at: 'page', route: 'app/garden/dev/issues/6227' }), '#workshop/request/garden/6227');
   // The address round-trips: the place is still the item, and the detail is
   // the plan at its version.
-  assert.deepEqual(botItemAt('#homeroom-bot/request/garden/6227/plan/912/3'), { kind: 'request', slug: 'garden', number: 6227 });
-  assert.deepEqual(botDetailAt('#homeroom-bot/request/garden/6227/plan/912/3'), { kind: 'plan', sessionId: 912, version: 3 });
+  assert.deepEqual(botItemAt('#workshop/request/garden/6227/plan/912/3'), { kind: 'request', slug: 'garden', number: 6227 });
+  assert.deepEqual(botDetailAt('#workshop/request/garden/6227/plan/912/3'), { kind: 'plan', sessionId: 912, version: 3 });
   // A plan without a version: the newest.
-  assert.deepEqual(botDetailAt('#homeroom-bot/request/garden/6227/plan/912'), { kind: 'plan', sessionId: 912, version: null });
+  assert.deepEqual(botDetailAt('#workshop/request/garden/6227/plan/912'), { kind: 'plan', sessionId: 912, version: null });
   // A thread's design, and a change's before and after.
-  assert.equal(columnAddress({ at: 'thread', rootId: 40, detail: { kind: 'design', version: 2 } }), '#homeroom-bot/thread/40/design/2');
-  assert.deepEqual(botTabAt('#homeroom-bot/thread/40/design/2'), { threadRootId: 40, focusMessageId: null });
-  assert.deepEqual(botDetailAt('#homeroom-bot/thread/40/design/2'), { kind: 'design', version: 2 });
-  assert.deepEqual(botDetailAt('#homeroom-bot/change/garden/41/shots/9'), { kind: 'shots', changeId: 9 });
+  assert.equal(columnAddress({ at: 'thread', rootId: 40, detail: { kind: 'design', version: 2 } }), '#workshop/thread/40/design/2');
+  assert.deepEqual(botTabAt('#workshop/thread/40/design/2'), { threadRootId: 40, focusMessageId: null });
+  assert.deepEqual(botDetailAt('#workshop/thread/40/design/2'), { kind: 'design', version: 2 });
+  assert.deepEqual(botDetailAt('#workshop/change/garden/41/shots/9'), { kind: 'shots', changeId: 9 });
   // A text plan has no address of its own (detailAddress returns nothing),
   // so the column's address is the place alone, and a bare `/plan` names no
   // detail.
   const { detailAddress } = loadTsx('frontend/src/features/ai/detail.ts');
   assert.equal(detailAddress('plan', {}, null), '');
-  assert.equal(botDetailAt('#homeroom-bot/request/garden/6227/plan'), null);
+  assert.equal(botDetailAt('#workshop/request/garden/6227/plan'), null);
 });
 
 // #6315 (4 Nov 2026): Expand, and a click on a change's small before and
@@ -116,7 +116,7 @@ test('an open in the side panel\'s frame stays there unless the top is the bot p
     assert.equal(detail.detailEntry().kind, 'shots');
     assert.equal(detail.detailEntry().ref.changeId, 9);
     // The bot page's column is the top document's.
-    top.location.hash = '#homeroom-bot/main';
+    top.location.hash = '#workshop/main';
     detail.openDetail({ kind: 'shots', ref: { changeId: 10 }, version: null, payload: { html: '<p>b</p>' } });
     assert.equal(calls.length, 1);
     assert.equal(calls[0].kind, 'shots');

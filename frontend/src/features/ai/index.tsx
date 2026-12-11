@@ -1,5 +1,5 @@
 /**
- * #ai-screen — All workshop threads (#homeroom-bot): the person's work with
+ * #ai-screen — All workshop threads (#workshop): the person's work with
  * Homeroom bot across every project, and their private threads with it.
  * Needs you here is only the threads you are in; Communities › Needs you has
  * every decision you owe.
@@ -30,7 +30,7 @@
  * What is this page's own: the data (the person's threads across projects,
  * GET /api/ai/work and the threads' Needs you feed), the project picker and
  * its address (`?project=`, ./filter-address.ts), the doors and addresses
- * (./door.ts: #homeroom-bot/thread/<n>, /request/<slug>/<n>, /new…),
+ * (./door.ts: #workshop/thread/<n>, /request/<slug>/<n>, /new…),
  * History, Waiting on you, In progress and Done's weeks (./week-page.tsx),
  * and the search of what was said (./search.ts). A row says which project
  * it belongs to.
@@ -162,7 +162,7 @@ function go(href: string | null): void {
  */
 let steppingBack = false;
 function showAddress(href: string): void {
-  if (typeof window === 'undefined' || !/^#(homeroom-bot|ai)(\/|\?|$)/.test(window.location.hash)) return;
+  if (typeof window === 'undefined' || !/^#workshop(\/|\?|$)/.test(window.location.hash)) return;
   // An address from before is still being resolved (./where.ts): the bar is
   // the server's to rewrite until it says where the address lands, and the
   // column's resting place (the bare tab) must not take it away first.
@@ -172,7 +172,7 @@ function showAddress(href: string): void {
   // back twice, off the tab.
   if (steppingBack) return;
   if (window.location.hash === href) return;
-  const bare = (hash: string) => /^#(homeroom-bot|ai)(\?|$)/.test(hash);
+  const bare = (hash: string) => /^#workshop(\?|$)/.test(hash);
   const url = `${window.location.pathname}${window.location.search}${href}`;
   try {
     if (bare(window.location.hash) && !bare(href)) { history.pushState(history.state, '', url); return; }
@@ -303,22 +303,22 @@ export function AiScreen(): ReactNode {
   // the address whenever it changes to one of the tab's (a project's
   // Workshop links here narrowed to it), and written back in place when the
   // picker changes, so a reload or a copied link keeps it. A plain
-  // #homeroom-bot is every project.
+  // #workshop is every project.
   const [picked, setPicked] = useState<string[]>([]);
   const [historyKind, setHistoryKind] = useState<HistoryKind | null>(null);
   const [toHistory, setToHistory] = useState(0);
   // WAITING ON YOU (24 Nov 2026): every thing that needs you in one card,
-  // with its own address (`#homeroom-bot/waiting`, ./filter-address.ts). A
+  // with its own address (`#workshop/waiting`, ./filter-address.ts). A
   // row opened from it keeps it; Back to the bare tab leaves it.
   const [waitingOpen, setWaitingOpen] = useState(false);
   const waitingWas = useRef(false);
   // IN PROGRESS (25 Nov 2026): Waiting on you's sibling, with its own
-  // address (`#homeroom-bot/progress`). Only one of the two is open at a time.
+  // address (`#workshop/progress`). Only one of the two is open at a time.
   const [progressOpen, setProgressOpen] = useState(false);
   const progressWas = useRef(false);
   // DONE'S WEEKS (1 Dec 2026, one task list, ./week-page.tsx): a week's
-  // page (`#homeroom-bot/week/<Monday>`) or every earlier week
-  // (`#homeroom-bot/weeks`), in place of the cards under the same head. A
+  // page (`#workshop/week/<Monday>`) or every earlier week
+  // (`#workshop/weeks`), in place of the cards under the same head. A
   // week opened from the list of them goes back to it; else to the tab.
   const [weekOpen, setWeekOpen] = useState<number | null>(null);
   const [weeksOpen, setWeeksOpen] = useState(false);
@@ -329,7 +329,7 @@ export function AiScreen(): ReactNode {
   // typed here an hour ago was still narrowing every list when You › Your
   // changes opened History: one row of 2,330, the box scrolled out of sight.
   // So the box is emptied when the tab is left, and when a door asks for
-  // History (`#homeroom-bot/history`), which is asking for all of it.
+  // History (`#workshop/history`), which is asking for all of it.
   const [query, setQuery] = useState('');
   const searchRef = useRef<HTMLInputElement | null>(null);
   const endSearch = useCallback(() => { setQuery(''); }, []);
@@ -411,12 +411,12 @@ export function AiScreen(): ReactNode {
   const closeWaiting = () => {
     waitingWas.current = false;
     setWaitingOpen(false);
-    showAddress(withFilter('#homeroom-bot', { projects: picked }));
+    showAddress(withFilter('#workshop', { projects: picked }));
   };
   const closeProgress = () => {
     progressWas.current = false;
     setProgressOpen(false);
-    showAddress(withFilter('#homeroom-bot', { projects: picked }));
+    showAddress(withFilter('#workshop', { projects: picked }));
   };
   // A week's row opens its page; All earlier weeks the list of them; the
   // way back on each goes where the week was opened from.
@@ -439,11 +439,11 @@ export function AiScreen(): ReactNode {
       showAddress(withFilter(WEEKS_ADDRESS, { projects: picked, kind: historyKind }));
       return;
     }
-    showAddress(withFilter('#homeroom-bot', { projects: picked, kind: historyKind }));
+    showAddress(withFilter('#workshop', { projects: picked, kind: historyKind }));
   };
   const closeWeeks = () => {
     setWeeksOpen(false);
-    showAddress(withFilter('#homeroom-bot', { projects: picked, kind: historyKind }));
+    showAddress(withFilter('#workshop', { projects: picked, kind: historyKind }));
   };
   // A project a link picked that no list names yet: its name, from what
   // the Communities tab knows of it, else by its address alone, so the
@@ -764,7 +764,7 @@ export function AiScreen(): ReactNode {
   // and the open week's own rows, read when its page opens.
   const weeks = useHistoryWeeks({ showing: showings, signedIn, projects: picked, kind: historyKind, demo: !!demoQuery() });
   const weekRead = useHistoryWeek({ startMs: weekOpen, signedIn, projects: picked, kind: historyKind, demo: !!demoQuery() });
-  // #homeroom-bot/history: the card, scrolled to once it has drawn.
+  // #workshop/history: the card, scrolled to once it has drawn.
   const scrolledFor = useRef(0);
   useEffect(() => {
     if (!toHistory || scrolledFor.current === toHistory || !visible || !history.ready) return;
@@ -824,11 +824,11 @@ export function AiScreen(): ReactNode {
     setChatOver(false);
   };
   // The router's ask (./door.ts): `/thread/<id>`, with a message in it, from
-  // any door into the chat; a bare `#homeroom-bot` closes what is open. Each
+  // any door into the chat; a bare `#workshop` closes what is open. Each
   // once, once the page is on screen.
   //
   // A THREAD'S ASK WAITS FOR THE CHAT IT IS IN. On a cold load (a refresh on
-  // `#homeroom-bot/thread/<id>`, that address in a new tab, the first visit
+  // `#workshop/thread/<id>`, that address in a new tab, the first visit
   // from a bell row) the page is up before it knows which chat is the bot's,
   // and the chat column needs it to open the thread. A page needs no chat
   // id, and is taken at once.
@@ -886,7 +886,7 @@ export function AiScreen(): ReactNode {
   const presetRef = useRef(newChatPreset);
   presetRef.current = newChatPreset;
   const restingPreset = useCallback(() => presetRef.current(), []);
-  // The head's New chat, and `#homeroom-bot/new…`. Before the chat is known
+  // The head's New chat, and `#workshop/new…`. Before the chat is known
   // (a cold load), the address asks for it.
   // 11 Dec 2026: before the chat is known, the new chat opens at once all
   // the same, and is the chat's once it is (../messages/new-thread.tsx
@@ -899,7 +899,7 @@ export function AiScreen(): ReactNode {
     if (!sideWide) setChatOver(true);
   };
   const openNewChat = () => startChat(newChatPreset());
-  // 10 Nov 2026: `#homeroom-bot/new…` is New chat pressed for you, with the
+  // 10 Nov 2026: `#workshop/new…` is New chat pressed for you, with the
   // project and who works on it already set when the address names them
   // (./door.ts botNewAt); one that names no project takes the page's own.
   // 11 Dec 2026: at once, even before the page knows which chat is the
@@ -1003,7 +1003,7 @@ export function AiScreen(): ReactNode {
     return (needs || []).find((item) => item.app?.slug === slug)?.app ?? null;
   }
   // An item the router asked for by its address (#6215,
-  // `#homeroom-bot/request/<slug>/<n>`): beside the list from 1180px, its
+  // `#workshop/request/<slug>/<n>`): beside the list from 1180px, its
   // own page anywhere else, or when the panel does not take it.
   function openItem(item: BotItem) {
     const route = botItemRoute(item);
@@ -1218,7 +1218,7 @@ export function AiScreen(): ReactNode {
       {/* THE CHAT, THE WORKSHOP'S OWN (../dev-board/list/beside-chat.tsx):
           portalled into <body>, beside the list or over it, with this page's
           own chat in it ('ai'), its new chat set by this page, and its
-          addresses this page's (#homeroom-bot/thread/<n>). */}
+          addresses this page's (#workshop/thread/<n>). */}
       {chatUp ? (
         <BesideChat
           botId={botId}

@@ -81,7 +81,7 @@ test('the row opens History on its Votes, and the clock runs the sweep', () => {
   const src = read('frontend', 'src', 'features', 'notifications', 'notifications.js');
   const branch = src.slice(src.indexOf("if (item.kind === 'voted_digest') {"), src.indexOf('if (item.appSlug) {\n      // Every path below navigates'));
   // Me › Your votes became the bot tab's History (5 Nov 2026).
-  assert.match(branch, /window\.location\.hash = '#homeroom-bot\/history\?kind=vote'/);
+  assert.match(branch, /window\.location\.hash = '#workshop\/history\?kind=vote'/);
   assert.doesNotMatch(branch, /navigateToProfileProposals/);
   assert.match(read('frontend', 'src', 'features', 'notifications', 'notifications-kinds.js'), /'voted_digest'/,
     'under the Votes filter');

@@ -7689,7 +7689,7 @@ async function noteThreadSource(pool, config, { app, user, thread }) {
       bot,
       userId: user.id,
       idempotencyKey: `hrbot-thread-source-${app.id}`,
-      content: `Made from your thread [${title}](#homeroom-bot/thread/${rootId}). The plan you agreed there:${quoted}`,
+      content: `Made from your thread [${title}](#workshop/thread/${rootId}). The plan you agreed there:${quoted}`,
       // `threadRootId` is sendDm's own (the thread it is said in), never this.
       metadata: {
         kind: 'first_version_source', firstVersion: true,

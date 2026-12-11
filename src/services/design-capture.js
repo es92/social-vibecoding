@@ -62,7 +62,7 @@ const COPY_LOCK = 0x6c61796f; // 'layo'
  * checks use).
  */
 const PAGES = Object.freeze([
-  Object.freeze({ key: 'homeroom-bot', name: 'Homeroom bot page', route: () => '/?demo=1#homeroom-bot' }),
+  Object.freeze({ key: 'homeroom-bot', name: 'Homeroom bot page', route: () => '/?demo=1#workshop' }),
   Object.freeze({ key: 'messages', name: 'Messages', route: () => '/?demo=1#messages' }),
   Object.freeze({ key: 'communities', name: 'Communities', route: () => '/?demo=1#communities' }),
   Object.freeze({ key: 'project', name: 'project page', route: (self) => `/?demo=1#app/${self}/dev` }),
@@ -81,16 +81,20 @@ function genericRoute(route) {
  * for every deployment's own slug.
  */
 function findPage(text) {
-  const want = String(text ?? '').trim().toLowerCase().replace(/\/+$/, '');
+  // The Homeroom bot page's old addresses (`#homeroom-bot`, `#ai`) are read
+  // as its address now, `#workshop` (public/js/app.js _workshopAddressFor).
+  const want = String(text ?? '').trim().toLowerCase().replace(/\/+$/, '')
+    .replace(/#(?:homeroom-bot|ai)(?=$|[/?])/, '#workshop');
   if (!want) return null;
   const bare = want.replace(/^#/, '');
   for (const page of PAGES) {
     if (want === page.key.toLowerCase() || want === page.name.toLowerCase()) return page;
     const route = page.route('*');
     if (want === genericRoute(route) || genericRoute(want) === genericRoute(route)) return page;
-    // "#homeroom-bot", "messages" and the like: the route's hash.
+    // "#workshop", "#messages" and the like: the route's hash. Only a
+    // hash: a bare "workshop" is the project Workshop's key, below.
     const hash = String(route).split('#')[1];
-    if (hash && (bare === hash.toLowerCase() || want === hash.toLowerCase())) return page;
+    if (hash && want.startsWith('#') && bare === hash.toLowerCase()) return page;
   }
   return null;
 }

@@ -7,8 +7,8 @@
 //
 // What this pins:
 //   1. The filter is the address's (frontend/src/features/ai/filter-address.ts):
-//      #homeroom-bot?project=<slug> narrows the lists to a project, and
-//      #homeroom-bot/history?kind=<kind> opens Done into History on one
+//      #workshop?project=<slug> narrows the lists to a project, and
+//      #workshop/history?kind=<kind> opens Done into History on one
 //      kind; the query rides along on any of the tab's places.
 //   2. A project picked that no list names is still named by the project
 //      filter, and Needs you says there is nothing of yours in it rather
@@ -57,25 +57,25 @@ function historyState(rows, extra = {}) {
 
 test('the filter is the address\'s: projects and History\'s kind ride on any of the tab\'s places', () => {
   const a = loadTsx(ADDRESS);
-  assert.deepEqual(a.projectsOf('#homeroom-bot?project=garden'), ['garden']);
-  assert.deepEqual(a.projectsOf('#homeroom-bot/main?project=garden,book-swap&project=garden'), ['garden', 'book-swap'], 'once each, in order');
-  assert.deepEqual(a.projectsOf('#homeroom-bot?project=<script>'), [], 'never anything but a slug');
+  assert.deepEqual(a.projectsOf('#workshop?project=garden'), ['garden']);
+  assert.deepEqual(a.projectsOf('#workshop/main?project=garden,book-swap&project=garden'), ['garden', 'book-swap'], 'once each, in order');
+  assert.deepEqual(a.projectsOf('#workshop?project=<script>'), [], 'never anything but a slug');
   assert.deepEqual(a.projectsOf('#app/garden?project=garden'), [], 'only the tab\'s own addresses');
-  assert.equal(a.kindOf('#homeroom-bot/history?kind=vote'), 'vote');
-  assert.equal(a.kindOf('#homeroom-bot/history?kind=everything'), null);
-  assert.equal(a.historyAsked('#homeroom-bot/history'), true);
-  assert.equal(a.historyAsked('#homeroom-bot/history?kind=change'), true);
-  assert.equal(a.historyAsked('#homeroom-bot/main'), false);
-  assert.equal(a.withFilter('#homeroom-bot/main', { projects: ['garden'] }), '#homeroom-bot/main?project=garden');
-  assert.equal(a.withFilter('#homeroom-bot/thread/7?project=old', { projects: [] }), '#homeroom-bot/thread/7', 'All is the bare address');
-  assert.equal(a.withFilter('#homeroom-bot', { projects: ['a', 'b'], kind: 'solo' }), '#homeroom-bot?project=a,b&kind=solo');
-  assert.equal(a.projectTabAddress('garden'), '#homeroom-bot?project=garden');
-  assert.equal(a.historyAddress('request'), '#homeroom-bot/history?kind=request');
-  assert.equal(a.historyAddress(), '#homeroom-bot/history');
+  assert.equal(a.kindOf('#workshop/history?kind=vote'), 'vote');
+  assert.equal(a.kindOf('#workshop/history?kind=everything'), null);
+  assert.equal(a.historyAsked('#workshop/history'), true);
+  assert.equal(a.historyAsked('#workshop/history?kind=change'), true);
+  assert.equal(a.historyAsked('#workshop/main'), false);
+  assert.equal(a.withFilter('#workshop/main', { projects: ['garden'] }), '#workshop/main?project=garden');
+  assert.equal(a.withFilter('#workshop/thread/7?project=old', { projects: [] }), '#workshop/thread/7', 'All is the bare address');
+  assert.equal(a.withFilter('#workshop', { projects: ['a', 'b'], kind: 'solo' }), '#workshop?project=a,b&kind=solo');
+  assert.equal(a.projectTabAddress('garden'), '#workshop?project=garden');
+  assert.equal(a.historyAddress('request'), '#workshop/history?kind=request');
+  assert.equal(a.historyAddress(), '#workshop/history');
   // The router reads the path before the query (public/js/app.js), and the
   // tab's place parsers split it off too, so every place still parses.
   const door = loadTsx('frontend/src/features/ai/door.ts');
-  assert.deepEqual(door.botTabAt('#homeroom-bot/thread/12?project=garden'), { threadRootId: 12, focusMessageId: null });
+  assert.deepEqual(door.botTabAt('#workshop/thread/12?project=garden'), { threadRootId: 12, focusMessageId: null });
   const app = fs.readFileSync(path.join(ROOT, 'public/js/app.js'), 'utf8');
   assert.match(app, /const fragQuery = qIdx === -1 \? '' : rawHash\.slice\(qIdx \+ 1\);/);
 });
@@ -163,7 +163,7 @@ test('History: Done runs on into it, quiet rows that say how each thing ended (2
   assert.match(src, /import \{[^}]*FadeRail as KindRail[^}]*\} from '@\/components\/ui\/chip';/, 'the shared fading rail, under an alias');
   assert.match(src, /<KindRail role="group" aria-label=\{t\('messages:ai\.history\.kind\.label'\)\} className="gap-1\.5 px-1\.5 pt-2 pb-1" data-ai-history-kinds="">/);
   // A kind narrows the whole of Done: this week's rows too. (Done drawn
-  // open, as #homeroom-bot/history opens it: a shut card draws no rows.)
+  // open, as #workshop/history opens it: a shut card draws no rows.)
   const week = [{ threadId: 70, number: 70, kind: 'request', title: 'Frost alerts', app: garden, change: null, href: '#app/garden/dev/issues/70', group: 'live', work: { stage: 'live', why: null, reason: null, line: null, since: null }, at: new Date().toISOString() }];
   assert.match(lists({ doneOpen: 1, live: week, history: historyState(rows), historyKind: 'change' }), /Frost alerts/, 'what went live this week is a change');
   assert.doesNotMatch(lists({ doneOpen: 1, live: week, history: historyState(rows), historyKind: 'vote' }), /Frost alerts/, 'and is no vote');

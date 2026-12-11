@@ -157,7 +157,7 @@ export function WorkPanel({ rows }: { rows: ProfileRows }): ReactNode {
         <ListRow
           as="a"
           id="profile-row-proposals"
-          href="#homeroom-bot/history?kind=change"
+          href="#workshop/history?kind=change"
           leading={<IconTile size="sm"><BallotIcon /></IconTile>}
           title={t('profile:work.changes.title')}
           titleClassName={TITLE}
@@ -167,7 +167,7 @@ export function WorkPanel({ rows }: { rows: ProfileRows }): ReactNode {
         <ListRow
           as="a"
           id="profile-row-feedback"
-          href="#homeroom-bot/history?kind=request"
+          href="#workshop/history?kind=request"
           leading={<IconTile size="sm"><ChatIcon /></IconTile>}
           title={t('profile:work.requests.title')}
           titleClassName={TITLE}
@@ -195,7 +195,7 @@ export function WorkPanel({ rows }: { rows: ProfileRows }): ReactNode {
         <ListRow
           as="a"
           id="profile-row-votes"
-          href="#homeroom-bot/history?kind=vote"
+          href="#workshop/history?kind=vote"
           leading={<IconTile size="sm"><HandRaisedIcon /></IconTile>}
           title={t('profile:work.votes.title')}
           titleClassName={TITLE}

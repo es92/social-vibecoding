@@ -93,17 +93,17 @@ test('5 Nov 2026: Your work\'s old addresses land on the Homeroom bot tab\'s His
   const app = read('public/js/app.js');
   assert.match(app, /PROFILE_WORK: \{\s*proposals: 'change',\s*'your-changes': 'change',\s*'your-requests': 'request',\s*'your-votes': 'vote',\s*\},/);
   assert.match(app, /if \(parts\[0\] === 'profile' && App\.PROFILE_WORK\[parts\[1\]\]\) \{[\s\S]{0,1200}?history\.replaceState\(null, '', App\._rootUrl\(App\.profileWorkAddress\(parts\[1\]\)\)\);[\s\S]{0,80}?App\.restoreFromHash\(\);/);
-  assert.match(app, /return kind \? `#homeroom-bot\/history\?kind=\$\{kind\}` : '#homeroom-bot\/history';/);
+  assert.match(app, /return kind \? `#workshop\/history\?kind=\$\{kind\}` : '#workshop\/history';/);
   assert.doesNotMatch(app, /navigateToProfileProposals|_inProfileProposals|profile-proposals-screen/, 'and nothing of the screen is left');
   assert.ok(!fs.existsSync(path.join(ROOT, SCREEN)), 'its component is gone');
   // Profile's rows open it, each on its kind.
   const panel = read('frontend/src/features/profile/account-panel.tsx');
-  for (const kind of ['change', 'request', 'vote']) assert.match(panel, new RegExp(`href="#homeroom-bot/history\\?kind=${kind}"`));
+  for (const kind of ['change', 'request', 'vote']) assert.match(panel, new RegExp(`href="#workshop/history\\?kind=${kind}"`));
   // 1 Dec 2026: the Suggest an improvement dialog no longer links to your
   // requests (its form and its confirmation each had a "See your requests");
   // the confirmation's one way on is the request just posted.
   assert.doesNotMatch(read('frontend/src/features/dialogs/feedback-controller.js'), /SEE_MINE_ROUTE|openMine/);
   // The Monday digest of the votes decided opens History on votes.
-  assert.match(read('frontend/src/features/notifications/notifications.js'), /window\.location\.hash = '#homeroom-bot\/history\?kind=vote';/);
+  assert.match(read('frontend/src/features/notifications/notifications.js'), /window\.location\.hash = '#workshop\/history\?kind=vote';/);
 });
 

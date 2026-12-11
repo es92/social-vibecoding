@@ -11,9 +11,10 @@
  * (../communities/, `#communities`, 18 Nov 2026). The feed stays here, as
  * its own page: the vote digest's notification opens it, and so do the
  * Needs you tile on the Communities page and Home's Needs you card, each
- * with the number of votes waiting. `#communities` and `#workshop`, the
- * old screen's addresses, open the Communities page; with `?ws=needs` they
- * land here (public/js/app.js restoreFromHash).
+ * with the number of votes waiting. `#communities`, the old screen's
+ * address, opens the Communities page; with `?ws=needs` it lands here
+ * (public/js/app.js restoreFromHash). `#workshop`, its other old address, is
+ * All workshop threads since 11 Dec 2026.
  *
  * The header names the page and holds the way back, an arrow up to Home
  * (App._BACK_SLOT): the page is a level under Home, as Challenges is under

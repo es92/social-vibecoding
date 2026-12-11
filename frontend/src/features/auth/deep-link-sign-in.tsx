@@ -33,7 +33,6 @@ const SCREEN_FOR_HEAD: Readonly<Record<string, DeepLinkScreen>> = Object.freeze(
   messages: 'messages',
   chat: 'messages',
   communities: 'communities',
-  workshop: 'communities',
   notifications: 'notifications',
   settings: 'settings',
 });

@@ -423,7 +423,7 @@ export function answer(method, url, shape = null) {
 export const SCREENS = [
   { id: 'home', route: '#home', screen: '#home-screen' },
   { id: 'communities', route: '#communities', screen: '#workshop-screen' },
-  { id: 'homeroom-bot', route: '#ai', screen: '#ai-screen', composer: true },
+  { id: 'homeroom-bot', route: '#workshop', screen: '#ai-screen', composer: true },
   { id: 'messages', route: '#messages', screen: '#messages-screen' },
   { id: 'direct-message', route: '#messages/7002', screen: '#messages-screen', composer: true },
   { id: 'group', route: '#messages/7003', screen: '#messages-screen', composer: true },

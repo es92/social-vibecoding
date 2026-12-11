@@ -445,7 +445,7 @@ test('the list\'s switch opens Your communities in its list mode: a pick opens t
     assert.equal(mod.communityScopeStore.get().slug, 'swap');
     calls.length = 0;
     mod.goToCommunityList(null);
-    assert.deepEqual(calls, [['hash', '#homeroom-bot']], 'All projects: the bare Homeroom bot tab, every project');
+    assert.deepEqual(calls, [['hash', '#workshop']], 'All projects: the bare Homeroom bot tab, every project');
   } finally {
     global.window = had.window;
     global.document = had.document;

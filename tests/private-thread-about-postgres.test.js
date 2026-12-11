@@ -162,7 +162,7 @@ test('a private thread about a request or a change, and the hold, against the fu
     const made = await open(ada, 18, 'request');
     assert.equal(made.status, 200, JSON.stringify(made.body));
     adaRoot = made.body.rootId;
-    assert.equal(made.body.href, `#homeroom-bot/thread/${adaRoot}`);
+    assert.equal(made.body.href, `#workshop/thread/${adaRoot}`);
     assert.equal(made.body.holds, true, 'her own request: the bot waits for her plan');
     const line = await root(adaRoot);
     assert.equal(line.sender_id, botUser.id);

@@ -113,7 +113,7 @@ function router() {
       close() { messagesOpen = false; }, syncChrome() {},
     },
     workshop: { open() { workshopOpen = true; }, close() { workshopOpen = false; } },
-    // The Homeroom bot tab's page (features/ai/), reached at #homeroom-bot.
+    // The Homeroom bot tab's page (features/ai/), reached at #workshop.
     ai: { closeColumn() {}, openItem() {} },
   };
   context.AppView = new Proxy({ close() {} }, { get: (t, k) => (k in t ? t[k] : noop) });
@@ -140,11 +140,11 @@ function router() {
 
 for (const [label, address, screen, flag] of [
   ['Messages', '#messages', 'messages-screen', '_inMessages'],
-  // One Home (#6361): the Communities screen (#workshop) is Needs you now.
+  // One Home (#6361): the old Communities screen is Needs you now (#needs).
   ['Needs you', '#needs', 'workshop-screen', '_inWorkshop'],
   // The Homeroom bot tab (#6530): it was left out of the chain, so Back from
   // it drew Home beside the bot's list and the request panel open next to it.
-  ['Homeroom bot', '#homeroom-bot', 'ai-screen', '_inAi'],
+  ['Homeroom bot', '#workshop', 'ai-screen', '_inAi'],
 ]) {
   test(`QA Q1: Back from ${label} to "/" leaves exactly Home on screen, Home lit`, () => {
     const r = router();
@@ -188,12 +188,12 @@ test('#6530: Back from a request opened beside the bot tab leaves Home alone', (
   // panel all sharing the window.
   const r = router();
   r.App.restoreFromHash();
-  r.go('#homeroom-bot');
-  r.go('#homeroom-bot/request/homeroom/6274');
+  r.go('#workshop');
+  r.go('#workshop/request/homeroom/6274');
   assert.deepEqual(r.onScreen(), ['ai-screen']);
 
   r.back();
-  assert.equal(r.route(), '/#homeroom-bot');
+  assert.equal(r.route(), '/#workshop');
   assert.deepEqual(r.onScreen(), ['ai-screen'], 'still the bot tab');
 
   r.back();
@@ -210,7 +210,7 @@ test('#6530: Back from a request opened beside the bot tab leaves Home alone', (
 test('#6530: #create over the bot tab goes home first, too', () => {
   const r = router();
   r.App.restoreFromHash();
-  r.go('#homeroom-bot');
+  r.go('#workshop');
   r.go('#create');
   assert.deepEqual(r.onScreen(), ['home-screen']);
   assert.equal(r.App._inAi, false);

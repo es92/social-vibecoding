@@ -40,16 +40,16 @@ const App = new Function(`const App = { ${method('_numericSegment')}\n${method('
 test('an old agent-chat address goes to Homeroom bot, a dev chat to its change', () => {
   // Agent chats: a new one is a new Homeroom bot thread, an old one is
   // looked up where its history was moved.
-  assert.equal(App._oldChatAddress('agent/new'.split('/')), '#homeroom-bot/new');
-  assert.equal(App._oldChatAddress('messages/agent/new'.split('/')), '#homeroom-bot/new');
-  assert.equal(App._oldChatAddress('agent/12'.split('/')), '#homeroom-bot/old/agent/12');
-  assert.equal(App._oldChatAddress('agent/12/changes'.split('/')), '#homeroom-bot/old/agent/12');
-  assert.equal(App._oldChatAddress('messages/agent/12'.split('/')), '#homeroom-bot/old/agent/12');
+  assert.equal(App._oldChatAddress('agent/new'.split('/')), '#workshop/new');
+  assert.equal(App._oldChatAddress('messages/agent/new'.split('/')), '#workshop/new');
+  assert.equal(App._oldChatAddress('agent/12'.split('/')), '#workshop/old/agent/12');
+  assert.equal(App._oldChatAddress('agent/12/changes'.split('/')), '#workshop/old/agent/12');
+  assert.equal(App._oldChatAddress('messages/agent/12'.split('/')), '#workshop/old/agent/12');
   // Dev chats: the change's own page, whichever address named it.
   assert.equal(App._oldChatAddress('messages/session/notes-ab12/42'.split('/')), '#app/notes-ab12/dev/proposals/42');
   assert.equal(App._oldChatAddress('app/notes-ab12/dev/sessions/42'.split('/')), '#app/notes-ab12/dev/proposals/42');
   assert.equal(App._oldChatAddress('app/notes-ab12/individual-chat/42'.split('/')), '#app/notes-ab12/dev/proposals/42');
-  assert.equal(App._oldChatAddress('app/notes-ab12/dev/sessions/new'.split('/')), '#homeroom-bot/new?project=notes-ab12');
+  assert.equal(App._oldChatAddress('app/notes-ab12/dev/sessions/new'.split('/')), '#workshop/new?project=notes-ab12');
   assert.equal(App._oldChatAddress('app/notes-ab12/dev/sessions'.split('/')), '#app/notes-ab12/dev');
 });
 
@@ -61,6 +61,7 @@ test('an address that is none of those is left to the router', () => {
     'app/notes-ab12/dev',
     'app/notes-ab12/dev/proposals/42',
     'homeroom-bot/old/agent/12',
+    'workshop/old/agent/12',
     // A Global Chat thread's UUID is not a serial: the inbox route takes it.
     'messages/agent/5f0c2a1e-8d7b-4c2a-9e11-0b6f3f3c9a10',
     'messages/session/notes-ab12/0',

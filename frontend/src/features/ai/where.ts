@@ -16,10 +16,10 @@
  *
  * The doors here use it:
  *
- *   openOldMain      the router's half for `#homeroom-bot/main`,
- *                    `#homeroom-bot/main/m/<id>`, `#homeroom-bot/m/<id>`,
- *                    `#homeroom-bot/old/agent/<id>` and
- *                    `#homeroom-bot/old/session/<id>`. The old Main Chat
+ *   openOldMain      the router's half for `#workshop/main`,
+ *                    `#workshop/main/m/<id>`, `#workshop/m/<id>`,
+ *                    `#workshop/old/agent/<id>` and
+ *                    `#workshop/old/session/<id>`. The old Main Chat
  *                    opens Earlier chat, or a new chat when there is none;
  *                    a message opens the thread it is in, at it, or the page
  *                    itself when it is in none; an agent chat or a dev chat
@@ -65,7 +65,7 @@ const NOWHERE: BotWhere = { rootId: null, earlierRootId: null };
  * (./index.tsx showAddress) must leave the bar alone until the server says
  * where the address lands: the column's resting place is the bare tab, so a
  * mount that settles while this read is in flight would replace
- * `#homeroom-bot/main` with `#homeroom-bot`, and the answer would then be
+ * `#workshop/main` with `#workshop`, and the answer would then be
  * dropped as one the reader moved on from. The reader's own move still drops
  * it (openOldMain's check below).
  */

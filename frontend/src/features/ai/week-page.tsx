@@ -6,8 +6,8 @@
  * earlier weeks the list of them, both in place of the tab's cards, each
  * with its own address and its way back to the tab:
  *
- *   #homeroom-bot/week/2026-11-23    that week, across every project
- *   #homeroom-bot/weeks              every week before this one
+ *   #workshop/week/2026-11-23    that week, across every project
+ *   #workshop/weeks              every week before this one
  *
  * They are the Workshop's own pages (../dev-board/workshop/week-pages.tsx):
  * the week's top (its name, its dates, how many went live) and its week
@@ -25,10 +25,10 @@ import { weekYmd } from './history';
 import type { Line } from './lines';
 import { BandRows } from './lists';
 
-/** Pure: the week an address names (`#homeroom-bot/week/<Monday>`), as that Monday's ms, else null. */
+/** Pure: the week an address names (`#workshop/week/<Monday>`; an old head too), as that Monday's ms, else null. */
 export function weekAsked(hash: string | null | undefined): number | null {
   const path = String(hash || '').split('?')[0];
-  const m = /^#?(?:homeroom-bot|ai)\/week\/(\d{4})-(\d{2})-(\d{2})\/?$/.exec(path);
+  const m = /^#?(?:workshop|homeroom-bot|ai)\/week\/(\d{4})-(\d{2})-(\d{2})\/?$/.exec(path);
   if (!m) return null;
   const ms = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
   if (!Number.isFinite(ms)) return null;
@@ -36,17 +36,17 @@ export function weekAsked(hash: string | null | undefined): number | null {
   return new Date(ms).getUTCDay() === 1 ? ms : null;
 }
 
-/** Pure: whether the address asks for every earlier week (`#homeroom-bot/weeks`). */
+/** Pure: whether the address asks for every earlier week (`#workshop/weeks`). */
 export function weeksAsked(hash: string | null | undefined): boolean {
-  return /^#?(?:homeroom-bot|ai)\/weeks\/?$/.test(String(hash || '').split('?')[0]);
+  return /^#?(?:workshop|homeroom-bot|ai)\/weeks\/?$/.test(String(hash || '').split('?')[0]);
 }
 
 /** Pure: a week's page's address. */
 export function weekAddress(startMs: number): string {
-  return `#homeroom-bot/week/${weekYmd(startMs)}`;
+  return `#workshop/week/${weekYmd(startMs)}`;
 }
 
-export const WEEKS_ADDRESS = '#homeroom-bot/weeks';
+export const WEEKS_ADDRESS = '#workshop/weeks';
 
 /**
  * Pure: the week a page shows: the one the weeks list has for it, else one

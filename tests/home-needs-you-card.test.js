@@ -60,9 +60,9 @@ test('the notifications sheet keeps its own Recent threads list, and a project\'
   assert.match(sheet, /if \(!open \|\| !wantedTab\) return;\s*setTab\(wantedTab\);\s*notificationsSheetStore\.set\(\{ tab: null \}\);/);
   // A project's address is the one a project's Workshop and Hub link to; the tab reads it.
   const address = loadTsx('frontend/src/features/ai/filter-address.ts');
-  assert.equal(address.projectTabAddress('plant-pal'), '#homeroom-bot?project=plant-pal');
-  assert.deepEqual(address.projectsOf('#homeroom-bot?project=plant-pal'), ['plant-pal']);
-  assert.deepEqual(address.projectsOf('#homeroom-bot'), [], 'every project: no filter');
+  assert.equal(address.projectTabAddress('plant-pal'), '#workshop?project=plant-pal');
+  assert.deepEqual(address.projectsOf('#workshop?project=plant-pal'), ['plant-pal']);
+  assert.deepEqual(address.projectsOf('#workshop'), [], 'every project: no filter');
 });
 
 test('a row answers the pointer, a press and the keyboard, and a placeholder row does not', () => {

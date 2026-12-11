@@ -614,7 +614,7 @@ test('D2: a change built for a request lands on the request\'s page, at it; one 
   assert.match(sub, /const draftHome = await AppView\._draftHomeOf\(ref\.id\);[\s\S]{0,200}?AppView\._openDraftThread\(draftHome\);/);
   assert.ok(sub.indexOf('_draftHomeOf') > -1 && sub.indexOf('_draftHomeOf') < sub.indexOf('_requestHomeOf'),
     'the draft home is read first');
-  assert.match(view, /history\.replaceState\(null, '', `#homeroom-bot\/thread\/\$\{root\}`\)/);
+  assert.match(view, /history\.replaceState\(null, '', `#workshop\/thread\/\$\{root\}`\)/);
   const panel = view.slice(view.indexOf('  async openTopicInPanel(kind, id) {'), view.indexOf('  async openTopicInPanel(kind, id) {') + 1400);
   // 24 Nov 2026: an unproposed live draft's address opens its thread instead.
   assert.match(panel, /const draftHome = await AppView\._draftHomeOf\(id\);/);
@@ -656,14 +656,14 @@ test('#7140: a draft opened in the side panel\'s document hands its thread to th
   const fn = view.slice(start, view.indexOf('  // 6 Nov 2026 (#6439)', start));
   // The frame draws no bot page: its list belongs to the top window, so the
   // thread is handed up in place and nothing here moves or reveals a screen.
-  assert.match(fn, /if \(typeof App !== 'undefined' && App\.embeddedPanel\) \{[\s\S]{0,320}?sidePanelEmbed\?\.handTop\?\.\('homeroom-bot\/thread\/' \+ root\);[\s\S]{0,80}?return true;/);
+  assert.match(fn, /if \(typeof App !== 'undefined' && App\.embeddedPanel\) \{[\s\S]{0,320}?sidePanelEmbed\?\.handTop\?\.\('workshop\/thread\/' \+ root\);[\s\S]{0,80}?return true;/);
   assert.ok(fn.indexOf('handTop') < fn.indexOf('history.replaceState'),
     'handed up before this document\'s own address moves');
   assert.ok(fn.indexOf('handTop') < fn.indexOf('App.navigateToAi'),
     'and the frame never reveals the bot page beside its own list');
   // Outside the panel the draft keeps today's behaviour: its old address is
   // replaced in place and the thread opens in the tab's column.
-  assert.match(fn, /history\.replaceState\(null, '', `#homeroom-bot\/thread\/\$\{root\}`\)/);
+  assert.match(fn, /history\.replaceState\(null, '', `#workshop\/thread\/\$\{root\}`\)/);
   assert.match(fn, /App\.navigateToAi\(\);[\s\S]{0,120}?ai\?\.openAt\?\.\(\{ threadRootId: root, focusMessageId: null \}\)/);
 });
 

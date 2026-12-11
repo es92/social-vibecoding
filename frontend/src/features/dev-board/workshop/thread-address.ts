@@ -11,7 +11,7 @@
  *
  *   /app/<slug>/workshop/thread/<rootId>
  *
- * The Homeroom bot page's `#homeroom-bot/thread/<id>`, an old Messages
+ * All workshop threads' `#workshop/thread/<id>`, an old Messages
  * `#messages/<id>/thread/<id>` link and a reply thread beside a community's
  * room (#3494) are untouched: only the Workshop's column gets this address.
  *

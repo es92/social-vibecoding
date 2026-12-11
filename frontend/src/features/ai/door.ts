@@ -5,22 +5,29 @@
  * a thread: there is no Main Chat, the one mixed stream the chat used to
  * open on. So every door into the chat lands here and says where in it:
  *
- *   #homeroom-bot                       the lists alone, nothing beside them
- *   #homeroom-bot/waiting               Waiting on you, the head's count's list
- *   #homeroom-bot/progress              In progress, the head's other count's list
- *   #homeroom-bot/new                   a new chat (`?project=`, `?with=`)
- *   #homeroom-bot/thread/<id>           a thread, alone in the column
- *   …with /m/<id>                       at that message
- *   #homeroom-bot/m/<id>                a message, whichever thread it is in
- *   #homeroom-bot/request/<slug>/<n>    a request of a project, in the column
- *   #homeroom-bot/change/<slug>/<n>     a change, by its pull request's number
- *   #homeroom-bot/decision/<slug>/<n>   a group decision of a project
+ *   #workshop                       the lists alone, nothing beside them
+ *   #workshop/waiting               Waiting on you, the head's count's list
+ *   #workshop/progress              In progress, the head's other count's list
+ *   #workshop/new                   a new chat (`?project=`, `?with=`)
+ *   #workshop/thread/<id>           a thread, alone in the column
+ *   …with /m/<id>                   at that message
+ *   #workshop/m/<id>                a message, whichever thread it is in
+ *   #workshop/request/<slug>/<n>    a request of a project, in the column
+ *   #workshop/change/<slug>/<n>     a change, by its pull request's number
+ *   #workshop/decision/<slug>/<n>   a group decision of a project
  *
- * OLD ADDRESSES STILL LAND. `#homeroom-bot/main` was Main Chat: it opens the
+ * THE PAGE WAS AT `#homeroom-bot` UNTIL 11 DEC 2026 (`#ai` before that).
+ * Every address under either keeps its shape under `#workshop`, and the
+ * router rewrites it in place before anything reads it (public/js/app.js
+ * `_workshopAddressFor`), so a link already sent (an email, a bell row, a
+ * push, a message a thread holds) still lands. The readers below take all
+ * three heads; everything written from here on says `#workshop`.
+ *
+ * OLD ADDRESSES STILL LAND. `#workshop/main` was Main Chat: it opens the
  * thread the person's old Main Chat messages were moved under ("Earlier
- * chat"), or a new chat when they had none; `#homeroom-bot/main/m/<id>` is
- * the message, in the thread it is in now. `#homeroom-bot/old/agent/<id>`
- * and `#homeroom-bot/old/session/<id>` are an agent chat and a dev chat,
+ * chat"), or a new chat when they had none; `#workshop/main/m/<id>` is
+ * the message, in the thread it is in now. `#workshop/old/agent/<id>`
+ * and `#workshop/old/session/<id>` are an agent chat and a dev chat,
  * which are gone: each opens the thread its history was moved under, or the
  * page itself when there is none (the router sends `#agent/<id>` and
  * `#messages/agent/<id>` here). The server says which thread (./where.ts),
@@ -51,8 +58,30 @@ export interface BotAt {
   focusMessageId: number | null;
 }
 
-/** The tab's own page: what its Homeroom bot tab links to. */
-export const BOT_TAB = '#homeroom-bot';
+/** The tab's own page, All workshop threads: what every link to it says. */
+export const BOT_TAB = '#workshop';
+
+/**
+ * The heads an address of the page may have: `workshop`, and its two old
+ * ones, `homeroom-bot` and `ai`, which the router rewrites to it in place.
+ */
+const BOT_HEADS: readonly string[] = ['workshop', 'homeroom-bot', 'ai'];
+
+/** Pure: whether an address's first segment names the page, by its new or an old head. */
+export function isBotHead(head: string | null | undefined): boolean {
+  return BOT_HEADS.includes(String(head || ''));
+}
+
+/**
+ * Pure: an address of the page as it is written now: an old head
+ * (`#homeroom-bot…`, `#ai…`) swapped for `#workshop`, the rest kept as it
+ * was. Any other address is returned as it came.
+ */
+export function botTabHref(href: string): string {
+  const raw = String(href || '');
+  const match = /^#(?:homeroom-bot|ai)(?=$|[/?])/.exec(raw);
+  return match ? BOT_TAB + raw.slice(match[0].length) : raw;
+}
 
 function valid(id: unknown): id is number {
   return typeof id === 'number' && Number.isSafeInteger(id) && id > 0 && id <= 2147483647;
@@ -91,14 +120,14 @@ export function botOldAddress(at: Partial<BotAt> | null | undefined): string {
 }
 
 /**
- * Pure: the place a `#homeroom-bot/…` address names (a thread, a message,
+ * Pure: the place a `#workshop/…` address names (a thread, a message,
  * or the old `main` with either), or null for the page itself
- * (`#homeroom-bot`) and anything else. An old Main Chat address with
+ * (`#workshop`) and anything else. An old Main Chat address with
  * nothing after it is a place with no thread and no message.
  */
 export function botTabAt(hash: string | null | undefined): BotAt | null {
   const parts = String(hash || '').replace(/^#/, '').split('?')[0].split('/');
-  if (parts[0] !== 'homeroom-bot' && parts[0] !== 'ai') return null;
+  if (!isBotHead(parts[0])) return null;
   const rest = parts[1] === 'main' ? parts.slice(2) : parts.slice(1);
   if (parts[1] !== 'main' && parts[1] !== 'thread' && parts[1] !== 'm') return null;
   const out: Partial<BotAt> = {};
@@ -117,11 +146,11 @@ export interface BotOldChat {
 }
 
 /**
- * Pure: the chat a `#homeroom-bot/old/agent/<id>` or
- * `#homeroom-bot/old/session/<id>` address names, or null for anything else.
+ * Pure: the chat a `#workshop/old/agent/<id>` or
+ * `#workshop/old/session/<id>` address names, or null for anything else.
  */
 export function botOldChatAt(hash: string | null | undefined): BotOldChat | null {
-  const match = /^homeroom-bot\/old\/(agent|session)\/(\d{1,10})\/?$/
+  const match = /^(?:workshop|homeroom-bot)\/old\/(agent|session)\/(\d{1,10})\/?$/
     .exec(String(hash || '').replace(/^#/, '').split('?')[0]);
   if (!match) return null;
   const id = Number(match[2]);
@@ -163,11 +192,11 @@ export function botItemAddress(item: Partial<BotItem> | null | undefined): strin
 }
 
 /**
- * Pure: the item a `#homeroom-bot/<kind>/<slug>/<n>` address names (its old
- * `#ai/…` spelling too), or null for anything else.
+ * Pure: the item a `#workshop/<kind>/<slug>/<n>` address names (its old
+ * `#homeroom-bot/…` and `#ai/…` spellings too), or null for anything else.
  */
 export function botItemAt(hash: string | null | undefined): BotItem | null {
-  const match = /^(?:homeroom-bot|ai)\/(request|change|decision)\/([a-z0-9][a-z0-9-]{0,254})\/(\d{1,10})(?:\/(?:plan|shots|design)(?:\/\d{1,10}){0,2})?\/?$/
+  const match = /^(?:workshop|homeroom-bot|ai)\/(request|change|decision)\/([a-z0-9][a-z0-9-]{0,254})\/(\d{1,10})(?:\/(?:plan|shots|design)(?:\/\d{1,10}){0,2})?\/?$/
     .exec(String(hash || '').replace(/^#/, '').split('?')[0]);
   if (!match) return null;
   return cleanItem({ kind: match[1] as BotItemKind, slug: match[2], number: Number(match[3]) });
@@ -184,13 +213,13 @@ export type BotDetail =
 const num = (s: string | undefined): number | null => (/^\d{1,10}$/.test(s || '') ? Number(s) : null);
 
 /**
- * Pure: the detail a `#homeroom-bot/…` address carries after its place, or
+ * Pure: the detail a `#workshop/…` address carries after its place, or
  * null for a plain place. A design names its thread; a plan its session and
  * (when there is one) its version; a change its viewer.
  */
 export function botDetailAt(hash: string | null | undefined): BotDetail | null {
   const path = String(hash || '').replace(/^#/, '').split('?')[0].replace(/\/+$/, '');
-  if (!/^(?:homeroom-bot|ai)\//.test(path)) return null;
+  if (!/^(?:workshop|homeroom-bot|ai)\//.test(path)) return null;
   const design = /\/design(?:\/(\d{1,10}))?$/.exec(path);
   if (design) {
     // 20 Nov 2026 (live-draft review, K): `?artifact=N` names one of the
@@ -285,7 +314,7 @@ export function cleanNew(fresh: { project?: unknown; builder?: unknown } | null 
 
 /**
  * Pure: the address that opens the tab on a new thread with Homeroom bot's
- * "+" pressed for you, `#homeroom-bot/new`, with `project=<slug>` and
+ * "+" pressed for you, `#workshop/new`, with `project=<slug>` and
  * `with=<builder>` when a door names them (a project's Workshop asking a
  * newcomer who should build, ../dev-board/workshop/first-change.tsx).
  */
@@ -298,11 +327,11 @@ export function botNewAddress(fresh: Partial<BotNew> | null | undefined): string
   return said ? `${BOT_TAB}/new?${said}` : `${BOT_TAB}/new`;
 }
 
-/** Pure: what a `#homeroom-bot/new…` address sets a new thread to, or null for any other address. */
+/** Pure: what a `#workshop/new…` address sets a new thread to, or null for any other address. */
 export function botNewAt(hash: string | null | undefined): BotNew | null {
   const [path, query = ''] = String(hash || '').replace(/^#/, '').split('?');
   const parts = path.split('/');
-  if ((parts[0] !== 'homeroom-bot' && parts[0] !== 'ai') || parts[1] !== 'new' || parts.length !== 2) return null;
+  if (!isBotHead(parts[0]) || parts[1] !== 'new' || parts.length !== 2) return null;
   const said = new URLSearchParams(query);
   return cleanNew({ project: said.get('project'), builder: said.get('with') });
 }
@@ -355,13 +384,13 @@ export function isNewChatEcho(event: { type?: string; newURL?: unknown } | null 
 }
 
 /**
- * The router's half: close what is open beside the lists (a bare `#homeroom-bot`).
+ * The router's half: close what is open beside the lists (a bare `#workshop`).
  *
  * NOT THE ECHO OF A NEW CHAT'S OWN ADDRESS (14 Nov 2026). A link to
- * `#homeroom-bot/new…` (a project's Workshop row) fires popstate and then
+ * `#workshop/new…` (a project's Workshop row) fires popstate and then
  * hashchange, and the router runs on each. The first pass asks for the new
  * chat; where the page already knows the bot's chat it opens at once and
- * writes its own address in place (`#homeroom-bot`, with its filter: a new
+ * writes its own address in place (`#workshop`, with its filter: a new
  * chat has no address of its own, ./column.ts). The second pass then read
  * that bare address as the tab pressed and closed the new chat it had just
  * opened: the row landed on the lists alone. The event being handled says
@@ -385,7 +414,7 @@ export function askBotItem(item: Partial<BotItem> | null | undefined): void {
   listeners.forEach((fn) => fn());
 }
 
-/** The router's half, for a new thread already set (`#homeroom-bot/new…`; the page takes it once). */
+/** The router's half, for a new thread already set (`#workshop/new…`; the page takes it once). */
 export function askBotNew(fresh: Partial<BotNew> | null | undefined): void {
   seq += 1;
   asked = { at: null, item: null, fresh: cleanNew(fresh), seq };
@@ -410,9 +439,14 @@ export function openBotTab(at: Partial<BotAt> | null | undefined): void {
   goBotAddress(botTabAddress(at));
 }
 
-/** The same, for one of the tab's addresses as it is (`#homeroom-bot`, or a place in its chat). */
-export function goBotAddress(href: string): void {
-  if (typeof window === 'undefined' || !/^#homeroom-bot(?:\/|$)/.test(href)) return;
+/**
+ * The same, for one of the tab's addresses as it is (`#workshop`, or a place
+ * in its chat). An old one (`#homeroom-bot…`, a link a message still holds)
+ * goes to its `#workshop` twin, so the old address never makes a Back step.
+ */
+export function goBotAddress(address: string): void {
+  if (typeof window === 'undefined' || !/^#(?:workshop|homeroom-bot)(?:\/|$)/.test(address)) return;
+  const href = botTabHref(address);
   if (window.location.hash !== href) { window.location.hash = href; return; }
   (window as { App?: { restoreFromHash?: () => void } }).App?.restoreFromHash?.();
 }

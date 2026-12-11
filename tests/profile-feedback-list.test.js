@@ -141,7 +141,7 @@ test('Me draws the list only once it is asked for', () => {
   assert.doesNotMatch(closed, /profile-feedback-sheet/);
   // Me's row is Your requests now (UI overhaul), a view of the Your work
   // screen; this card is the feedback challenge's, at its address.
-  assert.match(closed, /id="profile-row-feedback"[^>]*href="#homeroom-bot\/history\?kind=request"/);
+  assert.match(closed, /id="profile-row-feedback"[^>]*href="#workshop\/history\?kind=request"/);
   // #6452: the tally the sheet shows now also stands on Your work's own row,
   // which opens that sheet at any time.
   assert.match(closed, /id="profile-row-feedback-history"[^>]*href="#profile\?feedback"[\s\S]*?3 sent · 1 counted/);

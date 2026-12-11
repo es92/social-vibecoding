@@ -33037,7 +33037,7 @@ html:root :is(#ai-screen, #dev-board-list) .ai-lists :is([data-ai-group-more], [
    section a card of its own) is gone with its rules: nothing drew it but a
    cold load that hydrated without the List's `data-ws-view`
    (frontend/src/lib/visibility-store.ts useVisibility). */
-/* #homeroom-bot/history scrolls Done to 16px under the top. */
+/* #workshop/history scrolls Done to 16px under the top. */
 html:root #ai-screen .ai-lists[data-ai-look="cards"] > .board-card { scroll-margin-top: 16px; }
 /* THE COMMUNITIES PAGE'S ALL COMMUNITIES (1 Dec 2026; 10 Dec 2026, option B,
    "twins with a breakdown bar on both"; features/communities/all-cards.tsx,

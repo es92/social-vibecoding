@@ -153,7 +153,7 @@ test('design threads against the full schema', { timeout: 120000 }, async (t) =>
       width: 1280, height: 800, deps,
     });
     assert.equal(opened.ok, true, JSON.stringify(opened));
-    assert.match(opened.href, new RegExp(`^#homeroom-bot/thread/${opened.rootId}$`), 'on the bot\'s tab');
+    assert.match(opened.href, new RegExp(`^#workshop/thread/${opened.rootId}$`), 'on the bot\'s tab');
     const { rows: [line] } = await pool.query('SELECT sender_id, content, thread_root_id, metadata FROM conversation_messages WHERE id = $1', [opened.rootId]);
     assert.equal(line.sender_id, bot.id);
     assert.equal(line.thread_root_id, null, 'in Main');

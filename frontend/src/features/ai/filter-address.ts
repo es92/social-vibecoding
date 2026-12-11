@@ -4,18 +4,20 @@
  * is the desk for everything of yours, so other pages link to it narrowed:
  * a project's Workshop and its Hub open
  *
- *   #homeroom-bot?project=<slug>          that project's work
- *   #homeroom-bot/waiting                 Waiting on you (./lists.tsx)
- *   #homeroom-bot/progress                In progress, the head's other count
- *   #homeroom-bot/history                 the Done band, opened into History
- *   #homeroom-bot/history?kind=vote       History, one kind of work
- *   …?project=a,b                         several projects
+ *   #workshop?project=<slug>          that project's work
+ *   #workshop/waiting                 Waiting on you (./lists.tsx)
+ *   #workshop/progress                In progress, the head's other count
+ *   #workshop/history                 the Done band, opened into History
+ *   #workshop/history?kind=vote       History, one kind of work
+ *   …?project=a,b                     several projects
  *
  * The query rides on whichever place in the tab the address names (Main, a
  * thread, an item in the column), so the column's own address changes keep
  * it (index.tsx showAddress). The router splits the query off before it
  * reads the path (public/js/app.js), so every existing address parses as it
- * did. Pure: no window, no React.
+ * did. The page's old heads (`#homeroom-bot`, `#ai`) are read as its own
+ * (./door.ts); everything written here says `#workshop`. Pure: no window, no
+ * React.
  */
 
 /** History's kinds, as GET /api/ai/history takes them (services/ai-history.js). */
@@ -36,9 +38,9 @@ function pathOf(hash: string | null | undefined): string {
   return at === -1 ? raw : raw.slice(0, at);
 }
 
-/** Whether `hash` is one of the tab's own addresses. */
+/** Whether `hash` is one of the tab's own addresses (an old head included). */
 export function isBotTabHash(hash: string | null | undefined): boolean {
-  return /^#?(homeroom-bot|ai)(\/|\?|$)/.test(String(hash || ''));
+  return /^#?(workshop|homeroom-bot|ai)(\/|\?|$)/.test(String(hash || ''));
 }
 
 /** Pure: the projects the address narrows the lists to, once each, in its order. */
@@ -71,7 +73,7 @@ export function historyAsked(hash: string | null | undefined): boolean {
 /**
  * Pure: whether the address asks for Waiting on you (24 Nov 2026): the list
  * of everything that needs you, opened from the head's Needs you count. It
- * is the path's one segment (`#homeroom-bot/waiting`), the query riding on
+ * is the path's one segment (`#workshop/waiting`), the query riding on
  * it as on every place in the tab.
  */
 export function waitingAsked(hash: string | null | undefined): boolean {
@@ -84,7 +86,7 @@ export function waitingAsked(hash: string | null | undefined): boolean {
  * Pure: whether the address asks for In progress (25 Nov 2026): the list of
  * everything being built, checked or waiting on somebody else, opened from
  * the head's In progress count. It is Waiting on you's sibling, one segment
- * of the path (`#homeroom-bot/progress`), the query riding on it as on every
+ * of the path (`#workshop/progress`), the query riding on it as on every
  * place in the tab.
  */
 export function progressAsked(hash: string | null | undefined): boolean {
@@ -93,10 +95,10 @@ export function progressAsked(hash: string | null | undefined): boolean {
   return parts.length === 2 && parts[1] === 'progress';
 }
 
-/** Pure: whether the address is the tab itself, with no place in it (`#homeroom-bot`, any query). */
+/** Pure: whether the address is the tab itself, with no place in it (`#workshop`, any query). */
 export function bareTab(hash: string | null | undefined): boolean {
   if (!isBotTabHash(hash)) return false;
-  return /^#?(homeroom-bot|ai)\/?$/.test(pathOf(hash));
+  return /^#?(workshop|homeroom-bot|ai)\/?$/.test(pathOf(hash));
 }
 
 /**
@@ -116,7 +118,7 @@ export function withFilter(href: string, filter: { projects?: readonly string[];
 
 /** Pure: the tab narrowed to one project, as a project's Workshop and Hub link to it. */
 export function projectTabAddress(slug: string): string {
-  return withFilter('#homeroom-bot', { projects: [slug] });
+  return withFilter('#workshop', { projects: [slug] });
 }
 
 /**
@@ -126,20 +128,20 @@ export function projectTabAddress(slug: string): string {
  * invalid slug is All.
  */
 export function botTabAddress(slug: string | null | undefined): string {
-  return slug ? projectTabAddress(slug) : '#homeroom-bot';
+  return slug ? projectTabAddress(slug) : '#workshop';
 }
 
 /** Pure: the History card, narrowed to a kind (Me's old Your work rows). */
 export function historyAddress(kind: HistoryKind | null = null, projects: readonly string[] = []): string {
-  return withFilter('#homeroom-bot/history', { projects, kind });
+  return withFilter('#workshop/history', { projects, kind });
 }
 
 /** Pure: Waiting on you, narrowed to the projects the filter picked. */
 export function waitingAddress(projects: readonly string[] = []): string {
-  return withFilter('#homeroom-bot/waiting', { projects });
+  return withFilter('#workshop/waiting', { projects });
 }
 
 /** Pure: In progress, narrowed to the projects the filter picked. */
 export function progressAddress(projects: readonly string[] = []): string {
-  return withFilter('#homeroom-bot/progress', { projects });
+  return withFilter('#workshop/progress', { projects });
 }

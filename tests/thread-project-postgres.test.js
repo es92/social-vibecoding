@@ -233,7 +233,7 @@ test('a project made from an idea thread', { timeout: 180000 }, async (t) => {
       [made.slug]);
     assert.equal(rows.length, 1, 'one source message');
     assert.match(rows[0].content, new RegExp(
-      `^Made from your thread \\[I want an app for saving places into lists\\.\\]\\(#homeroom-bot/thread/${thread.rootId}\\)\\. The plan you agreed there:`));
+      `^Made from your thread \\[I want an app for saving places into lists\\.\\]\\(#workshop/thread/${thread.rootId}\\)\\. The plan you agreed there:`));
     assert.match(rows[0].content, /> - Sharing: invite link with a role, or by username; viewer and editor/, 'the plan as a quote');
     // It is said in the project's own first-version thread, after the bot's
     // first line there.

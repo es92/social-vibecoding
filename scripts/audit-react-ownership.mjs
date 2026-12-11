@@ -194,12 +194,14 @@ const OWNED = [
   // sweep a closed sheet on every route and report nothing.
   { sel: '#notifications-sheet', when: '#notifications' }, // features/notifications/notifications-sheet.tsx
   { sel: '#messages-sheet', when: '#messages' },           // features/messages/index.tsx
-  // The AI tab's own page (#6019 follow-up, features/ai/index.tsx).
-  { sel: '#ai-screen', when: '#ai' },
+  // The AI tab's own page (#6019 follow-up, features/ai/index.tsx): All
+  // workshop threads, at `#workshop` since 11 Dec 2026 (an `#ai` address is
+  // rewritten to it before anything reads it).
+  { sel: '#ai-screen', when: '#workshop' },
   // All workshop threads is the Workshop's list now, and its chat is the
   // Workshop's column (features/dev-board/list/beside-chat.tsx), mounted by
   // the page under its own host name. React's end to end on either page.
-  { sel: '#dev-ws-chat', when: '#ai' },
+  { sel: '#dev-ws-chat', when: '#workshop' },
 
   // The AI-credit row in Settings → Anthropic API key
   // (features/header/ai-budget.tsx). It used to be an empty
@@ -289,7 +291,7 @@ const OWNED = [
   { sel: '[data-connector-status]' },        // features/settings/connectors-list.tsx
   { sel: '[data-connector-connections]' },   // ditto
   { sel: '#github-link-body' },              // features/settings/social-identity.tsx
-  // The WHOLE Workshop screen (#workshop): features/workshop/index.tsx renders
+  // The WHOLE Workshop screen (Needs you, #needs): features/workshop/index.tsx renders
   // and reconciles every node under this root, and no public/js/** module has
   // ever written inside it — App.navigateToWorkshop drives it through the
   // controller on `window.UsernodeReact.workshop`, the same seam Messages
@@ -362,7 +364,7 @@ const OWNED = [
 ];
 
 const ROUTES = [
-  '#home', '#workshop', '#week', '#ai', '#settings', '#settings/app-ai',
+  '#home', '#communities', '#week', '#workshop', '#settings', '#settings/app-ai',
   '#settings/email', '#settings/api-key', '#settings/cli', '#settings/connectors', '#settings/linked-accounts', '#settings/experimental', '#profile', '#leaderboard', '#leaderboard/challenges', '#messages', '#notifications',
   '#app/recipebot', '#app/recipebot/app', '#app/recipebot/dev', '#app/recipebot/dev/chat',
   // A TOPIC page, which is the only route that mounts `.dev-thread` — the

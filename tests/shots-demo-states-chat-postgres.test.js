@@ -171,7 +171,7 @@ test('the chat states go into the chat a copy\'s staging seeds already opened', 
     'SELECT COUNT(*)::int AS n FROM homeroom_bot_dm_messages WHERE message_id = $1', [layoutReply.id])).rows[0].n, 0,
   'a plain chat answer records no news about a request');
   // Where the brief sends the agent is that thread, in that chat.
-  assert.equal(result.installed[0].shows[0].path, `/#homeroom-bot/thread/${Number(threads[0].root_message_id)}`);
+  assert.equal(result.installed[0].shows[0].path, `/#workshop/thread/${Number(threads[0].root_message_id)}`);
   const { rows: rings } = await pool.query(
     `SELECT conversation_id FROM notifications WHERE kind = 'build_needs_you'`);
   assert.equal(rings.length, 3);
@@ -244,7 +244,7 @@ test('a live draft opens in the column beside the member\'s thread with Homeroom
   assert.ok(live, 'the thread has an editable draft');
   assert.equal(Number(live.id), Number(draft.id));
   assert.equal(live.state, 'proposed');
-  assert.match(result.installed[0].shows[0].path, /^\/#homeroom-bot\/thread\/\d+\/design$/);
+  assert.match(result.installed[0].shows[0].path, /^\/#workshop\/thread\/\d+\/design$/);
   // A second look finds nothing to add: the state's own messages are there.
   for (const side of [base, head]) {
     assert.ok(!(await demoStates.inspectDemoStates(side.input)).includes(id), `${side.name} holds it already`);

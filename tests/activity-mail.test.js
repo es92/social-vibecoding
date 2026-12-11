@@ -233,7 +233,7 @@ test('#7272: a first message is mailed with the thread it was written on', async
     assert.equal(seen.at(-1).line, '@sam wrote on #212 in Run Club.');
     assert.equal(seen.at(-1).issueNumber, 212);
     assert.match(activityMail.openUrl({ appSlug: 'run-club', issueNumber: 212 }),
-      /\/#homeroom-bot\/request\/run-club\/212$/, 'the request page, as the build emails open');
+      /\/#workshop\/request\/run-club\/212$/, 'the request page, as the build emails open');
 
     await activityMail.mailNotice(poolWith(notice({ thread_type: 'session', thread_ref: '31' })), 4, steps);
     assert.deepEqual(seen.at(-1).notice, { id: 'first_message_change', values: { actor: 'sam', app: 'Run Club' } });

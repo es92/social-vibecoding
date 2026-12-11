@@ -74,7 +74,7 @@ export function drawerApplies(at: {
   if (!at.slug || at.tab !== 'dev' || at.viewMode !== 'workshop') return false;
   if (at.subTab === 'forum') return true;
   const origin = String(at.topicOrigin || '');
-  return at.subTab === 'topic' && !origin.startsWith('#messages') && !/^#homeroom-bot(\/|$)/.test(origin);
+  return at.subTab === 'topic' && !origin.startsWith('#messages') && !/^#(?:workshop|homeroom-bot)(\/|$)/.test(origin);
 }
 
 export function NavDrawer(): ReactNode {

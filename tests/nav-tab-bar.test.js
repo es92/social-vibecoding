@@ -1186,7 +1186,7 @@ test('#5730: only a Communities press carries a fallback, guarded on the screen 
   assert.doesNotMatch(open.slice(0, open.indexOf('/**')), /goToCommunity\(/, 'never back through the door that calls it');
   assert.doesNotMatch(open, /console\./, 'a console error fails proposal checks');
   // The router lands that address on the page and lights the tab.
-  assert.match(appSource, /if \(parts\[0\] === 'workshop'\) \{\s*try \{ history\.replaceState\(null, '', App\._rootUrl\('#communities'\)\); \} catch \(err\) \{ \/\* non-fatal \*\/ \}\s*\}\s*App\.navigateToCommunities\(\);/);
+  assert.match(appSource, /if \(parts\[0\] === 'communities'\) \{[\s\S]*?App\.navigateToCommunities\(\);\s*return;/);
   // In the sidebar of rows the lit tab goes straight to its page, and on
   // the page it only scrolls; a press from another tab is the press above.
   assert.match(click, /if \(key === 'workshop' && sidebarRows && lit === 'workshop'\) \{\s*event\.preventDefault\(\);\s*if \(screen === 'communities-screen'\) pressLitTab\(screen\);\s*else goToCommunity\(null\);\s*return;\s*\}/);

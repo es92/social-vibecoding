@@ -97,7 +97,7 @@ function openUrl({ appSlug, conversationId = null, threadRootId = null, messageI
   // A request's own page, where its stage rang from (the bell's door,
   // frontend notifications.js).
   if (appSlug && valid(issueNumber) && !valid(conversationId)) {
-    return `${origin()}/#homeroom-bot/request/${encodeURIComponent(appSlug)}/${Number(issueNumber)}`;
+    return `${origin()}/#workshop/request/${encodeURIComponent(appSlug)}/${Number(issueNumber)}`;
   }
   // #7272: a change's or a decision's own page in the project, where the
   // message that rang it is (the addresses the router already lands).

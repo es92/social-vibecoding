@@ -148,7 +148,7 @@ const TABS = [
   },
   // THE HOMEROOM BOT TAB LEFT THE BARS (1 Dec 2026). #6019 had given the
   // bot's chat a tab of its own; its page is All workshop threads now
-  // (`#homeroom-bot`, ../ai/), every thread you are in across projects,
+  // (`#workshop`, ../ai/), every thread you are in across projects,
   // reached from the Communities page's All communities card and the
   // Workshop switcher's All projects. It lights Communities, which carries
   // its unread count. `#platform-tab-ai` is retired

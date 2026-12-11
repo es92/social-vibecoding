@@ -31,6 +31,16 @@
 // `data-ws-view`, New chat 36px wide in a bar over 1900px wide, and section
 // heads 116px tall.
 //
+// AN OLD ADDRESS OPENED COLD LANDS THE SAME WAY (11 Dec 2026). The page moved
+// from `#homeroom-bot` to `#workshop`, and links already sent (an email, a bell
+// row, a bookmark, the clean path `/workshop`) still arrive at the old one.
+// app.js rewrites the address in place at module scope, before the boot
+// step reads it and before React hydrates (App._workshopAddressFor,
+// _healWorkshopAddress), so the boot step reveals this page and nothing
+// else, the address bar says `#workshop…` with the rest of the address kept,
+// no Back step is added, and the list is the quiet list again. The second
+// test runs app.js's own code for that, lifted out by source, in the page.
+//
 // FROM THE FIRST PAINT, NOT FROM HYDRATION (11 Dec 2026; App._drawBootList,
 // frontend/src/features/ai/list-marks.ts). That fix left the page bare for
 // as long as the bundle took to arrive, 0.2 to 0.6s (1.4s at 4x CPU): the
@@ -51,7 +61,7 @@
 // CHAT IS KNOWN). On production at 2000px the owner saw the list with the
 // whole column beside it white: the column was mounted only once
 // POST /api/conversations/homeroom-bot had said which chat is the person's
-// with the bot. The second test signs in, holds that request back, and pins
+// with the bot. The third test signs in, holds that request back, and pins
 // the resting chat drawn meanwhile (the question, About and Agent, the box,
 // the three starts), the words typed in it kept in the same box with the
 // caret when the answer lands, a send pressed meanwhile waiting quietly and
@@ -72,6 +82,27 @@ const ROOT = path.join(__dirname, '..');
 const FRONTEND = path.join(ROOT, 'frontend');
 const PAGE = path.join(FRONTEND, 'src/features/ai/index.tsx');
 const APP_CSS = fs.readFileSync(path.join(ROOT, 'public/css/app.css'));
+const APP_JS = fs.readFileSync(path.join(ROOT, 'public/js/app.js'), 'utf8');
+
+/**
+ * The part of app.js a cold load runs before React: the address heal and the
+ * boot screen's choice, with the URL helpers they use, lifted out by source so
+ * the page runs the real code rather than a copy of it.
+ */
+function bootSource() {
+  const between = (from, to) => {
+    const at = APP_JS.indexOf(from);
+    const end = APP_JS.indexOf(to, at);
+    assert.ok(at > -1 && end > at, `app.js: ${from.trim()} not found`);
+    return APP_JS.slice(at, end);
+  };
+  const heal = between('  _workshopAddressFor(hash, pathname) {', '  // Clean app URLs live in the pathname');
+  const urls = between('  _routeSearch(innerPath) {', '  // A change\'s pull request number');
+  const bootAt = APP_JS.indexOf('App._bootScreenFor = function');
+  assert.ok(bootAt > -1, 'App._bootScreenFor not found');
+  const boot = APP_JS.slice(bootAt, APP_JS.indexOf('\n};', bootAt) + 3);
+  return `window.App = {\n${heal}\n${urls}\n};\n${boot}`;
+}
 
 // The owner's window, a common laptop's, a card with a compact List beside
 // the chat (no rail is drawn here, so the page's box is the window), and a
@@ -80,7 +111,6 @@ const WIDTHS = [2000, 1440, 1100, 900, 390];
 
 // app.js's boot functions, as app.js defines them (App._drawBootList and the
 // room rule it reads).
-const APP_JS = fs.readFileSync(path.join(ROOT, 'public/js/app.js'), 'utf8');
 function bootFunctions() {
   const draw = APP_JS.match(/App\._drawBootList = function _drawBootList\(\) \{[\s\S]*?\n\};\n/);
   const room = APP_JS.match(/App\._listRoomFor = function _listRoomFor\(\{ wide, desktop, page \}\) \{[\s\S]*?\n\};\n/);
@@ -121,12 +151,27 @@ async function launch() {
   }
 }
 
-// In the page: the prerendered document, app.js's boot step before or after
-// hydration, then what the list looks like once React has settled. The cold
-// entry is also measured before hydration: that is its first paint.
-async function arrive(page, bootFirst, boot) {
-  return page.evaluate(async ({ first, bootSrc }) => {
+// In the page: the prerendered document, app.js's boot reveal before or after
+// hydration, then what the list looks like once React has settled. With
+// `boot` (app.js's own source, bootSource), the reveal is app.js's: the
+// address healed, then the screen the boot step picks for it. The cold entry
+// is also measured before hydration: that is its first paint.
+async function arrive(page, bootFirst, boot = null) {
+  return page.evaluate(async ({ first, src, bootSrc }) => {
     const w = window;
+    let address = null;
+    if (src) {
+      (0, eval)(src);
+      const steps = history.length;
+      w.App._healWorkshopAddress();
+      address = {
+        path: location.pathname,
+        search: location.search,
+        hash: location.hash,
+        addedStep: history.length !== steps,
+        screen: w.App._bootScreenFor(location.hash, location.pathname, true),
+      };
+    }
     document.body.innerHTML = w.prerender();
     // App.Visibility (public/js/app.js) and App._revealBootScreen: the store
     // publish and the class, both, as the boot step does; then, on the page
@@ -167,7 +212,7 @@ async function arrive(page, bootFirst, boot) {
       };
     };
     let firstPaint = null;
-    if (first) {
+    if (first && (!address || address.screen === 'ai-screen')) {
       reveal();
       App._drawBootList();
       await new Promise((resolve) => requestAnimationFrame(() => resolve()));
@@ -193,8 +238,9 @@ async function arrive(page, bootFirst, boot) {
       // 11 Dec 2026: In progress and Done are in the tray at the list's foot, one bar while shut.
       tray: (() => { const bar = document.querySelector('#ai-board-list .ai-tray[data-ai-tray="shut"] [data-ai-tray-toggle]'); return bar ? Math.round(bar.getBoundingClientRect().height) : null; })(),
       oldForm: document.querySelectorAll('#ai-board-list :is(.board-card-peek, .board-card-faces, .board-card-bar, .board-card-days, .board-card-tip, .board-card-icon)').length,
+      address,
     };
-  }, { first: bootFirst, bootSrc: boot });
+  }, { first: bootFirst, src: boot, bootSrc: bootFunctions() });
 }
 
 // What React's development build reports at hydration that this page did not
@@ -217,18 +263,15 @@ function unexplained(text) {
   return revealOnly ? null : lines.join('\n');
 }
 
-test('All workshop threads opened cold draws the quiet list from its first paint, as it does when you click there', async (t) => {
-  const code = bundle();
-  const boot = bootFunctions();
-  const { browser, skip } = await launch();
-  if (skip) { t.skip(skip); return; }
-  // The page's reads (its lists, the chat) are never answered: the head and
-  // the sections are drawn while they are read, which is the first paint's
-  // page and all this measures. Held open until the end.
+/** A local server for the page: the bare document at `/` and `/workshop…`, the stylesheet and the bundle.
+ * The page's reads (its lists, the chat) are never answered: the head and the
+ * sections are drawn while they are read, which is all these tests measure.
+ * They are held open until the test ends. */
+async function serve(code) {
   const held = new Set();
   const server = http.createServer((req, res) => {
     const url = req.url.split('?')[0];
-    if (url === '/') {
+    if (url === '/' || /^\/workshop(?:\/|$)/.test(url)) {
       res.setHeader('Content-Type', 'text/html');
       res.end(`<!doctype html><html lang="en" dir="ltr"><head>
         <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -240,7 +283,25 @@ test('All workshop threads opened cold draws the quiet list from its first paint
     held.add(res);
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const base = `http://127.0.0.1:${server.address().port}`;
+  return { server, base: `http://127.0.0.1:${server.address().port}`, held };
+}
+
+/** The quiet list's facts, as both tests check them. */
+function assertQuietList(got, at) {
+  assert.equal(got.shown, true, `${at}: the page is on screen`);
+  assert.equal(got.view, 'list', `${at}: the page's root is the List (data-ws-view="list"), so app.css draws it quiet`);
+  assert.ok(got.bar > 0 && got.newChat >= got.bar - 2, `${at}: New chat spans the bar (${got.newChat}px of ${got.bar}px), not a round "+"`);
+  assert.ok(got.search >= got.bar - 2, `${at}: the search spans the bar (${got.search}px of ${got.bar}px)`);
+  assert.ok(got.heads.length >= 3, `${at}: Needs you, In progress and Done are drawn`);
+  assert.ok(got.tray >= 40 && got.tray <= 56, `${at}: In progress and Done rest in the tray, one bar (${got.tray}px)`);
+  for (const h of got.heads) assert.ok(h <= 40, `${at}: every section is one line, not a card (a head ${h}px tall)`);
+  assert.equal(got.oldForm, 0, `${at}: nothing of the old card form (deck, faces, bar, days) is drawn`);
+}
+
+test('All workshop threads opened cold draws the quiet list, as it does when you click there', async (t) => {
+  const { browser, skip } = await launch();
+  if (skip) { t.skip(skip); return; }
+  const { server, base, held } = await serve(bundle());
   try {
     for (const width of WIDTHS) {
       const seen = {};
@@ -256,18 +317,11 @@ test('All workshop threads opened cold draws the quiet list from its first paint
           if (left) errors.push(left.slice(0, 1200));
         });
         await page.goto(`${base}/`);
-        const got = await arrive(page, bootFirst, boot);
+        const got = await arrive(page, bootFirst);
         await page.close();
         const at = `${how} at ${width}px`;
         assert.deepEqual(errors, [], `${at}: no page or console errors, a hydration mismatch included`);
-        assert.equal(got.shown, true, `${at}: the page is on screen`);
-        assert.equal(got.view, 'list', `${at}: the page's root is the List (data-ws-view="list"), so app.css draws it quiet`);
-        assert.ok(got.bar > 0 && got.newChat >= got.bar - 2, `${at}: New chat spans the bar (${got.newChat}px of ${got.bar}px), not a round "+"`);
-        assert.ok(got.search >= got.bar - 2, `${at}: the search spans the bar (${got.search}px of ${got.bar}px)`);
-        assert.ok(got.heads.length >= 3, `${at}: Needs you, In progress and Done are drawn`);
-        assert.ok(got.tray >= 40 && got.tray <= 56, `${at}: In progress and Done rest in the tray, one bar (${got.tray}px)`);
-        for (const h of got.heads) assert.ok(h <= 40, `${at}: every section is one line, not a card (a head ${h}px tall)`);
-        assert.equal(got.oldForm, 0, `${at}: nothing of the old card form (deck, faces, bar, days) is drawn`);
+        assertQuietList(got, at);
         if (bootFirst) {
           // The first paint, before anything hydrated, is the page hydration settles on.
           assert.deepEqual(got.firstPaint, got.settled, `${at}: the first paint is the settled page, box for box`);
@@ -285,6 +339,56 @@ test('All workshop threads opened cold draws the quiet list from its first paint
   } finally {
     await browser.close();
     for (const res of held) res.destroy();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('an old address opened cold says #workshop before the first paint, and the list is the same quiet list', async (t) => {
+  const { browser, skip } = await launch();
+  if (skip) { t.skip(skip); return; }
+  const { server, base } = await serve(bundle());
+  const boot = bootSource();
+  // What each old link says, and where it must land: the rest of the address
+  // kept, query and all, and the page's query (`?side=`) untouched. History
+  // opens Done in the tray (#7692), so its list is not the resting list a
+  // click on the page draws: its address and its first screen are checked,
+  // not its list.
+  const RESTING = (link) => !/\/history(?:[?/]|$)/.test(link);
+  const OLD = [
+    ['/?side=app/demo-app/dev/issues/3#homeroom-bot/request/demo-app/3', '/', '?side=app/demo-app/dev/issues/3', '#workshop/request/demo-app/3'],
+    ['/#homeroom-bot?project=demo-app', '/', '', '#workshop?project=demo-app'],
+    ['/#homeroom-bot/history?kind=vote', '/', '', '#workshop/history?kind=vote'],
+    ['/#ai/thread/12', '/', '', '#workshop/thread/12'],
+    ['/workshop', '/', '', '#workshop'],
+    ['/workshop?demo=1', '/', '?demo=1', '#workshop'],
+    ['/workshop/request/demo-app/3', '/', '', '#workshop/request/demo-app/3'],
+  ];
+  try {
+    const page = await browser.newPage({ viewport: { width: WIDTHS[0], height: 1100 } });
+    await page.goto(`${base}/`);
+    const clicked = await arrive(page, false);
+    await page.close();
+    for (const [link, path, search, hash] of OLD) {
+      const page = await browser.newPage({ viewport: { width: WIDTHS[0], height: 1100 } });
+      const errors = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.goto(`${base}${link}`);
+      const got = await arrive(page, true, boot);
+      await page.close();
+      const at = `${link} opened cold`;
+      assert.deepEqual(errors, [], `${at}: no page errors`);
+      assert.deepEqual(got.address, { path, search, hash, addedStep: false, screen: 'ai-screen' },
+        `${at}: the address says ${hash} before the boot step reads it, with no Back step, and the boot step reveals All workshop threads`);
+      assert.equal(got.shown, true, `${at}: the page is on screen`);
+      assert.equal(got.view, 'list', `${at}: the page's root is the List (data-ws-view="list"), so app.css draws it quiet`);
+      if (!RESTING(link)) continue;
+      assertQuietList(got, at);
+      const { address, firstPaint, ...list } = got;
+      const { address: none, firstPaint: noPaint, ...clickedList } = clicked;
+      assert.deepEqual(list, clickedList, `${at}: the list is the same as arriving by a click`);
+    }
+  } finally {
+    await browser.close();
     await new Promise((resolve) => server.close(resolve));
   }
 });

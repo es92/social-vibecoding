@@ -27,7 +27,7 @@
  *
  * Every conversation with the bot is a thread now (Main Chat is gone), so a
  * project's own door to the bot starts one, already set to the project
- * (../../ai/door.ts botNewAddress: `#homeroom-bot/new?project=<slug>`). The
+ * (../../ai/door.ts botNewAddress: `#workshop/new?project=<slug>`). The
  * first-change card keeps its own rows: its Homeroom bot row is the same
  * door, so this one is not drawn beside it.
  *

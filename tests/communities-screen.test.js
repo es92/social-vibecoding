@@ -71,12 +71,15 @@ test('the page ships hidden, with both groups hidden and empty', () => {
   assert.match(read('frontend/src/Shell.tsx'), /<Island name="CommunitiesScreen"><CommunitiesScreen \/><\/Island>/);
 });
 
-test('#communities routes to the page, which is its tab\'s root; #workshop is rewritten to it', () => {
+test('#communities routes to the page, which is its tab\'s root; #workshop is All workshop threads now', () => {
   const appJs = read('public/js/app.js');
-  const route = appJs.slice(appJs.indexOf("if (parts[0] === 'communities' || parts[0] === 'workshop') {"), appJs.indexOf("if (parts[0] === 'apps' || parts[0] === 'discover') {"));
+  const route = appJs.slice(appJs.indexOf("if (parts[0] === 'communities') {"), appJs.indexOf("if (parts[0] === 'apps' || parts[0] === 'discover') {"));
   assert.match(route, /if \(toNeeds\) \{[\s\S]*?App\._rootUrl\('#needs'\)[\s\S]*?App\.navigateToWorkshop\(\);\s*return;\s*\}/,
     'with ?ws=needs it is still Needs you');
-  assert.match(route, /if \(parts\[0\] === 'workshop'\) \{\s*try \{ history\.replaceState\(null, '', App\._rootUrl\('#communities'\)\); \}/);
+  // 11 Dec 2026: `#workshop`, the tab's older address, is no alias of this
+  // page any more (tests/workshop-address.test.js drives both).
+  assert.doesNotMatch(route, /parts\[0\] === 'workshop'/);
+  assert.doesNotMatch(route, /App\._rootUrl\('#communities'\)/);
   assert.match(route, /App\.navigateToCommunities\(\);\s*return;\s*\}\s*$/);
   assert.doesNotMatch(route, /App\.navigateHome\(\)/, 'no longer Home');
   const nav = appJs.slice(appJs.indexOf('  navigateToCommunities() {'), appJs.indexOf('  navigateToAi() {'));

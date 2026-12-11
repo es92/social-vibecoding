@@ -15,13 +15,15 @@ export type ThreadAboutKind = 'request' | 'change';
 
 export interface ThreadAbout {
   rootId: number;
-  /** Where it opens: `#homeroom-bot/thread/<rootId>`. */
+  /** Where it opens: `#workshop/thread/<rootId>`. */
   href: string;
   /** The bot waits for their plan (their own request). */
   holds: boolean;
 }
 
-const HREF = /^#homeroom-bot\/thread\/[1-9][0-9]*$/;
+// `#homeroom-bot/…` is the page's address before 11 Dec 2026, which the router
+// still takes (public/js/app.js _workshopAddressFor).
+const HREF = /^#(?:workshop|homeroom-bot)\/thread\/[1-9][0-9]*$/;
 
 /** Start the thread (or find the open one). Throws with the server's words when it cannot. */
 export async function startThreadAbout(slug: string, number: number, kind: ThreadAboutKind): Promise<ThreadAbout> {

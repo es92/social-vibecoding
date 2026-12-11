@@ -671,7 +671,7 @@ test('Me counts the viewer’s OWN completions, and its changes link out', () =>
   // Me) is the Homeroom bot tab's History now (5 Nov 2026), whose every row
   // opens its page; Me's row opens it on changes.
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'frontend/src/features/profile/account-panel.tsx'), 'utf8'),
-    /id="profile-row-proposals"\s+href="#homeroom-bot\/history\?kind=change"/);
+    /id="profile-row-proposals"\s+href="#workshop\/history\?kind=change"/);
 });
 
 test('the stale "organiser flag" comments are gone', () => {
