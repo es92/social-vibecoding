@@ -357,8 +357,9 @@ test('the sheet prerenders as an empty, hidden root', () => {
 
 test('#4960: competing access changes are allowed, with a warning in the summary', () => {
   const sheet = read('frontend/src/features/dialogs/who-decides.tsx');
-  // No top note and no separate waiting branch: the warning lives in the
-  // propose branch, where the person is looking.
+  // No top note, and no `data-who-waiting` branch: the warning lives in the
+  // propose branch, where the person is looking. With nothing picked, a
+  // waiting change is drawn in its own `data-who-pending` branch (#7693).
   assert.doesNotMatch(sheet, /data-who-waiting=""/);
   assert.doesNotMatch(sheet, /waiting && changes\.length/);
   assert.doesNotMatch(sheet, /!!waiting/);
@@ -380,6 +381,23 @@ test('#4960: competing access changes are allowed, with a warning in the summary
   assert.equal(message('dialogs:whoDecides.waitingTitle'), 'Another change is up for a vote too');
   assert.equal(message('dialogs:whoDecides.waitingSub'),
     'A change to who can see and change it is already up for a vote. If both pass, the later one may overwrite the earlier.');
+  // #7693: with nothing newly picked, a change still up for a vote is shown
+  // in the summary, after the propose branch and before the empty state.
+  const pending = sheet.indexOf('data-who-pending=""');
+  const nothing = sheet.indexOf('dialogs:whoDecides.nothing');
+  assert.ok(pending > propose && pending < nothing, 'the pending branch sits after propose and before nothing');
+  const pendingBranch = sheet.slice(pending, sheet.indexOf('</div>', pending));
+  for (const needle of [
+    'dialogs:whoDecides.pendingTitle',
+    'dialogs:whoDecides.pendingSub',
+    'waiting.title',
+    'changeHref(slug, waiting.session_id)',
+  ]) {
+    assert.ok(pendingBranch.includes(needle), `${needle} inside the pending branch`);
+  }
+  assert.equal(message('dialogs:whoDecides.pendingTitle'), 'A change is up for a vote');
+  assert.equal(message('dialogs:whoDecides.pendingSub'),
+    'It applies once the vote passes. Until then, the settings above stay as they are.');
   // The sheet still reads the open change off the community record.
   const routes = read('src/routes/apps.js');
   assert.match(routes, /who_decides_change/, 'the community read still returns the waiting change');

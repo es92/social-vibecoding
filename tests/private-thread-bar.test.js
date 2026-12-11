@@ -271,7 +271,8 @@ test('in the bot tab\'s column a thread is alone under its own head, and says it
   assert.match(screen, /\{alone && onBack \? \(\s*<button type="button" className="messages-thread-action messages-thread-back" data-reply-back=""\s+aria-label=\{t\('messages:ai\.drawer\.back'\)\}/);
   assert.doesNotMatch(screen, /messages:replies\.backToMain/);
   assert.equal(message('messages:replies.close'), 'Close thread');
-  assert.match(screen, /\{here && snap\.route\.threadRootId \? <ReplyThreadPanel alone onBack=\{onBack\} \/> : null\}/, 'the chat with the bot, mounted threads only');
+  // 11 Dec 2026: before the chat is known, a loading line in the thread's place (ChatOpeningLine).
+  assert.match(screen, /\{here && snap\.route\.threadRootId \? <ReplyThreadPanel alone onBack=\{onBack\} \/> : conversationId == null && !blank \? <ChatOpeningLine \/> : null\}/, 'the chat with the bot, mounted threads only');
 });
 
 test('the foot has New project alone: no File it or Post it form, and nothing it writes', () => {

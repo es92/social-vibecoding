@@ -87,9 +87,10 @@ test('New chat opens set to a project: the one chip picked, else the project las
   assert.match(fn, /const route = column\?\.at === 'page' \? column\.route : null;/);
   assert.match(fn, /if \(about\) return \{ project: about\.appSlug, builder: 'homeroom', object: about \};/);
   // 10 Dec 2026 (one Workshop shell): it opens in the Workshop's column,
-  // beside the list from 1180px and over it below; before the chat is known
-  // (a cold load) the address asks for it.
-  assert.match(ai, /const startChat = \(preset: NewThreadPreset\) => \{\n\s+if \(!botId\) \{ go\(botNewAddress\(\{ project: preset\.project \}\)\); return; \}\n\s+sidePanel\(\)\?\.close\?\.\(\);\n\s+setAt\(null\);\n\s+startNewThread\(botId, preset\);\n\s+if \(!sideWide\) setChatOver\(true\);\n\s+\};\n\s+const openNewChat = \(\) => startChat\(newChatPreset\(\)\);/);
+  // beside the list from 1180px and over it below. 11 Dec 2026: before the
+  // chat is known (a cold load) it opens at once all the same, and is the
+  // chat's once it is (new-thread.tsx BEFORE THE CHAT IS KNOWN).
+  assert.match(ai, /const startChat = \(preset: NewThreadPreset\) => \{\n\s+sidePanel\(\)\?\.close\?\.\(\);\n\s+setAt\(null\);\n\s+if \(botId\) startNewThread\(botId, preset\);\n\s+else startPendingNewThread\(preset\);\n\s+if \(!sideWide\) setChatOver\(true\);\n\s+\};\n\s+const openNewChat = \(\) => startChat\(newChatPreset\(\)\);/);
   // An address that names no project takes the page's own; one that names it keeps it.
   assert.match(ai, /const own = named\.project \? null : newChatPreset\(\);\n\s+startChat\(own \? \{ \.\.\.own, builder: named\.builder \} : named\);/);
   // The column's resting New chat opens set the same way.
@@ -197,9 +198,15 @@ test('#7069: opening a new chat focuses its box', () => {
   const src = read(NEW_THREAD);
   assert.ok(src.includes("import { wantsKeyboardFocus } from '../message-actions/focus';"), 'the same rule Reply uses');
   assert.ok(src.includes('let openTurn = 0;'));
-  const start = src.slice(src.indexOf('export function startNewThread'), src.indexOf('/** The chat a new chat is open in right now'));
-  assert.ok(start.includes('blankIn = conversationId;\n  openTurn += 1;\n  notify();'),
+  const start = src.slice(src.indexOf('function openBlank('), src.indexOf('/** The chat a new chat is open in right now'));
+  assert.ok(start.includes('blankIn = target;\n  openTurn += 1;\n  notify();'),
     'every New chat press counts a turn, one over a chat already open too');
+  // 11 Dec 2026: the chat taking over a new chat drawn before it was known
+  // counts no turn: the caret is not moved and no door's settings are taken
+  // again (BEFORE THE CHAT IS KNOWN).
+  const adopt = src.slice(src.indexOf('export function adoptNewThread('), src.indexOf('/** Whether a new chat is open before its chat is known. */'));
+  assert.match(adopt, /if \(blankIn !== PENDING \|\| !conversationId\) return false;\n\s+blankIn = conversationId;\n\s+notify\(\);\n\s+return true;/);
+  assert.doesNotMatch(adopt, /openTurn|presetTurn|takeCarried/);
   assert.ok(src.includes('() => openTurn,'), 'the panel reads that turn');
   assert.ok(src.includes('useEffect(() => { if (wantsKeyboardFocus()) toField(); }, [opened]);'),
     'the caret goes in the box where there is a keyboard, never on a touch-only phone');
@@ -264,7 +271,9 @@ test('files are dropped, pasted or picked in a blank thread, and ride its first 
   assert.match(src, /const drop = useFileDrag\(\{ onFiles: \(files\) => \{ void addFiles\(files\); \} \}\);/);
   assert.match(src, /\.\.\.drop\.handlers/, 'a drop on the bar lands in attachFiles');
   assert.match(src, /\{drop\.dragging \? <DropOverlay className="messages-drop-overlay" \/> : null\}/);
-  assert.match(src, /api\.uploadAttachment\(conversationId, file\)/, 'before the thread exists, the bot chat is where a file goes');
+  // 11 Dec 2026: a file dropped before the chat is known waits as an upload
+  // under way until it is (WHAT NEEDS THE CHAT WAITS FOR IT).
+  assert.match(src, /api\.uploadAttachment\(await chatReady\(\), file\)/, 'before the thread exists, the bot chat is where a file goes');
   assert.match(src, /onPaste=\{\(e\) => \{ const files = \[\.\.\.e\.clipboardData\.files\]; if \(files\.length\) \{ e\.preventDefault\(\); void addFiles\(files\); \} \}\}/);
   assert.match(src, /aria-haspopup="menu"/);
   assert.match(src, /role="menuitem" disabled=\{attachments\.length \+ uploading >= MAX_ATTACHMENTS\}/, 'the row greys out at four, the "+" does not');
@@ -276,8 +285,9 @@ test('files are dropped, pasted or picked in a blank thread, and ride its first 
   // The × and the picture of a staged file are the shared strip's (#6862).
   assert.match(src, /<PendingStripRows items=\{staged\} onRemove=\{removeStaged\}/);
   assert.doesNotMatch(src, /messages:newThread\.(attach|drop|upload)/, 'no new catalog text');
-  // Send is enabled by files alone, and held while an upload runs.
-  assert.match(src, /disabled=\{busy \|\| dictating \|\| uploading > 0 \|\| \(!words\.trim\(\) && !attachments\.length && !object\)\}/);
+  // Send is enabled by files alone, and held while an upload runs, or while
+  // a send pressed before the chat was known waits for it (`queued`).
+  assert.match(src, /disabled=\{busy \|\| queued \|\| dictating \|\| uploading > 0 \|\| \(!words\.trim\(\) && !attachments\.length && !object\)\}/);
   assert.match(src, /if \(busy \|\| dictating \|\| uploading \|\| \(!content && !attachments\.length && !object\)\) return;/);
   assert.match(src, /attachmentIds: attachments\.map\(\(item\) => item\.id\)/);
 });
@@ -407,7 +417,8 @@ test('a pick of the person\'s own opens the product with their own words in the 
   assert.ok(builder.builderLink('claude-code', 'x'.repeat(builder.HANDOFF_MAX), null));
   // In the panel, the hand-off comes before anything is made, and Homeroom bot's send is the one pinned above.
   const src = read(NEW_THREAD);
-  assert.match(src, /if \(busy \|\| dictating \|\| uploading \|\| \(!content && !attachments\.length && !object\)\) return;\n\s+if \(own\) \{ handOff\(content\); return; \}\n\s+setBusy\(true\);/);
+  assert.match(src, /if \(busy \|\| dictating \|\| uploading \|\| \(!content && !attachments\.length && !object\)\) return;\n\s+if \(own\) \{ handOff\(content\); return; \}\n\s+if \(!conversationId\) \{ setQueued\(true\); return; \}\n\s+setBusy\(true\);/,
+    'a hand-off needs no chat with the bot, so it never waits for one');
   const handOff = src.slice(src.indexOf('const handOff = '), src.indexOf('const send = '));
   assert.doesNotMatch(handOff, /startBotThread|sendMessage/, 'no thread and no message in Homeroom');
   assert.match(handOff, /const link = builderLink\(own, content, project \|\| null\);/);

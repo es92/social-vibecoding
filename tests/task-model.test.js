@@ -322,7 +322,7 @@ test('rules 8 to 14: the heads, the search, one Filters, one note, a failed read
   // 12, 13. One note for a search with no match anywhere; the tab's failed card in the Workshop's cards too.
   const board = read('frontend/src/features/dev-board/list/board-list.tsx');
   const ws = board.slice(board.indexOf('// ── The board\'s rows, a card a section'));
-  assert.match(ws, /const nothingMatches = !!q && !loading && desk\.settled && found\.settled\s*&& !openRows\.length && !doneLines\.length && !found\.foundLines\.length;/);
+  assert.match(ws, /const nothingMatches = !!q && !loading && desk\.settled && found\.settled\s*&& !openRows\.length && !doneLines\.length && !found\.foundLines\.length && !priv\.shown\.length;/);
   assert.match(ws, /failed=\{desk\.settled \? desk\.failed : null\}\s*onRetry=\{desk\.retry\}/);
   assert.match(read('frontend/src/features/dev-board/list/task-cards.tsx'), /\{failed \? <div className=\{plane\} data-ai-sheet="failed"><ListsFailed failed=\{failed\} onRetry=\{\(\) => onRetry\?\.\(\)\} \/><\/div> : null\}/);
   // 14. No old-style rows: an archived session is a picture row, and the board's pager is the card's one Show more.

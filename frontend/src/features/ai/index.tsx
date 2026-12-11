@@ -73,14 +73,13 @@ import { FRESH } from '../../lib/live-reads';
 import { threadListPaths } from './tally';
 import { useStoreState } from '../../lib/use-store-state';
 import { useVisibility, useVisibilityHiddenClass } from '../../lib/visibility-store';
-import { closeNewThread, startNewThread, useNewThread, type NewThreadPreset } from '../messages/new-thread';
+import { closeNewThread, startNewThread, startPendingNewThread, useNewThread, type NewThreadPreset } from '../messages/new-thread';
 import { noteThreadNames } from '../messages/private-thread-bar';
-import { keptConversations, openBotConversation } from '../messages/api';
 import { closeThread, loadConversations, useMessagesSnapshot } from '../messages/store';
 import { sidePanelStore } from '../side-panel/store.js';
 import { columnAddress, columnKey, pageProject, routeOf, type Column, type ColumnDetail } from './column';
 import {
-  BOT_TAB, botDetailAt, botItemFromRoute, botItemRoute, botNewAddress, botTabAddress, botTabAt, knownBotConversation, noteBotConversation, useBotTabAsk,
+  BOT_TAB, botDetailAt, botItemFromRoute, botItemRoute, botTabAddress, botTabAt, noteBotConversation, useBotTabAsk,
   type BotAt, type BotItem,
 } from './door';
 // The old Main Chat addresses, and a message named without its thread: the
@@ -102,7 +101,7 @@ import { usePhone } from './phone';
 import { closeDetail, detailEntry, openDetail, useDetail } from './detail';
 import { DetailPane } from '../detail/detail-pane';
 import type { DetailLayout } from '../detail/arrangement';
-import { BesideChat, type ChatAt } from '../dev-board/list/beside-chat';
+import { BesideChat, askBotChat, type ChatAt } from '../dev-board/list/beside-chat';
 import { NewChatLine } from '../dev-board/list/list-pane';
 import { showWsChatOver } from '../dev-board/workshop/list-closed';
 import { useSideRoomOf } from '../dev-board/workshop/side-room';
@@ -531,24 +530,24 @@ export function AiScreen(): ReactNode {
 
   // Which chat is the bot's, asked once: a thread or a new chat opens in it.
   // The list of conversations is read here too, for the tab's badge.
+  // Offline, or with no answer in time, the chat this device already knows
+  // (Messages' list, or the copy of it kept here), so a thread can still be
+  // asked for (../dev-board/list/beside-chat.tsx askBotChat).
+  // 11 Dec 2026: the chat column does not wait for this (BesideChat is drawn
+  // with its new chat while it is asked); when nothing can say, the column
+  // says so in place, with Try again (`botFailed`, `retryBot`).
+  const [botFailed, setBotFailed] = useState(false);
+  const [botAsked, setBotAsked] = useState(0);
+  const retryBot = useCallback(() => { setBotFailed(false); setBotAsked((n) => n + 1); }, []);
   useEffect(() => {
-    if (!visible || botId || typeof window === 'undefined' || !(window as any).App?.user) return;
+    if (!visible || botId || typeof window === 'undefined' || !(window as any).App?.user) return undefined;
     void loadConversations();
-    void openBotConversation().then((id) => {
-      if (!id) return;
+    return askBotChat((id) => {
       noteBotConversation(id);
+      setBotFailed(false);
       setBotId(id);
-    }).catch(() => {
-      // Offline: the chat this device already knows, from Messages' list or
-      // the copy of it kept here, so a thread can still be asked for.
-      const known = knownBotConversation()
-        || keptConversations()?.find((item) => item.homeroomBot && item.kind !== 'channel')?.id
-        || null;
-      if (!known) return;
-      noteBotConversation(known);
-      setBotId(known);
-    });
-  }, [visible, botId, session]);
+    }, () => setBotFailed(true));
+  }, [visible, botId, session, botAsked]);
 
   // What the column shows (1 Nov 2026): a thread, a new chat, or a page the
   // side panel holds there. Read after mount: the first render is the
@@ -776,7 +775,7 @@ export function AiScreen(): ReactNode {
     closeNewThread();
   }, []);
   useEffect(() => { if (chatBeside || !visible) setChatOver(false); }, [chatBeside, visible]);
-  const overUp = chatOver && !chatBeside && visible && signedIn && !!botId;
+  const overUp = chatOver && !chatBeside && visible && signedIn;
   useEffect(() => {
     if (!overUp) return undefined;
     return showWsChatOver(leaveOver);
@@ -882,22 +881,26 @@ export function AiScreen(): ReactNode {
   const restingPreset = useCallback(() => presetRef.current(), []);
   // The head's New chat, and `#homeroom-bot/new…`. Before the chat is known
   // (a cold load), the address asks for it.
+  // 11 Dec 2026: before the chat is known, the new chat opens at once all
+  // the same, and is the chat's once it is (../messages/new-thread.tsx
+  // BEFORE THE CHAT IS KNOWN); a phone's New chat did nothing until then.
   const startChat = (preset: NewThreadPreset) => {
-    if (!botId) { go(botNewAddress({ project: preset.project })); return; }
     sidePanel()?.close?.();
     setAt(null);
-    startNewThread(botId, preset);
+    if (botId) startNewThread(botId, preset);
+    else startPendingNewThread(preset);
     if (!sideWide) setChatOver(true);
   };
   const openNewChat = () => startChat(newChatPreset());
   // 10 Nov 2026: `#homeroom-bot/new…` is New chat pressed for you, with the
   // project and who works on it already set when the address names them
   // (./door.ts botNewAt); one that names no project takes the page's own.
-  // It opens in the bot's chat, so it waits until the page knows which chat
-  // that is.
+  // 11 Dec 2026: at once, even before the page knows which chat is the
+  // bot's: it opens set as the address says, and is that chat's once known
+  // (../messages/new-thread.tsx BEFORE THE CHAT IS KNOWN). It used to wait.
   const freshTaken = useRef(0);
   useEffect(() => {
-    if (!ask?.fresh || ask.seq === freshTaken.current || !visible || !mounted || !botId) return;
+    if (!ask?.fresh || ask.seq === freshTaken.current || !visible || !mounted) return;
     freshTaken.current = ask.seq;
     const named = ask.fresh;
     const own = named.project ? null : newChatPreset();
@@ -1114,7 +1117,13 @@ export function AiScreen(): ReactNode {
 
   // The chat stands beside the list, or over it, while the page is up and
   // nothing else holds the column: a page the side panel took does.
-  const chatUp = mounted && visible && signedIn && !!botId && chatPlace && !panelRoute;
+  // 11 Dec 2026: whether or not the page knows which chat is the bot's yet:
+  // the column is drawn at once, its new chat ready to type in, and is never
+  // white while the server is asked (BesideChat `botId`).
+  const chatUp = mounted && visible && signedIn && chatPlace && !panelRoute;
+  // A thread the address asked for waits for the chat it is in (A THREAD'S
+  // ASK WAITS FOR THE CHAT IT IS IN, above): the column says it is loading.
+  const threadWaiting = !botId && !!ask?.at?.threadRootId && ask.seq !== askTaken.current;
 
   return (
     <main
@@ -1204,7 +1213,10 @@ export function AiScreen(): ReactNode {
           addresses this page's (#homeroom-bot/thread/<n>). */}
       {chatUp ? (
         <BesideChat
-          botId={botId!}
+          botId={botId}
+          failed={botFailed}
+          onRetry={retryBot}
+          threadWaiting={threadWaiting}
           slug={null}
           project={picked.length === 1 ? picked[0] : null}
           host={AI_CHAT_HOST}

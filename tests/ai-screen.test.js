@@ -1311,8 +1311,13 @@ test('the first render is the prerender: hidden, the bot\'s name, no rows; lists
   // (dev-board/list/beside-chat.tsx), mounted after mount only, while the
   // page is up for somebody signed in, beside the list or over it, and not
   // while a page the side panel holds is in its place.
-  assert.match(src, /const chatUp = mounted && visible && signedIn && !!botId && chatPlace && !panelRoute;/);
-  assert.match(src, /\{chatUp \? \(\s*<BesideChat\s+botId=\{botId!\}\s+slug=\{null\}\s+project=\{picked\.length === 1 \? picked\[0\] : null\}\s+host=\{AI_CHAT_HOST\}\s+preset=\{restingPreset\}\s+list=\{AI_LIST_ROOT\}\s+at=\{at\}\s+over=\{!chatBeside\}\s+\/>\s*\) : null\}/);
+  // 11 Dec 2026: whether or not the page knows which chat is the bot's yet:
+  // the column is drawn at once, never white while the server is asked
+  // (tests/ai-cold-entry-browser.test.js holds the request back).
+  assert.match(src, /const chatUp = mounted && visible && signedIn && chatPlace && !panelRoute;/);
+  assert.match(src, /\{chatUp \? \(\s*<BesideChat\s+botId=\{botId\}\s+failed=\{botFailed\}\s+onRetry=\{retryBot\}\s+threadWaiting=\{threadWaiting\}\s+slug=\{null\}\s+project=\{picked\.length === 1 \? picked\[0\] : null\}\s+host=\{AI_CHAT_HOST\}\s+preset=\{restingPreset\}\s+list=\{AI_LIST_ROOT\}\s+at=\{at\}\s+over=\{!chatBeside\}\s+\/>\s*\) : null\}/);
+  assert.match(src, /const threadWaiting = !botId && !!ask\?\.at\?\.threadRootId && ask\.seq !== askTaken\.current;/,
+    'a thread the address asked for waits for the chat under a loading line');
   assert.match(src, /const AI_CHAT_HOST = 'ai';/);
   // 14 Nov 2026: threads only. Nothing of the conversation's own stream is
   // read, drawn or marked read (messages/store.ts loadThreadsOnly).
@@ -1335,7 +1340,7 @@ test('a page drawn before sign-in is confirmed asks again once it is', () => {
   // chat go again then, instead of staying empty until a reload.
   assert.match(src, /const again = \(\) => setSession\(\(n\) => n \+ 1\);\s+document\.addEventListener\('sv:session', again\);\s+return \(\) => document\.removeEventListener\('sv:session', again\);/);
   assert.match(src, /return \(\) => \{ live = false; clearTimeout\(early\); \};\s+\}, \[visible, session, moved\]\);/);
-  assert.match(src, /\}, \[visible, botId, session\]\);/);
+  assert.match(src, /\}, \[visible, botId, session, botAsked\]\);/);
   assert.match(read('public/js/app.js'), /document\.dispatchEvent\(new CustomEvent\('sv:session', \{\s+detail: \{ user: App\.user, verifiedSession: true \},/,
     'the confirmation it waits for');
 });
@@ -1849,7 +1854,7 @@ test('the tab\'s bare address closes what is open beside the lists (#6425)', () 
 test('a thread opens on this page: beside the list in its column, or on its page with a way back here', () => {
   const src = read('frontend/src/features/ai/index.tsx');
   // 10 Dec 2026: in the Workshop's own column (dev-board/list/beside-chat.tsx).
-  assert.match(src, /<BesideChat\s+botId=\{botId!\}/);
+  assert.match(src, /<BesideChat\s+botId=\{botId\}/);
   // The column has no name of its own (it was Main Chat's): a thread says
   // "Only you can see this thread" in its own head.
   assert.doesNotMatch(src, /aria-labelledby|messages:ai\.main\.|messages:store\.header\.main/);
@@ -1892,7 +1897,8 @@ test('on a phone the list is the screen, and a thread or a new chat stands over 
   assert.match(read('frontend/src/features/ai/phone.ts'), /import \{ PHONE_QUERY \} from '\.\.\/\.\.\/lib\/layout';\n\nexport \{ PHONE_QUERY \};/);
   assert.match(read('frontend/src/lib/layout.ts'), /export const PHONE_QUERY = '\(max-width: 767\.98px\)';/);
   // The chat over the list is the Workshop's: its head's list button, or Back, brings the list back.
-  assert.match(src, /const overUp = chatOver && !chatBeside && visible && signedIn && !!botId;\s+useEffect\(\(\) => \{\s+if \(!overUp\) return undefined;\s+return showWsChatOver\(leaveOver\);\s+\}, \[overUp, leaveOver\]\);/);
+  // 11 Dec 2026: before the chat is known too: New chat draws it at once.
+  assert.match(src, /const overUp = chatOver && !chatBeside && visible && signedIn;\s+useEffect\(\(\) => \{\s+if \(!overUp\) return undefined;\s+return showWsChatOver\(leaveOver\);\s+\}, \[overUp, leaveOver\]\);/);
   assert.match(src, /const leaveOver = useCallback\(\(\) => \{\s+setChatOver\(false\);\s+setAt\(null\);\s+closeNewThread\(\);\s+\}, \[\]\);/);
   // A thread over the list has its own address, which Back undoes; a new chat has none, so it owns the next Back.
   assert.match(src, /const newOver = overUp && column\?\.at === 'new';\s+useEffect\(\(\) => \{\s+if \(!newOver\) return undefined;\s+let backed = false;\s+const release = pushDismissible\(\(\) => \{ backed = true; leaveOver\(\); return true; \}\);\s+return \(\) => \{ if \(!backed\) release\(\{ navigating: true \}\); \};\s+\}, \[newOver, leaveOver\]\);/);
@@ -2689,11 +2695,14 @@ test('10 Nov 2026: `#homeroom-bot/new` is New chat pressed for you, and may name
   const doorSrc = read('frontend/src/features/ai/door.ts');
   assert.match(doorSrc, /openNew: \(hash: string\) => \{ const fresh = botNewAt\(hash\); if \(fresh\) askBotNew\(fresh\); \}/);
   const src = read('frontend/src/features/ai/index.tsx');
-  assert.match(src, /if \(!ask\?\.fresh \|\| ask\.seq === freshTaken\.current \|\| !visible \|\| !mounted \|\| !botId\) return;\n\s+freshTaken\.current = ask\.seq;/, 'it waits for the chat, and is not marked taken until then');
+  // 11 Dec 2026: it no longer waits for the chat: New chat opens at once,
+  // and is the chat's once it is known (new-thread.tsx BEFORE THE CHAT IS KNOWN).
+  assert.match(src, /if \(!ask\?\.fresh \|\| ask\.seq === freshTaken\.current \|\| !visible \|\| !mounted\) return;\n\s+freshTaken\.current = ask\.seq;/, 'taken once the page is on screen');
   assert.match(src, /const named = ask\.fresh;\n\s+const own = named\.project \? null : newChatPreset\(\);\n\s+startChat\(own \? \{ \.\.\.own, builder: named\.builder \} : named\);/,
     'the same two halves New chat runs, with what the address named; one that names no project takes the page\'s');
   const thread = read('frontend/src/features/messages/new-thread.tsx');
-  assert.match(thread, /export function startNewThread\(conversationId: number, fresh\?: NewThreadPreset \| null\): void \{\n\s+if \(!conversationId\) return;\n\s+closeThread\(\);\n\s+const held = takeCarried\(\);/, 'what a door carried for it is taken here');
+  assert.match(thread, /export function startNewThread\(conversationId: number, fresh\?: NewThreadPreset \| null\): void \{\n\s+if \(!conversationId\) return;\n\s+closeThread\(\);\n\s+openBlank\(conversationId, fresh\);\n\}/);
+  assert.match(thread, /function openBlank\(target: number, fresh\?: NewThreadPreset \| null\): void \{\n\s+const held = takeCarried\(\);/, 'what a door carried for it is taken here');
   assert.match(thread, /const \[project, setProject\] = useState\(\(\) => preset\?\.project \|\| ''\);/);
   assert.match(thread, /const \[builder, setBuilder\] = useState<Builder>\(\(\) => preset\?\.builder \|\| 'homeroom'\);/);
 });

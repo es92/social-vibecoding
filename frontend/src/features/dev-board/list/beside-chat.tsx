@@ -23,13 +23,16 @@
  * tab's column rules, scoped to `#dev-ws-chat` too.
  */
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 
 import { EmbeddedConversation } from '../../messages';
 import { EditorInMenu } from '../../messages/editor-button';
-import { openBotConversation } from '../../messages/api';
-import { NewThreadDocked, NewThreadLook, startNewThread, useNewThread, type NewThreadPreset } from '../../messages/new-thread';
+import { keptConversations, openBotConversation } from '../../messages/api';
+import {
+  ChatOpening, NewThreadDocked, NewThreadLook, closeNewThread, newThreadIn, startNewThread, startPendingNewThread, useNewThread, useNewThreadPending,
+  type NewThreadPreset,
+} from '../../messages/new-thread';
 import { closeThread, useMessagesSnapshot } from '../../messages/store';
 import type { MessagesSnapshot, ReplyThreadState } from '../../messages/types';
 import { knownBotConversation, noteBotConversation } from '../../ai/door';
@@ -56,25 +59,80 @@ export interface ChatAt {
 }
 
 /**
- * The signed-in person's chat with the bot, asked for once the list wants
- * it (`wanted`): the one the shell already knows, else the server's answer.
- * Null until then, and for a guest.
+ * How long a page waits to hear which chat is the bot's before the column
+ * says it could not open it (11 Dec 2026). The column is drawn all the
+ * while; an answer that comes later still lands.
  */
-export function useBotChatId(wanted: boolean): number | null {
+export const BOT_CHAT_PATIENCE_MS = 15000;
+
+/** The chat this device already knows to be the bot's: the one the shell noted, else Messages' list as this device kept it. */
+export function botChatOnDevice(): number | null {
+  return knownBotConversation()
+    || keptConversations()?.find((item) => item.homeroomBot && item.kind !== 'channel')?.id
+    || null;
+}
+
+/**
+ * Ask which chat is the signed-in person's with the bot (POST
+ * /api/conversations/homeroom-bot, B8: found, or made the first time), and
+ * hear the answer: `onChat` with the server's chat, else, when it fails or
+ * says nothing in BOT_CHAT_PATIENCE_MS, the one this device knows; `onFailed`
+ * when neither can say. An answer after that still calls `onChat`. Returns a
+ * function that stops listening.
+ */
+export function askBotChat(onChat: (id: number) => void, onFailed: () => void): () => void {
+  let live = true;
+  const fallBack = () => {
+    if (!live) return;
+    const known = botChatOnDevice();
+    if (known) onChat(known);
+    else onFailed();
+  };
+  const late = setTimeout(fallBack, BOT_CHAT_PATIENCE_MS);
+  void openBotConversation().then((id) => {
+    if (!live) return;
+    clearTimeout(late);
+    if (id) onChat(id);
+    else fallBack();
+  }, () => {
+    clearTimeout(late);
+    fallBack();
+  });
+  return () => { live = false; clearTimeout(late); };
+}
+
+/** The signed-in person's chat with the bot, as a page asks for it (useBotChatId). */
+export interface BotChat {
+  /** The chat, once known; null until then, and for a guest. */
+  botId: number | null;
+  /** Nothing said which chat it is (askBotChat): the column says so, with Try again. */
+  failed: boolean;
+  /** Ask again. */
+  retry: () => void;
+}
+
+/**
+ * The signed-in person's chat with the bot, asked for once the list wants
+ * it (`wanted`): the one the shell already knows, else the server's answer
+ * (askBotChat). The column is drawn while it is asked for (BesideChat), so
+ * the wait is never a white column.
+ */
+export function useBotChatId(wanted: boolean): BotChat {
   const [botId, setBotId] = useState<number | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [asked, setAsked] = useState(0);
   useEffect(() => {
     if (!wanted || botId || typeof window === 'undefined') return undefined;
     const known = knownBotConversation();
     if (known) { setBotId(known); return undefined; }
-    let live = true;
-    void openBotConversation().then((id) => {
-      if (!live || !id) return;
+    return askBotChat((id) => {
       noteBotConversation(id);
+      setFailed(false);
       setBotId(id);
-    }, () => { /* offline: the list keeps its empty box until the chat is known */ });
-    return () => { live = false; };
-  }, [wanted, botId]);
-  return botId;
+    }, () => setFailed(true));
+  }, [wanted, botId, asked]);
+  const retry = useCallback(() => { setFailed(false); setAsked((n) => n + 1); }, []);
+  return { botId, failed: failed && !botId, retry };
 }
 
 /**
@@ -288,8 +346,27 @@ const WORKSHOP_LIST_ROOT = '#dev-workshop';
 
 export function BesideChat({
   botId, slug, project = slug, at, over = false, arrived = null, onArrivedSettled, host = WORKSHOP_CHAT_HOST, preset, list = WORKSHOP_LIST_ROOT,
+  failed = false, onRetry, threadWaiting = false,
 }: {
-  botId: number;
+  /**
+   * The person's chat with the bot (useBotChatId). 11 Dec 2026: null while
+   * the page still asks for it. The column is drawn all the same, from its
+   * first frame: its new chat, typed in as ever (../../messages/new-thread.tsx
+   * BEFORE THE CHAT IS KNOWN), or a quiet loading line where a thread is
+   * asked for. It used to be mounted only once the answer came, and the
+   * column stood white until then (seconds, on production at 2000px).
+   */
+  botId: number | null;
+  /** Nothing could say which chat is the bot's (useBotChatId `failed`): the column says so in place. */
+  failed?: boolean;
+  /** Ask for it again (useBotChatId `retry`). */
+  onRetry?: () => void;
+  /**
+   * The page holds a thread to open until the chat is known (All workshop
+   * threads' address, `#homeroom-bot/thread/<n>`, ../../ai/index.tsx): the
+   * column waits for it with a loading line, not a new chat.
+   */
+  threadWaiting?: boolean;
   /**
    * The project the list is of: a new chat here is set to it, as the tab's
    * is to the project picked there. Null on All workshop threads, the same
@@ -333,7 +410,7 @@ export function BesideChat({
 }): ReactNode {
   const snap = useMessagesSnapshot();
   const blank = useNewThread(botId);
-  const here = !!snap.route.embedded && snap.route.conversationId === botId && snap.route.host === host;
+  const here = botId != null && !!snap.route.embedded && snap.route.conversationId === botId && snap.route.host === host;
   const threadOpen = here && !!snap.route.threadRootId;
   const asideRef = useRef<HTMLElement | null>(null);
   const band = useListBand(asideRef, !over, list);
@@ -359,7 +436,7 @@ export function BesideChat({
   const detail = useDetail();
   const layout = useDetailLayout('workshop');
   const rootId = threadOpen ? snap.route.threadRootId : null;
-  const previewHere = chatPreviewHere(detail, botId, rootId);
+  const previewHere = botId != null && chatPreviewHere(detail, botId, rootId);
   useWsPreview(previewHere ? layout : null);
   // THE LINE BETWEEN THE THREAD AND ITS PREVIEW IS A BAR (6 Dec 2026), as
   // the tab's is (#6359): dragging it sets the preview's width and the thread
@@ -418,6 +495,8 @@ export function BesideChat({
   // for in its place: there the column is a visit, not a standing place.
   const hadThread = useRef(false);
   useEffect(() => {
+    // Before the chat is known, the new chat is the layout effect's below.
+    if (botId == null) return;
     if (threadOpen && snap.route.threadRootId === asked.current) asked.current = null;
     const closed = hadThread.current && !threadOpen;
     hadThread.current = threadOpen;
@@ -439,10 +518,24 @@ export function BesideChat({
       startNewThread(botId, newChatPreset());
       return;
     }
-    if (blank || threadOpen || asked.current) return;
+    // newThreadIn: the new chat drawn before the chat was known, which the
+    // chat took over in this same commit (../../messages EmbeddedConversation).
+    if (blank || newThreadIn() === botId || threadOpen || asked.current) return;
     if (over && closed) { restoreWsList(); return; }
     startNewThread(botId, newChatPreset());
   }, [botId, slug, blank, threadOpen, snap.route.threadRootId, at, over]);
+  // BEFORE THE CHAT IS KNOWN (11 Dec 2026): the new chat is open in the
+  // column from its first frame (a layout effect, so the frame before it is
+  // never painted), set as it will be. Typing, the starts, About and Agent
+  // work at once; what needs the chat waits in place. A thread asked for
+  // meanwhile (a row, an address) waits under a loading line instead.
+  const waiting = useNewThreadPending();
+  const threadAsked = threadWaiting || at?.threadRootId != null || arrived != null;
+  useLayoutEffect(() => {
+    if (botId != null) return;
+    if (threadAsked) { if (waiting) closeNewThread(); return; }
+    if (!waiting) startPendingNewThread(newChatPreset());
+  }, [botId, waiting, threadAsked]); // eslint-disable-line react-hooks/exhaustive-deps
   // THE ADDRESS FOLLOWS THE THREAD (7 Dec 2026), as the side panel's follows
   // its item (#6110, public/js/app-view.js). A row, a door or a new chat's
   // first message makes the column's thread the address
@@ -517,13 +610,14 @@ export function BesideChat({
     // (nothing embedded yet), it is not.
     if ((at?.threadRootId ?? null) !== arrived) onArrivedSettled?.();
   }, [arrived, snap.route.threadRootId, snap.threadGone, snap.threadErrorStatus, at, arrivalThread?.loading, arrivalThread?.error, arrivalThread?.errorStatus, arrivalThread?.messages.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const opening = useMemo(() => ({ failed: botId == null && failed, retry: onRetry || null }), [botId, failed, onRetry]);
   if (typeof document === 'undefined') return null;
   // The resting chat's card centred on the list's column (useListBand, above).
   const bandStyle = band ? { '--ws-band-top': `${band.top}px`, '--ws-band-bottom': `${band.bottom}px` } as CSSProperties : undefined;
   return createPortal((
     <aside id="dev-ws-chat" className="dev-ws-side dev-ws-side-chat" data-ws-side-chat="" data-ws-chat-over={over ? '' : undefined} ref={asideRef} style={bandStyle}>
       {over ? null : <SideDivider />}
-      <div className="ai-main-pane" data-ai-main="" data-ai-column={blank ? 'new' : threadOpen ? 'thread' : undefined}>
+      <div className="ai-main-pane" data-ai-main="" data-ai-column={blank || (botId == null && waiting) ? 'new' : threadOpen ? 'thread' : undefined}>
         {/* The column's resting new chat has no ✕ of its own (NewThreadDocked), as on the tab.
             Its heads' list button brings back the Workshop's list, not the tab's (1 Dec 2026). */}
         <ListScopeContext.Provider value={WS_LIST}>
@@ -532,7 +626,10 @@ export function BesideChat({
             {/* 9 Dec 2026: the resting new chat in the Workshop's own look, one short card (../../messages/new-thread.tsx NewThreadLook). */}
             <NewThreadLook.Provider value="workshop">
               <NewThreadDocked.Provider value>
-                <EmbeddedConversation conversationId={botId} active at={at} threadsOnly host={host} />
+                {/* 11 Dec 2026: what the page knows of its ask for the chat, for the column drawn before it is known. */}
+                <ChatOpening.Provider value={opening}>
+                  <EmbeddedConversation conversationId={botId} active at={at} threadsOnly host={host} />
+                </ChatOpening.Provider>
               </NewThreadDocked.Provider>
             </NewThreadLook.Provider>
           </EditorInMenu.Provider>

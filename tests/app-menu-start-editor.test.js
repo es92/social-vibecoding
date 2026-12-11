@@ -211,6 +211,9 @@ test('the new chat sends the live start once the project is named, and drops it 
   // It is the head's Live preview button's own send, with the same words.
   assert.match(panel, /const next = liveAskNext\(\{ asked: autoLive, project, typed: !!words\.trim\(\), own: !!own, named, ready: liveReady, holding \}\);\n\s+if \(next === 'wait'\) return;\n\s+setAutoLive\(''\);\n\s+if \(next === 'send'\) void startLive\(\);/);
   // 4 Dec 2026: started as the button starts it, with nothing sent for the person.
-  assert.match(panel, /const startLive = async \(\) => \{\s+if \(!liveReady \|\| busy \|\| dictating \|\| uploading\) return;/);
+  // 11 Dec 2026: and only once the chat with the bot is known: it makes its
+  // thread at once (new-thread.tsx WHAT NEEDS THE CHAT WAITS FOR IT).
+  assert.match(panel, /const startLive = async \(\) => \{\s+if \(!liveReady \|\| busy \|\| dictating \|\| uploading \|\| !conversationId\) return;/);
+  assert.match(panel, /const holding = busy \|\| dictating \|\| uploading > 0 \|\| !conversationId;/, 'a door\'s live start waits for the chat too');
   assert.match(panel, /await startLiveDraft\(made\.rootId\);/);
 });

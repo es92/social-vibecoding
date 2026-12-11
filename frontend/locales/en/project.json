@@ -751,6 +751,22 @@
     "text": "That didn't work. Try again.",
     "description": "Error under an opened private request when posting a comment or closing it failed, in the \"Private requests\" section of a project's Workshop page, shown only to platform admins. A private request is one only platform admins can see, kept in Homeroom and never posted on GitHub."
   },
+  "workshop.private.list.adminsOnly": {
+    "text": "admins only",
+    "description": "Muted words beside the count in the head of the \"Private requests\" section of a project's Workshop list, after a small lock, shown only to platform admins: says who can see the section. Lower case, a short tag rather than a sentence. A private request is one only platform admins can see, kept in Homeroom and never posted on GitHub."
+  },
+  "workshop.private.list.open": {
+    "text": "Open",
+    "description": "Quiet word at the right end of a row in the \"Private requests\" section of a project's Workshop list, shown only to platform admins. A verb: pressing the row opens the request in place, with its comments, a comment box and Close request. A private request is one only platform admins can see, kept in Homeroom and never posted on GitHub."
+  },
+  "workshop.private.list.hide": {
+    "text": "Hide",
+    "description": "Quiet word at the right end of an opened row in the \"Private requests\" section of a project's Workshop list, shown only to platform admins, in place of \"Open\". A verb: pressing the row folds the opened request away again. A private request is one only platform admins can see, kept in Homeroom and never posted on GitHub."
+  },
+  "workshop.private.list.number": {
+    "text": "R#{{number}}",
+    "description": "A private request's number at the start of the small line under its title in the \"Private requests\" section of a project's Workshop list, shown only to platform admins, for example \"R#12 · 1d ago · 2 comments\". R stands for request, as on the list's other rows. {{number}} is the private request's number."
+  },
   "since.markAllSeen": {
     "text": "Mark all seen",
     "description": "Button beside the \"What happened\" label on the Workshop tab of a project's page: marks everything new since the viewer's last visit as seen. Disabled when nothing is new."

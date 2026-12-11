@@ -322,7 +322,7 @@ test('the preview: its own column beside the thread, three where they fit, halve
   assert.match(ai, /<BesideChat\b/);
   assert.doesNotMatch(ai, /previewHere|detailHere|holdDetail/, 'the column holds its thread\'s preview, not the page');
   const chat = read('frontend/src/features/dev-board/list/beside-chat.tsx');
-  assert.match(chat, /const previewHere = chatPreviewHere\(detail, botId, rootId\);/);
+  assert.match(chat, /const previewHere = botId != null && chatPreviewHere\(detail, botId, rootId\);/);
   assert.match(chat, /id="dev-ws-chat-preview"/);
   assert.match(chat, /<DetailPane layout=\{layout\} card \/>/);
   // Artifacts: the page's own column is named for what any preview is.

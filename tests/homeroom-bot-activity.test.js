@@ -932,7 +932,7 @@ test('only the bot\'s chat keeps the cards current, beside its tray, while one o
   const sync = screen.slice(screen.indexOf('function BotThreadsSync('), screen.indexOf('export function MessagesScreen('));
   assert.match(sync, /const newsKey = thread \? newestBotMessageId\(thread\.messages\) : null;/);
   assert.match(sync, /<BotWorkSync conversationId=\{conversationId\} newsKey=\{newsKey\} \/>\s+<BotActivitySync conversationId=\{conversationId\} newsKey=\{newsKey\} \/>/);
-  assert.match(screen, /\{here \? <BotThreadsSync conversationId=\{conversationId\} \/> : null\}/, 'mounted by the threads-only chat alone');
+  assert.match(screen, /\{here && conversationId != null \? <BotThreadsSync conversationId=\{conversationId\} \/> : null\}/, 'mounted by the threads-only chat alone');
   // A conversation's own transcript mounts neither: no chat with the bot is drawn as one.
   const stream = screen.slice(screen.indexOf('function ConversationThread('), screen.indexOf('function ThreadActivityRow('));
   assert.doesNotMatch(stream, /BotWorkSync|BotActivitySync/);

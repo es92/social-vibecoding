@@ -347,7 +347,7 @@ test('the Workshop: with no room beside it, New chat opens over the Workshop, an
   assert.match(workshop, /useEffect\(\(\) => \{ if \(chatBeside \|\| !pageShown\) setChatOver\(false\); \}, \[chatBeside, pageShown\]\);/);
   // 7 Dec 2026: the column also takes the thread an address named
   // (`/app/<slug>/workshop/thread/<id>`), and hears when it has settled.
-  assert.match(workshop, /<BesideChat botId=\{botId\} slug=\{slug\} project=\{slug\} at=\{chatAt\} over=\{!chatBeside\} arrived=\{arrivedRoot\} onArrivedSettled=\{\(\) => setArrivedRoot\(null\)\} \/>/);
+  assert.match(workshop, /<BesideChat botId=\{botId\} failed=\{botFailed\} onRetry=\{retryBot\} slug=\{slug\} project=\{slug\} at=\{chatAt\} over=\{!chatBeside\} arrived=\{arrivedRoot\} onArrivedSettled=\{\(\) => setArrivedRoot\(null\)\} \/>/);
   const chat = read('frontend/src/features/dev-board/list/beside-chat.tsx');
   // 9 Dec 2026: the aside also carries its ref and the list's band (useListBand).
   assert.match(chat, /data-ws-chat-over=\{over \? '' : undefined\} ref=\{asideRef\} style=\{bandStyle\}>\s+\{over \? null : <SideDivider \/>\}/, 'no line to drag over the Workshop');

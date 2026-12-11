@@ -37,6 +37,10 @@
  * on someone put their settled rows last and fold at the first of them,
  * never before three rows, and at their usual number at the latest.
  *
+ * PRIVATE REQUESTS (11 Dec 2026, ./private-card.tsx): on a project's
+ * Workshop, for platform admins only, a section after Waiting on someone,
+ * in the list and not the tray (`after`).
+ *
  * Under the cards, the messages the search found (`found`), then the tray.
  */
 
@@ -106,6 +110,14 @@ export interface TaskCardsProps {
   noMatches?: ReactNode;
   /** Over the cards (the tab's "nothing of yours in this project"). */
   top?: ReactNode;
+  /**
+   * 11 Dec 2026: a section of the list's own after Waiting on someone, out
+   * of the tray (a project's Workshop gives its admins Private requests,
+   * ./private-card.tsx; All workshop threads gives none). Null draws nothing.
+   */
+  after?: ReactNode;
+  /** `after` holds rows: a search that finds them there leaves the tray shut. */
+  afterSome?: boolean;
   /** Under the cards: the messages the search found. */
   found?: ReactNode;
   /** The failed card's plane class (flush with the column, or with its 16px margin). */
@@ -143,7 +155,7 @@ export function withTag(line: Line, say: (w: TaskWords) => string): Line {
 
 export function TaskCards({
   rows, ready, reading, names, sheets = {}, lists, opened, onToggle, narrowed, none, since = '', extra = {}, more = {},
-  done, failed = null, onRetry, noMatches = null, top = null, found = null, plane,
+  done, failed = null, onRetry, noMatches = null, top = null, after = null, afterSome = false, found = null, plane,
 }: TaskCardsProps): ReactNode {
   const tp = useMessages('project');
   useMessages('messages');
@@ -164,7 +176,7 @@ export function TaskCards({
   // THE TRAY: open while In progress or Done is (the cards' store), or, not
   // kept, while a search or filter finds something only there.
   const asked = !!opened.progress || done.open;
-  const onlyInTray = narrowed && !needs.held.length && !others.held.length && (progress.held.length > 0 || done.some);
+  const onlyInTray = narrowed && !needs.held.length && !others.held.length && !afterSome && (progress.held.length > 0 || done.some);
   const [matchOpen, setMatchOpen] = useState(false);
   useEffect(() => { setMatchOpen(onlyInTray); }, [onlyInTray]);
   const trayOpen = asked || matchOpen;
@@ -247,6 +259,7 @@ export function TaskCards({
           )
           : null)
         : null}
+      {after}
       {found}
       <ListTray
         open={trayOpen}

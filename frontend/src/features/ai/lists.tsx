@@ -212,6 +212,7 @@ function RowButton({ line, inLitRow = false, striped = false }: { line: Line; in
       data-ai-fresh={line.fresh ? '' : undefined}
       data-ai-new={line.isNew ? '' : undefined}
       aria-current={line.lit ? 'true' : undefined}
+      aria-expanded={line.expanded}
     >
       {line.fresh || line.isNew ? <span className={DOT} aria-hidden="true" data-ai-dot="" /> : null}
       <RowTile app={line.app} pic={line.pic} glyph={line.glyph} />

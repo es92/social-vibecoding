@@ -299,6 +299,9 @@
   --state-blocked-fill: rgba(239, 68, 68, 0.32);
   --state-ok: #15803d;
   --state-ok-bg: rgba(34, 197, 94, 0.12);
+  /* The same success tint at a little over half its strength: a large surface
+     (the bot's It's live card, request #7694) reads as a paler green. */
+  --state-ok-bg-soft: color-mix(in srgb, var(--state-ok-bg) 60%, transparent);
   --state-ok-fill: rgba(34, 197, 94, 0.32);
   --state-admin: #b45309;
   --state-admin-bg: rgba(245, 158, 11, 0.10);
@@ -2856,6 +2859,9 @@ html:root .messages-message.messages-message-end .messages-message-author { flex
   --state-blocked-fill: rgba(239, 68, 68, 0.38);
   --state-ok: #34d399;
   --state-ok-bg: rgba(34, 197, 94, 0.18);
+  /* Declared here too: the light value would keep its light basis when
+     substituted. The same softer tint for the bot's It's live card. */
+  --state-ok-bg-soft: color-mix(in srgb, var(--state-ok-bg) 60%, transparent);
   --state-ok-fill: rgba(34, 197, 94, 0.38);
   --state-admin: #fbbf24;
   --state-admin-bg: rgba(245, 158, 11, 0.14);
@@ -39951,6 +39957,20 @@ html:root body #dev-body #dev-workshop#dev-workshop .dev-ws[data-ws-tab="all"][d
   background: none; box-shadow: none;
   font-size: 0.71875rem; line-height: 1rem; font-weight: 600; color: var(--ws-ask-ink);
 }
+/* 11 Dec 2026: who a section is for, after its count and tag, in the muted
+   ink: Private requests' small lock and "admins only" (a project's List,
+   for platform admins only, ../list/private-card.tsx; All workshop threads
+   draws no such section, and keeps the twin rule as every List rule does).
+   It gives way before the section's name does, as the tag does. */
+html:root body #ai-screen#ai-screen#ai-screen .dev-ws[data-ws-tab="all"][data-ws-view="list"] #ai-board-list .board-card-head .board-card-aside,
+html:root body #dev-body #dev-workshop#dev-workshop .dev-ws[data-ws-tab="all"][data-ws-view="list"] #dev-board-list .board-card-head .board-card-aside {
+  order: 4; display: inline-flex; align-items: center; gap: 4px; flex: 0 100 auto; min-width: 0; margin-inline-start: 4px; overflow: hidden;
+  font-size: 0.71875rem; line-height: 1rem; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--one-ink-3);
+}
+html:root body #ai-screen#ai-screen#ai-screen .dev-ws[data-ws-tab="all"][data-ws-view="list"] #ai-board-list .board-card-head .board-card-aside-lock,
+html:root body #dev-body #dev-workshop#dev-workshop .dev-ws[data-ws-tab="all"][data-ws-view="list"] #dev-board-list .board-card-head .board-card-aside-lock { flex: none; width: 12px; height: 12px; }
+html:root body #ai-screen#ai-screen#ai-screen .dev-ws[data-ws-tab="all"][data-ws-view="list"] #ai-board-list .board-card-head .board-card-aside-text,
+html:root body #dev-body #dev-workshop#dev-workshop .dev-ws[data-ws-tab="all"][data-ws-view="list"] #dev-board-list .board-card-head .board-card-aside-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 html:root body #ai-screen#ai-screen#ai-screen .dev-ws[data-ws-tab="all"][data-ws-view="list"] #ai-board-list .board-card[data-owe] .board-card-name::before,
 html:root body #dev-body #dev-workshop#dev-workshop .dev-ws[data-ws-tab="all"][data-ws-view="list"] #dev-board-list .board-card[data-owe] .board-card-name::before { content: none; }
 html:root body #ai-screen#ai-screen#ai-screen .dev-ws[data-ws-tab="all"][data-ws-view="list"] #ai-board-list .board-card-head .board-card-name,

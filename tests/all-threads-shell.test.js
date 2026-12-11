@@ -101,8 +101,8 @@ test('the two pages draw one pane, one title line and one chat column', () => {
   assert.match(read('frontend/src/features/ai/all-projects-head.tsx'), /<ListHeadHero\s+tile=/, 'and All workshop threads\'');
   // The chat: the Workshop's column, the bot page's own chat and addresses in it.
   const index = read('frontend/src/features/ai/index.tsx');
-  assert.match(index, /import \{ BesideChat, type ChatAt \} from '\.\.\/dev-board\/list\/beside-chat';/);
-  assert.match(index, /<BesideChat\s+botId=\{botId!\}\s+slug=\{null\}\s+project=\{picked\.length === 1 \? picked\[0\] : null\}\s+host=\{AI_CHAT_HOST\}\s+preset=\{restingPreset\}\s+list=\{AI_LIST_ROOT\}\s+at=\{at\}\s+over=\{!chatBeside\}\s+\/>/,
+  assert.match(index, /import \{ BesideChat, askBotChat, type ChatAt \} from '\.\.\/dev-board\/list\/beside-chat';/);
+  assert.match(index, /<BesideChat\s+botId=\{botId\}\s+failed=\{botFailed\}\s+onRetry=\{retryBot\}\s+threadWaiting=\{threadWaiting\}\s+slug=\{null\}\s+project=\{picked\.length === 1 \? picked\[0\] : null\}\s+host=\{AI_CHAT_HOST\}\s+preset=\{restingPreset\}\s+list=\{AI_LIST_ROOT\}\s+at=\{at\}\s+over=\{!chatBeside\}\s+\/>/,
     '#7651: the column is for the one project picked here, else no single project');
   // Beside the list where the Workshop's List has room for it (side-room.ts:
   // from 1180px, or compact in a card of 700px), over it elsewhere; the room

@@ -293,7 +293,9 @@ test('the empty box beside the list draws the same resize handle an open item ha
   const workshopSrc = read(WORKSHOP);
   // 4 Dec 2026: or over the Workshop, where there is no room beside it and New chat was asked for (`chatShown`).
   assert.match(workshopSrc, /const chatShown = \(chatBeside \|\| chatOver\) && pageShown;/);
-  assert.match(workshopSrc, /\{chatShown && !\(sideOpen && sideItem\)\n\s+\? \(botId && slug \? <BesideChat botId=\{botId\} slug=\{slug\} project=\{slug\} at=\{chatAt\} over=\{!chatBeside\} arrived=\{arrivedRoot\} onArrivedSettled=\{\(\) => setArrivedRoot\(null\)\} \/> : signedIn \? null : chatBeside \? <BesideEmpty \/> : null\)\n\s+: null\}/,
+  // 11 Dec 2026: the chat whether or not its id is known yet: never white
+  // while the server is asked (../list/beside-chat.tsx, BesideChat `botId`).
+  assert.match(workshopSrc, /\{chatShown && !\(sideOpen && sideItem\)\n\s+\? \(signedIn && slug \? <BesideChat botId=\{botId\} failed=\{botFailed\} onRetry=\{retryBot\} slug=\{slug\} project=\{slug\} at=\{chatAt\} over=\{!chatBeside\} arrived=\{arrivedRoot\} onArrivedSettled=\{\(\) => setArrivedRoot\(null\)\} \/> : signedIn \? null : chatBeside \? <BesideEmpty \/> : null\)\n\s+: null\}/,
     'the place beside the list is drawn only while the project page is shown: the chat, or a guest\'s empty box');
   assert.match(workshopSrc, /const pageShown = useVisibility\('app-view', true\);/, 'the same flag the panel goes with');
 
@@ -365,17 +367,20 @@ test('a private thread opens beside the list, and New chat beside it from the he
   // The chat beside the list is the tab's own, a second page that embeds it.
   const chat = read('frontend/src/features/dev-board/list/beside-chat.tsx');
   assert.match(chat, /export const WORKSHOP_CHAT_HOST = 'workshop';/);
-  assert.match(chat, /<NewThreadDocked\.Provider value>\s*<EmbeddedConversation conversationId=\{botId\} active at=\{at\} threadsOnly host=\{host\} \/>\s*<\/NewThreadDocked\.Provider>/);
+  assert.match(chat, /<NewThreadDocked\.Provider value>(\s*\{\/\*[^*]*\*\/\})?\s*<ChatOpening\.Provider value=\{opening\}>\s*<EmbeddedConversation conversationId=\{botId\} active at=\{at\} threadsOnly host=\{host\} \/>\s*<\/ChatOpening\.Provider>\s*<\/NewThreadDocked\.Provider>/);
   assert.match(chat, /onArrivedSettled, host = WORKSHOP_CHAT_HOST, preset, list = WORKSHOP_LIST_ROOT,/, 'the Workshop\'s, unless the page says whose');
   assert.match(chat, /<aside id="dev-ws-chat" className="dev-ws-side dev-ws-side-chat" data-ws-side-chat="" data-ws-chat-over=\{over \? '' : undefined\} ref=\{asideRef\} style=\{bandStyle\}>\s*\{over \? null : <SideDivider \/>\}/);
   // Never empty: a new chat set to this project whenever nothing else is open in it.
-  assert.match(chat, /if \(blank \|\| threadOpen \|\| asked\.current\) return;\s*if \(over && closed\) \{ restoreWsList\(\); return; \}\s*startNewThread\(botId, newChatPreset\(\)\);/);
+  assert.match(chat, /if \(blank \|\| newThreadIn\(\) === botId \|\| threadOpen \|\| asked\.current\) return;\s*if \(over && closed\) \{ restoreWsList\(\); return; \}\s*startNewThread\(botId, newChatPreset\(\)\);/);
+  // 11 Dec 2026: before the chat is known, from the column's first frame
+  // (BEFORE THE CHAT IS KNOWN, ../../messages/new-thread.tsx).
+  assert.match(chat, /useLayoutEffect\(\(\) => \{\s*if \(botId != null\) return;\s*if \(threadAsked\) \{ if \(waiting\) closeNewThread\(\); return; \}\s*if \(!waiting\) startPendingNewThread\(newChatPreset\(\)\);\s*\}, \[botId, waiting, threadAsked\]\);/);
   assert.match(chat, /const newChatPreset = \(\): NewThreadPreset => presetRef\.current\?\.\(\) \?\? \{ project: slug, builder: 'homeroom' \};/);
   // 10 Dec 2026: All workshop threads mounts this same column, under its own name ('ai'), so the two take turns.
-  assert.match(read('frontend/src/features/ai/index.tsx'), /<BesideChat\s+botId=\{botId!\}\s+slug=\{null\}\s+project=\{picked\.length === 1 \? picked\[0\] : null\}\s+host=\{AI_CHAT_HOST\}/);
+  assert.match(read('frontend/src/features/ai/index.tsx'), /<BesideChat\s+botId=\{botId\}\s+failed=\{botFailed\}\s+onRetry=\{retryBot\}\s+threadWaiting=\{threadWaiting\}\s+slug=\{null\}\s+project=\{picked\.length === 1 \? picked\[0\] : null\}\s+host=\{AI_CHAT_HOST\}/);
   // The Workshop's openers.
   const workshop = read(WORKSHOP);
-  assert.match(workshop, /const chatWanted = chatShown && signedIn;\s*const botId = useBotChatId\(chatWanted\);/);
+  assert.match(workshop, /const chatWanted = chatShown && signedIn;\s*const \{ botId, failed: botFailed, retry: retryBot \} = useBotChatId\(chatWanted\);/);
   assert.match(workshop, /<BoardList\s+slug=\{slug \|\| ''\}\s+openKey=\{sideKey\}\s+openRef=\{openRefBeside\}\s+openThread=\{openThreadBeside\}\s+weeks=\{weeks\}/);
   // And app.css draws what is inside it by the tab's column rules.
   const css = read('public/css/app.css');
@@ -522,7 +527,8 @@ test('the old Workshop is gone (9 Dec 2026): no Settings switch, no ?newWorkshop
   const ws = read(WORKSHOP);
   assert.doesNotMatch(ws, /<PageBack|data-board-yours|newWorkshop|WorkshopFront/, 'no way back, no Only your work box, no front page');
   assert.match(ws, /data-ws-new=\{tab === 'all' \? '' : undefined\}/);
-  assert.match(ws, /\{slug \? <PrivateRequestsDoor slug=\{slug\} onOpen=\{\(\) => openFrontPage\(PRIVATE_PAGE\)\} \/> : null\}/, 'Private requests\' row under the list');
+  // 11 Dec 2026: the Board's row; the List draws them as a section (tests/workshop-private-list.test.js).
+  assert.match(ws, /\{slug && !listView \? <PrivateRequestsDoor slug=\{slug\} onOpen=\{\(\) => openFrontPage\(PRIVATE_PAGE\)\} \/> : null\}/, 'Private requests\' row under the Board');
   assert.match(ws, /onAll=\{\(\) => \{ openCard\('done'\); openTab\('workshop'\); \}\}/, 'the hub\'s All in Workshop opens Done');
 });
 
@@ -689,7 +695,8 @@ test('the old card form is gone (11 Dec 2026): no deck, faces, facts bar, label 
     assert.ok(!card.includes(gone), `list-card.tsx has no ${gone}`);
   }
   // What stays: the head's number, its name with one tag, its words for a screen reader, its line, and the fold.
-  assert.match(card, /<span className="board-card-top">\s*<span className="board-card-name">\s*<span className="truncate" aria-hidden="true">\{name\}<\/span>\s*\{!loading && badge \? <StateTag state=\{badge\.state\} className="board-card-badge" data-board-card-badge="">\{badge\.text\}<\/StateTag> : null\}\s*<\/span>\s*<span className="sr-only">\{spoken\}<\/span>\s*<span className="board-card-line" data-board-card-line="">\{line\}<\/span>/);
+  // (11 Dec 2026: and who it is for, where a section says so: Private requests' "admins only", ./private-card.tsx.)
+  assert.match(card, /<span className="board-card-top">\s*<span className="board-card-name">\s*<span className="truncate" aria-hidden="true">\{name\}<\/span>\s*\{!loading && badge \? <StateTag state=\{badge\.state\} className="board-card-badge" data-board-card-badge="">\{badge\.text\}<\/StateTag> : null\}\s*\{aside \? <span className="board-card-aside" data-board-card-aside="">\{aside\}<\/span> : null\}\s*<\/span>\s*<span className="sr-only">\{spoken\}<\/span>\s*<span className="board-card-line" data-board-card-line="">\{line\}<\/span>/);
   assert.doesNotMatch(card, /dc-status-spinner-arc|board-card-live/, 'no turning mark beside In progress (30 Nov 2026: it never stopped)');
   // The line still says what a section is made of, in the one set of rules' words (the page's checks read it).
   const shared = read('frontend/src/features/dev-board/list/task-cards.tsx');

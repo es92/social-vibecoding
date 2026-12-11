@@ -94,6 +94,13 @@ export interface Line {
    * button says nothing else and is disabled until it settles.
    */
   action?: { text: string; title: string; press: () => Promise<unknown> | void } | null;
+  /**
+   * 11 Dec 2026: the row opens what it is in place, under itself, rather
+   * than a page (a private request in a project's Workshop list,
+   * ../dev-board/list/private-card.tsx): whether that is open now, said as
+   * the button's aria-expanded. Left out, the row is a plain button.
+   */
+  expanded?: boolean;
   /** Mobile 04: a thread you only wrote or were named in, which In progress draws below your own. */
   tookPart?: boolean;
   /** History: a row in a private community the person left (its project's name says so). */

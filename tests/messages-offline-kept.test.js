@@ -516,6 +516,10 @@ test('the bot tab keeps its lists for an offline showing, and opens Main on the 
   assert.match(src, /setFailed\(!missing\.length \? null : missing\.some\(\(read\) => !read\.reached\) \? 'unreachable' : 'failed'\);/);
   assert.match(src, /failed=\{failed\}\s+onRetry=\{\(\) => setMoved\(\(n\) => n \+ 1\)\}/);
   // The bot's chat: its POST has no answer offline, so the id comes from
-  // what Messages knows, or kept.
-  assert.match(src, /\.catch\(\(\) => \{[\s\S]{0,300}knownBotConversation\(\)\s+\|\| keptConversations\(\)\?\.find\(\(item\) => item\.homeroomBot && item\.kind !== 'channel'\)\?\.id/);
+  // what Messages knows, or kept. 11 Dec 2026: asked the way a project's
+  // Workshop asks it (dev-board/list/beside-chat.tsx askBotChat).
+  assert.match(src, /return askBotChat\(\(id\) => \{/);
+  const beside = read('frontend/src/features/dev-board/list/beside-chat.tsx');
+  assert.match(beside, /return knownBotConversation\(\)\s+\|\| keptConversations\(\)\?\.find\(\(item\) => item\.homeroomBot && item\.kind !== 'channel'\)\?\.id/);
+  assert.match(beside, /void openBotConversation\(\)\.then\(\(id\) => \{[\s\S]{0,120}\}, \(\) => \{\s+clearTimeout\(late\);\s+fallBack\(\);\s+\}\);/, 'a failed ask falls back to it');
 });

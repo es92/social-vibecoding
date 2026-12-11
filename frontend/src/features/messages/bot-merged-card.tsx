@@ -22,6 +22,10 @@
  * message already carries (its kind, project, request, `live`, buttons and
  * the change's card). Its stored words stay as they were for the inbox, the
  * bell and a push; the card's sentence replaces them only in the transcript.
+ *
+ * A live card sits on the platform's success tint, the green the Live tick
+ * uses, at the softer strength `--state-ok-bg-soft` gives a large surface; a
+ * card still going live keeps its plain background (request #7694).
  */
 
 import { useContext, useState, type ReactNode } from 'react';
@@ -76,12 +80,13 @@ export function BotMergedCard({ message }: { message: ConversationMessage }): Re
     void tapBotAction(message, action).catch(() => {});
   };
   const title = meta.issueTitle && !meta.firstVersion ? meta.issueTitle : null;
+  const live = meta.live !== false;
   return (
     <div
-      className="mt-1 flex max-w-[480px] flex-col gap-2.5 rounded-2xl px-3 py-2.5 shadow-[inset_0_0_0_1px_var(--app-sheet-line)]"
+      className={`mt-1 flex max-w-[480px] flex-col gap-2.5 rounded-2xl px-3 py-2.5 shadow-[inset_0_0_0_1px_var(--app-sheet-line)]${live ? ' bg-[color:var(--state-ok-bg-soft)]' : ''}`}
       role="group"
       aria-label={sentence}
-      data-bot-merged={meta.live === false ? 'going_live' : 'live'}
+      data-bot-merged={live ? 'live' : 'going_live'}
     >
       <div className="flex items-start gap-3">
         <IconTile size="xs" className="h-[38px] w-[38px] shrink-0 rounded-full bg-[color:var(--brand-tint)] text-[color:var(--brand-ink)] dark:bg-[color:var(--brand-tint)] dark:text-[color:var(--brand-ink)]">
