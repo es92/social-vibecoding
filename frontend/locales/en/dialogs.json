@@ -2943,6 +2943,14 @@
     "text": "Open it",
     "description": "Link or button that opens the proposal the sheet is talking about."
   },
+  "whoDecides.pendingTitle": {
+    "text": "A change is up for a vote",
+    "description": "Summary heading at the bottom of the Who can see & change it sheet, where a project's visibility and approval rule are set, when nothing new was picked and a change to who can see and change it is already up for a vote."
+  },
+  "whoDecides.pendingSub": {
+    "text": "It applies once the vote passes. Until then, the settings above stay as they are.",
+    "description": "Line under A change is up for a vote at the bottom of the Who can see & change it sheet, where a project's visibility and approval rule are set; followed by an Open it link to the change."
+  },
   "whoDecides.see.title": {
     "text": "Who can see it",
     "description": "Section label over the two choices of who can open the project."

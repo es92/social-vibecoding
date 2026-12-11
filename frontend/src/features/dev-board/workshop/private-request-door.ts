@@ -35,3 +35,14 @@ export function takePendingPrivateRequest(slug: string): number | null {
 export function peekPendingPrivateRequest(slug: string): boolean {
   return !!pending && pending.slug === slug;
 }
+
+/**
+ * The id a door is waiting to open on this project, without taking it, or
+ * null. The List's Private requests section (../list/private-card.tsx) takes
+ * it only once its rows hold that request: the page can start as the List
+ * for a frame before a viewer's stored Board view is read, and the Board's
+ * row must still find the id waiting then.
+ */
+export function pendingPrivateRequestId(slug: string): number | null {
+  return pending && pending.slug === slug ? pending.id : null;
+}

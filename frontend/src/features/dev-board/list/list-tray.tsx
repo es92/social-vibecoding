@@ -19,11 +19,20 @@
  *            The chevron, now pointing down at the top right, shuts it, as
  *            Escape does
  *
- * Docked: sticky to the foot of whatever scrolls the list, clear of the
- * phone's tab bar (`--platform-foot`, app.css THE TRAY). Whether it is open
+ * Docked: at the foot of the list's panel at every length of list, clear of
+ * the phone's tab bar and the Resume strip (`--platform-foot`, app.css THE
+ * TRAY). The list's panel is a column as tall as the panel, whose last thing
+ * is the tray, so a short list or an empty one leaves its space above the
+ * bar, never under it; a long one scrolls behind it. Whether it is open
  * is the cards' own store (./open-cards.ts): open while In progress or Done
  * is, so `?cards=progress`, `?cards=done`, #homeroom-bot/history and a
- * door that opens Done open it, and it stays as it was left.
+ * door that opens Done open it, and it stays as it was left. A save from
+ * before the tray opens nothing: it starts shut for everyone.
+ *
+ * Open, it is at most half the panel, and never taller than the room between
+ * the pinned head (New chat, the search, Filters) and the panel's foot, so
+ * its first head and the chevron that shuts it are always in sight
+ * (`trayCap`, measured while it is open and written as `--ai-tray-room`).
  */
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
@@ -31,6 +40,50 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 import { ChevronUpIcon } from '@/components/ui/icons';
 
 import { useMessages } from '../../../lib/i18n/react';
+import { useIsomorphicLayoutEffect } from '../../../lib/legacy-dom';
+
+/** The closed bar's height: an open tray is never shorter, so its chevron is always there to shut it. */
+export const TRAY_BAR = 48;
+
+/** Air kept between the pinned head and an open tray's top. */
+export const TRAY_AIR = 8;
+
+/**
+ * Pure: how tall an open tray may be, in px. `foot` is the tray's bottom
+ * edge (the panel's foot), `panelTop` the top of the panel it is docked in
+ * as it is on screen, `headFoot` the bottom of the list's pinned head, all
+ * from the top of the viewport. At most half the panel, never above the head,
+ * and never less than the bar itself. Null when it cannot be measured.
+ */
+export function trayCap(foot: number, panelTop: number, headFoot: number | null): number | null {
+  if (![foot, panelTop].every(Number.isFinite) || foot <= panelTop) return null;
+  const top = Math.max(panelTop, headFoot != null && Number.isFinite(headFoot) ? headFoot : panelTop);
+  const half = (foot - panelTop) / 2;
+  const room = foot - top - TRAY_AIR;
+  return Math.max(TRAY_BAR, Math.floor(Math.min(half, room)));
+}
+
+/** The box the list scrolls in: the nearest ancestor that scrolls, or null where the page itself does. */
+function scrollerOf(el: Element): Element | null {
+  for (let at = el.parentElement; at && at !== document.body && at !== document.documentElement; at = at.parentElement) {
+    if (/(auto|scroll)/.test(getComputedStyle(at).overflowY)) return at;
+  }
+  return null;
+}
+
+/** The top of the panel as it is on screen: its scroller's, or, where the page scrolls, the foot of the fixed header. */
+function panelTopOf(tray: Element): number {
+  const scroller = scrollerOf(tray);
+  if (scroller) return scroller.getBoundingClientRect().top;
+  const header = document.getElementById('platform-header');
+  return header ? Math.max(0, header.getBoundingClientRect().bottom) : 0;
+}
+
+/** How tall the open tray may be where it is now (`trayCap`), read off the page. */
+function measureCap(tray: HTMLElement): number | null {
+  const head = tray.closest('.dev-ws-pane')?.querySelector('.dev-ws-pane-head') || null;
+  return trayCap(tray.getBoundingClientRect().bottom, panelTopOf(tray), head ? head.getBoundingClientRect().bottom : null);
+}
 
 /** One half of the closed bar: a section's name, its number and what moved in it. */
 export interface TrayPart {
@@ -67,6 +120,7 @@ function Part({ part, which }: { part: TrayPart; which: 'progress' | 'done' }): 
 export function ListTray({ open, onToggle, progress, done, children }: ListTrayProps): ReactNode {
   const t = useMessages('project');
   const bodyId = useId();
+  const trayRef = useRef<HTMLDivElement | null>(null);
   const toggleRef = useRef<HTMLButtonElement | null>(null);
   const rowRef = useRef<HTMLSpanElement | null>(null);
   const fullRef = useRef<HTMLSpanElement | null>(null);
@@ -85,6 +139,37 @@ export function ListTray({ open, onToggle, progress, done, children }: ListTrayP
     return () => seen.disconnect();
   }, []);
 
+  // Open: how tall it may be, measured before it is painted and again when
+  // the panel, the window or a scroll moves the head or the foot.
+  useIsomorphicLayoutEffect(() => {
+    const tray = trayRef.current;
+    if (!open || !tray) return undefined;
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      const cap = measureCap(tray);
+      if (cap == null) tray.style.removeProperty('--ai-tray-room');
+      else tray.style.setProperty('--ai-tray-room', `${cap}px`);
+    };
+    const soon = () => { if (!frame) frame = requestAnimationFrame(measure); };
+    measure();
+    const seen = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(soon);
+    const pane = tray.closest('.dev-ws-pane');
+    if (seen) {
+      seen.observe(tray);
+      if (pane) seen.observe(pane);
+    }
+    window.addEventListener('resize', soon);
+    document.addEventListener('scroll', soon, { capture: true, passive: true });
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      seen?.disconnect();
+      window.removeEventListener('resize', soon);
+      document.removeEventListener('scroll', soon, { capture: true });
+      tray.style.removeProperty('--ai-tray-room');
+    };
+  }, [open]);
+
   const toggle = () => onToggle(!open);
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== 'Escape' || !open) return;
@@ -94,7 +179,7 @@ export function ListTray({ open, onToggle, progress, done, children }: ListTrayP
   };
 
   return (
-    <div className="ai-tray" data-ai-tray={open ? 'open' : 'shut'} data-tight={tight ? '' : undefined} onKeyDown={onKeyDown}>
+    <div ref={trayRef} className="ai-tray" data-ai-tray={open ? 'open' : 'shut'} data-tight={tight ? '' : undefined} onKeyDown={onKeyDown}>
       <div className="ai-tray-sheet">
         <button
           ref={toggleRef}

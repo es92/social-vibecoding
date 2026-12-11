@@ -107,7 +107,7 @@ import { typingLine } from './typing-line';
 import { BotWorkingCard, typingBesides, workingBot } from './bot-working';
 import { DesignPane, DesignViewSwitch, isDesignRoot, isDesignThread, setDesignView, useDesignView } from './design-pane';
 // (20 Nov 2026, I: the thread head's Artifacts button opens the column: ./artifacts-button.tsx.)
-import { NewThreadPanel, startedThreadTitle, useNewThread } from './new-thread';
+import { ChatOpening, NewThreadPanel, adoptNewThread, startedThreadTitle, useNewThread, useNewThreadPending } from './new-thread';
 import { isBotMention, issueRefHref } from './channels';
 import { AppIconContent, AppIconLink, appIconKind } from '../apps/app-card-view';
 import { BackChip, PageBackButton } from '../dev-board/workshop/page-back';
@@ -2619,8 +2619,36 @@ export function ChannelLoading(): ReactNode {
   );
 }
 
+/**
+ * 11 Dec 2026: a thread the page asked for (a row, its address) while the
+ * page still asks which chat is the bot's: the column says it is loading, as
+ * a conversation does, rather than standing white. If the page could not
+ * learn its chat (./new-thread.tsx ChatOpening), it says so in Messages' own
+ * words, with Try again.
+ */
+function ChatOpeningLine(): ReactNode {
+  const t = useMessages('messages');
+  const opening = useContext(ChatOpening);
+  return (
+    <div className="messages-thread-scroll" data-bot-chat-opening="">
+      {opening.failed ? (
+        <div className="messages-state messages-state-error" data-bot-chat-failed="">
+          <p>{t('messages:store.error.loadThread')}</p>
+          {opening.retry ? <button type="button" onClick={opening.retry}>{t('core:common.tryAgain')}</button> : null}
+        </div>
+      ) : <div className="messages-state"><span className="messages-spinner" />{t('messages:thread.loading')}</div>}
+    </div>
+  );
+}
+
 export function EmbeddedConversation({ conversationId, active, at = null, threadsOnly = false, onBack = null, host = null }: {
-  conversationId: number;
+  /**
+   * 11 Dec 2026: null while the page still asks which chat is the bot's
+   * (threads only; ./new-thread.tsx BEFORE THE CHAT IS KNOWN). The column's
+   * new chat is drawn meanwhile, and a thread the page asked for waits under
+   * a quiet loading line (ChatOpeningLine), so the column is never white.
+   */
+  conversationId: number | null;
   active: boolean;
   /**
    * 30 Nov 2026: which page this copy is, where two pages embed the same
@@ -2649,7 +2677,7 @@ export function EmbeddedConversation({ conversationId, active, at = null, thread
   at?: { threadRootId: number | null; focusMessageId: number | null } | null;
 }) {
   const snap = useMessagesSnapshot();
-  const here = !!snap.route.embedded && snap.route.conversationId === conversationId
+  const here = conversationId != null && !!snap.route.embedded && snap.route.conversationId === conversationId
     && (!host || !snap.route.host || snap.route.host === host);
   const messagesOpen = snap.route.open;
   const atRef = useRef(at);
@@ -2661,22 +2689,30 @@ export function EmbeddedConversation({ conversationId, active, at = null, thread
     return next;
   };
   useEffect(() => {
-    if (!active || messagesOpen) return undefined;
+    if (!active || messagesOpen || conversationId == null) return undefined;
     embed(conversationId, take(), { threadsOnly, host });
+    // A new chat the column drew before it knew this chat is this chat's
+    // now, as it stands, in the same commit as the room: it is never drawn
+    // again, so nothing typed in it moves (./new-thread.tsx adoptNewThread).
+    if (threadsOnly) adoptNewThread(conversationId);
     return () => release(conversationId, host);
   }, [active, messagesOpen, conversationId, threadsOnly, host]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (!active || messagesOpen) return;
+    if (!active || messagesOpen || conversationId == null) return;
     const next = take();
     if (next) embed(conversationId, next, { threadsOnly, host });
   }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
   // #6071 follow-up: a new chat with Homeroom bot, in the thread's place.
-  const blank = useNewThread(conversationId) && here && !snap.route.threadRootId;
+  // 11 Dec 2026: and the column's new chat opened before its chat was known,
+  // in the same place, from the page's first frame until the chat takes it.
+  const waiting = useNewThreadPending();
+  const blank = (useNewThread(conversationId) && here && !snap.route.threadRootId)
+    || (threadsOnly && waiting && !(here && snap.route.threadRootId));
   if (threadsOnly) {
     return (
       <div className={`messages-layout messages-layout-embedded messages-has-reply-thread${blank ? ' messages-has-blank-thread' : ''}`} data-bot-threads="">
-        {here ? <BotThreadsSync conversationId={conversationId} /> : null}
-        {here && snap.route.threadRootId ? <ReplyThreadPanel alone onBack={onBack} /> : null}
+        {here && conversationId != null ? <BotThreadsSync conversationId={conversationId} /> : null}
+        {here && snap.route.threadRootId ? <ReplyThreadPanel alone onBack={onBack} /> : conversationId == null && !blank ? <ChatOpeningLine /> : null}
         {blank ? <NewThreadPanel conversationId={conversationId} /> : null}
       </div>
     );

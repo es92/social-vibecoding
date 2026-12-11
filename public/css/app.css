@@ -299,6 +299,9 @@
   --state-blocked-fill: rgba(239, 68, 68, 0.32);
   --state-ok: #15803d;
   --state-ok-bg: rgba(34, 197, 94, 0.12);
+  /* The same success tint at a little over half its strength: a large surface
+     (the bot's It's live card, request #7694) reads as a paler green. */
+  --state-ok-bg-soft: color-mix(in srgb, var(--state-ok-bg) 60%, transparent);
   --state-ok-fill: rgba(34, 197, 94, 0.32);
   --state-admin: #b45309;
   --state-admin-bg: rgba(245, 158, 11, 0.10);
@@ -2856,6 +2859,9 @@ html:root .messages-message.messages-message-end .messages-message-author { flex
   --state-blocked-fill: rgba(239, 68, 68, 0.38);
   --state-ok: #34d399;
   --state-ok-bg: rgba(34, 197, 94, 0.18);
+  /* Declared here too: the light value would keep its light basis when
+     substituted. The same softer tint for the bot's It's live card. */
+  --state-ok-bg-soft: color-mix(in srgb, var(--state-ok-bg) 60%, transparent);
   --state-ok-fill: rgba(34, 197, 94, 0.38);
   --state-admin: #fbbf24;
   --state-admin-bg: rgba(245, 158, 11, 0.14);
@@ -6509,6 +6515,13 @@ body:has(:is(#home-screen, #app-view, #leaderboard-screen, #profile-screen, #set
 #app-list {
   position: relative;
   grid-auto-rows: var(--home-cell-h);
+}
+/* A FULL-WIDTH ANSWER IS NOT A TILE. The "Couldn't load your apps" card is
+   the grid's only child on a failed load, and the launcher's fixed cell
+   height clipped it to one row, taking its Try again with it (#7699). Its
+   row sizes to the card's own content instead. */
+#app-list:has(> .apps-load-error) {
+  grid-auto-rows: auto;
 }
 /* HOLD THE LAUNCHER'S SPACE UNTIL THE GRID HAS RENDERED ONCE.
    The document the service worker serves is the PRERENDER, and the prerender's
@@ -39978,6 +39991,20 @@ html:root body #dev-body #dev-workshop#dev-workshop .dev-ws[data-ws-tab="all"][d
   background: none; box-shadow: none;
   font-size: 0.71875rem; line-height: 1rem; font-weight: 600; color: var(--ws-ask-ink);
 }
+/* 11 Dec 2026: who a section is for, after its count and tag, in the muted
+   ink: Private requests' small lock and "admins only" (a project's List,
+   for platform admins only, ../list/private-card.tsx; All workshop threads
+   draws no such section, and keeps the twin rule as every List rule does).
+   It gives way before the section's name does, as the tag does. */
+html:root body #ai-screen#ai-screen#ai-screen .dev-ws[data-ws-tab="all"][data-ws-view="list"] #ai-board-list .board-card-head .board-card-aside,
+html:root body #dev-body #dev-workshop#dev-workshop .dev-ws[data-ws-tab="all"][data-ws-view="list"] #dev-board-list .board-card-head .board-card-aside {
+  order: 4; display: inline-flex; align-items: center; gap: 4px; flex: 0 100 auto; min-width: 0; margin-inline-start: 4px; overflow: hidden;
+  font-size: 0.71875rem; line-height: 1rem; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--one-ink-3);
+}
+html:root body #ai-screen#ai-screen#ai-screen .dev-ws[data-ws-tab="all"][data-ws-view="list"] #ai-board-list .board-card-head .board-card-aside-lock,
+html:root body #dev-body #dev-workshop#dev-workshop .dev-ws[data-ws-tab="all"][data-ws-view="list"] #dev-board-list .board-card-head .board-card-aside-lock { flex: none; width: 12px; height: 12px; }
+html:root body #ai-screen#ai-screen#ai-screen .dev-ws[data-ws-tab="all"][data-ws-view="list"] #ai-board-list .board-card-head .board-card-aside-text,
+html:root body #dev-body #dev-workshop#dev-workshop .dev-ws[data-ws-tab="all"][data-ws-view="list"] #dev-board-list .board-card-head .board-card-aside-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 html:root body #ai-screen#ai-screen#ai-screen .dev-ws[data-ws-tab="all"][data-ws-view="list"] #ai-board-list .board-card[data-owe] .board-card-name::before,
 html:root body #dev-body #dev-workshop#dev-workshop .dev-ws[data-ws-tab="all"][data-ws-view="list"] #dev-board-list .board-card[data-owe] .board-card-name::before { content: none; }
 html:root body #ai-screen#ai-screen#ai-screen .dev-ws[data-ws-tab="all"][data-ws-view="list"] #ai-board-list .board-card-head .board-card-name,
@@ -40099,13 +40126,53 @@ html:root body #dev-body #dev-workshop#dev-workshop .dev-ws[data-ws-tab="all"][d
    header there (THE LIST, QUIET). It spans the panel: the list's own 8px
    sides and 16px foot are given back.
    The tray's sheet is laid on its 48px slot: shut it fills it, open it
-   grows upward from it, so opening never moves the list. */
+   grows upward from it, so opening never moves the list.
+
+   AT THE PANEL'S FOOT AT EVERY LENGTH OF LIST (11 Dec 2026). A sticky box
+   cannot sit below its own parent, and every box from the scroller down to
+   the list was as tall as its rows, so with Needs you and Waiting on someone
+   short or empty the bar sat right under the last row, halfway up the panel,
+   and an open tray grew up from there past the top of the list, under the
+   pinned head, its own heads and chevron out of sight. So the panel is a
+   column as tall as the panel: each box from the page's root down to the
+   list takes the room left under it (`flex-grow`, never a percentage
+   height, which Firefox drops in this chain: "The lander fills what is left
+   of the scroller"), and the tray, the list's last thing, is pushed to its
+   foot (`margin-block-start: auto`), with at least 12px between it and the
+   row above: its own air over the bar, which a press passes through to the
+   rows under it. A project's page already fills its scroller that way, or,
+   where the document scrolls, takes `--ws-area`; All workshop threads is a
+   column here. Open, it is at most half the panel and
+   never taller than the room under the pinned head, measured by the tray
+   (`--ai-tray-room`, list-tray.tsx trayCap); the viewport arithmetic is
+   only its first frame's guess. */
+html:root body > #ai-screen:not(.hidden):has(> .dev-ws[data-ws-tab="all"][data-ws-view="list"] .ai-tray) { display: flex; flex-direction: column; }
+html:root body > #ai-screen:not(.hidden) > .dev-ws[data-ws-tab="all"][data-ws-view="list"]:has(.ai-tray) { flex: 1 0 auto; }
+:is(#ai-screen, #dev-workshop) .dev-ws[data-ws-tab="all"][data-ws-view="list"] .dev-ws-pane:has(.ai-tray),
+:is(#ai-screen, #dev-workshop) .dev-ws[data-ws-tab="all"][data-ws-view="list"] .dev-ws-pane:has(.ai-tray) > .dev-ws-pane-body {
+  flex: 1 0 auto;
+}
+:is(#ai-screen, #dev-workshop) .dev-ws[data-ws-tab="all"][data-ws-view="list"] .dev-ws-pane-body > .dev-ws-board:has(.ai-tray) {
+  display: flex; flex-direction: column; flex: 1 0 auto;
+}
+:is(#ai-screen, #dev-workshop) .dev-ws[data-ws-tab="all"][data-ws-view="list"] .dev-ws-board > :is(#ai-board-list, #dev-board-list):has(.ai-tray),
+:is(#ai-screen, #dev-workshop) .dev-ws[data-ws-tab="all"][data-ws-view="list"] :is(#ai-board-list, #dev-board-list) > .ai-lists:has(> .ai-tray) {
+  display: flex; flex-direction: column; flex: 1 0 auto;
+}
 .dev-ws[data-ws-view="list"] :is(#ai-board-list, #dev-board-list) .ai-tray {
   position: sticky; bottom: 0; z-index: 25;
-  flex: none; height: 48px;
-  margin: 12px -8px -16px;
+  flex: none; box-sizing: border-box; height: 60px; padding-block-start: 12px;
+  margin: auto -8px -16px;
+  pointer-events: none;
 }
 html[data-browser-scroller="dev-forum-scroll"] .dev-ws[data-ws-view="list"] #dev-board-list .ai-tray { bottom: var(--platform-foot, 0px); }
+/* A phone browser's page is the panel, and its floor (`.dev-ws`'s
+   `--ws-area`) stops `--ws-gap` over the tab bar: the bar takes that air
+   too, so it rests on the tab bar as All workshop threads' does. From 768px
+   the panel is the card, whose foot it already rests on. */
+@media (max-width: 767.98px) {
+  html[data-browser-scroller="dev-forum-scroll"] .dev-ws[data-ws-view="list"] #dev-board-list .ai-tray { margin-block-end: calc(-16px - var(--ws-gap, 8px)); }
+}
 .dev-ws[data-ws-view="list"] :is(#ai-board-list, #dev-board-list) .ai-tray-sheet {
   position: absolute; inset-inline: 0; bottom: 0;
   display: flex; flex-direction: column;
@@ -40115,10 +40182,11 @@ html[data-browser-scroller="dev-forum-scroll"] .dev-ws[data-ws-view="list"] #dev
   background: var(--ws-tray-rest);
   box-shadow: var(--ws-tray-lift);
   overflow: hidden;
+  pointer-events: auto;
 }
 .dev-ws[data-ws-view="list"] :is(#ai-board-list, #dev-board-list) .ai-tray[data-ai-tray="open"] .ai-tray-sheet {
   height: auto;
-  max-height: calc((100dvh - var(--platform-header-h, 3.25rem) - var(--platform-foot, 0px)) / 2);
+  max-height: var(--ai-tray-room, calc((100dvh - var(--platform-header-h, 3.25rem) - var(--platform-foot, 0px)) / 2));
   border-color: var(--ws-tray-line);
   background: var(--ws-tray-open);
 }

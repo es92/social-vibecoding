@@ -77,6 +77,7 @@ import { WORKSHOP_CHAT_HOST } from './beside-chat';
 import { SearchEmpty, TaskCards, withTag } from './task-cards';
 import { doneWords, glyphOf, noneWordsOf, rowNumbers, type TaskWords } from './task-model';
 import { useProjectSearch } from './project-search';
+import { PrivateCard, useListPrivateRequests } from './private-card';
 import { setCardOpen, useOpenCards } from './open-cards';
 import { DoneWeeks, dayStartUtc, yoursDoneHead, type DoneItem } from './done-weeks';
 import type { SinceWeek } from '../workshop/workshop';
@@ -337,6 +338,10 @@ export function BoardList({ slug, openKey = null, openRef, openThread, weeks = [
   // this project's threads too (./project-search.ts), listed under the
   // cards; a message opens where a row does.
   const found = useProjectSearch(slug, filters.q || '', (href) => follow(href, null));
+  // 11 Dec 2026: the project's private requests, for a platform admin only
+  // (none for anyone else), as a section after Waiting on someone
+  // (./private-card.tsx): the search narrows them, a filter leaves none.
+  const priv = useListPrivateRequests(slug, filters.q || '', filters.count > 0);
   // The row lit is what is open beside the list: an item's page, or a
   // private thread in the chat there (the tab's own key for it).
   const chat = useMessagesSnapshot().route;
@@ -674,7 +679,7 @@ export function BoardList({ slug, openKey = null, openRef, openThread, weeks = [
   // RULE 12: a search that matches nothing, rows or messages: one note.
   const q = (filters.q || '').trim();
   const nothingMatches = !!q && !loading && desk.settled && found.settled
-    && !openRows.length && !doneLines.length && !found.foundLines.length;
+    && !openRows.length && !doneLines.length && !found.foundLines.length && !priv.shown.length;
   const noMatches = nothingMatches ? (
     <SearchEmpty
       plane={PLANE_FLUSH}
@@ -706,13 +711,16 @@ export function BoardList({ slug, openKey = null, openRef, openThread, weeks = [
           onRetry={desk.retry}
           plane={PLANE_FLUSH}
           noMatches={noMatches}
+          after={priv.shown.length ? (
+            <PrivateCard slug={slug} requests={priv.shown} canWrite={priv.canWrite} narrowed={!!q} onClosed={priv.drop} />
+          ) : null}
+          afterSome={priv.shown.length > 0}
           found={<FoundCards lines={found} flush project onFoundRetry={found.retry} />}
           done={{
             count: loading || doneCol?.pending ? null : doneCount,
             line: loading || doneCol?.pending ? reading(names.done) : doneLine,
             badge: !loading && !doneCol?.pending && !filtering && liveToday ? { text: t('project:boardList.card.today', { count: liveToday }), state: 'plain' } : null,
             open: opened.done,
-            lit: doneLines.some((line) => line.lit),
             some: doneLines.length > 0 || !!doneCol?.footer || (!narrowed && weeks.some((w) => !w.live)),
             onToggle: (next) => setCardOpen('done', next),
             children: (

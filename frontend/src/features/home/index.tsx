@@ -161,9 +161,12 @@ export function HomeScreen() {
   // (#6522), so an empty grid whose create view Home.render() hands it keeps
   // the section — a private member, who gets no create view, is the case that
   // hides it. Never hidden before the grid's first paint, so the prerender
-  // agrees.
+  // agrees. The error card is something to show too: the failure path sets no
+  // create tile beside it (#7699), and the section hiding would take the card
+  // and its Try again off the screen.
   const noApps = grid.ready && grid.view === 'grid' && !grid.editing
-    && grid.items.length === 0 && !grid.create;
+    && grid.items.length === 0 && !grid.create
+    && !(grid.notice && grid.notice.tone === 'error');
 
   return (
     <main ref={screenRef} id="home-screen" className="flex-1 overflow-y-auto" style={{ position: 'relative' }} data-page-bounce="">

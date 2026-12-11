@@ -183,6 +183,9 @@ function conversationRoutes(config, { pool = getPool(config) } = {}) {
   // Asked by every page that draws the chat (a project's Workshop on a wide
   // window, All workshop threads) as it opens: the page-open bucket
   // (middleware/rate-limits.js botChatOpenLimiter).
+  // 11 Dec 2026: a chat that already stands is read without a lock
+  // (services/conversations.js findAdmittedDirect); only the first open, or
+  // one that has to reopen it, takes the pair's lock to make it.
   router.post('/api/conversations/homeroom-bot', botChatOpenLimiter, sameOriginBrowserOnly, async (req, res) => {
     try {
       if (!req.user?.id || req.user.isSynthetic) return res.status(403).json({ error: 'forbidden' });
@@ -197,7 +200,8 @@ function conversationRoutes(config, { pool = getPool(config) } = {}) {
       }
       const bot = await require('../services/homeroom-bot-dm').botAccount(pool);
       if (!bot) return res.status(404).json({ error: 'Homeroom bot is not available' });
-      const opened = await conversations.ensureAdmittedDirect(pool, bot.id, req.user.id);
+      const opened = await conversations.findAdmittedDirect(pool, bot.id, req.user.id)
+        || await conversations.ensureAdmittedDirect(pool, bot.id, req.user.id);
       if (!opened?.conversationId) return res.status(409).json({ error: 'Could not open the chat' });
       return res.json({ conversationId: opened.conversationId });
     } catch (err) {

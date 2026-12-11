@@ -48,8 +48,8 @@ import { useMessages } from '../../../lib/i18n/react';
 import type { CardKey } from './open-cards';
 
 export interface ListCardProps {
-  /** Which section it is. */
-  id: CardKey;
+  /** Which section it is: one of the four, or (a project's Workshop, admins only) its Private requests (./private-card.tsx). */
+  id: CardKey | 'private';
   /**
    * `data-ai-sheet` where it is not the card's key (1 Dec 2026): the
    * Homeroom bot tab's cards keep the names its bands had (open, busy, live)
@@ -67,6 +67,8 @@ export interface ListCardProps {
   line: string;
   /** One tag beside the name ("2 new", "3 today"). */
   badge?: { text: string; state: TagState } | null;
+  /** 11 Dec 2026: after the count and the tag, in muted ink: who it is for (Private requests' lock and "admins only"). */
+  aside?: ReactNode;
   /** It asks for you (Needs you): its number in the accent ink. */
   owe?: boolean;
   open: boolean;
@@ -79,7 +81,7 @@ export interface ListCardProps {
 }
 
 export function ListCard({
-  id, sheet, cardRef, list, name, count, line, badge = null,
+  id, sheet, cardRef, list, name, count, line, badge = null, aside = null,
   owe = false, open, some, held = false, onToggle, children = null,
 }: ListCardProps): ReactNode {
   const t = useMessages('project');
@@ -104,6 +106,7 @@ export function ListCard({
           <span className="board-card-name">
             <span className="truncate" aria-hidden="true">{name}</span>
             {!loading && badge ? <StateTag state={badge.state} className="board-card-badge" data-board-card-badge="">{badge.text}</StateTag> : null}
+            {aside ? <span className="board-card-aside" data-board-card-aside="">{aside}</span> : null}
           </span>
           <span className="sr-only">{spoken}</span>
           <span className="board-card-line" data-board-card-line="">{line}</span>

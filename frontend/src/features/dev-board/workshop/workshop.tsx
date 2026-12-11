@@ -113,7 +113,7 @@ import { useWorkshopSideRoom } from './side-room';
 import { BesideEmpty } from '../list/beside';
 import { BesideChat, WORKSHOP_CHAT_HOST, useBotChatId, type ChatAt } from '../list/beside-chat';
 import { clearWorkshopChatRoots, dropThreadArrival, followThreadAddress, noteWorkshopChatRoot, restoreThreadAddress, restoreThreadAddressSoon, takeThreadArrival, useThreadArrival, useWorkshopChatRoot } from './thread-address';
-import { closeNewThread, newThreadIn, startNewThread } from '../../messages/new-thread';
+import { closeNewThread, newThreadIn, newThreadPending, startNewThread } from '../../messages/new-thread';
 import { liveStartWaiting } from '../../messages/new-chat-carry';
 import { showWsChatOver } from './list-closed';
 import { liftThreadScroll } from '../../messages/thread-return';
@@ -1867,8 +1867,10 @@ export function DevWorkshop(): ReactNode {
   // nothing opened, the place beside the list holds the Homeroom bot tab's
   // chat, as the tab's column does: a new chat set to this project, or a
   // private thread of the viewer's opened from its row. A guest keeps the
-  // empty box; a viewer whose chat is not known yet sees nothing there for
-  // that moment rather than a box that is about to go.
+  // empty box. 11 Dec 2026: a viewer whose chat is not known yet sees the
+  // chat at once all the same, its new chat ready to type in (the column
+  // stood white until the server said which chat it was, seconds on
+  // production), and, if nothing can say, why, with Try again.
   // 4 Dec 2026: NEW CHAT NEVER LEAVES THE PROJECT. Where there is no room
   // beside the Workshop (a window under 1180px, a phone, the board's
   // columns) New chat and a private thread's row used to go to the All
@@ -1881,7 +1883,7 @@ export function DevWorkshop(): ReactNode {
   const [chatOver, setChatOver] = useState(false);
   const chatShown = (chatBeside || chatOver) && pageShown;
   const chatWanted = chatShown && signedIn;
-  const botId = useBotChatId(chatWanted);
+  const { botId, failed: botFailed, retry: retryBot } = useBotChatId(chatWanted);
   const [chatAt, setChatAt] = useState<ChatAt | null>(null);
   // The root of the thread the chat column is showing (7 Dec 2026). A row
   // hands one through `chatAt`, but a thread started by New chat is known
@@ -1910,7 +1912,7 @@ export function DevWorkshop(): ReactNode {
     const route = messagesSnapshot().route;
     if (route.embedded && route.host === WORKSHOP_CHAT_HOST && route.threadRootId) closeThread();
     const fresh = newThreadIn();
-    if (fresh != null && fresh === botIdRef.current) closeNewThread();
+    if ((fresh != null && fresh === botIdRef.current) || newThreadPending()) closeNewThread();
   }, [v.slug, tab]);
   // CLOSING AN ITEM BRINGS THE COLUMN'S THREAD BACK (7 Dec 2026): an item took
   // the column's place, unmounting the chat, so a thread started by New chat
@@ -2771,7 +2773,7 @@ export function DevWorkshop(): ReactNode {
           as the panel is, so it goes with the project page as the panel does
           (#6145): it stayed over the Homeroom bot tab's column otherwise. */}
       {chatShown && !(sideOpen && sideItem)
-        ? (botId && slug ? <BesideChat botId={botId} slug={slug} project={slug} at={chatAt} over={!chatBeside} arrived={arrivedRoot} onArrivedSettled={() => setArrivedRoot(null)} /> : signedIn ? null : chatBeside ? <BesideEmpty /> : null)
+        ? (signedIn && slug ? <BesideChat botId={botId} failed={botFailed} onRetry={retryBot} slug={slug} project={slug} at={chatAt} over={!chatBeside} arrived={arrivedRoot} onArrivedSettled={() => setArrivedRoot(null)} /> : signedIn ? null : chatBeside ? <BesideEmpty /> : null)
         : null}
 
       {tab === 'needs' && slug ? (
@@ -3003,8 +3005,10 @@ export function DevWorkshop(): ReactNode {
           </>
           )}
           </ListPane>
-          {/* Private requests' quiet row for admins, under the Workshop's list (#5048). */}
-          {slug ? <PrivateRequestsDoor slug={slug} onOpen={() => openFrontPage(PRIVATE_PAGE)} /> : null}
+          {/* Private requests' quiet row for admins, under the Board (#5048). The
+              List draws them as a section of its own after Waiting on someone
+              (../list/private-card.tsx, 11 Dec 2026), so the row is the Board's. */}
+          {slug && !listView ? <PrivateRequestsDoor slug={slug} onOpen={() => openFrontPage(PRIVATE_PAGE)} /> : null}
         </>
       ) : null}
 

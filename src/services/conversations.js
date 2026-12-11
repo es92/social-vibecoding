@@ -1605,6 +1605,45 @@ async function ensureAdmittedDirect(pool, systemUserId, userId) {
   });
 }
 
+/**
+ * 11 Dec 2026: the platform's DM with a person as it already stands, read
+ * without a lock: found only where ensureAdmittedDirect would change
+ * nothing (both are members, it is active, and no block stands either way),
+ * and the same answer it gives there. Null anywhere else, for that call to
+ * make or reopen it under the pair's lock.
+ *
+ * Every page that draws the chat with Homeroom bot asks for it as it opens
+ * (POST /api/conversations/homeroom-bot), and the chat beside the list used
+ * to wait for the answer. ensureAdmittedDirect takes a pooled client for a
+ * transaction, the pair's advisory lock and a row lock on the person's
+ * membership: the same lock every message sent in that chat holds while it
+ * is written, and the Earlier chat move takes, so the page open queued
+ * behind them. Once the chat exists, which is every open after the first,
+ * none of that is needed to say which chat it is. A write in it still takes
+ * the lock and checks blocks again.
+ */
+async function findAdmittedDirect(pool, systemUserId, userId) {
+  if (!systemUserId || !userId || systemUserId === userId) return null;
+  const [low, high] = normalizePair(systemUserId, userId);
+  const { rows } = await pool.query(
+    `SELECT p.conversation_id
+       FROM conversation_direct_pairs p
+       JOIN conversations c ON c.id = p.conversation_id AND c.status = 'active'
+      WHERE p.user_low_id = $1 AND p.user_high_id = $2
+        AND EXISTS (SELECT 1 FROM conversation_members theirs
+                     WHERE theirs.conversation_id = p.conversation_id AND theirs.user_id = $3 AND theirs.status = 'member')
+        AND NOT EXISTS (SELECT 1 FROM conversation_members m
+                         WHERE m.conversation_id = p.conversation_id AND m.status <> 'member')
+        AND NOT EXISTS (SELECT 1 FROM user_blocks b
+                         WHERE (b.blocker_id = $1 AND b.blocked_user_id = $2)
+                            OR (b.blocker_id = $2 AND b.blocked_user_id = $1))
+      LIMIT 1`,
+    [low, high, userId]
+  );
+  if (!rows.length) return null;
+  return { conversationId: rows[0].conversation_id, created: false, memberIds: [systemUserId, userId] };
+}
+
 // #3624: a bot message's structured part (the questions it asks with their
 // suggested answers, and the request the message is about). Written by the
 // platform only: sendMessage takes it as a separate argument, never from a
@@ -2695,6 +2734,7 @@ module.exports = {
   createGroup,
   createAdmittedGroup,
   ensureAdmittedDirect,
+  findAdmittedDirect,
   openAdmittedDirect,
   setMessageMetadata,
   publicMetadata,

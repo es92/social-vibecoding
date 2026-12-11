@@ -420,5 +420,5 @@ test('another project\'s thread is never followed, and the Workshop closes it on
   assert.match(workshop, /if \(was === undefined \|\| was === \(v\.slug \?\? null\)\) return;/, 'only a real project change closes it');
   assert.match(workshop, /route\.host === WORKSHOP_CHAT_HOST && route\.threadRootId\) closeThread\(\)/, 'the Workshop\'s own thread is closed');
   assert.match(workshop, /newThreadIn\(\)[\s\S]{0,80}closeNewThread\(\)/, 'and its unsent new chat');
-  assert.match(workshop, /<BesideChat botId=\{botId\} slug=\{slug\} project=\{slug\}/, 'the Workshop passes the project explicitly');
+  assert.match(workshop, /<BesideChat botId=\{botId\} failed=\{botFailed\} onRetry=\{retryBot\} slug=\{slug\} project=\{slug\}/, 'the Workshop passes the project explicitly');
 });

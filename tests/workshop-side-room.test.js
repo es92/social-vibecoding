@@ -66,3 +66,39 @@ test('the Workshop takes the compact room on its List view only; the Board keeps
   // Nothing else in the Workshop asks the window alone any more.
   assert.doesNotMatch(WORKSHOP, /useMediaFlag\(WORKSHOP_SIDE_QUERY\)/);
 });
+
+// ALL WORKSHOP THREADS FROM THE FIRST PAINT (11 Dec 2026). app.js's boot step
+// draws the page's room before the bundle arrives (App._drawBootList), with
+// its own copy of the rule, since a classic script cannot import this module.
+// The two must answer alike, or the List drawn at the first paint is not the
+// one the page draws once mounted.
+test('the boot step\'s room for All workshop threads is sideRoomFor, case for case', () => {
+  const { sideRoomFor, WORKSHOP_SIDE_COMPACT_MIN } = loadTsx(ROOM);
+  const app = fs.readFileSync(path.join(ROOT, 'public/js/app.js'), 'utf8');
+  const src = app.match(/App\._listRoomFor = function _listRoomFor\(\{ wide, desktop, page \}\) \{[\s\S]*?\n\};\n/);
+  assert.ok(src, 'app.js defines App._listRoomFor');
+  const App = {};
+  new Function('App', src[0])(App);
+  for (const wide of [true, false]) {
+    for (const desktop of [true, false]) {
+      for (let page = 0; page <= 1400; page += 1) {
+        const shape = { wide, desktop, page };
+        assert.equal(App._listRoomFor(shape), sideRoomFor(shape), JSON.stringify(shape));
+      }
+    }
+  }
+  assert.equal(WORKSHOP_SIDE_COMPACT_MIN, 700, 'the floor app.js spells');
+  // Its window queries are side-room.ts's.
+  const layout = fs.readFileSync(path.join(ROOT, 'frontend/src/lib/layout.ts'), 'utf8');
+  assert.match(layout, /export const WORKSHOP_SIDE_QUERY = '\(min-width: 1180px\)';/);
+  assert.match(layout, /export const DESKTOP_QUERY = '\(min-width: 768px\)';/);
+  const draw = app.slice(app.indexOf('App._drawBootList = function'), app.indexOf('App._listRoomFor = function'));
+  // (tests/layout-widths.test.js holds each copy to the module's.)
+  assert.match(draw, /wide: window\.matchMedia\(\(layout && layout\.WORKSHOP_SIDE_QUERY\) \|\| '\(min-width: 1180px\)'\)\.matches,\s+desktop: window\.matchMedia\(App\._desktopQuery\(\)\)\.matches,/);
+  // Measured off the box the page itself measures (../features/ai/index.tsx aiRoomBox).
+  assert.match(draw, /document\.querySelector\('#ai-screen > \.dev-ws-room'\)/);
+  assert.match(fs.readFileSync(path.join(ROOT, 'frontend/src/features/ai/index.tsx'), 'utf8'),
+    /const aiRoomBox = \(\): Element \| null => document\.querySelector\('#ai-screen > \.dev-ws-room'\);/);
+  // It draws it only on the page it revealed.
+  assert.match(app, /if \(target === 'ai-screen'\) \{\s+try \{ App\._drawBootList\(\); \} catch \(err\) \{ \/\* hydration draws it, as before \*\/ \}\s+\}/);
+});

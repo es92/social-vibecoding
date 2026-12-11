@@ -234,8 +234,10 @@ test('#3494: exactly one copy of the thread is drawn, and the page\'s has no hea
   const embedded = SCREEN.slice(SCREEN.indexOf('export function EmbeddedConversation('), SCREEN.indexOf('export function MessagesScreen('));
   // #3653: with the place a door named in the room, taken once (`take`).
   // 30 Nov 2026: by its page's name (`host`), so it gives back only what it holds.
-  assert.match(embedded, /if \(!active \|\| messagesOpen\) return undefined;\s*embed\(conversationId, take\(\), \{ threadsOnly, host \}\);\s*return \(\) => release\(conversationId, host\);/);
-  assert.match(embedded, /const here = !!snap\.route\.embedded && snap\.route\.conversationId === conversationId\s*&& \(!host \|\| !snap\.route\.host \|\| snap\.route\.host === host\);/,
+  // 11 Dec 2026: and once its chat is known; the chat takes the column's new
+  // chat drawn before it was, in the same commit (new-thread.tsx adoptNewThread).
+  assert.match(embedded, /if \(!active \|\| messagesOpen \|\| conversationId == null\) return undefined;\s*embed\(conversationId, take\(\), \{ threadsOnly, host \}\);(\s*\/\/[^\n]*)*\s*if \(threadsOnly\) adoptNewThread\(conversationId\);\s*return \(\) => release\(conversationId, host\);/);
+  assert.match(embedded, /const here = conversationId != null && !!snap\.route\.embedded && snap\.route\.conversationId === conversationId\s*&& \(!host \|\| !snap\.route\.host \|\| snap\.route\.host === host\);/,
     'a copy draws the room only while its page holds it');
   // Polish board #19: until the room is in place, the room's own loading row.
   assert.match(embedded, /\{here \? <ConversationThread embedded \/> : <ChannelLoading \/>\}/);
@@ -244,7 +246,11 @@ test('#3494: exactly one copy of the thread is drawn, and the page\'s has no hea
   // 14 Nov 2026: the chat with Homeroom bot is mounted threads only
   // (`threadsOnly`): no copy of the conversation's own stream, the thread
   // alone under its own head, and the bot's work kept current beside it.
-  assert.match(embedded, /if \(threadsOnly\) \{\s*return \(\s*<div className=\{`messages-layout messages-layout-embedded messages-has-reply-thread\$\{blank \? ' messages-has-blank-thread' : ''\}`\} data-bot-threads="">\s*\{here \? <BotThreadsSync conversationId=\{conversationId\} \/> : null\}\s*\{here && snap\.route\.threadRootId \? <ReplyThreadPanel alone onBack=\{onBack\} \/> : null\}\s*\{blank \? <NewThreadPanel conversationId=\{conversationId\} \/> : null\}\s*<\/div>/);
+  // 11 Dec 2026: before the chat is known, the column's new chat stands in
+  // the same place (so the chat taking it draws nothing again), and a thread
+  // asked for meanwhile waits under a loading line (ChatOpeningLine).
+  assert.match(embedded, /if \(threadsOnly\) \{\s*return \(\s*<div className=\{`messages-layout messages-layout-embedded messages-has-reply-thread\$\{blank \? ' messages-has-blank-thread' : ''\}`\} data-bot-threads="">\s*\{here && conversationId != null \? <BotThreadsSync conversationId=\{conversationId\} \/> : null\}\s*\{here && snap\.route\.threadRootId \? <ReplyThreadPanel alone onBack=\{onBack\} \/> : conversationId == null && !blank \? <ChatOpeningLine \/> : null\}\s*\{blank \? <NewThreadPanel conversationId=\{conversationId\} \/> : null\}\s*<\/div>/);
+  assert.match(embedded, /const blank = \(useNewThread\(conversationId\) && here && !snap\.route\.threadRootId\)\s*\|\| \(threadsOnly && waiting && !\(here && snap\.route\.threadRootId\)\);/);
 });
 
 test('#3494: the Discussion tab turns for Homeroom too; its #general is the Discussion\'s posts, not a chat (26 Nov 2026)', () => {

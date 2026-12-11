@@ -35,10 +35,13 @@ const APP = {
 function makeHome({ apps = 'unreached' } = {}) {
   const listeners = new Map();
   const later = [];
+  const cleared = [];
   const nudges = [];
+  const calls = [];
   let answer = apps;
   const sandbox = {
     console,
+    AbortController,
     App: { user: { id: 1 }, _isScreenVisible: () => true },
     PlatformUI: { toast: () => {} },
     Offline: { isOffline: () => false, nudge: () => nudges.push(1) },
@@ -51,17 +54,21 @@ function makeHome({ apps = 'unreached' } = {}) {
       addEventListener: () => {},
       body: { appendChild: () => {} },
     },
-    fetch: async (url) => {
+    fetch: async (url, init) => {
       if (!String(url).startsWith('/api/apps')) return { ok: true, json: async () => ({}) };
+      calls.push({ url: String(url), init });
       if (answer === 'unreached') throw new TypeError('Network request timed out');
       if (answer === 'refused') return { ok: false, status: 500, json: async () => ({}) };
+      // Headers arrive, the body never settles: the stall that left Home's
+      // skeleton up for good.
+      if (answer === 'stalled') return { ok: true, json: () => new Promise(() => {}) };
       return { ok: true, json: async () => ({ apps: answer }) };
     },
     location: { search: '', origin: 'https://sv.test' },
     URL,
     URLSearchParams,
     setTimeout: (fn, ms) => { later.push({ fn, ms }); return later.length; },
-    clearTimeout() {},
+    clearTimeout(id) { cleared.push(id); },
     setInterval: () => 0,
     clearInterval() {},
     localStorage: { getItem: () => null, setItem: () => {} },
@@ -93,6 +100,8 @@ function makeHome({ apps = 'unreached' } = {}) {
     answer(next) { answer = next; },
     backOnline,
     later,
+    cleared,
+    calls,
     nudges,
   };
 }
@@ -156,4 +165,92 @@ test('back online, Home is read again when its last read failed, and once', asyn
   h.Home._loadInFlight = Promise.resolve();
   h.later.find((entry) => entry.ms === 1500).fn();
   assert.equal(loads, 1, 'no second read of the same return');
+});
+
+// ── The whole answer is bounded, not only its headers ─────────────────
+//
+// read-timeout.ts gives up when no headers arrive; a body that stops
+// partway never rejects, so /api/apps's res.json() (the platform's largest
+// read) left Home on its skeleton, and every later load() queued behind the
+// read that never settled. Home now races the whole read against
+// APPS_READ_DEADLINE_MS and takes the same failure path.
+
+// The latest 15 s deadline registered: earlier reads (and loads that answered)
+// leave their own, already-settled or cleared timers in the same list.
+const deadlineOf = (h) => h.later.filter((entry) => entry.ms === 15000).pop();
+
+test('a stalled body with nothing drawn becomes the error card and its Try again', async () => {
+  const h = makeHome({ apps: 'stalled' });
+  const run = h.Home.load();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(h.grid().notice, null, 'still the skeleton while it waits');
+  const deadline = deadlineOf(h);
+  assert.ok(deadline, 'the read has a deadline');
+  deadline.fn();
+  await run;
+  assert.deepEqual(h.grid().notice, { text: "Couldn't load your apps", tone: 'error' });
+  assert.equal(h.Home._appsSettled, true);
+  assert.equal(h.Home._appsLoaded, false);
+  assert.equal(h.Home._loadInFlight, null, 'the single flight let go');
+});
+
+test('a stalled body leaves a grid already drawn as it is', async () => {
+  const h = makeHome({ apps: [APP] });
+  await h.Home.load();
+  assert.equal(h.grid().items.length, 1);
+  h.answer('stalled');
+  const run = h.Home.load();
+  await new Promise((resolve) => setImmediate(resolve));
+  deadlineOf(h).fn();
+  await run;
+  const state = h.grid();
+  assert.equal(state.notice, null, 'no error card over it');
+  assert.equal(state.items.length, 1, 'the app is still there');
+  assert.equal(h.Home._lastLoadFailed, true);
+  assert.equal(h.nudges.length, 1, 'the probe was nudged');
+});
+
+test('Try again after the deadline starts a fresh read at once', async () => {
+  const h = makeHome({ apps: 'stalled' });
+  const run = h.Home.load();
+  await new Promise((resolve) => setImmediate(resolve));
+  deadlineOf(h).fn();
+  await run;
+  assert.equal(h.calls.length, 1);
+
+  h.answer([APP]);
+  await h.Home.load();
+  assert.equal(h.calls.length, 2, 'a new request, not queued behind the stalled one');
+  assert.equal(h.grid().notice, null);
+  assert.equal(h.grid().items.length, 1, 'and the apps are drawn');
+});
+
+test('the deadline aborts the request; a read that answers in time is never aborted', async () => {
+  const stalledHome = makeHome({ apps: 'stalled' });
+  const run = stalledHome.Home.load();
+  await new Promise((resolve) => setImmediate(resolve));
+  const signal = stalledHome.calls[0].init.signal;
+  assert.equal(signal.aborted, false);
+  deadlineOf(stalledHome).fn();
+  assert.equal(signal.aborted, true, 'the stalled request was aborted');
+  await run;
+
+  const h = makeHome({ apps: [APP] });
+  await h.Home.load();
+  assert.equal(h.calls[0].init.signal.aborted, false);
+  const deadline = deadlineOf(h);
+  assert.ok(h.cleared.includes(h.later.indexOf(deadline) + 1), 'the deadline timer was cleared');
+});
+
+// The card only reaches the screen if the section stays: an empty grid with
+// no create tile hid My apps, error card and Try again with it, and the card
+// sat in one fixed-height tile row.
+test('the failed grid keeps the My apps section and its card is a full row', () => {
+  const index = read('frontend/src/features/home/index.tsx');
+  const noApps = /const noApps = ([^;]+);/s.exec(index);
+  assert.ok(noApps, 'the hiding rule is still there');
+  assert.match(noApps[1], /grid\.notice/, 'an error notice keeps the section');
+  const css = read('public/css/app.css');
+  assert.match(css, /#app-list:has\(> \.apps-load-error\)\s*\{\s*grid-auto-rows: auto;/,
+    'the card sizes its row instead of being clipped to one tile cell');
 });

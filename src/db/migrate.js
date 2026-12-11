@@ -254,6 +254,11 @@ const STAGING_SEEDS = Object.freeze([
   // take part in, with a vote waiting that the capture member can see and
   // cannot cast. Obviously fake, staging only.
   stagingSeed('seedStagingCollabOnlyVote', async (pool, config) => { await seedStagingCollabOnlyVote(pool); }),
+  // #7693's shots: the Who can see & change it sheet with a change to who
+  // decides up for a vote, so reopening it shows that change instead of
+  // "Nothing changed yet". The shots' member fixture (usernode-capture) made
+  // the project and proposed the change. Obviously fake, staging only.
+  stagingSeed('seedStagingWhoDecidesPending', async (pool, config) => { await seedStagingWhoDecidesPending(pool); }),
   // #6990's shots: a request with an open vote to close it, so the Votes
   // card that now shows a saved vote at once has a state to show.
   stagingSeed('seedStagingCloseVote', async (pool, config) => { await seedStagingCloseVote(pool); }),
@@ -2599,6 +2604,59 @@ async function seedStagingPrivateRequest(pool) {
   } catch (err) {
     log.warn('db', 'Staging private request seeding failed', { message: err.message });
   }
+}
+
+// #7693's shots: the Who can see & change it sheet when a change to who
+// decides is up for a vote and nothing new was picked. Before the fix the
+// summary read "Nothing changed yet", as if the saved change had been lost.
+// The project belongs to the shots' member fixture (usernode-capture), so
+// the sheet offers it to her, and carries an obviously fake repository
+// address because the community read requires one to report a manager's
+// waiting change. Nothing here is a signal the code reads to decide
+// anything, and a staging copy never acts on the change. Idempotent by slug
+// and branch; strictly a no-op outside staging.
+async function seedStagingWhoDecidesPending(pool) {
+  if (process.env.USERNODE_ENV !== 'staging') return seedSkipped('not staging');
+  const tx = await pool.connect();
+  try {
+    await tx.query('BEGIN');
+    const member = (await tx.query("SELECT id FROM users WHERE username = 'usernode-capture' LIMIT 1")).rows[0];
+    if (!member) { await tx.query('ROLLBACK'); return seedSkipped('no user usernode-capture'); }
+    const slug = 'staging-demo-who-decides-pending';
+    await tx.query(
+      `INSERT INTO apps (name, slug, repo_url, status, created_by, view_visibility, collab_visibility)
+       SELECT 'Staging demo: a change to who decides, up for a vote',
+              'staging-demo-who-decides-pending',
+              'https://github.com/staging-demo/who-decides-pending', 'running', $1, 'private', 'private'
+        WHERE NOT EXISTS (SELECT 1 FROM apps WHERE slug = 'staging-demo-who-decides-pending')`,
+      [member.id]);
+    const app = (await tx.query('SELECT id, community_id FROM apps WHERE slug = $1', [slug])).rows[0];
+    if (!app) { await tx.query('ROLLBACK'); return seedSkipped('no who-decides demo project'); }
+    await tx.query(
+      `INSERT INTO app_collaborators (app_id, user_id, status) VALUES ($1, $2, 'member')
+       ON CONFLICT DO NOTHING`, [app.id, member.id]);
+    if (app.community_id) {
+      await tx.query(
+        `INSERT INTO community_members (community_id, user_id, source) VALUES ($1, $2, 'joined')
+         ON CONFLICT DO NOTHING`, [app.community_id, member.id]);
+    }
+    await tx.query(
+      `INSERT INTO chat_sessions (app_id, user_id, branch_name, session_title, pr_number, pr_title,
+                                  linked_issues, status, shared_at, promoted_at, check_state,
+                                  integration_merges_clean, pr_summary_md)
+       SELECT $1, $2, 'who-decides/staging-fixture-pending',
+              'Staging demo: a change to who decides', 96665,
+              'Change who decides: add the group temp admin', '{}'::int[], 'promoted', NOW(), NOW(),
+              'passing', TRUE,
+              'Obviously fake: a change to who can see and change this project, up for a vote.'
+        WHERE NOT EXISTS (SELECT 1 FROM chat_sessions
+                           WHERE app_id = $1 AND branch_name = 'who-decides/staging-fixture-pending')`,
+      [app.id, member.id]);
+    await tx.query('COMMIT');
+  } catch (err) {
+    await tx.query('ROLLBACK');
+    log.warn('db', 'Staging who-decides pending seed failed', { message: err.message });
+  } finally { tx.release(); }
 }
 
 // #6664's shots: a project that lets anyone see it but only its collaborators

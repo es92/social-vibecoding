@@ -14,6 +14,15 @@
  *
  * Nothing is read in the first render: the cards start as DEFAULT_OPEN and
  * `useOpenCards` reads what is stored after it mounts.
+ *
+ * THE TRAY STARTS SHUT (11 Dec 2026, ./list-tray.tsx). In progress and Done
+ * are the tray now, open while either is. Before it they were cards of the
+ * list, and anyone who had left Done or In progress open got the tray open
+ * over their list on every visit. So what is stored is marked as written
+ * since the tray (`TRAY_SAVE`), and In progress and Done are read back only
+ * from a save that carries the mark: an older save keeps its Needs you and
+ * Waiting on someone, and the tray is shut. Every save from here on carries
+ * it, so what a person does to the tray is kept as before.
  */
 
 import { useEffect, useSyncExternalStore } from 'react';
@@ -30,18 +39,32 @@ const KEY = 'devBoardCardsOpen';
 
 const isKey = (key: unknown): key is CardKey => typeof key === 'string' && (CARD_KEYS as readonly string[]).includes(key);
 
+/** The mark on a save written since the tray (`{ …, "tray": 1 }`): only such a save opens it. */
+export const TRAY_SAVE = 1;
+
+/** The tray's two sections (./list-tray.tsx): read back only from a save made since it. */
+const IN_TRAY: readonly CardKey[] = ['progress', 'done'];
+
 /** Pure: what was stored, read as the cards' state; anything unreadable is the default. */
 export function storedOpen(raw: string | null): OpenCards {
   if (!raw) return DEFAULT_OPEN;
   let parsed: unknown = null;
   try { parsed = JSON.parse(raw); } catch { return DEFAULT_OPEN; }
   if (!parsed || typeof parsed !== 'object') return DEFAULT_OPEN;
+  const saved = parsed as Record<string, unknown>;
+  const sinceTray = saved.tray === TRAY_SAVE;
   const out = { ...DEFAULT_OPEN };
   for (const key of CARD_KEYS) {
-    const value = (parsed as Record<string, unknown>)[key];
+    if (!sinceTray && IN_TRAY.includes(key)) continue;
+    const value = saved[key];
     if (typeof value === 'boolean') out[key] = value;
   }
   return out;
+}
+
+/** Pure: the cards' state as it is saved, with the mark that it was saved since the tray. */
+export function savedOpen(open: OpenCards): string {
+  return JSON.stringify({ ...open, tray: TRAY_SAVE });
 }
 
 /** Pure: the cards an address opens (`?cards=progress,done`), or null when it names none. */
@@ -93,7 +116,7 @@ export function cardsStore(key: string): CardsStore {
   function setCardOpen(card: CardKey, value: boolean): void {
     load();
     open = { ...open, [card]: value };
-    try { window.localStorage.setItem(key, JSON.stringify(open)); } catch { /* a private window keeps it for this visit only */ }
+    try { window.localStorage.setItem(key, savedOpen(open)); } catch { /* a private window keeps it for this visit only */ }
     listeners.forEach((fn) => fn());
   }
 

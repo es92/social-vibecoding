@@ -9955,6 +9955,11 @@ App._applyBootScreen = function _applyBootScreen() {
   if (!target || target === 'home-screen') return;
   App._revealBootScreen('home-screen', false);
   App._revealBootScreen(target, true);
+  // All workshop threads is drawn as its List from this paint on, not from
+  // hydration's (_drawBootList). Guarded: a throw costs this and nothing else.
+  if (target === 'ai-screen') {
+    try { App._drawBootList(); } catch (err) { /* hydration draws it, as before */ }
+  }
   // The tab bar's cold-boot answer, published for the same reason the screen
   // roots' is: a bar that paints on a deep link into an app and is taken away
   // by the router a moment later is a flash on the route people arrive on
@@ -9986,6 +9991,62 @@ App._revealBootScreen = function _revealBootScreen(id, visible) {
   if (App.REACT_SCREEN_IDS.includes(id)) App.Visibility.publish(id, visible);
   const el = document.getElementById(id);
   if (el) el.classList.toggle('hidden', !visible);
+};
+
+/**
+ * ALL WORKSHOP THREADS, DRAWN AS ITS LIST FROM THE FIRST PAINT (11 Dec 2026).
+ *
+ * app.css draws the page (features/ai/index.tsx AiScreen) by three marks on
+ * its root, `#ai-screen > .dev-ws`: `data-ws-view="list"`, which every rule
+ * of the quiet List hangs off (172 of them), and `data-ws-list-split` /
+ * `data-ws-list-compact`, the room the page has beside the rail for the chat
+ * (features/dev-board/workshop/side-room.ts), which from 768px decides how
+ * wide its card is. AiScreen draws them once it is mounted, and the
+ * prerender has none: it has no route and no window. So a cold load whose
+ * page this step revealed painted it bare for as long as the bundle took to
+ * arrive (0.2 to 0.6s; 1.4s at 4x CPU): New chat a round "+" with its words
+ * under it, the search cut to "Search r", each section a card 80px tall,
+ * and from 768px a page as wide as the window where its card is 380px (274px
+ * in a 1024px window). Then hydration drew the List over it.
+ *
+ * So the marks are drawn here, on the page just revealed, as AiScreen draws
+ * them for this window. This is the reveal's handover, not a second owner:
+ * AiScreen hydrates with the marks the document carries (features/ai/
+ * list-marks.ts) and draws its own only once mounted, from the same inputs,
+ * so React takes these over and nothing here writes them again. The room is
+ * `_listRoomFor`, side-room.ts's sideRoomFor over the box AiScreen measures
+ * (tests/workshop-side-room.test.js holds the two to each other), read
+ * after the view is drawn because app.css lays that box out only under the
+ * List. tests/ai-cold-entry-browser.test.js measures the page drawn here
+ * against the page after hydration.
+ */
+App._drawBootList = function _drawBootList() {
+  const root = document.querySelector('#ai-screen > .dev-ws');
+  if (!root) return;
+  root.setAttribute('data-ws-view', 'list');
+  const box = document.querySelector('#ai-screen > .dev-ws-room');
+  // lib/layout.ts's queries, as _desktopQuery reads them; the bundle has not
+  // published them yet at this point, so their copies are what is read.
+  const layout = window.PlatformLayout;
+  const room = App._listRoomFor({
+    wide: window.matchMedia((layout && layout.WORKSHOP_SIDE_QUERY) || '(min-width: 1180px)').matches,
+    desktop: window.matchMedia(App._desktopQuery()).matches,
+    page: box ? box.getBoundingClientRect().width : 0,
+  });
+  if (room) root.setAttribute('data-ws-list-split', '');
+  if (room === 'compact') root.setAttribute('data-ws-list-compact', '');
+};
+
+/**
+ * side-room.ts's sideRoomFor, rule for rule: a window of 1180px (its
+ * WORKSHOP_SIDE_QUERY) is wide; from 768px (DESKTOP_QUERY) the card has
+ * room for a compact List and the chat when the page's box, less the card's
+ * gaps (8 + 12), is 700px (FLOOR.workshopSideCompact).
+ */
+App._listRoomFor = function _listRoomFor({ wide, desktop, page }) {
+  if (wide) return 'wide';
+  if (!desktop) return null;
+  return page - (8 + 12) >= 700 ? 'compact' : null;
 };
 
 /**

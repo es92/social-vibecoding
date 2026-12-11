@@ -7,6 +7,12 @@
 // improvement dialog (features/dialogs/feedback-controller.js); the
 // platform's signal service files the dependency audit's findings here too.
 //
+// 11 Dec 2026: where the Workshop draws its List, they are a section of the
+// list after Waiting on someone (../list/private-card.tsx), read through
+// usePrivateRequestList and opened in place with RequestDetail, both here.
+// Where it draws the Board, its quiet row (PrivateRequestsDoor) still opens
+// them as a page of their own (PrivateRequestsPage).
+//
 // Nothing renders for anyone else, and nothing renders on the first pass:
 // whether the viewer is an admin is read in an effect, so the server render
 // and the first client render agree. The routes answer 404 to a non-admin
@@ -22,7 +28,7 @@ import { agoStamp } from '../../../lib/timestamp';
 import { PageBack } from './page-back';
 import { PRIVATE_REQUEST_OPEN, peekPendingPrivateRequest, takePendingPrivateRequest } from './private-request-door';
 
-interface PrivateRequest {
+export interface PrivateRequest {
   id: number;
   title: string;
   description: string;
@@ -47,6 +53,66 @@ function viewerIsAdmin(): boolean {
   return !!user?.isAdmin;
 }
 
+export interface PrivateRequestList {
+  /** The viewer is a platform admin: false on the first render, read in an effect. */
+  admin: boolean;
+  /** This project's open private requests, newest first; none for anyone else. */
+  requests: PrivateRequest[];
+  /** A full admin: may comment and close. */
+  canWrite: boolean;
+  /** Read them again. */
+  reload: () => void;
+  /** Take one out at once (it was closed here). */
+  drop: (id: number) => void;
+}
+
+/**
+ * ONE PROJECT'S OPEN PRIVATE REQUESTS, FOR AN ADMIN (11 Dec 2026). The
+ * Workshop's quiet row, its Private requests page and the List's section
+ * (../list/private-card.tsx) all read them here. Whether the viewer is an
+ * admin is read in an effect, so the first render is everyone's; for anyone
+ * else nothing is asked for at all, and the route answers 404 either way.
+ * Read again when the dialog files one (PRIVATE_REQUESTS_CHANGED).
+ */
+export function usePrivateRequestList(slug: string): PrivateRequestList {
+  const [admin, setAdmin] = useState(false);
+  const [held, setHeld] = useState<{ slug: string; requests: PrivateRequest[]; canWrite: boolean }>({ slug: '', requests: [], canWrite: false });
+  const [bump, setBump] = useState(0);
+
+  useEffect(() => { setAdmin(viewerIsAdmin()); }, []);
+
+  useEffect(() => {
+    if (!admin || !slug) return undefined;
+    let live = true;
+    fetch(`/api/apps/${encodeURIComponent(slug)}/private-requests`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!live || !data) return;
+        setHeld({ slug, requests: Array.isArray(data.requests) ? data.requests : [], canWrite: !!data.canWrite });
+      })
+      .catch(() => { /* what was read stays */ });
+    return () => { live = false; };
+  }, [admin, slug, bump]);
+
+  useEffect(() => {
+    if (!admin) return undefined;
+    const onChanged = (event: Event) => {
+      const changed = (event as CustomEvent<{ slug?: string | null }>).detail?.slug;
+      if (changed && changed !== slug) return;
+      setBump((n) => n + 1);
+    };
+    window.addEventListener(PRIVATE_REQUESTS_CHANGED, onChanged);
+    return () => window.removeEventListener(PRIVATE_REQUESTS_CHANGED, onChanged);
+  }, [admin, slug]);
+
+  const reload = useCallback(() => setBump((n) => n + 1), []);
+  const drop = useCallback((id: number) => {
+    setHeld((had) => ({ ...had, requests: had.requests.filter((r) => r.id !== id) }));
+  }, []);
+  const mine = held.slug === slug;
+  return { admin, requests: mine ? held.requests : [], canWrite: mine && held.canWrite, reload, drop };
+}
+
 async function postJson(url: string, body?: unknown): Promise<Response> {
   return fetch(url, {
     method: 'POST',
@@ -55,7 +121,8 @@ async function postJson(url: string, body?: unknown): Promise<Response> {
   });
 }
 
-function RequestDetail({ slug, request, canWrite, onClosed }: {
+/** One private request opened: what it says, its comments, the comment box and Close request (the page's rows and the List's section). */
+export function RequestDetail({ slug, request, canWrite, onClosed }: {
   slug: string;
   request: PrivateRequest;
   canWrite: boolean;
@@ -172,31 +239,22 @@ function RequestDetail({ slug, request, canWrite, onClosed }: {
  * under the Workshop (PrivateRequestsPage). Only for an admin, and only
  * while there are some, as the section was. A door that names one (the
  * bell's row) opens that page, whose list then expands it.
+ *
+ * 11 Dec 2026: the Board's alone. The List draws them as a section of its
+ * own (../list/private-card.tsx), so the Workshop draws this row only
+ * while the Board is up (./workshop.tsx).
  */
 export function PrivateRequestsDoor({ slug, onOpen }: { slug: string; onOpen: () => void }): ReactNode {
   const t = useMessages('project');
-  const [count, setCount] = useState(0);
+  const { requests } = usePrivateRequestList(slug);
   useEffect(() => {
     if (!slug || !viewerIsAdmin()) return undefined;
-    let live = true;
-    const read = () => {
-      fetch(`/api/apps/${encodeURIComponent(slug)}/private-requests`)
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data) => { if (live && data) setCount(Array.isArray(data.requests) ? data.requests.length : 0); })
-        .catch(() => { /* the row stays as it was */ });
-    };
     const asked = () => { if (peekPendingPrivateRequest(slug)) onOpen(); };
-    read();
     asked();
-    window.addEventListener(PRIVATE_REQUESTS_CHANGED, read);
     window.addEventListener(PRIVATE_REQUEST_OPEN, asked);
-    return () => {
-      live = false;
-      window.removeEventListener(PRIVATE_REQUESTS_CHANGED, read);
-      window.removeEventListener(PRIVATE_REQUEST_OPEN, asked);
-    };
+    return () => window.removeEventListener(PRIVATE_REQUEST_OPEN, asked);
   }, [slug]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!count) return null;
+  if (!requests.length) return null;
   return (
     <button type="button" className="dev-ws-front-private" data-ws-front-private="" onClick={onOpen}>
       <LockIcon className="dev-ws-front-private-lock" aria-hidden="true" />
@@ -221,56 +279,25 @@ export function PrivateRequestsPage({ slug, onBack }: { slug: string; onBack: ()
 
 export function PrivateRequests({ slug, page = false }: { slug: string; page?: boolean }): ReactNode {
   const t = useMessages('project');
-  const [admin, setAdmin] = useState(false);
-  const [requests, setRequests] = useState<PrivateRequest[]>([]);
-  const [canWrite, setCanWrite] = useState(false);
+  const { admin, requests, canWrite, reload, drop } = usePrivateRequestList(slug);
   const [openId, setOpenId] = useState<number | null>(null);
   // The request a door asked for (private-request-door.ts), until the list
   // holds it.
   const [wanted, setWanted] = useState<number | null>(null);
 
-  useEffect(() => { setAdmin(viewerIsAdmin()); }, []);
-
-  const load = useCallback(() => {
-    if (!slug || !viewerIsAdmin()) return () => {};
-    let live = true;
-    fetch(`/api/apps/${encodeURIComponent(slug)}/private-requests`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!live || !data) return;
-        setRequests(Array.isArray(data.requests) ? data.requests : []);
-        setCanWrite(!!data.canWrite);
-      })
-      .catch(() => { /* the section stays as it was */ });
-    return () => { live = false; };
-  }, [slug]);
-
   useEffect(() => {
     if (!admin) return undefined;
-    let cancel = load();
-    const onChanged = (event: Event) => {
-      const changed = (event as CustomEvent<{ slug?: string | null }>).detail?.slug;
-      if (changed && changed !== slug) return;
-      cancel();
-      cancel = load();
-    };
     const onOpen = () => {
       const id = takePendingPrivateRequest(slug);
       if (id == null) return;
       setWanted(id);
       // It may be newer than the list.
-      cancel();
-      cancel = load();
+      reload();
     };
     onOpen();
-    window.addEventListener(PRIVATE_REQUESTS_CHANGED, onChanged);
     window.addEventListener(PRIVATE_REQUEST_OPEN, onOpen);
-    return () => {
-      cancel();
-      window.removeEventListener(PRIVATE_REQUESTS_CHANGED, onChanged);
-      window.removeEventListener(PRIVATE_REQUEST_OPEN, onOpen);
-    };
-  }, [admin, load, slug]);
+    return () => window.removeEventListener(PRIVATE_REQUEST_OPEN, onOpen);
+  }, [admin, reload, slug]);
 
   useEffect(() => {
     if (wanted == null || !requests.some((r) => r.id === wanted)) return;
@@ -326,7 +353,7 @@ export function PrivateRequests({ slug, page = false }: { slug: string; page?: b
                   canWrite={canWrite}
                   onClosed={() => {
                     setOpenId(null);
-                    setRequests((list) => list.filter((x) => x.id !== r.id));
+                    drop(r.id);
                   }}
                 />
               ) : null}

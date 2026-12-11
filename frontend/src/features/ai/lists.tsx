@@ -212,6 +212,7 @@ function RowButton({ line, inLitRow = false, striped = false }: { line: Line; in
       data-ai-fresh={line.fresh ? '' : undefined}
       data-ai-new={line.isNew ? '' : undefined}
       aria-current={line.lit ? 'true' : undefined}
+      aria-expanded={line.expanded}
     >
       {line.fresh || line.isNew ? <span className={DOT} aria-hidden="true" data-ai-dot="" /> : null}
       <RowTile app={line.app} pic={line.pic} glyph={line.glyph} />
@@ -1657,7 +1658,6 @@ export function AiCards(props: AiBandsProps): ReactNode {
         line: settled ? doneLine : t('messages:ai.history.loading'),
         badge: settled && today && !searching ? { text: tp('project:boardList.card.today', { count: today }), state: 'plain' } : null,
         open: opened.done || doneAsked > 0,
-        lit: doneShown.some((line) => line.lit),
         some: doneShown.length > 0 || doneMoreThere || pastWeeks.length > 0,
         onToggle: (next) => { setDoneAsked(0); botTabCards.setCardOpen('done', next); },
         children: (

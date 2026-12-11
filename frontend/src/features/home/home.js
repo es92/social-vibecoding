@@ -36,6 +36,15 @@ import { buildLineTileClass, buildLineTileOf, buildLineTileWordsOf, tileStageOf 
 import { installHomeSearchShortcut } from './search-shortcut';
 import { DESKTOP_QUERY } from '../../lib/layout';
 
+// How long Home waits for the whole /api/apps answer before it gives up and
+// shows the error card with its Try again. It matches READ_TIMEOUT_MS in
+// lib/read-timeout.ts, which stops a read that has no response headers, but a
+// body that stops partway is never cut off there: /api/apps is the platform's
+// largest read, and a stalled body left res.json() pending for good with the
+// skeleton still up. A local constant rather than an import because the node
+// test harness (tests/helpers/home-modules.js) supplies each of home.js's
+// imports by hand.
+const APPS_READ_DEADLINE_MS = 15_000;
 
 const Home = {
   // Can this viewer create apps right now? Derived per request by
@@ -156,6 +165,11 @@ const Home = {
       // #app-list is also non-empty for the failure state, so the DOM cannot
       // answer this question either.
       if (!Home._appsLoaded) return;
+      // A read that failed already painted its answer (the kept grid, the
+      // offline note or the error card). render() is the grid's authority and
+      // would paint the stale _apps over it — the error card gone, and with
+      // it the Try again the failure offered.
+      if (Home._lastLoadFailed) return;
       // An active search rebuilds the results grid for nothing.
       if ((Home._query || '').trim()) return;
       Home.render();
@@ -177,9 +191,37 @@ const Home = {
       // tiles there (routes/apps.js demoIconApps). No-op in production.
       const params = new URLSearchParams(location.search);
       const demoQS = params.get('demo') === '1' ? `?demo=1${params.get('curation') === '1' ? '&curation=1' : ''}` : '';
-      const res = await fetch(`/api/apps${demoQS}`).catch((err) => { unreached = true; throw err; });
-      if (!res.ok) throw new Error('Failed to load apps');
-      const { apps } = await res.json();
+      //
+      // The deadline covers the whole answer, headers and body: a fetch, the
+      // ok check and res.json() race one timer, and when it fires the request
+      // is aborted and the read rejects into the same failure path below.
+      // _loadOnce therefore always settles, so load()'s single flight clears
+      // and Try again starts a fresh request instead of queuing behind a read
+      // that never ends.
+      const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+      let deadline = null;
+      const stalled = new Promise((_, reject) => {
+        deadline = setTimeout(() => {
+          unreached = true;
+          try { ctrl?.abort(); } catch (_) { /* the request is gone either way */ }
+          reject(new TypeError('Network request timed out'));
+        }, APPS_READ_DEADLINE_MS);
+      });
+      let answer;
+      try {
+        answer = await Promise.race([
+          (async () => {
+            const res = await fetch(`/api/apps${demoQS}`, { signal: ctrl?.signal })
+              .catch((err) => { unreached = true; throw err; });
+            if (!res.ok) throw new Error('Failed to load apps');
+            return res.json();
+          })(),
+          stalled,
+        ]);
+      } finally {
+        clearTimeout(deadline);
+      }
+      const { apps } = answer;
       Home._lastLoadFailed = false;
       Home._apps = apps;
       // Set before render: currentLayout may now safely reconcile the stored

@@ -527,6 +527,22 @@ export function WhoDecidesDialog() {
                 {viewer.isCreator || !creator ? t('dialogs:whoDecides.proposeNoteYou') : t('dialogs:whoDecides.proposeNoteCreator', { creator })}
               </p>
             </>
+          ) : waiting ? (
+            <>
+              {/* Nothing was picked, but a change to who can see and change
+                  it is still up for a vote: say so, and link to it, instead
+                  of reading as if the save had been lost. */}
+              <div data-who-pending="">
+                <p className="text-[15px] font-[650]">{t('dialogs:whoDecides.pendingTitle')}</p>
+                {waiting.title ? <p className="mt-1 text-[13px] leading-snug text-zinc-600 dark:text-zinc-300" data-who-pending-title="">{waiting.title}</p> : null}
+                <p className="mt-1 text-[13px] leading-snug text-zinc-600 dark:text-zinc-300">
+                  {`${t('dialogs:whoDecides.pendingSub')} `}
+                  <a className={`font-semibold ${ACCENT_TEXT}`} href={changeHref(slug, waiting.session_id)} onClick={() => dialog.closeForNavigation()}>
+                    {t('dialogs:whoDecides.open')}
+                  </a>
+                </p>
+              </div>
+            </>
           ) : (
             <>
               <p className="text-[15px] font-[650]">{t('dialogs:whoDecides.nothing')}</p>

@@ -190,6 +190,20 @@ let blankIn: number | null = null;
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((fn) => fn());
 
+/**
+ * BEFORE THE CHAT IS KNOWN (11 Dec 2026). A page's chat column
+ * (../dev-board/list/beside-chat.tsx) draws its resting new chat the moment
+ * it opens, while it still asks the server which chat is the person's with
+ * the bot (POST /api/conversations/homeroom-bot). That answer can take
+ * seconds, and the column used to stand white until it came. Until then the
+ * new chat is open in no chat yet (`PENDING`): it is drawn and typed in as
+ * ever, and only what needs the chat waits for it, in place (a send, a file,
+ * Live preview). The answer hands it to the chat as it stands
+ * (`adoptNewThread`): nothing is drawn again, so what was typed, and where
+ * the caret is, stay.
+ */
+const PENDING = -1;
+
 /** What a new chat opens already set to, when its door named them (../ai/door.ts botNewAddress). */
 export interface NewThreadPreset {
   project: string | null;
@@ -231,6 +245,45 @@ let openTurn = 0;
 export function startNewThread(conversationId: number, fresh?: NewThreadPreset | null): void {
   if (!conversationId) return;
   closeThread();
+  openBlank(conversationId, fresh);
+}
+
+/**
+ * Open the column's new chat before the page knows which chat is the bot's
+ * (BEFORE THE CHAT IS KNOWN, above), set as startNewThread sets it. Nothing
+ * is open in a chat not known yet, so nothing is closed.
+ */
+export function startPendingNewThread(fresh?: NewThreadPreset | null): void {
+  openBlank(PENDING, fresh);
+}
+
+/**
+ * The page knows its chat now: a new chat drawn before it is that chat's,
+ * as it stands. Nothing about it changes (no door's settings taken again, no
+ * caret moved). False when no new chat was waiting for its chat.
+ */
+export function adoptNewThread(conversationId: number): boolean {
+  if (blankIn !== PENDING || !conversationId) return false;
+  blankIn = conversationId;
+  notify();
+  return true;
+}
+
+/** Whether a new chat is open before its chat is known. */
+export function useNewThreadPending(): boolean {
+  return useSyncExternalStore(
+    (fn) => { listeners.add(fn); return () => { listeners.delete(fn); }; },
+    () => blankIn === PENDING,
+    () => false,
+  );
+}
+
+/** The same, read at once. */
+export function newThreadPending(): boolean {
+  return blankIn === PENDING;
+}
+
+function openBlank(target: number, fresh?: NewThreadPreset | null): void {
   const held = takeCarried();
   // What a door just carried is what this chat is about, over anything the
   // page would have attached on its own. Words and a start (a project's
@@ -249,7 +302,7 @@ export function startNewThread(conversationId: number, fresh?: NewThreadPreset |
       }
     : fresh || null;
   if (preset) presetTurn += 1;
-  blankIn = conversationId;
+  blankIn = target;
   openTurn += 1;
   notify();
 }
@@ -268,7 +321,8 @@ function takeLiveAsk(): string {
 
 /** The chat a new chat is open in right now, else null: the live answer, for a caller that cannot wait for a render. */
 export function newThreadIn(): number | null {
-  return blankIn;
+  // One opened before its chat is known is in no chat yet (newThreadPending).
+  return blankIn === PENDING ? null : blankIn;
 }
 
 /** Close the new chat. */
@@ -337,6 +391,16 @@ export const NewThreadDocked = createContext(false);
  */
 export const NewThreadLook = createContext<'workshop' | null>(null);
 
+/**
+ * WHILE THE PAGE ASKS FOR ITS CHAT (11 Dec 2026; BEFORE THE CHAT IS KNOWN,
+ * above). `failed`: the server could not say which chat is the bot's, or
+ * did not answer in time, and this device knows none. A new chat drawn
+ * before its chat is known then says so in its card, in Messages' own words
+ * for a conversation that could not be loaded, with Try again (`retry`), and
+ * keeps what was typed. Its page provides it (../dev-board/list/beside-chat.tsx).
+ */
+export const ChatOpening = createContext<{ failed: boolean; retry: (() => void) | null }>({ failed: false, retry: null });
+
 /** The Workshop look's starts, in order, and their short words; the live start sits between add and ask. */
 const WORKSHOP_STARTS = [
   { key: 'fix', label: 'messages:newThread.workshop.starts.fix' },
@@ -362,11 +426,32 @@ const WORKSHOP_STARTS = [
  * usual way starts no preview.
  */
 
-/** The new chat itself, in a thread pane's place. */
-export function NewThreadPanel({ conversationId }: { conversationId: number }): ReactNode {
+/**
+ * The new chat itself, in a thread pane's place. `conversationId` is null
+ * while its page still asks which chat is the bot's (BEFORE THE CHAT IS
+ * KNOWN, above).
+ */
+export function NewThreadPanel({ conversationId }: { conversationId: number | null }): ReactNode {
   const t = useMessages('messages');
   const docked = useContext(NewThreadDocked);
   const workshop = useContext(NewThreadLook) === 'workshop' && docked;
+  const opening = useContext(ChatOpening);
+  // WHAT NEEDS THE CHAT WAITS FOR IT (11 Dec 2026). Typing, the starts, About
+  // and Agent need nothing from the server. A file waits as an upload under
+  // way until the chat is known; a send pressed before then waits too
+  // (`queued`), its button quiet as while a message is sent, and goes the
+  // moment the chat is known.
+  const chatRef = useRef(conversationId);
+  chatRef.current = conversationId;
+  const chatWaiters = useRef<Array<(id: number) => void>>([]);
+  const chatReady = (): Promise<number> => (chatRef.current
+    ? Promise.resolve(chatRef.current)
+    : new Promise((resolve) => { chatWaiters.current.push(resolve); }));
+  useEffect(() => {
+    if (!conversationId) return;
+    for (const resolve of chatWaiters.current.splice(0)) resolve(conversationId);
+  }, [conversationId]);
+  const [queued, setQueued] = useState(false);
   // #6963: the bot tab's list is hidden, and a new chat under its own head
   // offers the same way back to it.
   const { show: showList, restore: restoreList } = useListButton();
@@ -552,7 +637,7 @@ export function NewThreadPanel({ conversationId }: { conversationId: number }): 
       const thumbUrl = file.type.startsWith('image/') ? URL.createObjectURL(file) : null;
       setPending((items) => [...items, { key, file, thumbUrl }]);
       try {
-        const attachment = await api.uploadAttachment(conversationId, file);
+        const attachment = await api.uploadAttachment(await chatReady(), file);
         setAttachments((items) => [...items, attachment]);
         forgetPending(key);
       } catch (err) {
@@ -627,6 +712,7 @@ export function NewThreadPanel({ conversationId }: { conversationId: number }): 
     const content = words.trim();
     if (busy || dictating || uploading || (!content && !attachments.length && !object)) return;
     if (own) { handOff(content); return; }
+    if (!conversationId) { setQueued(true); return; }
     setBusy(true);
     setError(null);
     try {
@@ -653,7 +739,7 @@ export function NewThreadPanel({ conversationId }: { conversationId: number }): 
    */
   const liveReady = live && !own && !setup;
   const startLive = async () => {
-    if (!liveReady || busy || dictating || uploading) return;
+    if (!liveReady || busy || dictating || uploading || !conversationId) return;
     const content = words.trim();
     const carries = !!content || attachments.length > 0 || !!object;
     setBusy(true);
@@ -675,7 +761,16 @@ export function NewThreadPanel({ conversationId }: { conversationId: number }): 
       setBusy(false);
     }
   };
-  const holding = busy || dictating || uploading > 0;
+  // Live preview makes its thread at once, so it waits for the chat too.
+  const holding = busy || dictating || uploading > 0 || !conversationId;
+  // The send pressed before the chat was known goes now (WHAT NEEDS THE CHAT
+  // WAITS FOR IT, above), with the words the box holds as it goes, once any
+  // file still uploading has landed.
+  useEffect(() => {
+    if (!queued || !conversationId || uploading || dictating) return;
+    setQueued(false);
+    void send();
+  }, [queued, conversationId, uploading, dictating]); // eslint-disable-line react-hooks/exhaustive-deps
   // START EDITOR (27 Nov 2026): a door asked for the live preview at once (an
   // app's menu, ../app-context/app-context-sheet.tsx). It is started once the
   // project's name is read, so the column names the app as its own button
@@ -836,12 +931,16 @@ export function NewThreadPanel({ conversationId }: { conversationId: number }): 
                 <ArrowTopRightOnSquareIcon aria-hidden="true" />
               </button>
             ) : (
-              <button type="submit" className="messages-send" onMouseDown={(event) => event.preventDefault()} disabled={busy || dictating || uploading > 0 || (!words.trim() && !attachments.length && !object)} aria-label={t('messages:composer.send')} title={enterKey ? t('messages:composer.sendShortcut') : undefined} data-bot-new-thread-send="">
+              <button type="submit" className="messages-send" onMouseDown={(event) => event.preventDefault()} disabled={busy || queued || dictating || uploading > 0 || (!words.trim() && !attachments.length && !object)} aria-busy={busy || queued || undefined} aria-label={t('messages:composer.send')} title={enterKey ? t('messages:composer.sendShortcut') : undefined} data-bot-new-thread-send="" data-bot-new-thread-queued={queued ? '' : undefined}>
                 <ArrowUpIcon aria-hidden="true" />
               </button>
             )}
           </div>
           {error ? <InlineError className="mt-1 text-xs" message={error} /> : null}
+          {/* The page could not say which chat is the bot's (ChatOpening): said in place, with Try again; the box keeps its words. */}
+          {!error && !conversationId && opening.failed ? (
+            <InlineError className="mt-1 text-xs" message={t('messages:store.error.loadThread')} onRetry={opening.retry || undefined} rootAttrs={{ 'data-bot-chat-failed': '' }} />
+          ) : null}
           {keysHint ? <p className="mt-1 px-3 text-end text-[11px] leading-[15px] text-zinc-500 dark:text-zinc-400" data-enter-hint="">{t('messages:composer.newLineHint')}</p> : null}
           <div className="messages-composer-count mt-1 px-1 flex justify-end h-[15px]" data-near-limit={nearLimit ? '' : undefined} aria-hidden={!words.length}><span className={`text-[10px] leading-[15px] ${nearLimit ? 'text-amber-800 dark:text-amber-300' : 'text-zinc-500 dark:text-zinc-400'}`}>{words.length ? `${words.length}/8000` : ''}</span></div>
         </div>
@@ -853,7 +952,7 @@ export function NewThreadPanel({ conversationId }: { conversationId: number }): 
   const startLiveNow = () => { void startLive(); };
 
   return (
-    <aside className="messages-reply-pane platform-kb-column dc-lift dc-lift-session" aria-label={t('messages:newThread.title')} data-bot-new-thread-pane="" data-bot-new-thread-docked={docked ? '' : undefined} data-bot-new-thread-own={own || undefined} data-bot-new-thread-setup={setup ? builder : undefined} data-bot-new-thread-look={workshop ? 'workshop' : undefined}>
+    <aside className="messages-reply-pane platform-kb-column dc-lift dc-lift-session" aria-label={t('messages:newThread.title')} data-bot-new-thread-pane="" data-bot-new-thread-docked={docked ? '' : undefined} data-bot-new-thread-own={own || undefined} data-bot-new-thread-setup={setup ? builder : undefined} data-bot-new-thread-look={workshop ? 'workshop' : undefined} data-bot-new-thread-waiting={conversationId ? undefined : ''}>
       {workshop && !showList ? null : (
       <ThreadHeader
         lead={(

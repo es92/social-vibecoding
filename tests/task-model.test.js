@@ -322,7 +322,7 @@ test('rules 8 to 14: the heads, the search, one Filters, one note, a failed read
   // 12, 13. One note for a search with no match anywhere; the tab's failed card in the Workshop's cards too.
   const board = read('frontend/src/features/dev-board/list/board-list.tsx');
   const ws = board.slice(board.indexOf('// ── The board\'s rows, a card a section'));
-  assert.match(ws, /const nothingMatches = !!q && !loading && desk\.settled && found\.settled\s*&& !openRows\.length && !doneLines\.length && !found\.foundLines\.length;/);
+  assert.match(ws, /const nothingMatches = !!q && !loading && desk\.settled && found\.settled\s*&& !openRows\.length && !doneLines\.length && !found\.foundLines\.length && !priv\.shown\.length;/);
   assert.match(ws, /failed=\{desk\.settled \? desk\.failed : null\}\s*onRetry=\{desk\.retry\}/);
   assert.match(read('frontend/src/features/dev-board/list/task-cards.tsx'), /\{failed \? <div className=\{plane\} data-ai-sheet="failed"><ListsFailed failed=\{failed\} onRetry=\{\(\) => onRetry\?\.\(\)\} \/><\/div> : null\}/);
   // 14. No old-style rows: an archived session is a picture row, and the board's pager is the card's one Show more.
@@ -972,7 +972,36 @@ test('the tray docks at the foot of what scrolls the list, clear of a phone\'s t
   const block = css.slice(css.indexOf('/* ── THE TRAY (11 Dec 2026)'), css.indexOf('/* ── THE CHAT\'S SIDE: SMALL CARDS ON WHITE'));
   assert.match(block, /\.dev-ws\[data-ws-view="list"\] :is\(#ai-board-list, #dev-board-list\) \.ai-tray \{\s*position: sticky; bottom: 0;/);
   assert.match(block, /html\[data-browser-scroller="dev-forum-scroll"\] \.dev-ws\[data-ws-view="list"\] #dev-board-list \.ai-tray \{ bottom: var\(--platform-foot, 0px\); \}/);
-  assert.equal((block.match(/@media/g) || []).length, 2, 'only the card from 768px and reduced motion ask the window anything');
+  assert.equal((block.match(/@media/g) || []).length, 3, 'only the card from 768px, reduced motion and a phone browser\'s page (whose floor stops `--ws-gap` over the tab bar) ask the window anything');
+  assert.match(block, /@media \(max-width: 767\.98px\) \{\s*html\[data-browser-scroller="dev-forum-scroll"\] \.dev-ws\[data-ws-view="list"\] #dev-board-list \.ai-tray \{ margin-block-end: calc\(-16px - var\(--ws-gap, 8px\)\); \}\s*\}/, 'on a phone browser\'s page it rests on the tab bar');
   assert.match(block, /@media \(min-width: 768px\) \{[\s\S]*border-end-start-radius: 8px;/, 'the card\'s corner under the tray');
   assert.doesNotMatch(block, /violet|--accent-tint|--lit-/, 'no accent on the tray');
+  // 11 Dec 2026: at the panel's foot at every length of list. Every box from the
+  // page's root to the list takes the room left under it, by flex-grow and never
+  // a percentage height, and the tray is pushed to the foot of the list.
+  assert.match(block, /html:root body > #ai-screen:not\(\.hidden\):has\(> \.dev-ws\[data-ws-tab="all"\]\[data-ws-view="list"\] \.ai-tray\) \{ display: flex; flex-direction: column; \}/, 'All workshop threads is a column');
+  assert.match(block, /> \.dev-ws\[data-ws-tab="all"\]\[data-ws-view="list"\]:has\(\.ai-tray\) \{ flex: 1 0 auto; \}/);
+  assert.match(block, /\.dev-ws-pane:has\(\.ai-tray\) > \.dev-ws-pane-body \{\s*flex: 1 0 auto;\s*\}/);
+  assert.match(block, /\.dev-ws-pane-body > \.dev-ws-board:has\(\.ai-tray\) \{\s*display: flex; flex-direction: column; flex: 1 0 auto;\s*\}/);
+  assert.match(block, /> \.ai-lists:has\(> \.ai-tray\) \{\s*display: flex; flex-direction: column; flex: 1 0 auto;\s*\}/, 'the list is a column of its own, not one a utility class makes');
+  assert.match(block, /\.ai-tray \{\s*position: sticky; bottom: 0; z-index: 25;\s*flex: none; box-sizing: border-box; height: 60px; padding-block-start: 12px;\s*margin: auto -8px -16px;\s*pointer-events: none;\s*\}/, 'pushed to the foot, with its own air over the bar, which a press passes through');
+  assert.doesNotMatch(block.replace(/\/\*[\s\S]*?\*\//g, ''), /(min-)?height: \d+%/, 'no percentage heights in this chain');
+  assert.match(block, /max-height: var\(--ai-tray-room, calc\(/, 'open, as tall as the tray measured it may be');
+});
+
+test('an open tray is at most half the panel and never above the list\'s head (list-tray.tsx trayCap)', () => {
+  const m = loadTsx('frontend/src/features/dev-board/list/list-tray.tsx');
+  // A desktop panel from 55 to 888 with its head ending at 251: half the panel.
+  assert.equal(m.trayCap(888, 55, 251), 416);
+  // A short one, the head ending at 251 and the foot at 377: the room under the head, less its air.
+  assert.equal(m.trayCap(377, 55, 251), 377 - 251 - m.TRAY_AIR);
+  // A head scrolled away (above the panel's top) gives the panel's own top.
+  assert.equal(m.trayCap(640, 48, -20), Math.floor((640 - 48) / 2));
+  // Never less than the bar itself, so its chevron is always there to shut it.
+  assert.equal(m.trayCap(300, 55, 290), m.TRAY_BAR);
+  assert.equal(m.trayCap(NaN, 0, 0), null);
+  assert.equal(m.trayCap(10, 20, null), null);
+  const src = read('frontend/src/features/dev-board/list/list-tray.tsx');
+  assert.match(src, /useIsomorphicLayoutEffect\(\(\) => \{\s*const tray = trayRef\.current;\s*if \(!open \|\| !tray\) return undefined;/, 'measured while open, before it is painted');
+  assert.match(src, /tray\.style\.setProperty\('--ai-tray-room', `\$\{cap\}px`\)/);
 });
