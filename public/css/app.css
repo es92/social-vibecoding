@@ -40156,6 +40156,13 @@ html[data-browser-scroller="dev-forum-scroll"] .dev-ws[data-ws-view="list"] #dev
   border-color: var(--ws-tray-line);
   background: var(--ws-tray-open);
 }
+/* HALF OPEN (11 Dec 2026, list-tray.tsx): the shut bar and, under it, the
+   one row of the tray open beside the list, on the bar's own sheet. The slot
+   grows by the row (`--ai-tray-peek`, measured), so the row covers nothing
+   of the list. Its height is the script's to move (IT MOVES BOTH WAYS). */
+.dev-ws[data-ws-view="list"] :is(#ai-board-list, #dev-board-list) .ai-tray[data-ai-tray="half"] { height: calc(60px + var(--ai-tray-peek, 52px)); }
+.dev-ws[data-ws-view="list"] :is(#ai-board-list, #dev-board-list) .ai-tray[data-ai-tray="half"] .ai-tray-sheet { height: auto; max-height: none; }
+.dev-ws[data-ws-view="list"] :is(#ai-board-list, #dev-board-list) .ai-tray-peek { flex: none; padding: 0 8px 8px; }
 /* The bar: the whole of it is the button. */
 .dev-ws[data-ws-view="list"] :is(#ai-board-list, #dev-board-list) .ai-tray-toggle {
   position: relative; flex: none;
@@ -40207,6 +40214,11 @@ html[data-browser-scroller="dev-forum-scroll"] .dev-ws[data-ws-view="list"] #dev
   overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
 }
 .dev-ws[data-ws-view="list"] :is(#ai-board-list, #dev-board-list) .ai-tray-body[hidden] { display: none; }
+/* In the tray the sheet is what moves (list-tray.tsx IT MOVES BOTH WAYS):
+   its sections do not unfold themselves as well (A SECTION UNFOLDS ITS
+   ROWS), which was the only motion an opening tray had, and they are their
+   whole height the moment it opens, so the sheet knows where to go. */
+.dev-ws[data-ws-view="list"] :is(#ai-board-list, #dev-board-list) .ai-tray-body :is(.board-card-fold, .board-card-fold-in) { transition: none; }
 /* At the quiet list's own weight (THE LIST, QUIET), which sets a head's
    padding and a section's margin: room for the chevron beside the first
    head, and Done's space above it. */

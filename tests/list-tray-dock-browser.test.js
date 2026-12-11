@@ -28,19 +28,32 @@
 // panel's, the old save opened it, and the open tray's chevron was under the
 // head.
 //
-// A THREAD OPEN BESIDE THE LIST DOES NOT OPEN THE TRAY (11 Dec 2026;
-// frontend/src/features/dev-board/list/task-cards.tsx). The tray opened by
-// itself whenever the thread open beside the list was one of its rows, and
-// saved itself open as it did. Every load reopens that thread, so a person
-// who shut the tray with a Done or In progress thread open found it open
-// again after a reload, their close overwritten. The second test signs in,
-// keeps a shut tray in this browser, and loads the page with a Done thread,
-// an In progress thread, and New chat beside the list: each must leave the
-// tray shut and write nothing on load; the bar still opens it, on the thread's
-// row lit in its section, and a tray shut again by the bar stays shut across
-// a reload. An address that asks for Done (`?cards=done`) still opens it, and
-// still writes nothing. Before the fix the Done and In progress loads drew the
-// tray open and wrote it open twice.
+// A THREAD OPEN BESIDE THE LIST HALF OPENS THE TRAY, AND NOTHING IS KEPT
+// (11 Dec 2026; frontend/src/features/dev-board/list/task-cards.tsx,
+// list-tray.tsx trayState). The tray opened by itself whenever the thread
+// open beside the list was one of its rows, and saved itself open as it did.
+// Every load reopens that thread, so a person who shut the tray with a Done
+// or In progress thread open found it open again after a reload, their close
+// overwritten. Now that thread's row alone is shown under the shut bar (half
+// open), worked out and never written. The second test signs in, keeps a
+// shut tray in this browser, and loads the page with a Done thread beside
+// the list: half open, its row under the bar, the bar's aria-expanded false,
+// nothing written, and never drawn fully open while the lists are read. The
+// bar opens it, the row lit in Done; shut, it is half again; a Needs you
+// thread gives the plain bar; opened by the person, it stays open whichever
+// thread is picked. A reload is half again, an In progress thread is half
+// too, New chat is shut, and `?cards=done` opens it, writing nothing. Before
+// the fix the Done and In progress loads drew the tray open and wrote it open
+// twice.
+//
+// IT MOVES BOTH WAYS (list-tray.tsx): the third test reads the sheet's height
+// on every frame: opening and shutting, shut to half and half to shut, each
+// passes through the heights between; nothing moves on a load, and nothing
+// under Settings' Reduce motion (`html[data-motion="reduce"]`). Before, the
+// sheet jumped both ways and only the chevron turned.
+//
+// A ZERO IS SAID ON THE BAR (list-tray.tsx): with nothing in progress, the
+// second test's bar reads "In progress 0", and no "0 new".
 //
 // Skipped (with the reason) where Chromium cannot launch.
 //
@@ -278,13 +291,13 @@ const BESIDE_LISTS = {
   next: [row(9050, 31, 'Sample thing being built', 40, { what: 'Building', work: { stage: 'building', line: null } })],
 };
 
-// What is open beside the list on load: a Done thread's page, an In progress
-// thread's page, or nothing (New chat). `sheet` is the tray's section its row is in.
-const BESIDE = [
-  { name: 'a Done thread', route: 'app/sample-garden/dev/issues/200', sheet: 'live', title: 'Sample finished thing 1' },
-  { name: 'an In progress thread', route: 'app/sample-garden/dev/issues/31', sheet: 'busy', title: 'Sample thing being built' },
-  { name: 'New chat', route: null },
-];
+// The pages a thread opens beside the list: Done's first row, the thread in
+// progress, and the row in Needs you. `sheet` is the tray's section a row is in.
+const BESIDE = {
+  done: { route: 'app/sample-garden/dev/issues/200', sheet: 'live', title: 'Sample finished thing 1' },
+  progress: { route: 'app/sample-garden/dev/issues/31', sheet: 'busy', title: 'Sample thing being built' },
+  needs: { route: 'app/sample-garden/dev/issues/21', title: 'Sample request that needs you' },
+};
 
 // In the page: sign in, open the page beside the list as the shell does on a
 // reload, draw the screen and show it, then wait for the lists to be read.
@@ -309,104 +322,276 @@ const ARRIVE = async (route) => {
 
 const READ_TRAY = () => {
   const tray = document.querySelector('#ai-board-list .ai-tray');
+  const sheet = tray && tray.querySelector('.ai-tray-sheet');
+  const toggle = tray && tray.querySelector('[data-ai-tray-toggle]');
+  const peek = tray && tray.querySelector('[data-ai-tray-peek]');
+  const list = document.querySelector('#ai-board-list .ai-lists > .board-card:last-of-type');
   return {
     state: tray ? tray.getAttribute('data-ai-tray') : null,
+    expanded: toggle ? toggle.getAttribute('aria-expanded') : null,
     read: !!document.querySelector('#ai-board-list [data-ai-tray-part="done"] [data-ai-tray-count]'),
-    lit: [...document.querySelectorAll('#ai-board-list .ai-tray [data-ai-lit]')].map((el) => ({
+    peek: peek ? [...peek.querySelectorAll('[data-ai-row]')].map((el) => ({ lit: !!el.querySelector('[data-ai-lit]'), text: el.textContent })) : null,
+    heads: tray ? tray.querySelectorAll('[data-ai-tray-body]:not([hidden]) .board-card-head').length : 0,
+    lit: [...document.querySelectorAll('#ai-board-list .ai-tray [data-ai-tray-body] [data-ai-lit]')].map((el) => ({
       sheet: el.closest('[data-ai-sheet]')?.getAttribute('data-ai-sheet') || null,
       text: el.textContent,
     })),
+    sheet: sheet ? { top: sheet.getBoundingClientRect().top, height: sheet.getBoundingClientRect().height } : null,
+    toggleBottom: toggle ? toggle.getBoundingClientRect().bottom : null,
+    listFoot: list ? list.getBoundingClientRect().bottom : null,
     saved: localStorage.getItem('aiTabCardsOpen'),
     writes: window.__trayWrites.slice(),
+    seen: window.__traySeen.slice(),
+    parts: Object.fromEntries([...document.querySelectorAll('#ai-board-list [data-ai-tray-toggle] > .ai-tray-parts:not(.ai-tray-measure) [data-ai-tray-part]')]
+      .map((part) => [part.getAttribute('data-ai-tray-part'), [...part.children].map((el) => el.textContent).filter(Boolean)])),
   };
 };
 
-test('a thread open beside the list leaves a tray shut by hand shut, and writes nothing on load', async (t) => {
-  const { browser, skip } = await launch();
-  if (skip) { t.skip(skip); return; }
-  const code = bundle();
-  const server = http.createServer((req, res) => {
+// Serve the page and the lists; `hold` keeps /api/ai/work back until released.
+function server(code, state) {
+  return http.createServer((req, res) => {
     const url = req.url.split('?')[0];
     const json = (status, body) => { res.statusCode = status; res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(body)); };
     if (url === '/') { res.setHeader('Content-Type', 'text/html'); res.end(pageHtml(false)); return; }
     if (url === '/app.css') { res.setHeader('Content-Type', 'text/css'); res.end(APP_CSS); return; }
     if (url === '/bundle.js') { res.setHeader('Content-Type', 'text/javascript'); res.end(code); return; }
-    if (url === '/api/ai/work') { json(200, BESIDE_LISTS); return; }
+    if (url === '/api/ai/work') {
+      const lists = state.lists || BESIDE_LISTS;
+      if (state.hold) { setTimeout(() => json(200, lists), state.hold); return; }
+      json(200, lists);
+      return;
+    }
     if (url === '/api/workshop/needs-feed') { json(200, { items: [], max: 50 }); return; }
     // The chat with the bot: known, so what is beside the list is the page's.
     if (req.method === 'POST' && url === '/api/conversations/homeroom-bot') { json(200, { conversationId: 42 }); return; }
     json(404, {});
   });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const base = `http://127.0.0.1:${server.address().port}`;
-  const visit = async (address, beside) => {
-    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-    await context.addInitScript((saved) => {
-      try {
-        // The person's shut tray, kept before the first visit; after it, what the page saved.
-        if (!sessionStorage.getItem('shut-save')) {
-          sessionStorage.setItem('shut-save', '1');
-          localStorage.setItem('aiTabCardsOpen', saved);
-        }
-      } catch { /* none kept */ }
-      // Every write of the tray's store during this load.
-      window.__trayWrites = [];
-      const setItem = Storage.prototype.setItem;
-      Storage.prototype.setItem = function (key, value) {
-        if (key === 'aiTabCardsOpen') window.__trayWrites.push(String(value));
-        return setItem.call(this, key, value);
-      };
-    }, SHUT_SAVE);
-    const page = await context.newPage();
-    const errors = [];
-    page.on('pageerror', (e) => errors.push(e.message));
-    await page.goto(`${base}${address}`);
-    await page.evaluate(ARRIVE, beside);
-    return { context, page, errors };
-  };
-  try {
-    for (const beside of BESIDE) {
-      const at = `${beside.name} open beside the list`;
-      const { context, page, errors } = await visit('/', beside.route);
-      const loaded = await page.evaluate(READ_TRAY);
-      assert.equal(loaded.read, true, `${at}: the lists were read`);
-      assert.equal(loaded.state, 'shut', `${at}: the tray the person shut stays shut on load`);
-      assert.deepEqual(loaded.writes, [], `${at}: nothing is written to the tray's store on load`);
-      assert.equal(loaded.saved, SHUT_SAVE, `${at}: the person's close is still what is kept`);
+}
 
-      if (beside.route) {
-        // The bar still opens it, on the thread's row, lit in its section.
-        await page.click('#ai-board-list [data-ai-tray-toggle]');
-        await page.waitForTimeout(300);
-        const opened = await page.evaluate(READ_TRAY);
-        assert.equal(opened.state, 'open', `${at}: the bar opens it`);
-        assert.equal(opened.lit.length, 1, `${at}: one row is lit in the tray`);
-        assert.equal(opened.lit[0].sheet, beside.sheet, `${at}: in its own section`);
-        assert.ok(opened.lit[0].text.includes(beside.title), `${at}: and it is the thread open beside the list`);
-
-        // Shut again by the bar, it stays shut across a reload with the same thread open.
-        await page.click('#ai-board-list [data-ai-tray-toggle]');
-        await page.waitForTimeout(300);
-        assert.equal((await page.evaluate(READ_TRAY)).state, 'shut', `${at}: the bar shuts it`);
-        await page.reload();
-        await page.evaluate(ARRIVE, beside.route);
-        const again = await page.evaluate(READ_TRAY);
-        assert.equal(again.state, 'shut', `${at}: shut by the bar, it is shut after a reload`);
-        assert.deepEqual(again.writes, [], `${at}: and nothing is written on that load either`);
+// A browser that keeps a shut tray before its first visit, and records every
+// write of the tray's store and every state the tray is drawn in.
+async function visitor(browser, base, { viewport = { width: 1440, height: 900 } } = {}) {
+  const context = await browser.newContext({ viewport });
+  await context.addInitScript(({ saved }) => {
+    try {
+      if (!sessionStorage.getItem('shut-save')) {
+        sessionStorage.setItem('shut-save', '1');
+        localStorage.setItem('aiTabCardsOpen', saved);
       }
-      assert.deepEqual(errors, [], `${at}: no page errors`);
-      await context.close();
-    }
+    } catch { /* none kept */ }
+    window.__trayWrites = [];
+    window.__traySeen = [];
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'aiTabCardsOpen') window.__trayWrites.push(String(value));
+      return setItem.call(this, key, value);
+    };
+    new MutationObserver((records) => {
+      for (const r of records) {
+        if (r.target.classList && r.target.classList.contains('ai-tray')) window.__traySeen.push(r.target.getAttribute('data-ai-tray'));
+      }
+    }).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-ai-tray'] });
+    new MutationObserver((records) => {
+      for (const r of records) {
+        for (const node of r.addedNodes) {
+          const tray = node.querySelector ? (node.matches?.('.ai-tray') ? node : node.querySelector('.ai-tray')) : null;
+          if (tray) window.__traySeen.push(tray.getAttribute('data-ai-tray'));
+        }
+      }
+    }).observe(document, { subtree: true, childList: true });
+  }, { saved: SHUT_SAVE });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  return { context, page, errors };
+}
 
-    // An address that asks for Done still opens the tray, and is never written back.
-    const { context, page, errors } = await visit('/?cards=done', BESIDE[0].route);
-    const asked = await page.evaluate(READ_TRAY);
+const press = async (page) => {
+  await page.click('#ai-board-list [data-ai-tray-toggle]');
+  await page.waitForTimeout(400);
+};
+const pick = async (page, route) => {
+  await page.evaluate((r) => window.openBeside(r), route);
+  await page.waitForTimeout(400);
+};
+
+test('a thread of the tray open beside the list half opens it, and nothing is kept', async (t) => {
+  const { browser, skip } = await launch();
+  if (skip) { t.skip(skip); return; }
+  const code = bundle();
+  const state = { hold: 0 };
+  const http0 = server(code, state);
+  await new Promise((resolve) => http0.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${http0.address().port}`;
+  try {
+    // A DONE THREAD, its lists read slowly: plain until they are, then half.
+    state.hold = 700;
+    const { context, page, errors } = await visitor(browser, base);
+    await page.goto(`${base}/`);
+    await page.evaluate(ARRIVE, BESIDE.done.route);
+    state.hold = 0;
+    const half = await page.evaluate(READ_TRAY);
+    assert.equal(half.read, true, 'the lists were read');
+    assert.equal(half.state, 'half', 'a Done thread beside the list: the tray is half open');
+    assert.ok(!half.seen.includes('open'), `never drawn open while the lists were read (${half.seen.join(', ')})`);
+    assert.equal(half.expanded, 'false', 'the bar is still the one button, not expanded');
+    assert.equal(half.peek.length, 1, 'one row under the bar');
+    assert.ok(half.peek[0].lit && half.peek[0].text.includes(BESIDE.done.title), 'the thread open beside the list, lit as the list draws it');
+    assert.equal(half.heads, 0, 'and nothing else of the tray: no section heads');
+    assert.ok(half.peek && half.sheet.top >= half.listFoot, `the row covers nothing of the list (sheet ${Math.round(half.sheet.top)}, list ${Math.round(half.listFoot)})`);
+    assert.deepEqual(half.writes, [], 'nothing is written on load');
+    assert.equal(half.saved, SHUT_SAVE, 'the person\'s shut tray is what is kept');
+
+    // The bar opens it, the row in its place; shut, it is half again.
+    await press(page);
+    const opened = await page.evaluate(READ_TRAY);
+    assert.equal(opened.state, 'open', 'the bar opens it fully');
+    assert.equal(opened.expanded, 'true');
+    assert.equal(opened.peek, null, 'the row is in its section, not under the bar');
+    assert.deepEqual(opened.lit.map((l) => l.sheet), [BESIDE.done.sheet], 'lit in Done');
+    await press(page);
+    const back = await page.evaluate(READ_TRAY);
+    assert.equal(back.state, 'half', 'shut while the thread is still open beside the list: half again');
+    assert.equal(back.saved, SHUT_SAVE, 'kept shut');
+
+    // A thread not in the tray: the plain bar.
+    await pick(page, BESIDE.needs.route);
+    const plain = await page.evaluate(READ_TRAY);
+    assert.equal(plain.state, 'shut', 'a Needs you thread beside the list: the plain bar');
+    assert.equal(plain.peek, null);
+
+    // Opened by the person, it stays open whichever thread is picked.
+    await press(page);
+    await pick(page, BESIDE.done.route);
+    assert.equal((await page.evaluate(READ_TRAY)).state, 'open', 'opened by hand: a Done thread leaves it open');
+    await pick(page, BESIDE.needs.route);
+    assert.equal((await page.evaluate(READ_TRAY)).state, 'open', 'and so does a Needs you thread');
+    await press(page);
+    assert.equal((await page.evaluate(READ_TRAY)).state, 'shut', 'shut by hand with a Needs you thread open: the plain bar');
+
+    // A reload on the Done thread: half again, nothing written.
+    await page.reload();
+    await page.evaluate(ARRIVE, BESIDE.done.route);
+    const again = await page.evaluate(READ_TRAY);
+    assert.equal(again.state, 'half', 'a reload on a Done thread is half open again, never open');
+    assert.deepEqual(again.writes, [], 'and nothing is written on that load');
+    assert.deepEqual(errors, [], 'no page errors');
+    await context.close();
+
+    // An In progress thread: half too; New chat: shut, and with nothing in
+    // progress the bar says its zero (A ZERO IS SAID ON THE BAR).
+    for (const [which, beside, want] of [['an In progress thread', BESIDE.progress, 'half'], ['New chat', null, 'shut']]) {
+      state.lists = beside ? null : LISTS.one;
+      const v = await visitor(browser, base);
+      await v.page.goto(`${base}/`);
+      await v.page.evaluate(ARRIVE, beside ? beside.route : null);
+      const seen = await v.page.evaluate(READ_TRAY);
+      assert.equal(seen.state, want, `${which} beside the list: ${want}`);
+      if (beside) assert.ok(seen.peek[0].lit && seen.peek[0].text.includes(beside.title), `${which}: its row under the bar`);
+      else {
+        assert.deepEqual(seen.parts.progress, ['In progress', '0'], `${which}: nothing in progress says "In progress 0", and nothing after it`);
+        assert.deepEqual(seen.parts.done, ['Done', '6'], `${which}: Done says its number`);
+      }
+      assert.deepEqual(seen.writes, [], `${which}: nothing written on load`);
+      assert.deepEqual(v.errors, [], `${which}: no page errors`);
+      await v.context.close();
+    }
+    state.lists = null;
+
+    // An address that asks for Done still opens it, and is never written back.
+    const v = await visitor(browser, base);
+    await v.page.goto(`${base}/?cards=done`);
+    await v.page.evaluate(ARRIVE, BESIDE.done.route);
+    const asked = await v.page.evaluate(READ_TRAY);
     assert.equal(asked.state, 'open', '?cards=done: the address opens the tray');
     assert.deepEqual(asked.writes, [], '?cards=done: and writes nothing');
-    assert.deepEqual(errors, [], '?cards=done: no page errors');
-    await context.close();
+    assert.deepEqual(v.errors, [], '?cards=done: no page errors');
+    await v.context.close();
   } finally {
     await browser.close();
-    await new Promise((resolve) => server.close(resolve));
+    await new Promise((resolve) => http0.close(resolve));
+  }
+});
+
+// The sheet's height on every frame for a while after `act` runs in the page.
+const FRAMES = async (act) => {
+  const sheet = () => document.querySelector('#ai-board-list .ai-tray-sheet');
+  const heights = [];
+  if (act === 'press') document.querySelector('#ai-board-list [data-ai-tray-toggle]').click();
+  else window.openBeside(act);
+  const t0 = performance.now();
+  await new Promise((resolve) => {
+    const tick = () => {
+      heights.push(Math.round(sheet().getBoundingClientRect().height));
+      if (performance.now() - t0 < 450) requestAnimationFrame(tick); else resolve();
+    };
+    requestAnimationFrame(tick);
+  });
+  return heights;
+};
+const between = (heights) => {
+  const first = heights[0];
+  const last = heights[heights.length - 1];
+  const lo = Math.min(first, last) + 2;
+  const hi = Math.max(first, last) - 2;
+  return heights.filter((h) => h > lo && h < hi).length;
+};
+
+test('the tray moves both ways between shut, half and open, never on a load, and not under reduced motion', async (t) => {
+  const { browser, skip } = await launch();
+  if (skip) { t.skip(skip); return; }
+  const code = bundle();
+  const http0 = server(code, { hold: 0 });
+  await new Promise((resolve) => http0.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${http0.address().port}`;
+  try {
+    const { context, page, errors } = await visitor(browser, base);
+    await page.goto(`${base}/`);
+    await page.evaluate(ARRIVE, BESIDE.done.route);
+    assert.equal(await page.evaluate(() => document.getAnimations().filter((a) => a.effect?.target?.classList?.contains('ai-tray-sheet')).length), 0, 'nothing moved on the load');
+    assert.equal((await page.evaluate(READ_TRAY)).state, 'half');
+    // The person's first press arms the motion (a press elsewhere on the page would too).
+    await page.mouse.click(5, 5);
+    const steps = [
+      ['half to open', 'press', 'open'],
+      ['open to half', 'press', 'half'],
+      ['half to shut', BESIDE.needs.route, 'shut'],
+      ['shut to half', BESIDE.done.route, 'half'],
+    ];
+    for (const [what, act, want] of steps) {
+      const heights = await page.evaluate(FRAMES, act);
+      await page.waitForTimeout(100);
+      const now = await page.evaluate(READ_TRAY);
+      assert.equal(now.state, want, `${what}: ends ${want}`);
+      assert.ok(Math.abs(heights[0] - heights[heights.length - 1]) > 20, `${what}: the sheet changes height (${heights[0]} to ${heights[heights.length - 1]})`);
+      assert.ok(between(heights) >= 3, `${what}: it moves through the heights between (${heights.join(' ')})`);
+    }
+    // Shut to open and back, the long way.
+    await pick(page, BESIDE.needs.route);
+    for (const [what, want] of [['shut to open', 'open'], ['open to shut', 'shut']]) {
+      const heights = await page.evaluate(FRAMES, 'press');
+      await page.waitForTimeout(100);
+      assert.equal((await page.evaluate(READ_TRAY)).state, want, `${what}: ends ${want}`);
+      assert.ok(between(heights) >= 3, `${what}: it moves through the heights between (${heights.join(' ')})`);
+    }
+    assert.deepEqual(errors, [], 'no page errors');
+    await context.close();
+
+    // Reduce motion (Settings' own, on <html>): it jumps, both ways.
+    const still = await visitor(browser, base);
+    await still.page.goto(`${base}/`);
+    await still.page.evaluate(() => document.documentElement.setAttribute('data-motion', 'reduce'));
+    await still.page.evaluate(ARRIVE, BESIDE.done.route);
+    await still.page.mouse.click(5, 5);
+    for (const [what, want] of [['half to open', 'open'], ['open to half', 'half']]) {
+      const heights = await still.page.evaluate(FRAMES, 'press');
+      assert.equal((await still.page.evaluate(READ_TRAY)).state, want, `reduced motion, ${what}: ends ${want}`);
+      assert.equal(between(heights), 0, `reduced motion, ${what}: no heights between (${heights.join(' ')})`);
+    }
+    assert.deepEqual(still.errors, [], 'reduced motion: no page errors');
+    await still.context.close();
+  } finally {
+    await browser.close();
+    await new Promise((resolve) => http0.close(resolve));
   }
 });

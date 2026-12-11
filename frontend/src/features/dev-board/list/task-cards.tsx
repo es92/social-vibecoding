@@ -31,12 +31,15 @@
  * but something in the tray; a search keeps narrowing its rows and its
  * numbers.
  *
- * THE THREAD OPEN BESIDE THE LIST DOES NOT OPEN IT (11 Dec 2026). It did:
- * every load reopens the thread that was open, so a Done or In progress
- * thread opened the tray again on each visit and saved it open over the
- * person's own close. Now that thread stays open beside a shut tray (its row
- * lit inside it), and a tray shut by hand stays shut across visits,
- * whatever thread is open.
+ * THE THREAD OPEN BESIDE THE LIST HALF OPENS IT, AND IS NEVER KEPT (11 Dec
+ * 2026). It opened it: every load reopens the thread that was open, so a
+ * Done or In progress thread opened the tray again on each visit and saved
+ * it open over the person's own close. Now that thread's row is shown under
+ * the shut bar, alone (half open, ./list-tray.tsx trayState), worked out on
+ * every render and written nowhere: a tray shut by hand stays shut across
+ * visits, whatever thread is open, and a thread elsewhere gives the plain
+ * bar. Until the rows are read nobody knows the thread is the tray's, so the
+ * bar is plain until then.
  *
  * SHOW MORE FOLDS EARLY (11 Dec 2026, ./task-model.ts foldAt): a row the
  * viewer has seen (no mark since their last visit, no unread message) on
@@ -59,7 +62,7 @@ import { BAND_FIRST } from '../../ai/lines';
 import { BandRows, ListsFailed, useHeld, type BandMore } from '../../ai/lists';
 import { newCount } from '../../ai/visit';
 import { ListCard } from './list-card';
-import { ListTray } from './list-tray';
+import { ListTray, trayState } from './list-tray';
 import type { CardKey, OpenCards } from './open-cards';
 import { cardShown, factsOf, foldAt, placeRows, runningOf, settledRow, tagOf, type TaskWords } from './task-model';
 
@@ -74,6 +77,8 @@ export interface DoneCard {
   open: boolean;
   onToggle: (next: boolean) => void;
   cardRef?: Ref<HTMLDivElement>;
+  /** Its row that is open beside the list, if one is: the shut tray shows it under its bar (half open). */
+  lit?: Line | null;
   children: ReactNode;
 }
 
@@ -190,9 +195,10 @@ export function TaskCards({
     if (!!opened.progress !== next) onToggle('progress', next);
     if (done.open !== next) done.onToggle(next);
   };
-  // Nothing else opens it: not the thread open beside the list, even when its
-  // row is one of the tray's (the page reopens that thread on every load, and
-  // a tray shut by hand stays shut).
+  // Nothing else opens it. The row open beside the list, when it is one of
+  // the tray's, half opens it: that row alone under the shut bar, never kept.
+  const peekLine = progress.held.find((line) => line.lit) || done.lit || null;
+  const tray = trayState({ chosen: asked, matched: matchOpen, peek: !!peekLine });
 
   if (noMatches) {
     return (
@@ -263,8 +269,9 @@ export function TaskCards({
       {after}
       {found}
       <ListTray
-        open={trayOpen}
+        state={tray}
         onToggle={setTray}
+        peek={peekLine ? <BandRows lines={[peekLine]} first={Infinity} lift={false} /> : null}
         progress={{
           name: names.progress,
           count: ready.progress ? progress.held.length : null,

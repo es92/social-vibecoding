@@ -989,6 +989,108 @@ test('the tray docks at the foot of what scrolls the list, clear of a phone\'s t
   assert.match(block, /max-height: var\(--ai-tray-room, calc\(/, 'open, as tall as the tray measured it may be');
 });
 
+// ── 11 Dec 2026: the tray half opens on the thread beside the list, says its zeros, and moves both ways ──
+
+test('the tray is shut, half or open, worked out from what is asked, never kept (list-tray.tsx trayState)', () => {
+  const { trayState } = loadTsx('frontend/src/features/dev-board/list/list-tray.tsx');
+  // Nothing asked, no tray row beside the list: shut.
+  assert.equal(trayState({ chosen: false, peek: false }), 'shut');
+  // A row of the tray beside the list (a Done or In progress thread): half.
+  assert.equal(trayState({ chosen: false, peek: true }), 'half');
+  // The person's own open, or an address's ask (`?cards=`, the history door), both in the store: open, whatever is beside it.
+  assert.equal(trayState({ chosen: true, peek: false }), 'open');
+  assert.equal(trayState({ chosen: true, peek: true }), 'open');
+  // A search or a filter that finds something only in the tray: open, not kept.
+  assert.equal(trayState({ chosen: false, matched: true, peek: false }), 'open');
+  assert.equal(trayState({ chosen: false, matched: true, peek: true }), 'open');
+  // Half is not a thing the store holds: task-cards.tsx works it out on each render and writes it nowhere.
+  const cards = read('frontend/src/features/dev-board/list/task-cards.tsx');
+  assert.match(cards, /const peekLine = progress\.held\.find\(\(line\) => line\.lit\) \|\| done\.lit \|\| null;\s*const tray = trayState\(\{ chosen: asked, matched: matchOpen, peek: !!peekLine \}\);/);
+  assert.doesNotMatch(cards, /litInTray|setTray\(true\)/, 'the old rule that opened it for the row beside the list, and saved it open, is gone');
+});
+
+test('the shared cards, rendered: a tray row beside the list half opens the tray, that row alone under the bar', () => {
+  const noop = () => {};
+  const line = (key, task, title, extra = {}) => ({ key, kind: 'x', app: null, glyph: 'code', number: 1, title, right: 'own words', tooltip: title, why: null, owe: false, open: noop, task, end: { kind: 'state', text: 'own words' }, pic: null, ...extra });
+  const props = (opened, lit) => ({
+    rows: [
+      line('ask', { stage: 'notStarted', asks: 'vote' }, 'Needs your vote'),
+      line('run', { stage: 'checking' }, 'Being checked', { lit: lit === 'run' }),
+      line('more', { stage: 'building' }, 'Being built'),
+    ],
+    ready: { needs: true, others: true, progress: true },
+    reading: () => 'Reading',
+    names: { needs: 'Needs you', others: 'Waiting on someone', progress: 'In progress', done: 'Done' },
+    lists: { needs: 'work', others: 'others', progress: 'busy', done: 'done' },
+    opened,
+    onToggle: noop,
+    narrowed: false,
+    none: (key) => `none:${key}`,
+    plane: '',
+    done: {
+      count: 0, line: 'none this week', badge: null, some: false, open: !!opened.done, onToggle: noop, children: null,
+      lit: lit === 'done' ? line('shipped', { stage: 'done' }, 'Went live', { lit: true }) : null,
+    },
+  });
+  const render = (opened, lit) => {
+    const html = renderComponent('frontend/src/features/dev-board/list/task-cards.tsx', 'TaskCards', props(opened, lit));
+    return html.slice(html.indexOf('data-ai-tray='));
+  };
+  const shut = { needs: true, others: false, progress: false, done: false };
+  // An In progress row beside the list: half, its row under the bar, lit, and nothing else.
+  const half = render(shut, 'run');
+  assert.match(half, /^data-ai-tray="half"/);
+  assert.match(half, /<button type="button" class="ai-tray-toggle" aria-expanded="false" data-ai-tray-toggle="">/, 'still the one button, not expanded, no id');
+  const peek = half.slice(half.indexOf('data-ai-tray-peek'), half.indexOf('data-ai-tray-body'));
+  assert.equal((peek.match(/data-ai-row=""/g) || []).length, 1, 'one row under the bar');
+  assert.match(peek, /data-ai-lit=""[^>]*aria-current="true"[\s\S]*Being checked/, 'the thread open beside the list, lit as the list draws it');
+  assert.doesNotMatch(peek, /Being built|board-card-head/, 'and nothing else of the tray');
+  assert.match(half, /hidden="" data-ai-tray-body=""/, 'the sections stay in the page, hidden');
+  // A Done row beside the list: half too, Done's own row.
+  assert.match(render(shut, 'done'), /^data-ai-tray="half"[\s\S]*data-ai-tray-peek=""[\s\S]*Went live/);
+  // No tray row beside the list: the plain bar.
+  const plain = render(shut, null);
+  assert.match(plain, /^data-ai-tray="shut"/);
+  assert.doesNotMatch(plain, /data-ai-tray-peek/);
+  // Opened by the person: open, the row in its section and not under the bar.
+  const open = render({ ...shut, progress: true }, 'run');
+  assert.match(open, /^data-ai-tray="open"/);
+  assert.doesNotMatch(open, /data-ai-tray-peek/);
+  assert.match(open, /data-ai-sheet="progress" data-board-card="open"[\s\S]*data-ai-lit=""/);
+  // A ZERO IS SAID ON THE BAR: nothing done is "Done 0", with nothing after it.
+  assert.match(plain, /data-ai-tray-part="done"><span class="ai-tray-name">Done<\/span><span class="ai-tray-n" data-ai-tray-count="">0<\/span><\/span>/);
+  // Still being read: the name alone.
+  const reading = renderComponent('frontend/src/features/dev-board/list/task-cards.tsx', 'TaskCards', { ...props(shut, null), ready: { needs: false, others: false, progress: false }, done: { ...props(shut, null).done, count: null } });
+  const bar = reading.slice(reading.indexOf('data-ai-tray='));
+  assert.match(bar, /data-ai-tray-part="progress">(?:<span[^>]*data-ai-tray-running=""><\/span>)?<span class="ai-tray-name">In progress<\/span><\/span>/, 'no number while it is read');
+  assert.match(bar, /data-ai-tray-part="done"><span class="ai-tray-name">Done<\/span><\/span>/);
+});
+
+test('a zero is said on the bar, and the sections\' own heads in the tray say theirs (list-tray.tsx, list-card.tsx)', () => {
+  const src = read('frontend/src/features/dev-board/list/list-tray.tsx');
+  assert.match(src, /A ZERO IS SAID ON THE BAR \(11 Dec 2026\)/, 'the exception to "a zero says nothing" is written down where it is made');
+  assert.match(src, /\{count != null \? <span className="ai-tray-n" data-ai-tray-count="">\{count\}<\/span> : null\}/, 'a number whenever it is read, zero included');
+  assert.match(src, /\{count \? \(part\.extra \? <span className="ai-tray-extra"/, 'no "0 new", no "0 today"');
+  const card = read('frontend/src/features/dev-board/list/list-card.tsx');
+  assert.match(card, /data-board-card-n="">\{loading \? '' : count\}<\/span>/, 'a section\'s head draws its 0 too');
+});
+
+test('the tray moves both ways, on one curve, never on a load, never under reduced motion (list-tray.tsx IT MOVES BOTH WAYS)', () => {
+  const m = loadTsx('frontend/src/features/dev-board/list/list-tray.tsx');
+  assert.equal(m.TRAY_MOTION_MS, 220);
+  assert.equal(m.TRAY_EASE, 'cubic-bezier(0.2, 0, 0, 1)');
+  const src = read('frontend/src/features/dev-board/list/list-tray.tsx');
+  assert.match(src, /\{ duration: TRAY_MOTION_MS, easing: TRAY_EASE, direction: grows \? 'normal' : 'reverse', fill: 'forwards' \}/, 'a shut is an open played in reverse');
+  assert.match(src, /const still = !armed\.current \|\| reducedMotion\(\) \|\| typeof sheet\.animate !== 'function';/, 'still before the person has done anything, and under reduced motion');
+  assert.match(src, /window\.addEventListener\('pointerdown', arm, \{ capture: true, once: true \}\);/);
+  assert.match(src, /hidden=\{!open\}/, 'the sections stay drawn while the sheet goes down, and are hidden once it is');
+  const css = read('public/css/app.css');
+  const block = css.slice(css.indexOf('/* ── THE TRAY (11 Dec 2026)'), css.indexOf('/* ── THE CHAT\'S SIDE: SMALL CARDS ON WHITE'));
+  assert.match(block, /\.ai-tray\[data-ai-tray="half"\] \{ height: calc\(60px \+ var\(--ai-tray-peek, 52px\)\); \}/, 'half: the slot grows by its row, which covers nothing of the list');
+  assert.match(block, /\.ai-tray\[data-ai-tray="half"\] \.ai-tray-sheet \{ height: auto; max-height: none; \}/);
+  assert.match(block, /\.ai-tray-body :is\(\.board-card-fold, \.board-card-fold-in\) \{ transition: none; \}/, 'the sheet is what moves; its sections do not unfold as well');
+});
+
 test('an open tray is at most half the panel and never above the list\'s head (list-tray.tsx trayCap)', () => {
   const m = loadTsx('frontend/src/features/dev-board/list/list-tray.tsx');
   // A desktop panel from 55 to 888 with its head ending at 251: half the panel.

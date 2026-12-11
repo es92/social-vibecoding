@@ -1658,6 +1658,7 @@ export function AiCards(props: AiBandsProps): ReactNode {
         line: settled ? doneLine : t('messages:ai.history.loading'),
         badge: settled && today && !searching ? { text: tp('project:boardList.card.today', { count: today }), state: 'plain' } : null,
         open: opened.done || doneAsked > 0,
+        lit: doneShown.find((line) => line.lit) || null,
         some: doneShown.length > 0 || doneMoreThere || pastWeeks.length > 0,
         onToggle: (next) => { setDoneAsked(0); botTabCards.setCardOpen('done', next); },
         children: (
