@@ -140,7 +140,7 @@ const EVENTS = {
     const choice = TAP_CHOICES.includes(p?.choice) ? p.choice as string : null;
     if (!choice) throw new Error('choice must be yes, no, post or build');
     const answers = Array.isArray(p?.answers)
-      ? p.answers.slice(0, 2).map((a: unknown) => (typeof a === 'string' ? a.slice(0, 200) : null)) : [];
+      ? p.answers.slice(0, /^members:[a-f0-9-]{36}$/.test(p.answers[0]) ? 3 : 2).map((a: unknown) => (typeof a === 'string' ? a.slice(0, 200) : null)) : [];
     return { userId: int(p?.userId, 'userId'), actionId: int(p?.actionId, 'actionId'), choice, answers };
   },
   // Their one hello, of this kind, is owed (joining by an invite, the tour's

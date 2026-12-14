@@ -3102,7 +3102,7 @@ function triagePromptFor({
     firstVersion ? firstVersionNote(starter) : null,
     firstVersion ? membersNote(members) : null,
     firstVersion ? planChangeNote(planChange) : null,
-    creationContext ? planning.guidance('plan') : null,
+    creationContext ? planning.guidance('plan', creationContext.version === creation.VERSION) : null,
     deciderNote(decider),
     goAheadNote(goAhead),
     replanNote(replan),
@@ -4563,7 +4563,7 @@ async function planFromEarly(pool, config, {
     }
     if (!row || Number(row.issue_number) !== issueNumber || fvPlan.planStatus(row) !== 'ready') return null;
     const p = fvPlan.planOf(row);
-    if (!p || (row.creation_variant === creation.VARIANT && !p.questions[0]?.accessId)) return null;
+    if (!p || (creation.version(row) && !p.questions[0]?.accessId)) return null;
     const personAt = await personActivityAt(pool, app.id, issueNumber).catch(() => null);
     const fingerprint = readFingerprintOf({
       issue, comments, threadMessages: thread?.messages || [], botLogins: [botLogin, bot.username],
@@ -6619,7 +6619,7 @@ async function runFollowUp(pool, config, {
   const locale = requester?.locale || null;
   const revisionContext = await creation.resolve(pool, app, issueNumber);
   const prompt = followup.followUpPrompt({
-    seed: revisionContext ? access.guidance('followup') + '\n' + seed : seed, proposalBlock, spec, prNumber: session.pr_number, replies, canRevise, design, checks: failingNow,
+    seed: revisionContext ? access.guidance('followup', revisionContext.version === creation.VERSION) + '\n' + seed : seed, proposalBlock, spec, prNumber: session.pr_number, replies, canRevise, design, checks: failingNow,
     // #4612: how an updated plan is written, when the revision changes
     // what the change does for people.
     planFormat: canRevise ? live.followUpPlanFormat({ config, app, locale }) : undefined,
@@ -6835,7 +6835,10 @@ async function runFollowUp(pool, config, {
   let planRead = null;
   if (moved && parsed?.planChanged) {
     planRead = live.readSpec(followup.planOutOf(result.lastResultText), { accessStage: revisionContext ? 'revision' : null });
-    if (revisionContext) planRead = specContract.compose('revision', planRead, live.readSpec);
+    if (revisionContext) planRead = revisionContext.version === creation.VERSION
+      ? specContract.sharedSpec('revision', planRead)
+      : specContract.compose('revision', planRead, live.readSpec);
+    if (planRead.advisory) log.info('homeroom-bot', 'Shared access review advisory', { sessionId: session.id, advisory: planRead.advisory });
     const conflict = planRead.conflict;
     if (planRead.ok) {
       planVersion = await look.once('spec', () => live.publishSpec({
@@ -6880,7 +6883,7 @@ async function runFollowUp(pool, config, {
               });
             }
           }
-          if (revisionContext && (planRead?.ok === false || access.conflicts(text))) text = null;
+          if (revisionContext && (planRead?.ok === false || (revisionContext.version !== creation.VERSION && access.conflicts(text)))) text = null;
           if (text) {
             const askedBy = await live.askerOf(pool, session.id);
             const credited = live.creditedDescription(String(text).trim(), askedBy);
@@ -8048,6 +8051,7 @@ function autoRetryable(built) {
   // Its project's setup failed (15 Oct 2026): another try would stop the same way.
   if (built.setupFailed) return false;
   if (built.partial) return false;
+  if (built.retrySpec && built.error === specContract.SHAPE_ERROR) return true;
   return typeof built.specMd === 'string' && built.specMd.trim().length > 0;
 }
 
@@ -10295,7 +10299,8 @@ async function goAhead(pool, { runId, answers = [], planShown = true }) {
       WHERE id = $1 AND awaiting_go_at IS NOT NULL AND build_ok IS NULL AND build_session_id IS NULL
         AND (plan->'questions'->0->>'accessId') IS NOT DISTINCT FROM ($4::jsonb->>'accessDecision')
       RETURNING app_id, issue_number`,
-    [runId, note, JSON.stringify(chosen), JSON.stringify({ ...(!shown ? { planShown: false } : {}), ...(decision ? { accessDecision: decision } : {}) })],
+    [runId, note, JSON.stringify(chosen), JSON.stringify({ ...(!shown ? { planShown: false } : {}), ...(decision ? { accessDecision: decision } : {}),
+        ...(questions?.[0]?.contractVersion === creation.VERSION ? { access: { version: creation.VERSION, preset: 'members' } } : {}) })],
   );
   if (!went) return { ok: false, why: 'gone' };
   void timeline.record(pool, { runId, stage: 'go_ahead', detail: { answers: chosen.length } });
@@ -10660,6 +10665,7 @@ async function buildLive({
     const buildArgs = {
       pool, config, bot, app, repo, issueNumber, issue, seed, buildNote,
       ...(context ? { memberAccess: true } : {}),
+      ...(firstVersion && context?.version === creation.VERSION ? { structuredAccess: true } : {}),
       ...(measure ? { measure } : {}),
       ...recipeBudgets(app, config, turnBudgetMs, { firstVersion, recipe }), model, specModel, deps, onSpec, proposalCeiling,
       platformRepo: isPlatformRepo(app, config), presetSpec,
@@ -10811,7 +10817,7 @@ async function buildLive({
       // Each try is a step of its own, its own steps scoped under it, so a
       // restart in the second try does not run the first again.
       const tryKey = first ? 'retry' : 'try';
-      const tryArgs = first ? {
+      const tryArgs = first && !first.retrySpec ? {
         ...buildArgs, presetSpec: first.specMd, onSpec: null,
         ...(context && first.specHtml ? { presetSpecHtml: first.specHtml } : {}),
         // The same plan as the first try's, under its number.
@@ -10820,8 +10826,8 @@ async function buildLive({
         onFirstLook: null, onScreen: null,
       } : buildArgs;
       if (context || plan?.questions?.[0]?.accessId) {
-        const approved = context && firstVersion && planning.approved(plan);
-        const conflict = approved && specContract.checkSaved(first ? 'retry' : 'saved', tryArgs.presetSpec, tryArgs.presetSpecHtml, live.readSpec);
+        const approved = context && firstVersion && planning.approved(plan, context);
+        const conflict = approved && !buildArgs.structuredAccess && specContract.checkSaved(first ? 'retry' : 'saved', tryArgs.presetSpec, tryArgs.presetSpecHtml, live.readSpec);
         if (!approved || conflict) {
           if (conflict) log.info('homeroom-bot', 'Stored specification conflicts with shared access', { runId, accessConflict: conflict });
           built = { ok: false, blocked: access.BLOCKED, error: access.BLOCKED };

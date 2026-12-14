@@ -32,7 +32,7 @@ async function job(pool, appId, sessionId, stage, sha) {
          JOIN homeroom_bot_runs r ON r.app_id=a.id AND r.issue_number=f.issue_number
          JOIN chat_sessions s ON s.app_id=a.id AND s.id=r.build_session_id
         WHERE a.id=$1 AND a.framework=2 AND a.tables_starter='react-vite'
-          AND f.bot_builds AND f.creation_variant=$2 AND r.mode='live'
+          AND f.bot_builds AND COALESCE(f.creation_contract_version = 2, f.creation_variant = $2) AND r.mode='live'
           AND CASE WHEN $3 IN ('release','release_test') THEN s.merge_commit_sha=$4 AND s.status='merged'
                    ELSE s.id=$5 AND s.status NOT IN ('merged','archived') END`,
       [appId, VARIANT, stage, sha, sessionId]);

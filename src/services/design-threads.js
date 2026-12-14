@@ -730,7 +730,7 @@ async function planTargetOf(pool, design) {
  * artifacts (none: its first), and the plan stores it beside the version.
  */
 async function postDesignPlan(pool, config, {
-  user, rootId, artifactId = null, version = null, issueNumber = null, title = null, notes = null, appId = null, allowEmptier = false,
+  user, rootId, artifactId = null, version = null, issueNumber = null, title = null, notes = null, appId = null, allowEmptier = false, firstDesign = false,
   deps = {},
   // 18 Nov 2026: false when the offer's card that was tapped says it in
   // place (homeroom-bot-mayor.js settleOnCard): its line comes back as
@@ -817,7 +817,7 @@ async function postDesignPlan(pool, config, {
     try {
       posted = await specs.postRequestSpec(pool, {
         app, repo: open.repo, issueNumber: n, issueTitle: open.issue.title || null, user, text: plan, webPath: webPath(n),
-        design: source,
+        design: source, firstDesign,
       }, deps);
     } catch (err) {
       if (err instanceof specs.SpecError) return { ok: false, status: err.status, error: err.message };

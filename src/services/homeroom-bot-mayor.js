@@ -7589,7 +7589,7 @@ async function decideOfferTap(pool, config, { user, actionId, choice, answers = 
   // person's screen opens.
   if (choice === 'editor') return openPlanEditor(pool, config, { user, action, deps });
   const out = await (deps.replies || require('../workflow/platform.ts')).tapDmAction({
-    userId: Number(user.id), actionId: id, choice, answers: Array.isArray(answers) ? answers.slice(0, 2) : [],
+    userId: Number(user.id), actionId: id, choice, answers: require('../framework2-creation/planning').planAnswers(answers),
   });
   if (!out.ok) return { ok: false, status: out.status || 409, error: out.error || 'already_decided', code: out.code || 'already_decided' };
   if (plan) return { ok: true, choice: 'build', label: 'Build it' };

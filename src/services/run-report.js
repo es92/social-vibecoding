@@ -544,7 +544,7 @@ function shapeReport(rows, { now = new Date() } = {}) {
 // the brief, which is what its maker typed.
 const APP_SQL = `
   SELECT a.id, a.slug, a.name, a.status, a.created_at, a.created_by, u.username AS created_by_username,
-         a.framework, a.tables_starter, fv.creation_variant,
+         a.framework, a.tables_starter, fv.creation_variant, fv.creation_contract_version,
          fv.app_id IS NOT NULL AS has_first_version,
          fv.created_at AS fv_created_at, fv.status AS fv_status, fv.filed_at, fv.issue_number,
          fv.bot_builds, fv.attempts AS fv_attempts, fv.error AS fv_error, length(fv.brief) AS brief_chars,

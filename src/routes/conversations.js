@@ -258,7 +258,7 @@ function conversationRoutes(config, { pool = getPool(config) } = {}) {
       const choice = typeof req.body?.choice === 'string' ? req.body.choice : null;
       // B6: Build it under a plan carries the answers tapped, in order.
       const answers = Array.isArray(req.body?.answers)
-        ? req.body.answers.slice(0, 2).map((a) => (typeof a === 'string' ? a.slice(0, 200) : null))
+        ? require('../framework2-creation/planning').planAnswers(req.body.answers).map((a) => (typeof a === 'string' ? a.slice(0, 200) : null))
         : [];
       if (!Number.isInteger(actionId) || actionId <= 0) return res.status(404).json({ error: 'No such choice' });
       // The staging demo's offers are fixtures: there is nothing to decide.

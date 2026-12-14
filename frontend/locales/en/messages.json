@@ -1,4 +1,8 @@
 {
+  "bot.plan.fixedAccess": {
+    "text": "The plan and your other choices can’t change who has access. If you need private entries, change your request before building.",
+    "description": "On a new shared tables plan, explains that feature choices do not control data access."
+  },
   "bot.plan.soloAccess": {
     "text": "While you're the only member, you have sole access. All current and future members can see, add, change and delete entries, including ones you already added. Filtering changes what you see. Other members retain access.",
     "description": "First version data access confirmation for a project with shared tables."

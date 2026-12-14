@@ -4393,7 +4393,7 @@ async function noteSavedScreens(pool, { screens, session, startedAt, model, ok, 
 }
 
 async function draftSpec({
-  memberAccess = false, framework = 1, tablesStarter = null,
+  structuredAccess = false, memberAccess = false, framework = 1, tablesStarter = null,
   pool, config, bot, session, containerName, seed, buildNote, turnBudgetMs, model, deps,
   specBudgetMs = SPEC_TURN_MAX_MS, telemetryComponent = 'homeroom_bot_spec', firstVersion = false,
   // The studio's pack guidance and a trial's watch (services/bench/studio.js).
@@ -4516,6 +4516,9 @@ async function draftSpec({
     : routed.result;
   const read = readSpec(filled?.lastResultText, { parts: filled?.answerParts, accessStage: memberAccess ? 'generated' : null });
   if (!read.ok) {
+    if (structuredAccess && !creditOut.creditOut && (read.fragment || read.conflict?.reason === specContract.SHAPE_ERROR)) {
+      return { ok: false, error: specContract.SHAPE_ERROR, conflict: read.conflict, costUsd, ...turn };
+    }
     if (read.fragment) log.warn('homeroom-bot', 'The spec turn left only part of a spec; building from the plan', { sessionId: session.id });
     // #6867: a plan turn that ended on OpenRouter's 402 for credit is an
     // outage, told apart from every other failed plan. Review B1: read off
@@ -4577,7 +4580,10 @@ async function draftSpec({
     }
   }
   if (memberAccess) {
-    const composed = specContract.compose('generated', { ok: true, specMd, specHtml: specHtmlText }, readSpec);
+    const draft = { ok: true, specMd, specHtml: specHtmlText };
+    const composed = structuredAccess ? specContract.sharedSpec('generated', draft)
+      : specContract.compose('generated', draft, readSpec);
+    if (composed.advisory) log.info('homeroom-bot', 'Shared access review advisory', { sessionId: session.id, advisory: composed.advisory });
     if (!composed.ok) return { ...composed, costUsd, ...turn };
     specMd = composed.specMd;
     specHtmlText = composed.specHtml || null;
@@ -5153,7 +5159,7 @@ async function promoteOwnBuild({ pool, steps, waits = PROPOSE_RETRY_MS, settleMs
 }
 
 async function buildAndPropose({
-  memberAccess = false, measure = null, pool, config, bot, app, repo, issueNumber, issue, seed, buildNote,
+  structuredAccess = false, memberAccess = false, measure = null, pool, config, bot, app, repo, issueNumber, issue, seed, buildNote,
   turnBudgetMs, model, deps, propose = true, onSpec = null, specBudgetMs = SPEC_TURN_MAX_MS,
   onSession = null, presetSpec = null, proposalCeiling = null, platformRepo = false,
   // #3654: the spec turn's own model, when it differs from the build's;
@@ -5365,7 +5371,7 @@ async function buildAndPropose({
   const specOut = () => {
     if (spec?.ok) return { specMd: spec.specMd, specVersion: spec.version, ...(spec.screens ? { specScreens: spec.screens } : {}) };
     // A plan that ran out of credit built nothing from the plan (T1.3).
-    if (spec && !spec.blocked && spec.error && !spec.creditOut) return { specNote: `no spec (${spec.error}); the build worked from the plan` };
+    if (spec && !spec.blocked && spec.error && spec.error !== specContract.SHAPE_ERROR && !spec.creditOut) return { specNote: `no spec (${spec.error}); the build worked from the plan` };
     return {};
   };
   // What each of its stages cost, on its model (services/stage-costs.js):
@@ -5552,6 +5558,13 @@ async function buildAndPropose({
   if (!presetSpec) await step('spec_turn');
   // A kept spec's drawn screens, measured as a fresh spec's are (draftSpec),
   // so a build that went on from a kept plan still says what they hold.
+  if (structuredAccess && presetSpec) {
+    const supplied = specContract.sharedSpec('saved', { ok: true, specMd: presetSpec, specHtml: presetSpecHtml });
+    if (!supplied.ok) return fail(supplied.error, supplied.conflict);
+    if (supplied.advisory) log.info('homeroom-bot', 'Shared access review advisory', { sessionId: session.id, advisory: supplied.advisory });
+    presetSpec = supplied.specMd;
+    presetSpecHtml = supplied.specHtml || null;
+  }
   const presetScreens = presetSpec && presetSpecHtml ? specHtml.screenStats(String(presetSpecHtml)) : [];
   // The plan, written once: a restart in its turn follows the turn
   // (draftSpec's durable turn), and one after it reads what it wrote.
@@ -5567,7 +5580,7 @@ async function buildAndPropose({
       }) : null,
     }
     : draftSpec({
-      memberAccess, framework: app.framework, tablesStarter: app.tables_starter,
+      structuredAccess, memberAccess, framework: app.framework, tablesStarter: app.tables_starter,
       pool, config, bot, session, containerName, seed: writerSeed, buildNote, turnBudgetMs,
       model: specModel || model, deps, specBudgetMs, firstVersion, starter, guidance: specGuidance, onProgress,
       locale, onScreen, tweaks: buildTweaks, earlyLook: typeof startingLook === 'string' ? startingLook : null,
@@ -5583,6 +5596,9 @@ async function buildAndPropose({
   // #7484: the spec's spend counts from the moment it is known, so a build
   // whose plan was just written already shows it.
   reportCost(Number(spec.costUsd) || 0);
+  if (structuredAccess && spec.error === specContract.SHAPE_ERROR) {
+    return { ...(await fail(spec.error, spec.conflict)), retrySpec: true, costUsd: spec.costUsd };
+  }
   if (spec.blocked) {
     // Impossible as written: nothing is built, and the caller says why.
     log.info('homeroom-bot', 'The spec found the request impossible; not building', {
@@ -6041,7 +6057,7 @@ async function buildAndPropose({
     await prepareProposal({
       pool, bot, sessionId: session.id, spec: spec.ok ? spec.specMd : null,
       // Prefer the validated spec over a contradictory builder description.
-      buildText: memberAccess && access.conflicts(result.lastResultText) ? '' : result.lastResultText, model, checkedFirst, fromPlan,
+      buildText: memberAccess && !structuredAccess && access.conflicts(result.lastResultText) ? '' : result.lastResultText, model, checkedFirst, fromPlan,
       reviewNote: require('./bot-review').unreviewedLine(reviewed),
     });
     return true;

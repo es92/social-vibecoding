@@ -123,4 +123,43 @@ function checkSaved(stage, markdown, html, readSpec) {
   return null;
 }
 
-module.exports = { compose, checkSaved, invalid, paragraph };
+// Contract 2. The preset and decision are validated by the caller. Text
+// diagnostics may guide review but never decide what the database permits.
+const SHAPE_ERROR = 'contract_shape';
+function shapeFailure(stage, source) {
+  return { ok: false, error: SHAPE_ERROR, conflict: { stage, source, reason: SHAPE_ERROR } };
+}
+
+function sharedSpec(stage, draft) {
+  if (!draft.ok) return draft.conflict?.reason === SHAPE_ERROR ? shapeFailure(stage, draft.conflict.source) : draft;
+  const { specMd, specHtml } = draft;
+  const source = specHtml ? 'html' : 'markdown';
+  const invalidShape = () => shapeFailure(stage, source);
+  const advisory = access.specConflict(stage, specMd, specHtml);
+  let markdown, html;
+  if (specHtml) {
+    // A plain person-authored article may not have the writer's tabs.
+    // Add a user section only to a complete article without any tabs.
+    if (!/<\/article>$/i.test(specHtml)) return invalidShape();
+    const hasTabs = tokenize(specHtml).some(token => token.type === 'open'
+      && token.name === 'section' && token.attrs['data-spec-tab']);
+    const doc = hasTabs ? specHtml : specHtml.replace(/<\/article>$/i,
+      '<section data-spec-tab="user"></section></article>');
+    html = composeHtml(doc);
+    if (!html) return invalidShape();
+    const normalized = require('../services/spec-html').normalizeSpecOutput(html);
+    if (normalized.html !== html) return invalidShape();
+    markdown = normalized.markdown;
+  } else {
+    if (!specMd?.trim()) return invalidShape();
+    // A person can post plain Markdown without either standard heading.
+    const doc = /^##[ \t]+user[- ]facing changes\b/im.test(specMd) ? specMd
+      : specMd.replace(/^(# [^\n]+(?:\n|$))?/, (_, title) => (title || '') + '\n## User-facing changes\n\n');
+    markdown = composeMarkdown(doc.trim());
+  }
+  if (!markdown || markdown.split(paragraph).length !== 2) return invalidShape();
+  return { ...draft, specMd: markdown, ...(html ? { specHtml: html } : {}),
+    ...(advisory ? { advisory: access.diagnostic(advisory) } : {}) };
+}
+
+module.exports = { SHAPE_ERROR, sharedSpec, compose, checkSaved, invalid, paragraph };

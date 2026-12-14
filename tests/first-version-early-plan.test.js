@@ -749,3 +749,22 @@ test('assigned planning checks ownership across early, fallback and follow-up pa
     assert.equal(planning.followup(context, { action: 'reply', reply: text }).reply, access.POLICY);
   }
 });
+
+test('structured access preserves the plan and follow-up, discarding model-supplied access metadata', () => {
+  const planning = require('../src/framework2-creation/planning');
+  const context = { version: 2, audience: 'solo' };
+  const question = { question: 'Which shade of blue?', answers: ['Sky', 'Navy'] };
+  const followup = { action: 'ask', reply: question.question, answers: question.answers };
+  assert.deepEqual(planning.followup(context, followup), followup);
+  const plan = { bullets: ['Returned books are hidden from the main list.'], assumptions: ['Show my books first.'],
+    buildNote: 'Keep existing tables (including entries), columns, types and permissions.',
+    questions: [{ ...question, accessId: 'fake', preset: 'private' }] };
+  const prepared = planning.prepare(context, plan);
+  assert.deepEqual(prepared.questions[1], question);
+  assert.equal(prepared.questions[0].preset, 'members');
+  assert.deepEqual({ ...prepared, questions: plan.questions }, plan);
+  const id = prepared.questions[0].accessId;
+  assert.equal(planning.accepts(prepared.questions, [id, 'Navy']), true);
+  assert.equal(planning.accepts(planning.prepare(context, plan).questions, [id]), false);
+  assert.equal(planning.accepts([{ ...prepared.questions[0], preset: 'private' }], [id]), false);
+});

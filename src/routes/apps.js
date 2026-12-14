@@ -354,8 +354,7 @@ function sharedPlan(plan) {
   if (!bullets.length) return null;
   // The decision belongs to the maker. Its first answer is a way to
   // change the request, and the original solo wording may now be stale.
-  const questions = (Array.isArray(plan.questions) ? plan.questions : []).slice(0, 2)
-    .filter(q => !q?.accessId)
+  const questions = (Array.isArray(plan.questions) ? plan.questions : []).filter(q => !q?.accessId).slice(0, 2)
     .map((q) => ({
       question: q && typeof q.question === 'string' ? q.question : '',
       suggested: q && Array.isArray(q.answers) && typeof q.answers[0] === 'string' ? q.answers[0] : null,
@@ -2368,7 +2367,7 @@ function appRoutes(config, { pool = getPool(config) } = {}) {
       const app = await appAccess.getAppForUser(pool, req.params.slug, req.user, 'view', appAccess.ACCESS_COLUMNS);
       if (!app) return res.status(404).json({ error: 'App not found' });
       const raw = Array.isArray(req.body?.answers) ? req.body.answers : [];
-      const answers = raw.slice(0, 2).map((a) => (typeof a === 'string' ? a.slice(0, 200) : null));
+      const answers = require('../framework2-creation/planning').planAnswers(raw).map((a) => (typeof a === 'string' ? a.slice(0, 200) : null));
       const done = await require('../services/homeroom-bot-dm').answerFirstVersion(pool, {
         user: req.user, appId: app.id, answers,
       });

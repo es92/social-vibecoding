@@ -54,7 +54,7 @@ async function record(pool, s, user, ref, kind, { at = null, visitId = null, sur
        JOIN homeroom_bot_first_versions f ON f.app_id = a.id AND f.user_id = e.user_id
        JOIN homeroom_bot_runs r ON r.app_id = a.id AND r.issue_number = f.issue_number
        JOIN chat_sessions cs ON cs.app_id = a.id AND cs.id = r.build_session_id
-      WHERE cs.id = $1 AND e.user_id = $2 AND f.creation_variant = $3 AND f.bot_builds
+      WHERE cs.id = $1 AND e.user_id = $2 AND COALESCE(f.creation_contract_version = 2, f.creation_variant = $3) AND f.bot_builds
         AND a.framework = 2 AND a.tables_starter = 'react-vite' AND r.mode = 'live'
         AND cs.staging_commit_sha IS NOT DISTINCT FROM $4 AND cs.release_seq IS NOT DISTINCT FROM $5
         AND cs.checks_commit_sha IS NOT DISTINCT FROM $9 AND cs.reviewed_head_sha IS NOT DISTINCT FROM $10
@@ -73,7 +73,7 @@ async function record(pool, s, user, ref, kind, { at = null, visitId = null, sur
 async function measured(pool, appId, userId, sessionId = null) {
   const { rowCount } = await pool.query(
     `SELECT 1 FROM events e JOIN homeroom_bot_first_versions f ON f.app_id = e.app_id AND f.user_id = e.user_id
-      WHERE e.app_id = $1 AND e.user_id = $2 AND f.creation_variant = $3 AND f.bot_builds
+      WHERE e.app_id = $1 AND e.user_id = $2 AND COALESCE(f.creation_contract_version = 2, f.creation_variant = $3) AND f.bot_builds
         AND e.event_type = 'tables_creation' AND e.metadata->>'key' = 'request'
         AND ($4::int IS NULL OR EXISTS (
           SELECT 1 FROM homeroom_bot_runs r JOIN chat_sessions cs ON cs.id = r.build_session_id

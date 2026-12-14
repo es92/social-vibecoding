@@ -20,7 +20,7 @@ async function current(pool, userId, slug, sessionId) {
       JOIN chat_sessions cs ON cs.id = r.build_session_id AND cs.app_id = a.id
      WHERE a.slug = $1 AND a.created_by = $2 AND cs.id = $3
        AND a.framework = 2 AND a.tables_starter = 'react-vite' AND NOT a.self_hosted
-       AND f.bot_builds AND f.creation_variant = $4 AND f.status = 'filed'
+       AND f.bot_builds AND COALESCE(f.creation_contract_version = 2, f.creation_variant = $4) AND f.status = 'filed'
        AND cs.status IN ('active', 'promoted') AND cs.check_state = 'pending'
        AND cs.live_at IS NULL AND cs.checks_commit_sha = cs.staging_commit_sha`,
   [slug, userId, sessionId, VARIANT]);

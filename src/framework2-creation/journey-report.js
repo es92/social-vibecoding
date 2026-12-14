@@ -5,7 +5,7 @@
 const { KINDS, SHA, UUID, captureTiming } = require('./journey');
 const { KINDS: PREVIEW } = require('./preview-journey');
 const vite = require('./vite-builds');
-const { VARIANT } = require('./eligibility');
+const { version } = require('./eligibility');
 const iso = value => value && Number.isFinite(Date.parse(value)) ? new Date(value).toISOString() : null;
 const sha = value => typeof value === 'string' && SHA.test(value) ? value.toLowerCase() : null;
 const ms = (end, start) => end && start && Date.parse(end) >= Date.parse(start) ? Date.parse(end) - Date.parse(start) : null;
@@ -180,7 +180,7 @@ function visits(events) {
 
 async function read(db, rows) {
   const { app } = rows;
-  if (app.creation_variant !== VARIANT || !app.bot_builds || Number(app.framework) !== 2 || app.tables_starter !== 'react-vite') return null;
+  if (!version(app) || !app.bot_builds || Number(app.framework) !== 2 || app.tables_starter !== 'react-vite') return null;
   const { rows: facts } = await db.query(
     `SELECT session_id, created_at, metadata FROM events
        WHERE app_id = $1 AND user_id = $2 AND event_type = 'tables_creation'

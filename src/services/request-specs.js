@@ -199,13 +199,29 @@ function designSource(design) {
  * that the request is open. Resolves { sessionId, version, createdRecord,
  * format, title, markdownChars, htmlChars, commentPosted }.
  */
-async function postRequestSpec(pool, { app, repo, issueNumber, issueTitle = null, user, text, webPath = null, design = null }, deps = {}) {
+async function postRequestSpec(pool, { app, repo, issueNumber, issueTitle = null, user, text, webPath = null, design = null, firstDesign = false }, deps = {}) {
   const ws = deps.ws || require('./ws');
   const github = deps.github || require('./github');
   const prepared = prepareSpec(text);
   if (!prepared.ok) {
     const { status, code, message, ...extra } = prepared;
     throw new SpecError(status, code, message, extra);
+  }
+  // The first design is posted just before the first issue number is
+  // recorded. Every other post must match the exact assigned issue.
+  const creation = require('../framework2-creation/eligibility');
+  const context = design
+    ? await creation.resolveStored(pool, app.id, issueNumber, firstDesign)
+    : await creation.resolve(pool, app, issueNumber);
+  if (context?.version === creation.VERSION) {
+    const contract = require('../framework2-creation/spec-contract');
+    const composed = contract.sharedSpec('saved', { ok: true, specMd: prepared.markdown, specHtml: prepared.html });
+    if (!composed.ok || (!composed.specHtml && composed.specMd.length > MAX_SPEC_MARKDOWN_CHARS)) {
+      throw new SpecError(422, contract.SHAPE_ERROR, 'Homeroom couldn’t add the sharing notice. Check the plan format and try again.');
+    }
+    if (composed.advisory) log.info('request-specs', 'Shared access review advisory', { appId: app.id, issueNumber, advisory: composed.advisory });
+    prepared.markdown = composed.specMd;
+    prepared.html = composed.specHtml || null;
   }
   const html = prepared.html
     ? specHtml.stampSpecStyles(prepared.html, specHtml.specStylesFor(app))

@@ -247,6 +247,7 @@ export function PlanChoices({ questions, picked, onPick, idBase, top = 'divided'
         <div key={q.accessId} className={QUESTION_TOP[top]}>
           <p id={`${idBase}-access`} className="text-[0.9375rem] leading-5">
             {q.solo ? t('messages:bot.plan.soloAccess') : t('messages:bot.plan.sharedAccess')}
+            {q.contractVersion === 2 && <span className="mt-1 block">{t('messages:bot.plan.fixedAccess')}</span>}
           </p>
           <label className="flex min-h-11 items-center gap-2 text-[0.9375rem] font-semibold">
             <input type="checkbox" className="h-5 w-5 accent-[color:var(--accent)]" aria-describedby={`${idBase}-access`} checked={picked[index] === q.accessId}

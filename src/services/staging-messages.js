@@ -731,13 +731,16 @@ async function ensureBotDmFixture(pool, user) {
       content: activity.cardText(plants, dm, { queued: true }),
       idempotency_key: activity.DEMO_CARD_KEYS.plan, ...inFirst,
     }, { metadata: { homeroomBot: { kind: 'activity', ...plants } } });
-    const plan = require('../framework2-creation/planning').prepare({ audience: 'solo' }, {
+    const plan = require('../framework2-creation/planning').prepare({ audience: 'solo', version: 2 }, {
       bullets: [
         'Staging demo: a list of your plants with how often each needs water',
         'A Today view of the plants that need watering now',
         'Tap a plant to mark it watered; its next date moves on by itself',
       ],
-      questions: [{ question: 'How should entries be displayed?', answers: ['List', 'Grid'] }],
+      questions: [
+        { question: 'How should entries be displayed?', answers: ['List', 'Grid'] },
+        { question: 'How should plants be sorted?', answers: ['Next watering', 'Plant name'] },
+      ],
     });
     await conversations.sendMessage(pool, { id: bot.id }, opened.conversationId, {
       content: require('./homeroom-bot-dm').planCardText({ appName: 'Staging demo plants', plan }),

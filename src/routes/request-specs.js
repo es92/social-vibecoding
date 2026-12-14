@@ -52,7 +52,7 @@ function requestSpecRoutes(config) {
     }
     try {
       const app = await appAccess.getAppForUser(
-        pool, req.params.slug, req.user, 'collab', `${appAccess.ACCESS_COLUMNS}, repo_url`
+        pool, req.params.slug, req.user, 'collab', `${appAccess.ACCESS_COLUMNS}, repo_url, framework, tables_starter`
       );
       if (!app) return res.status(404).json({ error: 'App not found' });
 

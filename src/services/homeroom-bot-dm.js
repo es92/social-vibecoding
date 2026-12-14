@@ -2171,6 +2171,7 @@ function failedWords(reason, { it = 'this', voice = 'me', doing = 'build', first
  * or ('bot') on the request; `first` for a project's first version.
  */
 function buildFailedWords(reason, it = 'this', voice = 'me', { first = false, budget = false, now = new Date() } = {}) {
+  if (reason === 'contract_shape') return 'Homeroom couldn’t prepare the plan with its sharing notice. Your request is unchanged.';
   return failedWords(reason, { it, voice, doing: 'build', first, budget, now });
 }
 
@@ -3151,7 +3152,7 @@ async function sendPlanCard(pool, { app, issueNumber, runId, plan, bot, ws = nul
     ? await threadHomeFor(pool, { appId: app.id, issueNumber, userId: requester.userId }) : null;
   if (plan.complicated === true && !home) return { messageId: null, stop: 'on_request' };
   const name = app.name || app.slug;
-  const questions = (plan.questions || []).slice(0, 2);
+  const questions = (plan.questions || []).slice(0, plan.questions?.[0]?.contractVersion === creation.VERSION ? 3 : 2);
   // #4488: a complicated change on an existing project: not a first version,
   // with its spec (read on the request, whose card goes under the plan).
   const complicated = plan.complicated === true;
@@ -3326,7 +3327,7 @@ async function decidePlanTap(pool, { user, action, choice, answers = [], deps = 
   );
   if (!claimed.length) return { ok: false, status: 409, error: 'already_decided' };
   let went = await (deps.botSvc || settingsModule()).goAhead(pool, {
-    runId: Number(card.run_id), answers: Array.isArray(answers) ? answers.slice(0, 2) : [],
+    runId: Number(card.run_id), answers: planning.planAnswers(answers),
     ...(planShown === false ? { planShown: false } : {}),
   });
   // Retried after it went ahead (a restart after goAhead): it went, with
@@ -3405,7 +3406,7 @@ async function buildFromAnswers(pool, { appId, issueNumber, runId = null, userId
       ORDER BY d.message_id DESC LIMIT 1`,
     [run.id, PLAN_KIND, userId],
   );
-  const picks = Array.isArray(answers) ? answers.slice(0, 2).map((a) => (typeof a === 'string' ? a : null)) : [];
+  const picks = planning.planAnswers(answers).map((a) => (typeof a === 'string' ? a : null));
   if (action) return decidePlanTap(pool, { user: { id: userId }, action, choice: 'build', answers: picks, deps, planShown: false });
   const went = await (deps.botSvc || settingsModule()).goAhead(pool, { runId: Number(run.id), answers: picks, planShown: false });
   if (went.ok) {
@@ -3439,7 +3440,7 @@ async function answerFirstVersion(pool, { user, appId, answers = [], deps = {} }
   const early = fvPlan.planOf(row);
   const questions = waiting ? waiting.questions : early ? early.questions : null;
   if (!questions) return { ok: false, status: 409, error: 'no_plan' };
-  if (row.creation_variant === creation.VARIANT && (!planning.accepts(questions, answers)
+  if (creation.version(row) && (!planning.accepts(questions, answers)
       || !await creation.current(pool, appId, row.issue_number, questions[0]))) {
     return { ok: false, status: 409, error: 'confirm_member_access' };
   }
@@ -7437,11 +7438,11 @@ async function recordFirstVersion(db, pool, config, { app, user, brief, design =
   const botBuilds = await botWorksFor(db, settings, user);
   const variant = botBuilds ? creation.assignment(app) : null;
   const { rows } = await db.query(
-    `INSERT INTO homeroom_bot_first_versions (app_id, user_id, brief, bot_builds, creation_variant)
-     VALUES ($1, $2, $3, $4, $5)
+    `INSERT INTO homeroom_bot_first_versions (app_id, user_id, brief, bot_builds, creation_variant, creation_contract_version)
+     VALUES ($1, $2, $3, $4, $5, $6)
      ON CONFLICT (app_id) DO NOTHING
      RETURNING app_id`,
-    [app.id, user.id, text, botBuilds, variant],
+    [app.id, user.id, text, botBuilds, variant, variant ? creation.VERSION : null],
   );
   if (rows.length && design?.design) await recordDesignFirstVersion(db, { app, design, botBuilds });
   return rows.length > 0;
@@ -7550,7 +7551,7 @@ async function postFirstDesignPlan(pool, config, { row, issueNumber, deps = {} }
       artifactId: Number(row.design_artifact_id) || null,
       // #6353: a first version's plan posts even when a script builds its
       // rows: the gap is logged rather than refusing a project's own plan.
-      allowEmptier: true, deps,
+      allowEmptier: true, firstDesign: true, deps,
     });
     if (!posted.ok) {
       log.warn('homeroom-bot-dm', 'A first version\'s design was not posted as its plan', { app: row.slug, issueNumber, error: posted.error });
@@ -7733,11 +7734,12 @@ async function startFirstVersion(pool, config, { app, user, brief, earlyPlan = f
   if (!text || !app?.id || !user?.id) return null;
   const settings = await settingsModule().readSettings(pool);
   const bot = (await botWorksFor(pool, settings, user)) ? await settingsModule().ensureBotUser(pool, config) : null;
+  const variant = bot ? creation.assignment(app) : null;
   await pool.query(
-    `INSERT INTO homeroom_bot_first_versions (app_id, user_id, brief, bot_builds, creation_variant)
-     VALUES ($1, $2, $3, $4, $5)
+    `INSERT INTO homeroom_bot_first_versions (app_id, user_id, brief, bot_builds, creation_variant, creation_contract_version)
+     VALUES ($1, $2, $3, $4, $5, $6)
      ON CONFLICT (app_id) DO NOTHING`,
-    [app.id, user.id, text, !!bot, bot ? creation.assignment(app) : null],
+    [app.id, user.id, text, !!bot, variant, variant ? creation.VERSION : null],
   );
   if (bot && earlyPlan) await require('./first-version-plan').startEarlyPlan(pool, { app, user, brief: text, config, bot });
   if (!bot) {
@@ -8176,7 +8178,7 @@ async function firstVersionRows(pool, appIds) {
   const ids = [...new Set(appIds.map(Number).filter((id) => Number.isInteger(id) && id > 0))];
   if (!ids.length) return new Map();
   const { rows } = await pool.query(
-    `SELECT f.app_id, f.user_id, f.status, f.issue_number, f.created_at, f.creation_variant, a.framework, a.tables_starter,
+    `SELECT f.app_id, f.user_id, f.status, f.issue_number, f.created_at, f.creation_variant, f.creation_contract_version, a.framework, a.tables_starter,
             f.early_plan, f.early_plan_status, f.answers, f.answered_at,
             a.slug, a.name, a.status AS app_status, a.created_at AS app_created_at,
             u.username,
@@ -8357,7 +8359,7 @@ async function firstVersionStateOf(pool, row, deps = {}) {
     ...where,
     ...(forCreator && deps.hub && ['building', 'testing'].includes(where.line)
       && Number(row.framework) === 2 && row.tables_starter === 'react-vite'
-      && row.creation_variant === require('../framework2-creation/eligibility').VARIANT && times.build_session_id
+      && creation.version(row) && times.build_session_id
       ? { previewSession: Number(times.build_session_id) } : {}),
     question,
     ready,

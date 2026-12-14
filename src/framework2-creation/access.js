@@ -24,7 +24,7 @@ function productChoice(question) {
   return match ? { question: match.question, answers: [...match.answers] } : null;
 }
 
-function guidance(stage) {
+function guidance(stage, structured = false) {
   if (TABLE_POLICY.read !== 'members' || TABLE_POLICY.write !== 'members') throw new Error('Unknown creation policy');
   const writer = 'Homeroom supplies the accepted access paragraph. Write only product behavior, design and implementation. Omit access policy, ownership rules and permission claims from the specification, including summaries, drawings and labels. Do not copy the access paragraph from an earlier plan.';
   if (stage === 'spec') return 'The creator accepted shared data. Use the members preset. This takes precedence over earlier suggestions. ' + writer;
@@ -36,8 +36,10 @@ function guidance(stage) {
   ];
   if (stage === 'plan') common.push(
     'Homeroom asks about data access separately. Leave it out of questions, answers, assumptions, bullets and build notes, in every language.',
-    'Ask at most one applicable product question. Do not translate a privacy request into a personal view.');
-  if (stage === 'plan' || stage === 'followup') common.push(
+    structured ? 'Ask at most two applicable product questions.' : 'Ask at most one applicable product question. Do not translate a privacy request into a personal view.');
+  if (structured && (stage === 'plan' || stage === 'followup')) common.push(
+    'Ask about product behavior only. The shared access decision is separate. If the request needs restricted data, explain the mismatch and ask how to change the feature. Never offer a privacy setting.');
+  else if (stage === 'plan' || stage === 'followup') common.push(
     'For optional choices use one of these exact pairs only when relevant and supported. Otherwise omit suggestions.',
     JSON.stringify(PRODUCT));
   if (stage !== 'plan') common.push(

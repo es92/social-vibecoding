@@ -1675,3 +1675,23 @@ test('access composition recognizes retained policy text only in real user conte
     assert.equal(revise(invalid).conflict.reason, 'contract_shape');
   }
 });
+
+test('structured access composes each publication once, with advisory prose and a separate generation retry', async () => {
+  const contract = require('../src/framework2-creation/spec-contract');
+  const args = { ...BUILD_ARGS, firstVersion: true, memberAccess: true, structuredAccess: true,
+    app: { ...APP, framework: 2, tables_starter: 'react-vite' } };
+  const text = SPEC.replace('\nx\n', '\nReturned books are hidden from the main list.\n');
+  for (const presetSpec of [null, text, contract.sharedSpec('saved', { ok: true, specMd: text }).specMd]) {
+    const h = buildHarness({ spec: text });
+    const result = await live.buildAndPropose({ ...args, pool: h.pool, deps: h.deps, presetSpec });
+    assert.ok(result.ok, result.error);
+    assert.equal(result.specMd.split(contract.paragraph).length, 2);
+    assert.match(result.specMd, /Returned books/);
+    assert.ok(h.calls.exec.opts.prompt.includes(contract.paragraph));
+  }
+  const h = buildHarness({ spec: '<article data-spec><h1>Books</h1><section data-spec-tab="user">' });
+  const failed = await live.buildAndPropose({ ...args, pool: h.pool, deps: h.deps });
+  assert.equal(failed.error, 'contract_shape');
+  assert.equal(require('../src/services/homeroom-bot').autoRetryable(failed), true);
+  assert.deepEqual(h.calls.modes, ['scout']);
+});

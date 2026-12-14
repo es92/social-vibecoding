@@ -405,6 +405,7 @@ export interface HomeroomBotWaits {
 /** B6: one of a plan's choices, or one of two questions: the suggested answer first. */
 export interface HomeroomBotPlanQuestion {
   accessId?: string;
+  contractVersion?: 2;
   solo?: boolean;
   question: string;
   answers: string[];

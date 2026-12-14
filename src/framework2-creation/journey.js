@@ -45,7 +45,7 @@ async function begin(db, app, user, receivedAt, submittedAt) {
   await db.query(
     `INSERT INTO events (app_id, user_id, event_type, metadata, created_at)
      SELECT app_id, user_id, 'tables_creation', $3::jsonb, $4 FROM homeroom_bot_first_versions
-      WHERE app_id = $1 AND user_id = $2 AND bot_builds AND creation_variant = $5
+      WHERE app_id = $1 AND user_id = $2 AND bot_builds AND COALESCE(creation_contract_version = 2, creation_variant = $5)
      ON CONFLICT DO NOTHING`,
     [app.id, user.id, JSON.stringify({ key: 'request', journeyId: randomUUID(), clientAt: client }), receivedAt, VARIANT]);
 }
@@ -104,7 +104,7 @@ async function forRun(pool, appId, runId) {
       `SELECT e.id FROM events e JOIN homeroom_bot_first_versions f ON f.app_id = e.app_id AND f.user_id = e.user_id
          JOIN homeroom_bot_runs r ON r.app_id = f.app_id AND r.issue_number = f.issue_number
         WHERE e.event_type = 'tables_creation' AND e.metadata->>'key' = 'request' AND e.app_id = $1
-          AND f.creation_variant = $2 AND f.bot_builds AND r.id = $3 AND r.mode = 'live'`, [appId, VARIANT, runId]);
+          AND COALESCE(f.creation_contract_version = 2, f.creation_variant = $2) AND f.bot_builds AND r.id = $3 AND r.mode = 'live'`, [appId, VARIANT, runId]);
     if (!receipt) return null;
     const seen = new Set();
     return async (sessionId, kind, revision = null, attempt = null, timing = null) => {

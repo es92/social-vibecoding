@@ -840,6 +840,11 @@
       "id": "app-alerts",
       "sha256": "7ca5c4bd4fb83792566e3bbbee80ad5ffe9923ee2c0fdfb02ada367576142aca",
       "schemaSha256": "67a896d0d9f481abd6236a31d1812998873abdcb7dfe067dcffddd8fcb1acea4"
+    },
+    {
+      "id": "first-version-contract",
+      "sha256": "0f11d3cde651b4dbd8bd934b4b0adb62b9692049c32386914007d8d6f6a6c5be",
+      "schemaSha256": "e2149bc5a3e2af0ff0e6d5ac01bf8c094ea1282f7c803979f03f5a622f341d49"
     }
   ]
 }

@@ -1459,6 +1459,10 @@
     "text": "Go to chat",
     "description": "Button on the card that says Homeroom bot has a plan: opens the maker's chat with Homeroom bot, where the plan is answered."
   },
+  "firstSession.made.questions.review": {
+    "text": "Review your choices",
+    "description": "Heading for the required sharing decision and any optional product choices before a first build."
+  },
   "firstSession.made.questions.titleOne": {
     "text": "One quick question",
     "description": "Heading on the screen shown right after a person makes a project, over one question the assistant called Homeroom bot asks before it builds the app, with answers to pick from."

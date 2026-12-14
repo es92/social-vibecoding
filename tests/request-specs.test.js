@@ -528,3 +528,35 @@ test('posting a plan keeps the screenshots its text shows, by linking the author
   const out = await specs.postRequestSpec(failing, { app: APP, repo: REPO, issueNumber: 6019, user: ADA, text: plan }, fakeDeps());
   assert.equal(out.version, 1);
 });
+
+test('members-only person and first design posts store one disclosure in both formats, scoped to the assigned request', async () => {
+  const { paragraph, sharedSpec } = require('../src/framework2-creation/spec-contract');
+  const app = { ...APP, framework: 2, tables_starter: 'react-vite' };
+  const screen = require('../src/services/design-threads').planHtml({
+    design: { width: 390, height: 844, title: 'Books' }, title: 'Books', notes: 'Show returned books.',
+    after: '<main>Books</main>', version: 1,
+  });
+  for (const [text, firstDesign, issueNumber] of [['# Books\nKeep existing tables (including entries), columns, types and permissions.', false, 1],
+    [HTML, false, 1], ['<article data-spec><h1>Books</h1><p>List books.</p></article>', false, 1],
+    [screen, true, 1], [HTML, false, 2]]) {
+    const pool = fakePool();
+    const query = pool.query;
+    pool.query = async (sql, params) => {
+      if (!sql.includes('FROM homeroom_bot_first_versions')) return query(sql, params);
+      assert.equal(params[2], issueNumber);
+      assert.equal(params[3], firstDesign);
+      return { rows: issueNumber === 1 ? [{ ...app, creation_contract_version: 2, user_id: ADA.id }] : [] };
+    };
+    await specs.postRequestSpec(pool, {
+      app: firstDesign ? APP : app, repo: REPO, issueNumber, user: ADA, text, firstDesign,
+      design: firstDesign ? { threadId: 10, version: 1 } : null,
+    }, fakeDeps());
+    const [, specMd, specHtml] = pool.calls.find(c => /UPDATE chat_sessions SET spec_md/.test(c.sql)).params;
+    for (const doc of [specMd, specHtml].filter(Boolean)) assert.equal(doc.split(paragraph).length, issueNumber === 1 ? 2 : 1);
+    if (issueNumber === 1) {
+      const again = sharedSpec('revision', { ok: true, specMd, specHtml });
+      assert.equal(again.specMd, specMd);
+      assert.equal(again.specHtml, specHtml);
+    }
+  }
+});

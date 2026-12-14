@@ -349,7 +349,7 @@ async function makePlan(pool, { app, user, brief, fromThread = false, context = 
       bot.starterOfApp(pool, app.id).catch(() => null),
     ]);
     const call = llm.generateFirstVersionPlan({
-      system: context ? PLAN_SYSTEM + '\n' + planning.guidance('plan') : PLAN_SYSTEM,
+      system: context ? PLAN_SYSTEM + '\n' + planning.guidance('plan', context.version === creation.VERSION) : PLAN_SYSTEM,
       user: planUserPrompt({ name: app.name || app.slug, brief, starter, maker, members, locale: maker.locale, fromThread }),
       model,
       schema: PLAN_SCHEMA,
@@ -513,7 +513,7 @@ function designPlan(design, version) {
 /** A first version's row, with its plan and answers, or null. */
 async function readEarlyPlan(pool, appId) {
   const { rows } = await pool.query(
-    `SELECT app_id, user_id, issue_number, status, created_at, bot_builds, creation_variant,
+    `SELECT app_id, user_id, issue_number, status, created_at, bot_builds, creation_variant, creation_contract_version,
             early_plan, early_plan_status, early_plan_at, early_plan_error, answers, answered_at
        FROM homeroom_bot_first_versions WHERE app_id = $1`,
     [appId],
@@ -540,8 +540,8 @@ function planOf(row) {
     bullets: p.bullets.filter((b) => typeof b === 'string' && b),
     questions: (Array.isArray(p.questions) ? p.questions : [])
       .filter((q) => q && typeof q.question === 'string' && Array.isArray(q.answers) && q.answers.length >= 2)
-      .slice(0, 2)
-      .map((q) => ({ ...(q.accessId ? { accessId: q.accessId, solo: q.solo } : {}), question: q.question, answers: q.answers.filter((a) => typeof a === 'string' && a).slice(0, 4) })),
+      .slice(0, p.questions?.[0]?.contractVersion === creation.VERSION ? 3 : 2)
+      .map((q) => ({ ...(q.contractVersion ? { contractVersion: q.contractVersion, preset: q.preset } : {}), ...(q.accessId ? { accessId: q.accessId, solo: q.solo } : {}), question: q.question, answers: q.answers.filter((a) => typeof a === 'string' && a).slice(0, 4) })),
     buildNote: p.buildNote,
     model: typeof p.model === 'string' ? p.model : null,
   };
@@ -560,7 +560,7 @@ function answersOf(row) {
  */
 function decided(row) {
   const plan = planOf(row);
-  if (row?.creation_variant === creation.VARIANT || plan?.questions[0]?.accessId) {
+  if (creation.version(row) || plan?.questions[0]?.accessId) {
     return !!row.answered_at && planning.accepts(plan?.questions, answersOf(row));
   }
   return !!plan && (!plan.questions.length || !!row.answered_at);
