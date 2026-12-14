@@ -2006,6 +2006,40 @@ async function newerRunUnderWay(pool, sessionId, runId) {
   return rows.length > 0;
 }
 
+// A shots agent's turn whose stop failed is gone only when its worker is:
+// one at its process limit (14 Dec 2026: the browsers of #7786's run held
+// 1,024 processes, so neither the stop nor the next run's prompt could fork)
+// is replaced, its volume kept, when nothing else works on the proposal
+// (worker-eviction.js recoverExhausted). Resolves once the turn's processes
+// are gone; throws, so the cleanup is tried again with its record held, for
+// any other failure or a worker that could not be replaced yet.
+async function stoppedAnyway(pool, { sessionId, runId, stopError }, injected = {}) {
+  const workerApi = injected.worker || worker;
+  // A stop that failed some other way (it timed out under the same
+  // pressure, or the runtime worded it differently) is asked once more,
+  // with a probe that has to fork: only a probe that says so counts.
+  const exhausted = worker.isPidExhausted(stopError)
+    || (typeof workerApi.probeWorkerForks === 'function' && await workerApi.probeWorkerForks(sessionId) === 'exhausted');
+  log.warn('shots', 'Could not stop the shots agent of a run that ended', {
+    sessionId, runId, error: String(stopError?.message || stopError).slice(0, 300),
+    ...(exhausted ? { workerFault: worker.PID_EXHAUSTED } : {}),
+  });
+  if (exhausted) {
+    const recover = injected.recoverExhausted || require('./worker-eviction').recoverExhausted;
+    const out = await recover(pool, sessionId);
+    if (out?.recovered) return;
+    // The commit is kept in a checkout no rescue can reach: somebody has to
+    // look before anything removes that worker.
+    if (out?.reason === 'unpushed_commit') {
+      log.error('shots', 'A worker at its process limit holds an unpushed commit and was not replaced', { sessionId, runId });
+    }
+    throw new ShotsOrchestrationError('shots_cleanup_incomplete',
+      `The shots agent's worker is at its process limit and was not replaced yet (${out?.reason || 'unknown'}).`);
+  }
+  throw new ShotsOrchestrationError('shots_cleanup_incomplete',
+    'The shots agent could not be confirmed stopped.');
+}
+
 /**
  * Everything a run left (shots.cleanup): its agent's turn when it may still
  * be at it (`stopTurn`: the run ended while the agent worked), its copies,
@@ -2018,6 +2052,7 @@ async function cleanupRun(config, pool, {
 }, injected = {}) {
   const workerApi = injected.worker || worker;
   let turnHeld = false;
+  let stopFailed = null;
   if (stopTurn) {
     // Only this run's own turn: its record names the run (the dispatch's
     // telemetry id). Stopped, then its record released, as a turn whose
@@ -2026,14 +2061,19 @@ async function cleanupRun(config, pool, {
     // is when the record cannot be read.
     const activeTurn = await turnLifecycle.loadActiveTurn(pool, sessionId);
     if (activeTurn && activeTurn.mode === 'shots' && activeTurn.telemetryCorrelationId === runId) {
-      // By its journal: a turn started after it is never the one killed.
-      await (activeTurn.journal ? workerApi.stopTurnByJournal(sessionId, activeTurn.journal) : Promise.resolve()).catch((error) => {
-        log.warn('shots', 'Could not stop the shots agent of a run that ended', { sessionId, runId, error: error.message });
-      });
-      const released = await workerApi.finishTurn(sessionId, {
-        turnId: turnLifecycle.turnIdentity(activeTurn), journal: activeTurn.journal || null,
-      });
-      turnHeld = released === false;
+      // By its journal: a turn started after it is never the one killed. A
+      // stop that was not confirmed releases nothing: the record held keeps
+      // the next run from dispatching into a worker that may still run it.
+      if (activeTurn.journal) {
+        const stopError = await workerApi.stopTurnByJournal(sessionId, activeTurn.journal).then(() => null, (error) => error);
+        if (stopError) stopFailed = await stoppedAnyway(pool, { sessionId, runId, stopError }, injected).then(() => null, (error) => error);
+      }
+      if (!stopFailed) {
+        const released = await workerApi.finishTurn(sessionId, {
+          turnId: turnLifecycle.turnIdentity(activeTurn), journal: activeTurn.journal || null,
+        });
+        turnHeld = released === false;
+      }
     }
   }
   const left = await (injected.removeCopies || removeCopies)(config, { runId, appSlug });
@@ -2041,6 +2081,7 @@ async function cleanupRun(config, pool, {
     throw new ShotsOrchestrationError('shots_cleanup_incomplete',
       `The copies could not all be removed: ${left.map((err) => err.message).slice(0, 3).join('; ')}`);
   }
+  if (stopFailed) throw stopFailed;
   if (turnHeld) {
     throw new ShotsOrchestrationError('shots_cleanup_incomplete',
       'The shots agent\'s turn record could not be released.');

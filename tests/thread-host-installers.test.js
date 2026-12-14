@@ -160,7 +160,7 @@ test('the rows of a thread\'s ⋯ act on the thread\'s own project where none is
     AppView.promptCloseIssue(7);
     assert.equal(opened.close[0].slug, slug, `${where}: Propose to close`);
     AppView.promptReopenIssue(7);
-    assert.deepEqual(JSON.parse(JSON.stringify(opened.reopen[0])), { issueNumber: 7, slug }, `${where}: Propose reopening`);
+    assert.deepEqual(JSON.parse(JSON.stringify(opened.reopen[0])), { issueNumber: 7, slug, github: false }, `${where}: Propose reopening`);
     AppView._editWaitingIllustration();
     assert.equal(opened.illustration[0].slug, slug, `${where}: a waiting card picture's Edit`);
   }

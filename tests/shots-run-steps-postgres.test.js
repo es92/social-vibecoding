@@ -474,6 +474,73 @@ test('the steps of a shots run against the full PostgreSQL schema', { timeout: 1
     assert.equal((await pool.query('SELECT 1 FROM shot_run_control WHERE run_id = $1', [id])).rowCount, 0);
   });
 
+  // 14 Dec 2026: #7786's shots browsers filled its worker's 1,024 processes.
+  // The stop could not fork, the cleanup logged it and released the record,
+  // and the next runs dispatched into the same worker. A stop that was not
+  // confirmed releases nothing; a worker at its process limit is replaced
+  // (its volume kept) before the record is released.
+  const exhausted = () => Object.assign(new Error('sh: 2: Cannot fork'), { code: 2, stderr: 'sh: 2: Cannot fork\n' });
+  const ownTurn = async (s, id, turnId) => pool.query(`UPDATE chat_sessions SET active_turn = $2::jsonb WHERE id = $1`,
+    [s.id, JSON.stringify({ mode: 'shots', telemetryCorrelationId: id, turnId, journal: `/home/node/.claude/turn-${turnId}.log` })]);
+
+  await t.test('a stop that could not fork keeps the record held until the worker is replaced', async () => {
+    const s = await proposal();
+    const id = await prepared(s);
+    await ownTurn(s, id, 'pid-1');
+    const released = [];
+    const removed = [];
+    const recovered = [];
+    let recovery = { recovered: false, reason: 'session_busy' };
+    const worker = { stopTurnByJournal: async () => { throw exhausted(); },
+      finishTurn: async (sid, o) => { released.push([sid, o.turnId]); return true; }, destroyCcVolume: async () => {} };
+    const injected = { worker, removeCopies: async (_config, ref) => { removed.push(ref.runId); return []; },
+      recoverExhausted: async (_pool, sid) => { recovered.push(sid); return recovery; } };
+    await assert.rejects(orchestrator.cleanupRun({}, pool, { runId: id, sessionId: s.id, appSlug: s.app.slug, stopTurn: true }, injected),
+      (err) => err.code === 'shots_cleanup_incomplete' && /process limit/.test(err.message) && /session_busy/.test(err.message));
+    assert.deepEqual(recovered, [s.id], 'the replacement is asked for');
+    assert.deepEqual(released, [], 'a turn that was not stopped keeps its record');
+    assert.deepEqual(removed, [id], 'the copies still go on the attempt that failed');
+    assert.equal((await pool.query('SELECT 1 FROM shot_run_control WHERE run_id = $1', [id])).rowCount, 1, 'the workspace waits for the next attempt');
+    recovery = { recovered: true, reason: 'exhausted' };
+    const done = await orchestrator.cleanupRun({}, pool, { runId: id, sessionId: s.id, appSlug: s.app.slug, stopTurn: true }, injected);
+    assert.equal(done.cleaned, true);
+    assert.deepEqual(released, [[s.id, 'pid-1']], 'released once its worker, and so its turn, is gone');
+  });
+
+  await t.test('any other stop that was not confirmed keeps the record held, and replaces nothing', async () => {
+    const s = await proposal();
+    const id = await prepared(s);
+    await ownTurn(s, id, 'pid-2');
+    const released = [];
+    const recovered = [];
+    let stop = async () => { throw Object.assign(new Error('stopTurnByJournal: the stop was not confirmed'), { code: 'stop_unconfirmed' }); };
+    const worker = { stopTurnByJournal: (...args) => stop(...args), probeWorkerForks: async () => 'unknown',
+      finishTurn: async (sid) => { released.push(sid); return true; }, destroyCcVolume: async () => {} };
+    const injected = { worker, removeCopies: async () => [], recoverExhausted: async (_pool, sid) => { recovered.push(sid); return { recovered: true }; } };
+    await assert.rejects(orchestrator.cleanupRun({}, pool, { runId: id, sessionId: s.id, appSlug: s.app.slug, stopTurn: true }, injected),
+      (err) => err.code === 'shots_cleanup_incomplete' && /could not be confirmed stopped/.test(err.message));
+    assert.deepEqual(released, []);
+    assert.deepEqual(recovered, [], 'a worker that is not at its limit is not replaced');
+    stop = async () => 'stopped';
+    assert.equal((await orchestrator.cleanupRun({}, pool, { runId: id, sessionId: s.id, appSlug: s.app.slug, stopTurn: true }, injected)).cleaned, true);
+    assert.deepEqual(released, [s.id]);
+  });
+
+  await t.test('a stop that failed some other way is replaced only when a probe finds the worker at its limit', async () => {
+    const s = await proposal();
+    const id = await prepared(s);
+    await ownTurn(s, id, 'pid-3');
+    const released = [];
+    const recovered = [];
+    const worker = { stopTurnByJournal: async () => { throw Object.assign(new Error('Worker exec timed out after 15000ms'), { code: 'ETIMEDOUT' }); },
+      probeWorkerForks: async () => 'exhausted',
+      finishTurn: async (sid) => { released.push(sid); return true; }, destroyCcVolume: async () => {} };
+    const injected = { worker, removeCopies: async () => [], recoverExhausted: async (_pool, sid) => { recovered.push(sid); return { recovered: true, reason: 'exhausted' }; } };
+    assert.equal((await orchestrator.cleanupRun({}, pool, { runId: id, sessionId: s.id, appSlug: s.app.slug, stopTurn: true }, injected)).cleaned, true);
+    assert.deepEqual(recovered, [s.id]);
+    assert.deepEqual(released, [s.id]);
+  });
+
   await t.test('a turn record that could not be released fails the cleanup, so it is tried again', async () => {
     const s = await proposal();
     const id = await prepared(s);

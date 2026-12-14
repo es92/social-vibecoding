@@ -17,7 +17,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { legacyScript } = require('./lib/legacy-script');
-const { englishPlatformI18n } = require('./lib/platform-i18n');
+const { englishPlatformI18n, message } = require('./lib/platform-i18n');
 // What a vm-realm object looks like as a plain value.
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
@@ -624,6 +624,8 @@ function loadAppView({ appData = null, currentApp = null, dialogs = {}, toasts =
   sandbox.PlatformI18n = englishPlatformI18n();
   sandbox.PlatformUI = { toast: (...args) => toasts.push(args) };
   sandbox.UsernodeReact = { dialogs };
+  // Whether a project's repository is on GitHub (frontend/src/lib/repo-link.js).
+  require('./lib/repo-link').installRepoLink(sandbox);
   vm.createContext(sandbox);
   legacyScript(APP_VIEW_SRC, '\n;globalThis.__AppView = AppView;').runInContext(sandbox);
   const AppView = sandbox.__AppView;
@@ -638,12 +640,46 @@ test('#6988: promptCloseIssue opens the dialog with the reason, from App.current
     dialogs: { closeIssue: { open: (payload) => opened.push(payload), close() {}, isOpen: () => false } },
   });
   AppView.promptCloseIssue(37, 'It already works.');
-  assert.deepEqual(plain(opened), [{ issueNumber: 37, reason: 'It already works.', slug: 'cool-app' }],
+  assert.deepEqual(plain(opened), [{ issueNumber: 37, reason: 'It already works.', slug: 'cool-app', github: false }],
     'the request number, the bot\'s reason and the project the side frame is on');
   AppView.appData = { slug: 'page-app' };
   AppView.promptCloseIssue(38);
-  assert.deepEqual(plain(opened[1]), { issueNumber: 38, reason: '', slug: 'page-app' },
+  assert.deepEqual(plain(opened[1]), { issueNumber: 38, reason: '', slug: 'page-app', github: false },
     'the page\'s own appData wins, and a row with no reason opens an empty box');
+  // 14 Dec 2026: a project whose repository is on GitHub keeps its requests
+  // as issues there, and the dialog says the vote is carried out there too.
+  AppView.appData = { slug: 'gh-app', repo_url: 'https://github.com/acme/gh-app' };
+  AppView.promptCloseIssue(39);
+  assert.deepEqual(plain(opened[2]), { issueNumber: 39, reason: '', slug: 'gh-app', github: true }, 'on GitHub');
+});
+
+test('14 Dec 2026: promptReopenIssue names the project and whether its requests are on GitHub', () => {
+  const opened = [];
+  const { AppView } = loadAppView({
+    appData: { slug: 'gh-app', repo_url: 'https://github.com/acme/gh-app' },
+    dialogs: { reopenIssue: { open: (payload) => opened.push(payload), close() {}, isOpen: () => false } },
+  });
+  AppView.promptReopenIssue(40);
+  AppView.appData = { slug: 'hosted-app', repo_url: null };
+  AppView.promptReopenIssue(41);
+  assert.deepEqual(plain(opened), [
+    { issueNumber: 40, slug: 'gh-app', github: true },
+    { issueNumber: 41, slug: 'hosted-app', github: false },
+  ]);
+});
+
+test('14 Dec 2026: the two dialogs say "here and on GitHub" only for a project whose requests are there', () => {
+  for (const [file, id] of [['close-issue.tsx', 'closeIssue'], ['reopen-issue.tsx', 'reopenIssue']]) {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'frontend', 'src', 'features', 'dialogs', file), 'utf8');
+    assert.match(src, new RegExp(`github \\? t\\('dialogs:${id}\\.explanationGithub'\\) : t\\('dialogs:${id}\\.explanation'\\)`), `${file}: the explanation`);
+    assert.match(src, new RegExp(`github \\? t\\('dialogs:${id}\\.reason\\.hintGithub'\\) : t\\('dialogs:${id}\\.reason\\.hint'\\)`), `${file}: the hint`);
+    assert.match(src, /github: payload\.github === true/, `${file}: from the open payload`);
+  }
+  assert.match(message('dialogs:closeIssue.explanationGithub'), /on GitHub/);
+  assert.doesNotMatch(message('dialogs:closeIssue.explanation'), /GitHub/);
+  assert.match(message('dialogs:closeIssue.reason.hintGithub'), /GitHub issue/);
+  assert.doesNotMatch(message('dialogs:closeIssue.reason.hint'), /GitHub/);
+  assert.equal(message('dialogs:closeIssue.title', { number: 42 }), 'Propose closing request <0>#42</0>?');
 });
 
 test('#6988: promptCloseIssue says so instead of returning silently when the dialog cannot open', () => {

@@ -46,21 +46,29 @@ export type CloseIssuePayload = number | string | {
   reason?: string;
   /** The project to file the vote on, when AppView.appData does not have it. */
   slug?: string;
+  /**
+   * 14 Dec 2026: the project's requests are GitHub issues, so the vote is
+   * carried out there too and the reason posted on the issue; the dialog
+   * says so only then.
+   */
+  github?: boolean;
 };
 
 function readPayload(payload?: CloseIssuePayload | null): {
   issueNumber: number | string;
   reason: string;
   slug: string;
+  github: boolean;
 } {
   if (payload && typeof payload === 'object') {
     return {
       issueNumber: payload.issueNumber ?? '',
       reason: typeof payload.reason === 'string' ? payload.reason : '',
       slug: typeof payload.slug === 'string' ? payload.slug : '',
+      github: payload.github === true,
     };
   }
-  return { issueNumber: payload ?? '', reason: '', slug: '' };
+  return { issueNumber: payload ?? '', reason: '', slug: '', github: false };
 }
 
 export function CloseIssueDialog() {
@@ -70,6 +78,7 @@ export function CloseIssueDialog() {
   const targetRef = useRef<number | string | null>(null);
   const slugRef = useRef('');
   const [issueNumber, setIssueNumber] = useState<number | string>('');
+  const [github, setGithub] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -79,6 +88,7 @@ export function CloseIssueDialog() {
       targetRef.current = next.issueNumber;
       slugRef.current = next.slug;
       setIssueNumber(next.issueNumber);
+      setGithub(next.github);
       setError('');
       if (reasonRef.current) reasonRef.current.value = next.reason;
       // Was `setTimeout(() => reason.focus(), 0)`: the card is inside the
@@ -171,7 +181,7 @@ export function CloseIssueDialog() {
           />
         </h2>
         <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-4">
-          {t('dialogs:closeIssue.explanation')}
+          {github ? t('dialogs:closeIssue.explanationGithub') : t('dialogs:closeIssue.explanation')}
         </p>
         <form id="close-issue-form" className="space-y-4" onSubmit={submit}>
           <div>
@@ -194,7 +204,7 @@ export function CloseIssueDialog() {
             >
             </Textarea>
             <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-              {t('dialogs:closeIssue.reason.hint')}
+              {github ? t('dialogs:closeIssue.reason.hintGithub') : t('dialogs:closeIssue.reason.hint')}
             </p>
           </div>
           <div id="close-issue-error" ref={errorRef} className="hidden">

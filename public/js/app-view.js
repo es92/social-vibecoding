@@ -23256,7 +23256,19 @@ const AppView = {
       issueNumber,
       reason: typeof reason === 'string' ? reason : '',
       ...(slug ? { slug } : {}),
+      github: AppView._requestsOnGithub(),
     });
+  },
+
+  // 14 Dec 2026: whether the open thread's project keeps its requests as
+  // GitHub issues (its repository is on GitHub). A vote to close or reopen
+  // one is then carried out there too and its reason posted on the issue
+  // (the governance machine's `app.repo`), and the dialogs say so; elsewhere
+  // they speak of the request alone.
+  _requestsOnGithub() {
+    const data = AppView._topicApp().data;
+    const repo = data && data.repo_url;
+    return !!repo && AppView._linkKind(repo) === 'github';
   },
 
   // #6000: "Propose reopening", the mirror of promptCloseIssue. Forwards to
@@ -23266,7 +23278,7 @@ const AppView = {
     // vote on: in All workshop threads' column AppView holds none.
     const slug = AppView._topicApp().slug;
     if (!slug) return;
-    dialogIsland('reopenIssue')?.open({ issueNumber, slug });
+    dialogIsland('reopenIssue')?.open({ issueNumber, slug, github: AppView._requestsOnGithub() });
   },
 
   // The "💬 N" thread badge is card/dev-card.tsx's (`Badge`, the `chat`

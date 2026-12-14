@@ -1352,11 +1352,11 @@
     "description": "Small label on a vote row of the Kudos tab's \"My history\" list: the decision was about renaming the project. A noun."
   },
   "kudos.history.kind.closeIssue": {
-    "text": "Close issue",
+    "text": "Close request",
     "description": "Small label on a vote row of the Kudos tab's \"My history\" list: the decision was about closing a request. \"Close\" is a verb."
   },
   "kudos.history.kind.reopenIssue": {
-    "text": "Reopen issue",
+    "text": "Reopen request",
     "description": "Small label on a vote row of the Kudos tab's \"My history\" list: the decision was about reopening a closed request. \"Reopen\" is a verb."
   },
   "kudos.history.kind.maintenance": {

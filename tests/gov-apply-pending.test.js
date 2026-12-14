@@ -28,6 +28,10 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { legacyScript } = require('./lib/legacy-script');
 const { govCardHtml, issueCardHtml } = require('./lib/dev-card-html');
+const { message } = require('./lib/platform-i18n');
+
+/** The chip of a vote to close request #n being carried out, as the catalog words it. */
+const closing = (n) => message('changes:governance.apply.closingIssueNumber', { number: n });
 
 const SRC = fs.readFileSync(
   path.join(__dirname, '..', 'public', 'js', 'app-view.js'),
@@ -204,8 +208,8 @@ test('_govVoteWouldDecide: at-least-N mode uses approvals_required as the target
 
 test('_govApplyLabel names the actual side effect per kind', () => {
   const { AppView } = makeSandbox();
-  assert.equal(AppView._govApplyLabel('close_issue', 42), 'Closing issue #42…');
-  assert.equal(AppView._govApplyLabel('close_issue', null), 'Closing issue…');
+  assert.equal(AppView._govApplyLabel('close_issue', 42), closing(42));
+  assert.equal(AppView._govApplyLabel('close_issue', null), message('changes:governance.apply.closingIssue'));
   assert.equal(AppView._govApplyLabel('secret_change'), 'Applying env-var change…');
   assert.equal(AppView._govApplyLabel('rename'), 'Renaming app…');
   assert.equal(AppView._govApplyLabel('maintenance_campaign'), 'Starting campaign…');
@@ -231,7 +235,7 @@ test('castIssueVote paints the pending state BEFORE awaiting the fetch', async (
   await h.AppView.castIssueVote(61, 'up');
 
   assert.ok(seenDuringFetch, 'a state was visible while the fetch was in flight');
-  assert.equal(seenDuringFetch.label, 'Closing issue #42…');
+  assert.equal(seenDuringFetch.label, closing(42));
   assert.equal(seenDuringFetch.spinner, true);
   assert.equal(seenDuringFetch.busy, true);
   assert.ok(repaintsAtFetch >= 1, 'the card was repainted before the await');
@@ -287,7 +291,7 @@ test('the slow and stalled phases soften the copy instead of spinning forever', 
   h.AppView._proposalsCtx = { majority: 2, locked: false };
   h.AppView._beginGovApply(row, 'up');
 
-  assert.equal(h.AppView._govApplyState(row).label, 'Closing issue #42…');
+  assert.equal(h.AppView._govApplyState(row).label, closing(42));
 
   h.fireTimer(h.AppView.GOV_APPLY_SLOW_MS);
   const slow = h.AppView._govApplyState(row);
@@ -315,7 +319,7 @@ async function voteWith(payload, { ok = true, status = 200, rowOver } = {}) {
 
 test('applied → success toast, state cleared', async () => {
   const h = await voteWith({ ok: true, issueClosed: { applied: true, issueNumber: 42 } });
-  assert.deepEqual(h.toasts, ['Issue #42 closed by group vote.']);
+  assert.deepEqual(h.toasts, [message('changes:vote.toast.issueClosed', { number: 42 })]);
   assert.equal(h.AppView._govApplying[61], undefined);
 });
 
@@ -388,7 +392,7 @@ test('derived: a passed proposal whose window has just elapsed reads as closing'
     PROPOSAL({ up_count: 2, merge_window_ends_at: secsAgo(30) })
   );
   assert.ok(state);
-  assert.equal(state.label, 'Closing issue #42…');
+  assert.equal(state.label, closing(42));
   assert.equal(state.spinner, true);
 });
 
@@ -501,7 +505,7 @@ test('the local state always wins over the derived one', () => {
   // …but this viewer has an apply in flight right now.
   h.AppView._beginGovApply(row, 'up');
   const state = h.AppView._govApplyState(row);
-  assert.equal(state.label, 'Closing issue #42…');
+  assert.equal(state.label, closing(42));
   assert.equal(state.spinner, true);
 });
 
@@ -518,7 +522,7 @@ test('_renderGovCard shows the spinner badge and disables every control while ap
   const html = govCardHtml(h.AppView, row);
   assert.match(html, /gc-merging-badge/, 'reuses the in-flight merge badge treatment');
   assert.match(html, /dc-status-spinner-arc/, 'and its spinner glyph');
-  assert.match(html, /Closing issue #42/);
+  assert.ok(html.includes(closing(42)), 'the closing chip');
   assert.match(html, /opacity-70/, 'the card dims like a merging proposal');
 
   // Controls stay in place (no reflow under the cursor) but go inert — a
@@ -555,7 +559,7 @@ test('_renderGovCard renders the badge but no controls for a read-only viewer', 
 
   const html = govCardHtml(h.AppView, row);
   // Status, not an action: they should still see what is happening.
-  assert.match(html, /Closing issue #42/);
+  assert.ok(html.includes(closing(42)), 'the closing chip');
   assert.equal(h.AppView._govCardModel(row).actions.length, 0,
     'no vote controls for read-only viewers');
   assert.ok(!/<button/.test(html.split('gc-card-actions')[1] || ''),
@@ -646,7 +650,7 @@ test('?demo=1 mock 9100074 renders the spinner state the staging check asserts',
   assert.match(html, /data-gov-row="9100074"/);
   assert.match(html, /gc-merging-badge/);
   assert.match(html, /dc-status-spinner-arc/);
-  assert.match(html, /Closing issue #900011/);
+  assert.ok(html.includes(closing(900011)), 'the closing chip');
   // And on the proposal's own discussion page (noNav), which is a separate
   // capture path.
   assert.match(govCardHtml(h.AppView, row, { noNav: true }), /dc-status-spinner-arc/);

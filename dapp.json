@@ -2067,7 +2067,7 @@
     {
       "name": "A passed close proposal whose window elapsed says it is closing, on its disabled Vote (#1010)",
       "path": "/?demo=1#app/usernode-2d5619/board",
-      "expectSelector": "#dev-kanban [data-gov-row='9100074'] .dev-vote-btn[disabled][title^=\"Closing issue #900011\"]"
+      "expectSelector": "#dev-kanban [data-gov-row='9100074'] .dev-vote-btn[disabled][title^=\"Closing request #900011\"]"
     },
     {
       "name": "A vote to close opens the request's page, not the old governance view (#6439)",
@@ -2470,7 +2470,7 @@
       "name": "Close-issue governance card renders in the dev board",
       "path": "/?demo=1#app/usernode-2d5619/board",
       "expectSelector": "#close-issue-form",
-      "expectText": "Close issue #900001"
+      "expectText": "Close request #900001"
     },
     {
       "name": "Issue filed after a saved order surfaces on the board (#617)",

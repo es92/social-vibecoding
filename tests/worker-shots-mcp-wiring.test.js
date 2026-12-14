@@ -642,7 +642,7 @@ function loadBridge(env, platformFetch) {
   return { tools, serverInfo };
 }
 
-function bridgeFixture(t, { declaredChanges, darkMode = null } = {}) {
+function bridgeFixture(t, { declaredChanges, darkMode = null, contextExtra = {} } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shots-bridge-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const shotsDir = path.join(dir, 'shots');
@@ -666,6 +666,7 @@ function bridgeFixture(t, { declaredChanges, darkMode = null } = {}) {
       },
     ],
     ...(darkMode ? { darkMode } : {}),
+    ...contextExtra,
   };
   const calls = [];
   const platformFetch = async (url, init = {}) => {
@@ -1185,6 +1186,298 @@ test('answer_request answers only a declared reply, recorded before the browsers
   const never = await call({ change: 'suggest-name', enabled: false });
   assert.equal(never.value.shown, false);
   assert.match(never.value.reason, /was never sent on the after build/);
+});
+
+// Fake observers for answer_request: one socket per browser of the turn,
+// each answering as `answer(name, message)` says (null: hang up unanswered).
+async function fakeObservers(t, names, answer) {
+  const ctl = fs.mkdtempSync(path.join(os.tmpdir(), 'sa-'));
+  const received = [];
+  const servers = [];
+  for (const name of names) {
+    const server = require('node:net').createServer((socket) => {
+      let data = '';
+      socket.on('data', (chunk) => {
+        data += chunk;
+        if (!data.includes('\n')) return;
+        const message = JSON.parse(data);
+        received.push({ name, on: message.on });
+        const reply = answer(name, message);
+        if (reply === null) socket.destroy();
+        else socket.end(`${JSON.stringify(reply)}\n`);
+      });
+    });
+    await new Promise((resolve) => server.listen(path.join(ctl, `${name}.sock`), resolve));
+    servers.push(server);
+  }
+  t.after(() => {
+    for (const server of servers) server.close();
+    fs.rmSync(ctl, { recursive: true, force: true });
+  });
+  return { ctl, received };
+}
+
+// A browser that answered from its route counts the side it is on: the
+// after browser the after build's request, its twin the before build's.
+const offHits = (name) => (name.endsWith('_before') ? { before: 1, after: 0 } : { before: 0, after: 1 });
+const SUGGEST = { path: '/api/apps/suggest-name', method: 'POST', body: { name: 'Swimming Spots Map' } };
+const replyStory = (id, persona) => ({ id, persona, intent: { animation: 'steps', controlledReply: SUGGEST } });
+// #7786's brief (14 Dec 2026): one member story on a phone and a desktop.
+const PHONE_AND_DESKTOP = { phone: 'browser_member_phone', desktop: 'browser_member' };
+const MEMBER_TWINS = JSON.stringify(['browser_member', 'browser_member_phone']);
+
+function replyBridge(bridge, ctl, extra = {}) {
+  const { tools } = loadBridge({
+    ...bridge.env, SHOTS_BROWSER_CONTROL_DIR: ctl, SHOTS_BROWSER_CONTROL_TOKEN: 'd'.repeat(64), ...extra,
+  }, bridge.platformFetch);
+  return async (args) => {
+    const result = await tools.get('answer_request')(args);
+    return { isError: result.isError === true, value: JSON.parse(result.content[0].text) };
+  };
+}
+const answeredRecords = (bridge) => bridge.calls.filter((sent) => sent.path.endsWith('/condition'))
+  .map((sent) => JSON.parse(sent.body)).filter((body) => body.kind === 'request_answered');
+
+// #7786 (14 Dec 2026): answer_request told every browser of the turn, and
+// each one it told started a Chromium, the unused admin, full admin and
+// guest ones too: seven for one member story, until the worker ran out of
+// processes.
+test('answer_request tells only the browsers that shoot the change, on each side', async (t) => {
+  const bridge = bridgeFixture(t, {
+    declaredChanges: [replyStory('suggest-name', 'member'), replyStory('admin-title', 'read_only_admin')],
+    contextExtra: { screenBrowsers: { 'suggest-name': PHONE_AND_DESKTOP, 'admin-title': { desktop: 'browser_admin' } } },
+  });
+  const names = ['member', 'member_before', 'member_phone', 'member_phone_before', 'admin', 'admin_before',
+    'full_admin', 'guest'];
+  const observers = await fakeObservers(t, names, (name, message) => ({
+    ok: true, hits: message.on ? { before: 0, after: 0 } : offHits(name),
+  }));
+  const call = replyBridge(bridge, observers.ctl,
+    { SHOTS_TWIN_BROWSERS: JSON.stringify(['browser_member', 'browser_member_phone', 'browser_admin']) });
+  const told = () => observers.received.splice(0).map((entry) => `${entry.name}:${entry.on}`).sort();
+
+  const memberBrowsers = ['browser_member', 'browser_member_phone', 'browser_member_before', 'browser_member_phone_before'];
+  const on = await call({ change: 'suggest-name', enabled: true });
+  assert.equal(on.isError, false);
+  assert.deepEqual([...on.value.browsers].sort(), [...memberBrowsers].sort());
+  assert.deepEqual(told(), ['member:true', 'member_before:true', 'member_phone:true', 'member_phone_before:true']);
+  const off = await call({ change: 'suggest-name', enabled: false });
+  assert.deepEqual(off.value.hits, { before: 2, after: 2 }, 'each side counted once per screen');
+  assert.deepEqual(told(), ['member:false', 'member_before:false', 'member_phone:false', 'member_phone_before:false']);
+  assert.equal(answeredRecords(bridge).at(-1).afterHits, 2);
+
+  // Another story, another persona: its own browser and twin only.
+  assert.equal((await call({ change: 'admin-title', enabled: true })).isError, false);
+  assert.equal((await call({ change: 'admin-title', enabled: false })).isError, false);
+  assert.deepEqual(told(), ['admin:false', 'admin:true', 'admin_before:false', 'admin_before:true']);
+
+  // A run that takes only the after side has no twin to tell.
+  const afterOnly = bridgeFixture(t, {
+    declaredChanges: [replyStory('suggest-name', 'member')],
+    contextExtra: { screenBrowsers: { 'suggest-name': PHONE_AND_DESKTOP }, afterOnly: { note: 'after only' } },
+  });
+  const afterOnlyCall = replyBridge(afterOnly, observers.ctl, { SHOTS_TWIN_BROWSERS: MEMBER_TWINS });
+  assert.equal((await afterOnlyCall({ change: 'suggest-name', enabled: true })).isError, false);
+  assert.deepEqual(told(), ['member:true', 'member_phone:true']);
+
+  // A brief that names no browser for the change: its persona's own desktop
+  // browser and that one's twin.
+  const unnamed = bridgeFixture(t, { declaredChanges: [replyStory('suggest-name', 'member')] });
+  const unnamedCall = replyBridge(unnamed, observers.ctl, { SHOTS_TWIN_BROWSERS: MEMBER_TWINS });
+  assert.equal((await unnamedCall({ change: 'suggest-name', enabled: true })).isError, false);
+  assert.deepEqual(told(), ['member:true', 'member_before:true']);
+});
+
+test('a fixed reply one of its browsers cannot take is set in none, and a switch-off that reaches only some is finished later', async (t) => {
+  const bridge = bridgeFixture(t, {
+    declaredChanges: [replyStory('suggest-name', 'member')],
+    contextExtra: { screenBrowsers: { 'suggest-name': PHONE_AND_DESKTOP } },
+  });
+  const routes = new Set();
+  const failing = new Set(['member_phone_before']);
+  const observers = await fakeObservers(t, ['member', 'member_before', 'member_phone', 'member_phone_before', 'guest'],
+    (name, message) => {
+      if (failing.has(name)) return message.on ? { ok: false, code: 'answer_failed', outcome: 'tool_error' } : null;
+      if (message.on) { routes.add(name); return { ok: true, hits: { before: 0, after: 0 } }; }
+      const had = routes.delete(name);
+      return { ok: true, hits: had ? offHits(name) : { before: 0, after: 0 } };
+    });
+  const call = replyBridge(bridge, observers.ctl, { SHOTS_TWIN_BROWSERS: MEMBER_TWINS });
+
+  const refused = await call({ change: 'suggest-name', enabled: true });
+  assert.equal(refused.isError, true);
+  assert.equal(refused.value.code, 'answer_failed');
+  assert.match(refused.value.message,
+    /^The fixed reply for suggest-name could not be set in browser_member_phone_before, so it is not used\. Call answer_request again\.$/);
+  assert.deepEqual(routes, new Set(), 'every browser that took it was told to stop again');
+  // In the brief's order (each screen's browser, then the twins), none is
+  // told after the first that refused, and that one is not told to stop:
+  // telling it would start its Chromium.
+  const sent = observers.received.map((entry) => `${entry.name}:${entry.on}`);
+  assert.deepEqual(sent.slice(0, 3), ['member_phone:true', 'member:true', 'member_phone_before:true']);
+  assert.deepEqual(sent.slice(3).sort(), ['member:false', 'member_phone:false']);
+
+  // Once the browser can take it, the same call sets it in all four.
+  failing.clear();
+  observers.received.length = 0;
+  assert.equal((await call({ change: 'suggest-name', enabled: true })).isError, false);
+  assert.equal(routes.size, 4);
+
+  // One browser does not answer the switch-off: what the others counted is
+  // recorded, and the next call asks only that one.
+  failing.add('member');
+  const partial = await call({ change: 'suggest-name', enabled: false });
+  assert.equal(partial.isError, true);
+  assert.match(partial.value.message, /^browser_member did not switch off the fixed reply for suggest-name\. Call answer_request with enabled false again\.$/);
+  assert.equal(answeredRecords(bridge).at(-1).afterHits, 1, 'the phone browser\'s count is kept');
+  failing.clear();
+  observers.received.length = 0;
+  const finished = await call({ change: 'suggest-name', enabled: false });
+  assert.equal(finished.isError, false);
+  assert.deepEqual(observers.received, [{ name: 'member', on: false }]);
+  assert.deepEqual(finished.value.hits, { before: 2, after: 2 });
+  assert.equal(answeredRecords(bridge).at(-1).afterHits, 2);
+  assert.deepEqual(routes, new Set());
+
+  // A persona whose browser has no control of its own (an invited
+  // fixture's) is refused without being told to try again.
+  const invited = bridgeFixture(t, {
+    declaredChanges: [replyStory('invite-name', 'invited_member')],
+    contextExtra: { screenBrowsers: { 'invite-name': { desktop: 'browser_invited_member' } } },
+  });
+  const noControl = await replyBridge(invited, observers.ctl)({ change: 'invite-name', enabled: true });
+  assert.equal(noControl.value.code, 'browser_unavailable');
+  assert.doesNotMatch(noControl.value.message, /again/);
+});
+
+// The real observers, each in front of a stand-in browser server that starts
+// its "Chromium" on its first call, out of a fixed number of slots: a worker
+// with room for the browsers the change needs and no more, as one at its
+// process limit is. Each run is a fresh turn's set of browsers.
+const STAND_IN_BROWSER = String.raw`'use strict';
+const fs = require('fs');
+const path = require('path');
+const [slots, routes, name, limit] = process.argv.slice(2);
+let started = false;
+let buffer = '';
+const send = (id, text, isError) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id,
+  result: { content: [{ type: 'text', text }], ...(isError ? { isError: true } : {}) } }) + '\n');
+process.stdin.setEncoding('utf8');
+process.stdin.on('data', (chunk) => {
+  buffer += chunk;
+  for (let at = buffer.indexOf('\n'); at >= 0; at = buffer.indexOf('\n')) {
+    const message = JSON.parse(buffer.slice(0, at));
+    buffer = buffer.slice(at + 1);
+    if (!started) {
+      if (fs.readdirSync(slots).length >= Number(limit)) {
+        send(message.id, 'Error: browserType.launch: spawn EAGAIN', true);
+        continue;
+      }
+      fs.writeFileSync(path.join(slots, name), String(process.pid));
+      started = true;
+    }
+    const code = String(message.params && message.params.arguments && message.params.arguments.code || '');
+    const args = JSON.parse(JSON.parse(/const a = JSON\.parse\((.*)\);\n/.exec(code)[1]));
+    const route = path.join(routes, name);
+    const had = fs.existsSync(route);
+    if (args.on === true) fs.writeFileSync(route, '');
+    else fs.rmSync(route, { force: true });
+    const hits = !had || args.on === true ? { before: 0, after: 0 }
+      : name.endsWith('_before') ? { before: 1, after: 0 } : { before: 0, after: 1 };
+    send(message.id, 'usernode-reply:' + JSON.stringify({ ok: true, hits }));
+  }
+});
+process.stdin.on('close', () => {
+  fs.rmSync(path.join(slots, name), { force: true });
+  process.exit(0);
+});
+`;
+
+async function standInTurn(t, { dir, limit }) {
+  const slots = path.join(dir, 'slots');
+  const routes = path.join(dir, 'routes');
+  const ctl = fs.mkdtempSync(path.join(os.tmpdir(), 'sp-'));
+  fs.mkdirSync(slots, { recursive: true });
+  fs.mkdirSync(routes, { recursive: true });
+  const stub = path.join(dir, 'stand-in-browser.js');
+  fs.writeFileSync(stub, STAND_IN_BROWSER);
+  const observerPath = path.join(workerDir, 'shots-browser-observer.js');
+  const token = 'd'.repeat(64);
+  // The browsers #7786's turn started: the four ordinary ones, the member's
+  // phone browser, and the twins of the two that shoot the change.
+  const names = ['member', 'admin', 'full_admin', 'guest', 'member_phone', 'member_before', 'member_phone_before'];
+  const children = names.map((name) => {
+    const [, persona, phone, before] = /^(member|admin|full_admin|guest)(_phone)?(_before)?$/.exec(name);
+    const options = {
+      persona, phone: !!phone, before: !!before, binary: process.execPath, args: [stub, slots, routes, name, String(limit)],
+      controlDir: ctl, controlToken: token, origins: ['http://base.example.invalid', 'http://head.example.invalid'],
+    };
+    return spawnObserver(observerPath, options);
+  });
+  for (const name of names) {
+    const socket = path.join(ctl, `${name}.sock`);
+    for (let i = 0; i < 1500 && !fs.existsSync(socket); i += 1) await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.ok(fs.existsSync(socket), `${name} is listening`);
+  }
+  const close = async () => {
+    await Promise.all(children.map((child) => {
+      if (child.exitCode !== null || child.signalCode !== null) return null;
+      const closed = new Promise((resolve) => child.once('close', resolve));
+      child.stdin.end();
+      return closed;
+    }));
+    fs.rmSync(ctl, { recursive: true, force: true });
+  };
+  t.after(async () => {
+    for (const child of children) if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+    fs.rmSync(ctl, { recursive: true, force: true });
+  });
+  return { ctl, slots, routes, close, started: () => fs.readdirSync(slots).sort(), answering: () => fs.readdirSync(routes).sort() };
+}
+
+function spawnObserver(observerPath, options) {
+  const launcher = `require(${JSON.stringify(observerPath)}).start(${JSON.stringify(options)});`;
+  return require('node:child_process').spawn(process.execPath, ['-e', launcher], { stdio: ['pipe', 'pipe', 'pipe'] });
+}
+
+test('repeated runs on a worker with room for only the change\'s browsers start no others, and leave none behind', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shots-slots-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const required = ['member', 'member_before', 'member_phone', 'member_phone_before'];
+  for (let run = 1; run <= 3; run += 1) {
+    const turn = await standInTurn(t, { dir, limit: required.length });
+    const bridge = bridgeFixture(t, {
+      declaredChanges: [replyStory('suggest-name', 'member')],
+      contextExtra: { screenBrowsers: { 'suggest-name': PHONE_AND_DESKTOP } },
+    });
+    const call = replyBridge(bridge, turn.ctl, { SHOTS_TWIN_BROWSERS: MEMBER_TWINS });
+    const on = await call({ change: 'suggest-name', enabled: true });
+    assert.equal(on.isError, false, `run ${run}: ${JSON.stringify(on.value)}`);
+    assert.deepEqual(turn.started(), required, `run ${run}: only the change's browsers started`);
+    assert.deepEqual(turn.answering(), required);
+    const off = await call({ change: 'suggest-name', enabled: false });
+    assert.deepEqual(off.value.hits, { before: 2, after: 2 }, `run ${run}`);
+    assert.deepEqual(turn.answering(), []);
+    await turn.close();
+    assert.deepEqual(turn.started(), [], `run ${run}: every browser went with its turn`);
+  }
+
+  // One slot short: the reply is set nowhere, and the browsers it started
+  // answer nothing; the turn's browsers still all go.
+  const turn = await standInTurn(t, { dir, limit: required.length - 1 });
+  const bridge = bridgeFixture(t, {
+    declaredChanges: [replyStory('suggest-name', 'member')],
+    contextExtra: { screenBrowsers: { 'suggest-name': PHONE_AND_DESKTOP } },
+  });
+  const call = replyBridge(bridge, turn.ctl, { SHOTS_TWIN_BROWSERS: MEMBER_TWINS });
+  const refused = await call({ change: 'suggest-name', enabled: true });
+  assert.equal(refused.isError, true);
+  assert.equal(refused.value.code, 'answer_failed');
+  assert.equal(turn.started().length, required.length - 1);
+  assert.ok(turn.started().every((name) => required.includes(name)));
+  assert.deepEqual(turn.answering(), [], 'switched off again where it was set');
+  await turn.close();
+  assert.deepEqual(turn.started(), []);
 });
 
 // reloop PR 12's loading and error states and smart-cashier PR 2's skeleton

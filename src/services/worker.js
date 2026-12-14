@@ -3005,6 +3005,27 @@ function isRetryableBootstrapError(err) {
   return _messageHasPrefix(err, BOOTSTRAP_RETRYABLE_PREFIXES) || err?.bootstrapRetryable === true;
 }
 
+// A worker at its process limit (the pod's podPidsLimit), read off an exec
+// that failed (14 Dec 2026: #7786's shots run, Chrome holding 842 of 1,024
+// threads). Two forms, both reproduced with `docker run --pids-limit`:
+//   - the exec's shell started but could not fork: dash says
+//     `sh: N: Cannot fork` and exits 2 (the Kubernetes exec carries the exit
+//     code as `code`; the Docker stdin exec only in its message);
+//   - fewer slots still, and the runtime could not start the exec at all:
+//     runc's `unable to start container process: … Resource temporarily
+//     unavailable`.
+// Nothing run in that worker can be trusted to have happened, a stop
+// included, until it is replaced (worker-eviction.js recoverExhausted).
+const PID_EXHAUSTED = 'pid_exhausted';
+function isPidExhausted(err) {
+  if (!err || typeof err !== 'object') return false;
+  if (err.workerFault === PID_EXHAUSTED) return true;
+  const text = `${err.stderr || ''}\n${err.message || ''}`;
+  if (/unable to start container process[^\n]*resource temporarily unavailable/i.test(text)) return true;
+  if (!/\bsh: \d+: Cannot fork\b/.test(text)) return false;
+  return err.code == null || Number(err.code) === 2;
+}
+
 // Why a worker could not start, in words for the person whose change it is
 // (a shots card, a sync's status line), or null for an error that is not a
 // worker failing to start. The Kubernetes reason stays in the logged message.
@@ -3016,9 +3037,11 @@ const WORKER_START_TEXT = Object.freeze({
 });
 const WORKER_START_TIMEOUT_TEXT = 'This change’s worker didn’t finish starting in time.';
 const WORKER_CLONE_TEXT = 'This change’s worker couldn’t start: it couldn’t download the project’s code from GitHub.';
+const WORKER_PID_EXHAUSTED_TEXT = 'This change’s worker had no room left for new processes.';
 
 function workerStartReason(err) {
   if (!err || typeof err !== 'object') return null;
+  if (isPidExhausted(err)) return WORKER_PID_EXHAUSTED_TEXT;
   if (WORKER_START_TEXT[err.bootstrapReason]) return WORKER_START_TEXT[err.bootstrapReason];
   if (err.code === 'worker_start_timeout' || _messageHasPrefix(err, ['warm-ready timeout'])) return WORKER_START_TIMEOUT_TEXT;
   if (_messageHasPrefix(err, ['clone failed'])) return WORKER_CLONE_TEXT;
@@ -4039,16 +4062,37 @@ async function execInWorker(sessionId, {
   // #4575: under this turn's own id, so a dispatch that loses the race for
   // active_turn below never overwrites the prompt of the turn that won it.
   const promptPaths = turnPromptPaths(durableTurnId);
-  if (!reusePromptFile) {
-    await writeTurnPrompt(sessionId, prompt, promptPaths.prompt);
+  try {
+    if (!reusePromptFile) {
+      await writeTurnPrompt(sessionId, prompt, promptPaths.prompt);
+    }
+    if (resumeFallbackPrompt) {
+      await writeTurnResumeFallbackPrompt(sessionId, resumeFallbackPrompt, promptPaths.resumeFallback);
+    }
+    // A reused task prompt is a Codex recovery concern today, but keep this
+    // write independent so any future Claude recovery cannot point the runner
+    // at an absent or stale system-context file.
+    if (systemPrompt) await writeTurnSystemPrompt(sessionId, systemPrompt, promptPaths.system);
+  } catch (err) {
+    // A worker at its process limit runs nothing this turn would start. It
+    // is replaced now when nothing else works on the session (the rule is
+    // recoverExhausted's), so the next try, a shots run's retry, starts on a
+    // fresh one; the turn still fails, as the worker's start would have. A
+    // person's turn, a sync or a durable build is itself such work, so for
+    // those the replacement is left to a shots cleanup or the idle eviction.
+    if (isPidExhausted(err)) {
+      err.workerFault = PID_EXHAUSTED;
+      const pool = _getPoolSafe();
+      if (pool) {
+        await require('./worker-eviction').recoverExhausted(pool, sessionId).then((out) => {
+          log.warn('worker', 'A turn could not start: the worker is at its process limit', { sessionId, mode, ...out });
+        }, (recoverErr) => {
+          log.warn('worker', 'A worker at its process limit could not be replaced', { sessionId, err: recoverErr.message });
+        });
+      }
+    }
+    throw err;
   }
-  if (resumeFallbackPrompt) {
-    await writeTurnResumeFallbackPrompt(sessionId, resumeFallbackPrompt, promptPaths.resumeFallback);
-  }
-  // A reused task prompt is a Codex recovery concern today, but keep this
-  // write independent so any future Claude recovery cannot point the runner
-  // at an absent or stale system-context file.
-  if (systemPrompt) await writeTurnSystemPrompt(sessionId, systemPrompt, promptPaths.system);
 
   // The relay: every Claude Code turn on the claude_code backend (before &
   // after shots, Sync with main) sends its model traffic through the
@@ -5112,7 +5156,18 @@ async function stopTurn(sessionId, { force = false, timeoutMs = force ? 5000 : 3
     const result = await command;
     return /__USERNODE_STOP_CONFIRMED__/.test(result?.stdout || '');
   }
-  await command.catch(() => {});
+  // The watchdog is the fallback for a stop that did not land. A worker at
+  // its process limit is said so: the turn was not stopped, and whoever
+  // releases its record must not take this call as a stop (shots-orchestrator
+  // cleanupRun stops it again, by its journal).
+  const failed = await command.then(() => null, (err) => err);
+  if (failed) {
+    log.warn('worker', 'Stop signal could not be sent', {
+      containerName, sessionId, err: String(failed.message || failed).slice(0, 200),
+      ...(isPidExhausted(failed) ? { workerFault: PID_EXHAUSTED } : {}),
+    });
+    return;
+  }
   log.info('worker', 'Stop signal sent (in-container kill + journal exit marker)', {
     containerName, sessionId, journal: meta?.journal || '(discovered in-container)',
   });
@@ -5167,7 +5222,12 @@ async function stopTurnByJournal(sessionId, journal, { timeoutMs = 15000, force 
   }
   const meta = _registryGet(sessionId);
   const containerName = meta?.containerName || workerRuntimeName(sessionId);
-  const fence = `N=$(ls -t /home/node/.claude/turn-*.log 2>/dev/null | head -1); `
+  // A substitution that failed is not an empty answer: in a worker with one
+  // free process slot the subshell forks but its pipeline cannot, so N came
+  // back empty and the fence said "not current" for the very turn it was
+  // asked to stop (14 Dec 2026, reproduced with `docker run --pids-limit`).
+  // Its status, 2 with `sh: N: Cannot fork` on stderr, is the exec's.
+  const fence = `N=$(ls -t /home/node/.claude/turn-*.log 2>/dev/null | head -1) || exit $?; `
     + `[ "$N" = '${journal}' ] || { echo __USERNODE_STOP_NOT_CURRENT__; exit 0; }`;
   const script = `${fence}; ${buildTurnStopScript(journal, { force })}`;
   let result;
@@ -5176,6 +5236,7 @@ async function stopTurnByJournal(sessionId, journal, { timeoutMs = 15000, force 
   } catch (err) {
     // No worker at all: no turn to stop.
     if (err?.code === 'WORKER_NOT_FOUND' || /No such container|not found/i.test(String(err?.message || ''))) return 'not_current';
+    if (isPidExhausted(err)) err.workerFault = PID_EXHAUSTED;
     throw err;
   }
   const out = String(result?.stdout || '');
@@ -5811,6 +5872,44 @@ async function evictWorker(sessionId) {
   log.info('worker', 'Worker evicted (volume preserved)', { containerName });
 }
 
+// Whether a worker can still start processes: a shell that forks three
+// times, so a worker with a slot or two left is not taken for a healthy one.
+// 'ok', 'exhausted' (isPidExhausted), 'gone' (no worker) or 'unknown'
+// (anything else: the exec timed out, the API did not answer).
+async function probeWorkerForks(sessionId, { timeoutMs = 10000 } = {}) {
+  const containerName = _registryGet(sessionId)?.containerName || workerRuntimeName(sessionId);
+  try {
+    const { stdout } = await execWorkerCommand(containerName,
+      ['sh', '-c', ': | : | :; echo __USERNODE_FORKS_OK__'], null, { timeoutMs });
+    return /__USERNODE_FORKS_OK__/.test(String(stdout || '')) ? 'ok' : 'unknown';
+  } catch (err) {
+    // No pod (none, or a new one still starting): the exhausted one is gone.
+    if (err?.code === 'WORKER_NOT_FOUND' || /No such container|Worker Pod for \S+ not found/i.test(String(err?.message || ''))) return 'gone';
+    return isPidExhausted(err) ? 'exhausted' : 'unknown';
+  }
+}
+
+// A worker at its process limit, replaced: its runtime deleted and waited
+// gone, its state volume (/home/node/.claude: the turn journals, the agent's
+// threads) kept, and the next ensureWorker starts a fresh one, which clones
+// the checkout again. Unlike evictWorker there is no rescue first: the
+// rescue execs into the worker, which cannot start anything. The caller
+// holds the session's eviction lock and has checked that nothing but the
+// before & after shots works on the session and that no unpushed commit is
+// recorded for it (worker-eviction.js recoverExhausted). Throws when the
+// runtime was not confirmed gone, so the caller tries again.
+async function replaceExhaustedWorker(sessionId) {
+  const containerName = _registryGet(sessionId)?.containerName || workerRuntimeName(sessionId);
+  if (usesKubernetesWorkers()) {
+    await kubernetes.deleteWorker(kubernetesWorkerConfig(), sessionId, { deleteVolume: false, waitGone: true });
+  } else {
+    await docker.stopAndRemove(containerName);
+  }
+  _warmRegistry.delete(sessionId);
+  await noteWorkerGone(sessionId);
+  log.warn('worker', 'Worker at its process limit replaced (volume preserved)', { sessionId, containerName });
+}
+
 // ──────────────────────────────────────────────────────────────────────
 // Legacy single-shot helpers (kept for orphan adoption + back-compat)
 // ──────────────────────────────────────────────────────────────────────
@@ -5927,6 +6026,16 @@ async function listOrphanWorkers() {
 // and Stop appends a fake marker without killing the process.
 // #3296 adds the Claude-over-OpenRouter request adapter that wraps claude.
 const TURN_PROC_RE = '(^|[ /])(claude|run-cc\\.sh|codex|run-codex-agent\\.sh|codex-openrouter-request\\.js|claude-openrouter-request\\.js)( |$)';
+// What a stop ends besides the turn processes: the shots browser servers
+// (write-shots-mcp-config.js: the observer wrapping each Playwright MCP
+// server, the shots bridge) and the origin proxy run-cc.sh starts. The
+// agent's client starts the servers; once it is gone (killed by a TERM stop,
+// which signals matched processes only, or out of memory) they are
+// reparented to the pod's first process, no stop reached them, and their
+// Chromiums stayed (14 Dec 2026: #7786's worker at its process limit). The
+// busy probe keeps TURN_PROC_RE alone: a browser left behind is not a turn.
+const STOP_PROC_RE = TURN_PROC_RE.replace(')( |$)',
+  '|shots-browser-observer\\.js|shots-mcp\\.js|shots-origin-proxy\\.js|playwright-mcp)( |$)');
 const TURN_PROC_PROBE_SCRIPT =
   'busy=0; for d in /proc/[0-9]*; do '
   + '[ "$d" = "/proc/$$" ] && continue; '
@@ -5940,7 +6049,7 @@ const turnProcSignalSnippet = (sig) =>
   'for d in /proc/[0-9]*; do '
   + '[ "$d" = "/proc/$$" ] && continue; '
   + 'c=$(tr "\\0" " " < "$d/cmdline" 2>/dev/null) || continue; '
-  + `printf "%s" "$c" | grep -qE '${TURN_PROC_RE}' && kill -${sig} "\${d#/proc/}" 2>/dev/null; `
+  + `printf "%s" "$c" | grep -qE '${STOP_PROC_RE}' && kill -${sig} "\${d#/proc/}" 2>/dev/null; `
   + 'done';
 
 // True (`alive=1`) while any turn process is still in the container — the
@@ -5949,7 +6058,7 @@ const turnProcAliveSnippet =
   'alive=0; for d in /proc/[0-9]*; do '
   + '[ "$d" = "/proc/$$" ] && continue; '
   + 'c=$(tr "\\0" " " < "$d/cmdline" 2>/dev/null) || continue; '
-  + `printf "%s" "$c" | grep -qE '${TURN_PROC_RE}' && { alive=1; break; }; `
+  + `printf "%s" "$c" | grep -qE '${STOP_PROC_RE}' && { alive=1; break; }; `
   + 'done';
 
 // #889: how long the in-container stop waits for a SIGTERMed turn process
@@ -6002,7 +6111,7 @@ function buildImmediateTurnStopScript(journalExpr) {
     'for d in /proc/[0-9]*; do '
       + '[ "$d" = "/proc/$$" ] && continue; '
       + 'c=$(tr "\\0" " " < "$d/cmdline" 2>/dev/null) || continue; '
-      + `printf "%s" "$c" | grep -qE '${TURN_PROC_RE}' || continue; `
+      + `printf "%s" "$c" | grep -qE '${STOP_PROC_RE}' || continue; `
       + 'p=${d#/proc/}; targets="$targets$p "; kill -STOP "$p" 2>/dev/null; done',
     'added=1; while [ "$added" = 1 ]; do added=0; '
       + 'for d in /proc/[0-9]*; do p=${d#/proc/}; [ "$p" = "$$" ] && continue; '
@@ -6436,6 +6545,8 @@ module.exports = {
   isRetryableBootstrapError,
   isTransientStartError,
   isWorkerStartFailure,
+  isPidExhausted,
+  PID_EXHAUSTED,
   workerStartReason,
   _setGithubStartRetryDelaysForTests,
   execInWorker,
@@ -6459,6 +6570,8 @@ module.exports = {
   finishTurn,
   isTailPhase,
   evictWorker,
+  probeWorkerForks,
+  replaceExhaustedWorker,
   // #3737: the benchmark's screenshot step, outside any agent turn
   runBenchCapture,
   buildBenchCaptureCommand,

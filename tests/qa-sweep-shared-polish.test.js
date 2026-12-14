@@ -53,7 +53,7 @@ test('Q32c: My history names a proposal\'s kind in words, never the column value
     assert.deepEqual(
       ['secret_change', 'rename', 'close_issue', 'featured_illustration', 'maintenance_campaign']
         .map((k) => Leaderboard._kindLabel(k)),
-      ['Secret change', 'Rename', 'Close issue', 'Featured illustration', 'Maintenance campaign']);
+      ['Secret change', 'Rename', message('leaderboard:kudos.history.kind.closeIssue'), 'Featured illustration', 'Maintenance campaign']);
     assert.equal(Leaderboard._kindLabel('brand_new_kind'), 'Brand new kind', 'a newer kind still reads as words');
     assert.equal(Leaderboard._kindLabel(''), '');
     // Every governance kind the server knows has a label of its own.

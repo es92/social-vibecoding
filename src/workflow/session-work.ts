@@ -226,14 +226,22 @@ export const TURN_OWNER_SQL = `
 // an old flow's recorded operation. `turns: false` leaves the turn machine's
 // instance out: what that machine asks of its own change. `exceptHolder` leaves out the
 // operations of one process: the reader's own, which it answers from memory.
+// `shots: false` leaves the before & after shots out, their run and their
+// agent's turn (a shots eval's trial included): the work the replacement of a
+// worker at its process limit may end (services/worker-eviction.js
+// recoverExhausted). Their browsers are what filled one (14 Dec 2026), and a
+// run that is ended there is taken again. A sync counts there only once it
+// has begun: one that waits for the session to be idle waits on the shots
+// record the replacement is to free (as in shots/facts.ts).
 // The same in every process and after a restart (the Homeroom bot's voice
 // reads it to say whether a run is going on a change).
-export function workedOnSql({ turns = true, exceptHolder = null }: { turns?: boolean; exceptHolder?: string | null } = {}): string {
-  return `(cs.active_turn IS NOT NULL
-           OR ${shotsRunningSql('cs.id')}
+export function workedOnSql({ turns = true, exceptHolder = null, shots = true }:
+  { turns?: boolean; exceptHolder?: string | null; shots?: boolean } = {}): string {
+  return `(${shots ? `cs.active_turn IS NOT NULL
+           OR ${shotsRunningSql('cs.id')}` : movingTurnSql('cs')}
            OR ${operationsLiveSql('cs.id', null, [], exceptHolder)}
            OR ${buildHoldSql('cs')}
-           OR ${syncWorkingSql('cs.id')}
+           OR ${syncWorkingSql('cs.id', { started: !shots })}
            OR ${botLookingSql('cs.id')}${turns ? `
            OR EXISTS (SELECT 1 FROM wf_instances tm
                        WHERE tm.machine = 'turn' AND tm.key = 'session:' || cs.id AND tm.state = 'running'

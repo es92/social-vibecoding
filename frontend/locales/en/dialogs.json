@@ -372,64 +372,80 @@
     "description": "Error in the rename dialog when the request to open the pull request (PR) could not reach the server."
   },
   "closeIssue.title": {
-    "text": "Propose closing issue<0>#{{number}}</0>?",
-    "description": "Heading of the dialog that asks whether to put closing an issue to a group vote. {{number}} is the issue's number; keep the # before it and the numbered tag around both."
+    "text": "Propose closing request <0>#{{number}}</0>?",
+    "description": "Heading of the dialog that asks whether to put closing a request to a group vote. {{number}} is the request's number; keep the # before it and the numbered tag around both."
   },
   "reopenIssue.title": {
-    "text": "Propose reopening issue<0>#{{number}}</0>?",
-    "description": "Heading of the dialog that asks whether to put reopening a closed issue to a group vote. {{number}} is the issue's number; keep the # before it and the numbered tag around both."
+    "text": "Propose reopening request <0>#{{number}}</0>?",
+    "description": "Heading of the dialog that asks whether to put reopening a closed request to a group vote. {{number}} is the request's number; keep the # before it and the numbered tag around both."
   },
   "reopenIssue.explanation": {
-    "text": "This opens a group vote. If it passes, the issue is reopened here and on GitHub.",
-    "description": "Line under the heading of the reopen-issue dialog: what pressing \"Propose reopen\" does."
+    "text": "This opens a group vote. If it passes, the request is reopened.",
+    "description": "Line under the heading of the reopen-request dialog, in a project whose requests are not on GitHub: what pressing \"Propose reopen\" does."
+  },
+  "reopenIssue.explanationGithub": {
+    "text": "This opens a group vote. If it passes, the request is reopened here and on GitHub.",
+    "description": "Line under the heading of the reopen-request dialog, in a project whose requests are GitHub issues: what pressing \"Propose reopen\" does."
   },
   "reopenIssue.reason.label": {
-    "text": "Why should this issue be reopened?<0>(optional)</0>",
-    "description": "Label of the reason box in the reopen-issue dialog. The numbered tag sets \"(optional)\" in a lighter weight."
+    "text": "Why should this request be reopened? <0>(optional)</0>",
+    "description": "Label of the reason box in the reopen-request dialog. The numbered tag sets \"(optional)\" in a lighter weight."
   },
   "reopenIssue.reason.placeholder": {
     "text": "e.g. not actually fixed, closed by mistake…",
-    "description": "Greyed example text inside the empty reason box of the reopen-issue dialog: typical reasons for reopening an issue."
+    "description": "Greyed example text inside the empty reason box of the reopen-request dialog: typical reasons for reopening a request."
   },
   "reopenIssue.reason.hint": {
-    "text": "Posted publicly on the GitHub issue when the vote passes.",
-    "description": "Help text under the reason box of the reopen-issue dialog: where the typed reason will appear."
+    "text": "Shown with the vote, to everyone who can see this request.",
+    "description": "Help text under the reason box of the reopen-request dialog, in a project whose requests are not on GitHub: where the typed reason will appear."
+  },
+  "reopenIssue.reason.hintGithub": {
+    "text": "Shown with the vote, and posted publicly on the GitHub issue when the vote passes.",
+    "description": "Help text under the reason box of the reopen-request dialog, in a project whose requests are GitHub issues: where the typed reason will appear. \"the GitHub issue\" is the request's own issue on GitHub."
   },
   "reopenIssue.submit": {
     "text": "Propose reopen",
-    "description": "Button in the reopen-issue dialog: starts the group vote on reopening the issue. \"reopen\" is the act of reopening the issue."
+    "description": "Button in the reopen-request dialog: starts the group vote on reopening the request. \"reopen\" is the act of reopening the request."
   },
   "reopenIssue.error.failed": {
     "text": "Couldn't start the vote. Try again in a moment.",
-    "description": "Error in the reopen-issue dialog when the request failed and Homeroom gave no reason a person could act on."
+    "description": "Error in the reopen-request dialog when starting the vote failed and Homeroom gave no reason a person could act on."
   },
   "closeIssue.explanation": {
-    "text": "This opens a group vote. If it passes, the issue is closed here and on GitHub.",
-    "description": "Line under the heading of the close-issue dialog: what pressing \"Propose close\" does."
+    "text": "This opens a group vote. If it passes, the request is closed.",
+    "description": "Line under the heading of the close-request dialog, in a project whose requests are not on GitHub: what pressing \"Propose close\" does."
+  },
+  "closeIssue.explanationGithub": {
+    "text": "This opens a group vote. If it passes, the request is closed here and on GitHub.",
+    "description": "Line under the heading of the close-request dialog, in a project whose requests are GitHub issues: what pressing \"Propose close\" does."
   },
   "closeIssue.reason.label": {
-    "text": "Why should this issue be closed?<0>(optional)</0>",
-    "description": "Label of the reason box in the close-issue dialog. The numbered tag sets \"(optional)\" in a lighter weight."
+    "text": "Why should this request be closed? <0>(optional)</0>",
+    "description": "Label of the reason box in the close-request dialog. The numbered tag sets \"(optional)\" in a lighter weight."
   },
   "closeIssue.reason.placeholder": {
     "text": "e.g. obsolete, duplicate, already fixed…",
-    "description": "Greyed example text inside the empty reason box of the close-issue dialog: typical reasons for closing an issue."
+    "description": "Greyed example text inside the empty reason box of the close-request dialog: typical reasons for closing a request."
   },
   "closeIssue.reason.hint": {
-    "text": "Posted publicly on the GitHub issue when the vote passes.",
-    "description": "Help text under the reason box of the close-issue dialog: where the typed reason will appear."
+    "text": "Shown with the vote, to everyone who can see this request.",
+    "description": "Help text under the reason box of the close-request dialog, in a project whose requests are not on GitHub: where the typed reason will appear."
+  },
+  "closeIssue.reason.hintGithub": {
+    "text": "Shown with the vote, and posted publicly on the GitHub issue when the vote passes.",
+    "description": "Help text under the reason box of the close-request dialog, in a project whose requests are GitHub issues: where the typed reason will appear. \"the GitHub issue\" is the request's own issue on GitHub."
   },
   "closeIssue.submit": {
     "text": "Propose close",
-    "description": "Button in the close-issue dialog: starts the group vote on closing the issue. \"close\" is the act of closing the issue."
+    "description": "Button in the close-request dialog: starts the group vote on closing the request. \"close\" is the act of closing the request."
   },
   "closeIssue.error.failed": {
     "text": "Couldn't start the vote. Try again in a moment.",
-    "description": "Error in the close-issue dialog when the request failed and Homeroom gave no reason a person could act on."
+    "description": "Error in the close-request dialog when starting the vote failed and Homeroom gave no reason a person could act on."
   },
   "closeIssue.error.noApp": {
     "text": "Couldn’t tell which project this request belongs to. Reload and try again.",
-    "description": "Error in the close-issue dialog when it has neither a project from the page nor one from the request that opened it, so there is nowhere to file the vote."
+    "description": "Error in the close-request dialog when it has neither a project from the page nor one from the request that opened it, so there is nowhere to file the vote."
   },
   "allowance.title": {
     "text": "App slots",

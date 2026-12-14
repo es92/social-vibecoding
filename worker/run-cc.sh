@@ -648,6 +648,20 @@ cleanup_shots() {
     kill "$SHOTS_DIAGNOSTIC_TAIL_PID" 2>/dev/null || true
   fi
   if [ -n "$SHOTS_TMP" ]; then rm -rf "$SHOTS_TMP" 2>/dev/null || true; fi
+  # The browser servers Claude Code started (write-shots-mcp-config.js) stay
+  # when it is killed before it ends them (out of memory, say): each
+  # observer passes the TERM to its Playwright server, which closes its
+  # Chromium. Left running, a run's browsers filled the worker's process
+  # limit (14 Dec 2026). Last: in a worker at that limit a fork the walk
+  # cannot make ends the trap, and the steps above go first.
+  if [ "$MODE" = "shots" ]; then
+    for d in /proc/[0-9]*; do
+      c=$(tr '\0' ' ' < "$d/cmdline" 2>/dev/null) || continue
+      case "$c" in
+        *" /usr/local/bin/shots-browser-observer.js "*|*" /usr/local/bin/shots-mcp.js"*) kill "${d#/proc/}" 2>/dev/null || true ;;
+      esac
+    done
+  fi
 }
 if [ "$MODE" = "shots" ]; then
   command -v playwright-mcp >/dev/null 2>&1 \

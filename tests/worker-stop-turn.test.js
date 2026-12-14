@@ -1067,6 +1067,9 @@ test('a stop by journal is fenced on the newest journal in the worker, and says 
     const script = calls[0].args[4];
     assert.match(script, /ls -t \/home\/node\/\.claude\/turn-\*\.log/);
     assert.ok(script.indexOf(`[ "$N" = '${JOURNAL}' ]`) < script.indexOf('kill -KILL'), 'the fence comes before any kill');
+    // A substitution that failed (no process slot left to fork) is the
+    // exec's failure, never an empty answer read as "not current".
+    assert.match(script, /head -1\) \|\| exit \$\?; \[ "\$N" = /);
 
     stdout = '__USERNODE_STOP_NOT_CURRENT__';
     assert.equal(await worker.stopTurnByJournal(8400, JOURNAL), 'not_current');
@@ -1201,4 +1204,52 @@ test('a workflow turn whose item was cancelled before it dispatched releases its
       assert.equal(activeTurns.has(8600), kept, status === 'settled' ? 'released' : 'kept for the next attempt');
     } finally { restore(); }
   }
+});
+
+// 14 Dec 2026: #7786's shots browsers filled its worker's process limit, and
+// the next run's prompt could not be written (`sh: 2: Cannot fork`). The
+// turn fails as the worker's fault, and asks for the worker's replacement
+// (worker-eviction.js recoverExhausted decides whether it may).
+function withEviction(recoverExhausted) {
+  const id = require.resolve('../src/services/worker-eviction');
+  const prior = require.cache[id];
+  stub(id, { ...require('../src/services/worker-eviction'), recoverExhausted });
+  return () => { if (prior) require.cache[id] = prior; else delete require.cache[id]; };
+}
+
+test('a turn whose prompt cannot be written in a worker at its process limit asks for its replacement and fails as the worker\'s fault', async () => {
+  const asked = [];
+  const restoreEviction = withEviction(async (_pool, sid) => { asked.push(sid); return { recovered: true, reason: 'exhausted' }; });
+  const { worker, calls, activeTurns, restore } = loadWorker({
+    onPromptWrite: async () => { throw new Error('writeTurnPrompt: docker exec exited 2: sh: 2: Cannot fork'); },
+  });
+  try {
+    warmSession(worker, 8350);
+    await assert.rejects(worker.execInWorker(8350, { ...DISPATCH_ARGS, logicalTurnId: 'pid-1' }), (err) => {
+      assert.equal(err.workerFault, 'pid_exhausted');
+      assert.equal(worker.isWorkerStartFailure(err), true, 'the worker\'s fault, which a shots run takes again once');
+      assert.match(worker.workerStartReason(err), /no room left for new processes/);
+      return true;
+    });
+    assert.deepEqual(asked, [8350]);
+    assert.equal(activeTurns.has(8350), false, 'no turn record is written');
+    assert.ok(!calls.some(isDispatch), 'nothing is dispatched');
+  } finally { restore(); restoreEviction(); }
+});
+
+test('a replacement that fails does not hide why the turn could not start, and other prompt failures ask for none', async () => {
+  const asked = [];
+  const restoreEviction = withEviction(async (_pool, sid) => { asked.push(sid); throw new Error('lock unavailable'); });
+  let failure = 'writeTurnPrompt: docker exec exited 2: sh: 2: Cannot fork';
+  const { worker, restore } = loadWorker({ onPromptWrite: async () => { throw new Error(failure); } });
+  try {
+    warmSession(worker, 8351);
+    await assert.rejects(worker.execInWorker(8351, { ...DISPATCH_ARGS, logicalTurnId: 'pid-2' }),
+      (err) => err.workerFault === 'pid_exhausted' && /Cannot fork/.test(err.message));
+    assert.deepEqual(asked, [8351]);
+    failure = 'writeTurnPrompt: docker exec exited 1: disk full';
+    await assert.rejects(worker.execInWorker(8351, { ...DISPATCH_ARGS, logicalTurnId: 'pid-3' }),
+      (err) => !err.workerFault && /disk full/.test(err.message));
+    assert.deepEqual(asked, [8351], 'only a worker at its process limit is replaced');
+  } finally { restore(); restoreEviction(); }
 });

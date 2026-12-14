@@ -2833,6 +2833,13 @@
     {
       "source": "src/services/worker-eviction.js",
       "kind": "structural-template",
+      "fingerprint": "2077304234882acb3e69",
+      "count": 1,
+      "preview": "`SELECT ${workedOnSql({ shots: false })} AS busy, EXISTS (SELECT 1 FROM session_workers sw WHERE sw.session_id = cs.id AND sw.unpushed_sha IS NOT NULL) AS unpus"
+    },
+    {
+      "source": "src/services/worker-eviction.js",
+      "kind": "structural-template",
       "fingerprint": "420c49cd61d8e0ca08ca",
       "count": 1,
       "preview": "`SELECT sw.session_id FROM session_workers sw JOIN chat_sessions cs ON cs.id = sw.session_id WHERE sw.session_id = $1 AND sw.last_used_at = $2::timestamptz AND "

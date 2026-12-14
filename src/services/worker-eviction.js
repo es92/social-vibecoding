@@ -147,4 +147,42 @@ async function releaseRequested(pool, target, { renew = async () => {}, worker =
   }, { onLost: () => { lost = true; } });
 }
 
-module.exports = { sweep, noteUsed, releaseRequested, IDLE_MS };
+// A worker an exec found at its process limit (worker.js isPidExhausted),
+// replaced: under its session's WORKER_EVICTION_LOCK, as an eviction, so a
+// turn about to use it waits and then ensures a fresh one; its state volume
+// kept (worker.js replaceExhaustedWorker). Only while nothing but the before
+// & after shots works on the session (session-work.ts workedOnSql with
+// `shots: false`: a person's turn, a sync, a durable build, the bot's look
+// or a recorded operation all leave it be, and end on their own as the
+// worker refuses them) and no unpushed commit is recorded for it: the
+// checkout that holds one goes with the worker, and the rescue cannot run
+// in a worker that starts nothing. A worker that forks again is left alone.
+// Called only after an exec said the worker was exhausted, so a probe that
+// cannot tell (it timed out) does not stop the replacement.
+// Resolves { recovered, reason }: recovered when the worker's processes are
+// gone ('exhausted' or 'unknown': replaced; 'gone': there was none), or why
+// it was left ('session_busy', 'unpushed_commit', 'not_exhausted',
+// 'no_session'). Throws when the replacement was not confirmed.
+async function recoverExhausted(pool, sessionId, { deps = {} } = {}) {
+  const worker = deps.worker || require('./worker');
+  const sid = Number(sessionId);
+  let lost = false;
+  return withSessionLock(pool, [WORKER_EVICTION_LOCK, sid], async () => {
+    const { rows: [s] } = await pool.query(
+      `SELECT ${workedOnSql({ shots: false })} AS busy,
+              EXISTS (SELECT 1 FROM session_workers sw WHERE sw.session_id = cs.id AND sw.unpushed_sha IS NOT NULL) AS unpushed
+         FROM chat_sessions cs WHERE cs.id = $1`, [sid]);
+    if (!s) return { recovered: false, reason: 'no_session' };
+    if (s.busy) return { recovered: false, reason: 'session_busy' };
+    if (s.unpushed) return { recovered: false, reason: 'unpushed_commit' };
+    const forks = await worker.probeWorkerForks(sid);
+    if (forks === 'ok') return { recovered: false, reason: 'not_exhausted' };
+    if (forks === 'gone') return { recovered: true, reason: 'gone' };
+    if (lost) throw new Error('Worker recovery lost its session lock');
+    await worker.replaceExhaustedWorker(sid);
+    log.warn('worker-eviction', 'A worker at its process limit was replaced', { sessionId: sid, probe: forks });
+    return { recovered: true, reason: forks };
+  }, { onLost: () => { lost = true; } });
+}
+
+module.exports = { sweep, noteUsed, releaseRequested, recoverExhausted, IDLE_MS };

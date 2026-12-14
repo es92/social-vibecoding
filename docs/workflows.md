@@ -1393,7 +1393,11 @@ copies go) and taken again once while the proposal is open.
   `shots.publish` (the outlines). Publication is the transition: the ready files become
   `shot_artifacts` in the same transaction that writes `verified`. Whatever way a run
   ends, `shots.cleanup` removes its copies (and its turn, and a temporary worker no newer
-  run is in), `github.prShotsBlock` tells the pull request, and the settle's own write
+  run is in). Its turn's record is released only once the stop is confirmed or the worker
+  is gone: a worker at its process limit, where the stop cannot fork, is replaced with its
+  state volume kept while nothing but the shots works on the change
+  (`worker-eviction.recoverExhausted`), and until then the cleanup is tried again with the
+  record held. `github.prShotsBlock` tells the pull request, and the settle's own write
   tells the Homeroom bot's change machine (`ShotsSettled`) when the change is the bot's. Copies still being built when their run ends are not cancelled: they
   stop at their next phase (the step asks whether its run is still current), and the
   cleanup starts once they report, so nothing they make afterwards is left. An agent's step

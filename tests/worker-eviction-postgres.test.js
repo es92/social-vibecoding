@@ -387,4 +387,108 @@ test('idle workers are the eviction clock\'s, against the full PostgreSQL schema
     await unpushedCommits.clear(pool, id, next.sha, next.branchName);
     assert.equal(await unpushedCommits.read(pool, id), null);
   });
+
+  // 14 Dec 2026: #7786's shots browsers filled its worker's 1,024 processes.
+  // A worker an exec found at that limit is replaced, its volume kept, when
+  // nothing but the before & after shots works on the session.
+  const writeInstance = async (machine, key, state) => {
+    const c = await pool.connect();
+    try {
+      await c.query(`BEGIN; SET LOCAL app.wf_writer = 'transition'`);
+      await c.query(`INSERT INTO wf_instances (machine, key, state, data, machine_version) VALUES ($1, $2, $3, '{}'::jsonb, 1)`,
+        [machine, key, state]);
+      await c.query('COMMIT');
+    } finally { c.release(); }
+  };
+  const exhaustedRuntime = (probe = 'exhausted') => {
+    const seen = { probes: [], replaced: [] };
+    return { seen, worker: {
+      probeWorkerForks: async (id) => { seen.probes.push(id); return probe; },
+      replaceExhaustedWorker: async (id) => { seen.replaced.push(id); },
+    } };
+  };
+
+  await t.test('a worker at its process limit is replaced while only the shots work on its session, its volume kept', async () => {
+    const id = await session({ turn: { turnId: 't-shots', mode: 'shots', phase: 'executing' } });
+    await writeInstance('shots', `session:${id}`, 'taking_shots');
+    const { seen, worker: w } = exhaustedRuntime();
+    assert.deepEqual(await eviction.recoverExhausted(pool, id, { deps: { worker: w } }), { recovered: true, reason: 'exhausted' });
+    assert.deepEqual(seen.replaced, [id], 'replaced: replaceExhaustedWorker deletes the runtime and keeps the volume');
+  });
+
+  await t.test('a worker at its process limit is left while a person\'s turn or a durable build works on the session', async () => {
+    const turning = await session({ turn: { turnId: 't-build', mode: 'build', phase: 'executing' } });
+    await writeInstance('bot-build', 'run:exhausted', 'building');
+    const building = await session({ owner: 'bot-build/run:exhausted' });
+    for (const id of [turning, building]) {
+      const { seen, worker: w } = exhaustedRuntime();
+      assert.deepEqual(await eviction.recoverExhausted(pool, id, { deps: { worker: w } }), { recovered: false, reason: 'session_busy' });
+      assert.deepEqual(seen, { probes: [], replaced: [] }, 'nothing is asked of a worker another turn may be using');
+    }
+  });
+
+  await t.test('a sync waiting for the held shots record does not keep the worker from being replaced; one under way does', async () => {
+    const id = await session({ turn: { turnId: 't-shots-sync', mode: 'shots', phase: 'executing' } });
+    const asTransition = async (sql, params) => {
+      const c = await pool.connect();
+      try {
+        await c.query(`BEGIN; SET LOCAL app.wf_writer = 'transition'`);
+        await c.query(sql, params);
+        await c.query('COMMIT');
+      } finally { c.release(); }
+    };
+    // The sync waits for the session to be idle (sync-main sessionBusy), which
+    // the held shots record keeps it from being: counted, the two waited on
+    // each other until the sync gave up.
+    await asTransition(`INSERT INTO wf_work (machine, key, kind, work_key, input) VALUES ('proposal', $1, 'branch.sync', 'sync:1', '{}')`, [`session:${id}`]);
+    let { worker: w, seen } = exhaustedRuntime();
+    assert.deepEqual(await eviction.recoverExhausted(pool, id, { deps: { worker: w } }), { recovered: true, reason: 'exhausted' });
+    assert.deepEqual(seen.replaced, [id]);
+    await asTransition(`UPDATE wf_work SET checkpoint = '{"started": true}' WHERE key = $1`, [`session:${id}`]);
+    ({ worker: w, seen } = exhaustedRuntime());
+    assert.deepEqual(await eviction.recoverExhausted(pool, id, { deps: { worker: w } }), { recovered: false, reason: 'session_busy' });
+    assert.deepEqual(seen.replaced, []);
+    await asTransition(`DELETE FROM wf_work WHERE key = $1`, [`session:${id}`]);
+  });
+
+  await t.test('a worker at its process limit holding an unpushed commit is left: its checkout would go with it', async () => {
+    const id = await session();
+    await unpushedCommits.record(pool, id, { sha: 'c'.repeat(40), branchName: 'b' });
+    const { seen, worker: w } = exhaustedRuntime();
+    assert.deepEqual(await eviction.recoverExhausted(pool, id, { deps: { worker: w } }), { recovered: false, reason: 'unpushed_commit' });
+    assert.deepEqual(seen.replaced, []);
+  });
+
+  await t.test('a worker that forks again is kept; one already gone needs no replacing; one the probe cannot read is replaced', async () => {
+    const id = await session();
+    for (const [probe, expected, replaced] of [
+      ['ok', { recovered: false, reason: 'not_exhausted' }, []],
+      ['gone', { recovered: true, reason: 'gone' }, []],
+      ['unknown', { recovered: true, reason: 'unknown' }, [id]],
+    ]) {
+      const { seen, worker: w } = exhaustedRuntime(probe);
+      assert.deepEqual(await eviction.recoverExhausted(pool, id, { deps: { worker: w } }), expected, probe);
+      assert.deepEqual(seen.replaced, replaced, probe);
+    }
+  });
+
+  await t.test('a turn that comes while an exhausted worker is replaced waits for it, then notes its use', async () => {
+    const id = await session();
+    const gate = deferred();
+    const entered = deferred();
+    const order = [];
+    const w = {
+      probeWorkerForks: async () => 'exhausted',
+      replaceExhaustedWorker: async () => { order.push('replace:start'); entered.resolve(); await gate.promise; order.push('replace:end'); },
+    };
+    const recovering = eviction.recoverExhausted(pool, id, { deps: { worker: w } });
+    await entered.promise;
+    const noting = eviction.noteUsed(pool, id).then(() => order.push('noted'));
+    // fixed wait: an absence check, as for the eviction above: nothing observable says the note has queued behind the session lock.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    assert.deepEqual(order, ['replace:start'], 'the turn waits for the replacement');
+    gate.resolve();
+    await Promise.all([recovering, noting]);
+    assert.deepEqual(order, ['replace:start', 'replace:end', 'noted']);
+  });
 });

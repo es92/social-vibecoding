@@ -28,16 +28,22 @@ import { useDialog } from './use-dialog';
  * on (14 Dec 2026: All workshop threads' column, where AppView holds no
  * project; the close dialog's payload, close-issue.tsx).
  */
-export type ReopenIssuePayload = number | string | { issueNumber?: number | string; slug?: string };
+export type ReopenIssuePayload = number | string | {
+  issueNumber?: number | string;
+  slug?: string;
+  /** The project's requests are GitHub issues (close-issue.tsx says why). */
+  github?: boolean;
+};
 
-function readPayload(payload?: ReopenIssuePayload | null): { issueNumber: number | string; slug: string } {
+function readPayload(payload?: ReopenIssuePayload | null): { issueNumber: number | string; slug: string; github: boolean } {
   if (payload && typeof payload === 'object') {
     return {
       issueNumber: payload.issueNumber ?? '',
       slug: typeof payload.slug === 'string' ? payload.slug : '',
+      github: payload.github === true,
     };
   }
-  return { issueNumber: payload ?? '', slug: '' };
+  return { issueNumber: payload ?? '', slug: '', github: false };
 }
 
 export function ReopenIssueDialog() {
@@ -47,6 +53,7 @@ export function ReopenIssueDialog() {
   const targetRef = useRef<number | string | null>(null);
   const slugRef = useRef('');
   const [issueNumber, setIssueNumber] = useState<number | string>('');
+  const [github, setGithub] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -56,6 +63,7 @@ export function ReopenIssueDialog() {
       targetRef.current = next.issueNumber === '' ? null : next.issueNumber;
       slugRef.current = next.slug;
       setIssueNumber(next.issueNumber);
+      setGithub(next.github);
       setError('');
       if (reasonRef.current) reasonRef.current.value = '';
       setTimeout(() => reasonRef.current?.focus(), 0);
@@ -132,7 +140,7 @@ export function ReopenIssueDialog() {
           />
         </h2>
         <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-4">
-          {t('dialogs:reopenIssue.explanation')}
+          {github ? t('dialogs:reopenIssue.explanationGithub') : t('dialogs:reopenIssue.explanation')}
         </p>
         <form id="reopen-issue-form" className="space-y-4" onSubmit={submit}>
           <div>
@@ -155,7 +163,7 @@ export function ReopenIssueDialog() {
             >
             </Textarea>
             <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-              {t('dialogs:reopenIssue.reason.hint')}
+              {github ? t('dialogs:reopenIssue.reason.hintGithub') : t('dialogs:reopenIssue.reason.hint')}
             </p>
           </div>
           <div id="reopen-issue-error" ref={errorRef} className="hidden">

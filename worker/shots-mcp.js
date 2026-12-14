@@ -931,8 +931,34 @@ server.registerTool('fail_request', {
 // that request on both builds, so neither build carries a fake and neither
 // spends a model call. The reply is recorded with the platform before it is
 // switched on, and again with how often it answered once it is switched off.
+//
+// Only the browsers that shoot the change are told: each of its screens'
+// browser (screenBrowsers) and, on a run with both sides, that browser's twin
+// for the before side (withTwins). A browser starts Chromium on its first
+// call, so telling every browser of the turn started one in each, used or
+// not: #7786's run (14 Dec 2026) started seven for one member story, and the
+// worker ran out of processes. A brief that names no browser for the change
+// falls back to its persona's own desktop browser and that one's twin.
+function replyBrowsers(context, declared) {
+  const own = withTwins(context) || {};
+  const named = (screens) => Object.values(screens || {}).filter((browser) => typeof browser === 'string');
+  const after = named(own.screenBrowsers?.[declared.id]);
+  const before = named(own.beforeScreenBrowsers?.[declared.id]);
+  const dir = declared.persona === 'read_only_admin' ? 'admin' : declared.persona;
+  const fallback = [`browser_${dir}`,
+    ...(!own.afterOnly && twinServers.includes(`browser_${dir}`) ? [`browser_${dir}_before`] : [])];
+  return [...new Set(after.length ? [...after, ...before] : fallback)]
+    .filter((browser) => BROWSER_SERVERS.includes(browser));
+}
+
+// How often each of a change's browsers answered with its reply, read as
+// each one switched it off. A browser that switched off has forgotten its
+// count, so a switch-off that reached only some of them keeps theirs here,
+// and the next one asks only the rest.
+const repliesOff = new Map();
+
 server.registerTool('answer_request', {
-  description: 'Only for a change that declares intent.controlledReply (a suggested name, title, summary or the like that a model writes): call with enabled=true just before the step that sends the declared request, take both sides, then call with enabled=false. The browser answers that one request with the author\'s fixed reply on both builds. People see a "Controlled test" line beside the shots naming the request and the reply. If the after build never sends the request, the change is not shown.',
+  description: 'Only for a change that declares intent.controlledReply (a suggested name, title, summary or the like that a model writes): call with enabled=true just before the step that sends the declared request, take both sides, then call with enabled=false. The browsers that shoot that change answer that one request with the author\'s fixed reply on both builds. People see a "Controlled test" line beside the shots naming the request and the reply. If the after build never sends the request, the change is not shown. If a call is refused because a browser did not answer, call it again with the same arguments.',
   inputSchema: {
     change: z.string().min(1).max(96)
       .describe('The declared change whose controlledReply this is.'),
@@ -952,6 +978,8 @@ server.registerTool('answer_request', {
     if (!browserControlDir || !/^[0-9a-f]{64}$/.test(browserControlToken)) {
       throw refused('answer_unavailable', 'Answering a declared request is not set up for this turn.');
     }
+    const browsers = replyBrowsers(context, declared);
+    if (!browsers.length) throw refused('browser_unavailable', `${change} has no browser of its own in this turn.`);
     const record = async (afterHits) => request('/condition', {
       method: 'POST',
       body: {
@@ -960,37 +988,82 @@ server.registerTool('answer_request', {
       },
       timeoutMs: 30_000,
     });
-    if (enabled) await record(null);
-    const hits = { before: 0, after: 0 };
-    const unreached = [];
-    let reached = 0;
-    for (const browser of BROWSER_SERVERS) {
-      let answer;
+    // One browser told; what it said, or why it said nothing. A call that
+    // ran out of time may still be done late (`late`).
+    const tell = async (browser, message) => {
       try {
-        answer = await browserControl(browser, enabled
-          ? { action: 'answer', on: true, path: reply.path, method: reply.method, body: JSON.stringify(reply.body) }
-          : { action: 'answer', on: false });
+        const answer = await browserControl(browser, message);
+        if (answer?.ok === true) return { browser, answer };
+        return { browser, code: String(answer?.code || 'answer_failed'), late: answer?.outcome === 'timeout' };
       } catch (error) {
-        unreached.push({ browser, code: String(error?.code || 'browser_unavailable') });
-        continue;
+        const code = String(error?.code || 'browser_unavailable');
+        return { browser, code, late: code === 'browser_control_timeout' };
       }
-      if (answer?.ok !== true) {
-        unreached.push({ browser, code: String(answer?.code || 'answer_failed') });
-        continue;
+    };
+    const unreachedIn = (told) => told.filter((entry) => entry.code).map(({ browser, code }) => ({ browser, code }));
+    // Whether calling again can help: not for a browser this turn does not
+    // run, nor for one with no control of its own (an invited fixture's).
+    const again = (unreached) => unreached.every((entry) => entry.code !== 'browser_unavailable');
+    if (enabled) {
+      await record(null);
+      // One at a time, each perhaps starting its Chromium, and none after
+      // the first that cannot take the reply.
+      const told = [];
+      for (const browser of browsers) {
+        const entry = await tell(browser, {
+          action: 'answer', on: true, path: reply.path, method: reply.method, body: JSON.stringify(reply.body),
+        });
+        told.push(entry);
+        if (entry.code) break;
       }
-      reached += 1;
-      hits.before += Number(answer.hits?.before) || 0;
-      hits.after += Number(answer.hits?.after) || 0;
+      const unreached = unreachedIn(told);
+      if (unreached.length) {
+        // All or none: a side whose browser calls the real model would not
+        // be the controlled test people are told it is. Told to stop again:
+        // each browser that took it, and one that ran out of time, whose
+        // switch-on may still land (its switch-off waits behind it). One that
+        // refused is left alone: telling it would start its Chromium.
+        const undo = told.filter((entry) => entry.answer || entry.late);
+        const undone = await Promise.all(undo.map(({ browser }) => tell(browser, { action: 'answer', on: false })));
+        const stillOn = undone.filter((entry) => entry.code).map((entry) => entry.browser);
+        throw refused(unreached[0].code,
+          `The fixed reply for ${change} could not be set in ${unreached.map((entry) => entry.browser).join(', ')}, so it is not used.`
+          + (stillOn.length ? ` ${stillOn.join(', ')} may still answer with it.` : '')
+          + (again(unreached) ? ' Call answer_request again.' : ' That browser cannot answer a declared request in this turn.'));
+      }
+      repliesOff.delete(change);
+      return resultContent({ ok: true, change, enabled, browsers, hits: { before: 0, after: 0 } });
     }
-    if (!reached) {
-      throw refused(unreached[0]?.code || 'browser_unavailable',
-        `No browser took the declared reply for ${change}${unreached.length ? ` (${unreached.map((entry) => entry.browser).join(', ')} unreachable)` : ''}.`);
+    const done = repliesOff.get(change) || new Map();
+    repliesOff.set(change, done);
+    const told = await Promise.all(browsers.filter((browser) => !done.has(browser))
+      .map((browser) => tell(browser, { action: 'answer', on: false })));
+    for (const { browser, answer } of told) {
+      if (answer) {
+        done.set(browser, {
+          before: Number(answer.hits?.before) || 0,
+          after: Number(answer.hits?.after) || 0,
+        });
+      }
     }
-    if (!enabled) await record(hits.after);
+    const hits = { before: 0, after: 0 };
+    for (const counted of done.values()) {
+      hits.before += counted.before;
+      hits.after += counted.after;
+    }
+    // Homeroom keeps the larger count it is told, so what is known so far
+    // is recorded even when a browser has yet to say.
+    if (done.size) await record(hits.after);
+    const unreached = unreachedIn(told);
+    if (unreached.length) {
+      throw refused(unreached[0].code,
+        `${unreached.map((entry) => entry.browser).join(', ')} did not switch off the fixed reply for ${change}.`
+        + (again(unreached) ? ' Call answer_request with enabled false again.' : ''));
+    }
+    repliesOff.delete(change);
     return resultContent({
-      ok: true, change, enabled, hits,
-      ...(unreached.length ? { unreached } : {}),
-      ...(!enabled && hits.after === 0
+      ok: true, change, enabled, browsers, hits,
+      ...(hits.after === 0
         ? { shown: false, reason: `The declared request (${reply.method} ${reply.path}) was never sent on the after build, so this change will not be shown.` }
         : {}),
     });
