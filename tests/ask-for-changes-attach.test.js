@@ -39,7 +39,11 @@ test('the change page hands the change over with its project', () => {
   const fn = view.slice(view.indexOf('  askBotForChanges(sessionId, title, number) {'), view.indexOf('  /** B8: whether Homeroom bot builds requests here'));
   assert.match(fn, /type: 'proposal', sessionId: Number\(sessionId\), title: title \|\| null,/);
   assert.match(fn, /appId: Number\(app\.id\) > 0 \? Number\(app\.id\) : undefined,/);
-  assert.match(fn, /appSlug: app\.slug \|\| App\.currentApp \|\| undefined,/);
+  // 14 Dec 2026: the change's own project (`_topicApp`): AppView's where no
+  // thread is open (its slug, else App's), the thread's in All workshop
+  // threads' column, where AppView holds none.
+  assert.match(fn, /const project = AppView\._topicApp\(\);\s*const app = project\.data \|\| \{\};/);
+  assert.match(fn, /appSlug: project\.slug \|\| undefined,/);
   assert.match(fn, /number: Number\(number\) > 0 \? Number\(number\) : undefined,/, 'its pull request\'s number, for the thread about it');
   assert.match(fn, /messages\.openBot\(reference\)/);
   // The change carries the name it has on every screen (AppView._changeTitle),

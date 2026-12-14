@@ -521,7 +521,13 @@ test('close-issue: takes the issue number as payload and POSTs a close', () => {
   // #6595: the view it was proposed from re-reads at once, not only after the
   // broadcast or a reload.
   assert.match(src, /_liveRefresh[\s\S]{0,200}?\('issue', null, \{ appSlug: slug, issueNumber: target \}\)/);
-  assert.match(dialog('reopen-issue.tsx'), /_liveRefresh[\s\S]{0,200}?\('issue', null, \{ appSlug: appData\.slug, issueNumber: target \}\)/);
+  // 14 Dec 2026: the reopen dialog, like this one, files on the project its
+  // open payload names (the request's own, from All workshop threads' column
+  // where AppView holds none), else AppView's.
+  const reopen = dialog('reopen-issue.tsx');
+  assert.match(reopen, /useDialog<ReopenIssuePayload>\('reopenIssue'/);
+  assert.match(reopen, /const slug = slugRef\.current \|\| appView\?\.appData\?\.slug \|\| '';/);
+  assert.match(reopen, /_liveRefresh[\s\S]{0,200}?\('issue', null, \{ appSlug: slug, issueNumber: target \}\)/);
 });
 
 test('import-pr: loads candidates on open, imports the selected one', () => {

@@ -8,7 +8,12 @@
 // did nothing. openTopicInPanel, which every thread host opens through,
 // installs them now. And what the menu's rows ask of "the project" is the
 // thread's own (`_topicApp`), since that page loads none: the attribute
-// popover opened nothing there, and Copy link copied `/app/null/…`.
+// popover opened nothing there, Copy link copied `/app/null/…`, Claim it,
+// Stop working, Release a claim, Pledge kudos, Propose reopening, Edit title
+// and Take the shots again did nothing, and Explore, Share to… and Propose
+// to close named no project. Which rows are offered at all follows whether
+// the viewer may write to the thread's project, not the one AppView last
+// held.
 //
 // The real public/js/app-view.js in a vm (the harness
 // tests/thread-open-failed.test.js uses); in Chromium:
@@ -91,4 +96,85 @@ test('what the menu\'s rows ask of the project is the thread\'s own', () => {
   AppView._recordTopicProject('alpha', { slug: 'alpha' }, false);
   AppView._hostProject = { slug: 'alpha' };
   assert.equal(AppView._topicApp().loadedSlug, 'alpha', 'no project loaded, the thread\'s own answers');
+});
+
+/**
+ * AppView with a thread of `alpha` open and no project loaded (All workshop
+ * threads' column), or none open and `held` loaded; what its rows ask is
+ * recorded.
+ */
+function rowsHarness({ thread, held, heldReadOnly = false, threadReadOnly = false }) {
+  const { AppView } = makeAppView();
+  const sb = AppView._recordTopicProject.constructor('return this')();
+  const asked = [];
+  const opened = { bot: [], share: [], reopen: [], close: [], illustration: [] };
+  sb.fetch = async (url, init) => { asked.push(`${(init && init.method) || 'GET'} ${url}`); return { ok: true, status: 200, json: async () => ({}) }; };
+  sb.PlatformUI = { toast() {} };
+  sb.Kudos = {};
+  sb.UsernodeReact.messages = { openBot: (ref) => opened.bot.push(ref) };
+  sb.UsernodeReact.dialogs = {
+    shareTo: { open: (card) => opened.share.push(card) },
+    reopenIssue: { open: (payload) => opened.reopen.push(payload) },
+    closeIssue: { open: (payload) => opened.close.push(payload) },
+  };
+  sb.UsernodeReact.illustrationEditor = { open: (app) => opened.illustration.push(app) };
+  sb.App._liveRefresh = () => {};
+  AppView._repaintCards = () => {};
+  AppView.refreshDevData = () => {};
+  AppView._loadDevFeed = () => {};
+  // AppView.readOnly reads the loaded project's `can_collaborate`.
+  if (held) AppView.appData = { id: 2, slug: held, name: held, can_collaborate: !heldReadOnly };
+  if (thread) {
+    AppView._hostProject = { slug: 'alpha', data: { id: 1, slug: 'alpha', name: 'Alpha' }, readOnly: threadReadOnly };
+    AppView._recordTopicProject('alpha', AppView._hostProject.data, threadReadOnly);
+    AppView._devTopic = { kind: 'issue', id: 7 };
+  }
+  return { AppView, asked, opened };
+}
+
+test('the rows of a thread\'s ⋯ act on the thread\'s own project where none is loaded, and on the loaded one where no thread is open', async () => {
+  for (const [where, opts, slug, id] of [
+    ['a thread in All workshop threads\' column', { thread: true }, 'alpha', 1],
+    ['a thread of alpha while AppView last held beta', { thread: true, held: 'beta' }, 'alpha', 1],
+    ['no thread open, beta loaded', { held: 'beta' }, 'beta', 2],
+  ]) {
+    const { AppView, asked, opened } = rowsHarness(opts);
+    await AppView.markIssueInProgress(7);
+    await AppView.clearIssueClaim(7);
+    await AppView.clearIssueClaim(7, 99);
+    await AppView.giveIssueBounty(7);
+    await AppView.rerunShots(5);
+    assert.deepEqual(asked, [
+      `POST /api/apps/${slug}/github-issues/7/claim`,
+      `DELETE /api/apps/${slug}/github-issues/7/claim`,
+      `DELETE /api/apps/${slug}/github-issues/7/claim`,
+      `POST /api/apps/${slug}/issues/7/bounty`,
+      `POST /api/apps/${encodeURIComponent(slug)}/proposals/5/shots/rerun`,
+    ], `${where}: Claim it, Stop working, Release a claim, Pledge kudos and Take the shots again`);
+    AppView.askBotForChanges(5, 'A change', 9);
+    assert.equal(opened.bot[0].appSlug, slug, `${where}: Explore and Ask for changes`);
+    assert.equal(opened.bot[0].appId, id);
+    AppView._shareCardToMessages({ type: 'issue', issueNumber: 7, title: 'A request' });
+    assert.equal(opened.share[0].appSlug, slug, `${where}: Share to…`);
+    assert.equal(opened.share[0].appId, id);
+    AppView.promptCloseIssue(7);
+    assert.equal(opened.close[0].slug, slug, `${where}: Propose to close`);
+    AppView.promptReopenIssue(7);
+    assert.deepEqual(JSON.parse(JSON.stringify(opened.reopen[0])), { issueNumber: 7, slug }, `${where}: Propose reopening`);
+    AppView._editWaitingIllustration();
+    assert.equal(opened.illustration[0].slug, slug, `${where}: a waiting card picture's Edit`);
+  }
+});
+
+test('which rows a thread\'s ⋯ offers follows whether the viewer may write to the thread\'s project', () => {
+  const issue = { number: 7, title: 'A request', state: 'open', created_by_username: 'tester' };
+  // The thread's project is writable; the project AppView last held was read-only.
+  let { AppView } = rowsHarness({ thread: true, held: 'beta', heldReadOnly: true });
+  assert.ok(AppView._attrMenuItems('issue', 7, issue).length > 0, 'the priority, category and assignee rows');
+  // And the other way round.
+  ({ AppView } = rowsHarness({ thread: true, held: 'beta', threadReadOnly: true }));
+  assert.equal(AppView._attrMenuItems('issue', 7, issue).length, 0, 'none on a project the viewer may only read');
+  // With no thread open, AppView's own, as before.
+  ({ AppView } = rowsHarness({ held: 'beta', heldReadOnly: true }));
+  assert.equal(AppView._attrMenuItems('issue', 7, issue).length, 0, 'none where AppView\'s project is read-only');
 });

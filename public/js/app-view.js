@@ -7128,7 +7128,8 @@ const AppView = {
       // change's tags, and its code where it is kept: the pull request on
       // GitHub, or the code on the git host.
       const proposal = kind === 'proposal';
-      const ro = AppView.readOnly;
+      // 14 Dec 2026: the thread's own project, as _proposalMenuItems reads it.
+      const ro = AppView._topicApp().readOnly;
       const rows = [];
       if (proposal && AppView._botBuilt(item) && !ro) {
         rows.push({
@@ -7217,7 +7218,7 @@ const AppView = {
     if (body.changeId && item.status === 'merged') {
       card.actions = card.actions.filter((a) => !a.preview);
       card.actions.unshift({ key: 'open-app', cls: 'gc-vote-btn', label: PlatformI18n.t('changes:page.actions.openApp'),
-        act: { fn: 'openLiveApp', args: [AppView.appData?.slug || App.currentApp] } });
+        act: { fn: 'openLiveApp', args: [AppView._topicApp().slug] } });
     }
     return card;
   },
@@ -9255,7 +9256,10 @@ const AppView = {
   },
 
   _canEditDescription(item) {
-    return !!item && !item.preview_placeholder && !AppView.readOnly && AppView.appData?.can_collaborate !== false
+    // 14 Dec 2026: the change's own project (`_topicApp`, AppView's when no
+    // thread is open): in All workshop threads' column AppView holds none.
+    const project = AppView._topicApp();
+    return !!item && !item.preview_placeholder && !project.readOnly && project.data?.can_collaborate !== false
       && Number(item.user_id) === Number(App.user?.id) && !!App.user?.id
       && !item.is_headless && ['active', 'paused', 'promoted', 'merging'].includes(item.status);
   },
@@ -9808,11 +9812,15 @@ const AppView = {
   // access for every reader. Without the dialog (a shell from before it),
   // the card goes to Messages the way it used to.
   _shareCardToMessages(reference) {
-    const app = AppView.appData || {};
+    // 14 Dec 2026: the shared thread's own project (`_topicApp`, AppView's
+    // when no thread is open), so a card shared from All workshop threads'
+    // column names it.
+    const project = AppView._topicApp();
+    const app = project.data || {};
     const card = {
       ...reference,
       appId: app.id,
-      appSlug: app.slug || App.currentApp,
+      appSlug: project.slug,
     };
     const dialog = window.UsernodeReact?.dialogs?.shareTo;
     if (dialog) return dialog.open(card);
@@ -10382,16 +10390,10 @@ const AppView = {
   },
   async openTopicInPanel(kind, id, project) {
     if (!kind || !id) return;
-    // 14 Dec 2026: the head card's ⋯ menu, its priority / category / assignee
-    // chips and "How voting works" are opened by DOCUMENT-level click
-    // handlers that these two install once (#1324). They ran only at the top
-    // of renderDevView, which All workshop threads never runs: on a cold load
-    // of that page a thread in its column had a ⋯ that did nothing, until a
-    // project's page had been drawn in the same tab. Every thread host opens
-    // through here, in either view, so installing them here is what makes a
-    // thread's own controls work however it was reached. Same order as there
-    // (_cardMenuInit's rows open the popover _attrInit's dismissers own);
-    // both are guarded by their own flag, so a second call costs nothing.
+    // 14 Dec 2026: the head card's ⋯, its attribute chips and "How voting
+    // works" open through document-level handlers installed once (#1324),
+    // until now only by renderDevView, which All workshop threads never runs.
+    // Same order as there; each is guarded, so a repeat costs nothing.
     AppView._attrInit();
     AppView._cardMenuInit();
     // A host's own open says which project (null for AppView's); an open from
@@ -18490,7 +18492,8 @@ const AppView = {
   // collab/open/authorship checks. Keeping it here prevents the two pencils
   // from disagreeing after a live refresh or on a closed issue topic.
   _canEditIssueAuthor(issue) {
-    return !!(issue && issue.state !== 'closed' && !AppView.readOnly
+    // 14 Dec 2026: the request's own project (`_topicApp`).
+    return !!(issue && issue.state !== 'closed' && !AppView._topicApp().readOnly
       && issue.created_by_username
       && typeof App !== 'undefined' && App.user
       && issue.created_by_username === App.user.username);
@@ -19642,7 +19645,10 @@ const AppView = {
     const st = state || {};
     const ctx = AppView._proposalsCtx || {};
     const items = [];
-    const ro = AppView.readOnly;
+    // 14 Dec 2026: whether the viewer may only read the change's own project
+    // (`_topicApp`, AppView's when no thread is open), not whichever project
+    // AppView last held: All workshop threads' column draws any project's.
+    const ro = AppView._topicApp().readOnly;
     const isMerged = st.isMerged || pr.status === 'merged';
     const isMerging = st.isMerging || pr.status === 'merging';
 
@@ -22525,7 +22531,8 @@ const AppView = {
   _editWaitingIllustration() {
     const open = window.UsernodeReact?.illustrationEditor?.open;
     if (!open) return;
-    open(AppView.appData, () => {
+    // 14 Dec 2026: the vote's own project (`_topicApp`).
+    open(AppView._topicApp().data, () => {
       AppView._loadDevFeed();
       AppView._renderTopicHead();
     });
@@ -23232,11 +23239,10 @@ const AppView = {
   // because the issue rows in the Dev feed and the topic head both call
   // `AppView.promptCloseIssue(n)`; it forwards to the island's controller.
   promptCloseIssue(issueNumber, reason) {
-    // The request's own page has appData; the side panel's column runs this
-    // in a page that may not have recorded the project yet, so fall back to
-    // the open app's slug rather than returning silently (#6988).
-    const slug = (AppView.appData && AppView.appData.slug)
-      || (typeof App !== 'undefined' ? App.currentApp : null) || null;
+    // The request's own project (`_topicApp`, 14 Dec 2026): AppView's, or
+    // the open app's while AppView has not recorded it (#6988), or the
+    // thread's own in All workshop threads' column, where neither is.
+    const slug = AppView._topicApp().slug || null;
     const controller = dialogIsland('closeIssue');
     if (!controller) {
       // A failed bundle is the one case the dialog cannot open at all. Say
@@ -23256,8 +23262,11 @@ const AppView = {
   // #6000: "Propose reopening", the mirror of promptCloseIssue. Forwards to
   // the reopen-issue dialog's island controller.
   promptReopenIssue(issueNumber) {
-    if (!AppView.appData) return;
-    dialogIsland('reopenIssue')?.open(issueNumber);
+    // 14 Dec 2026: the request's own project, which the dialog files the
+    // vote on: in All workshop threads' column AppView holds none.
+    const slug = AppView._topicApp().slug;
+    if (!slug) return;
+    dialogIsland('reopenIssue')?.open({ issueNumber, slug });
   },
 
   // The "💬 N" thread badge is card/dev-card.tsx's (`Badge`, the `chat`
@@ -23553,7 +23562,8 @@ const AppView = {
   // Returns [] for a read-only viewer or when a caller explicitly freezes
   // that surface. Completed proposal tasks intentionally stay editable.
   _attrMenuItems(targetType, targetRef, item, opts) {
-    if (AppView.readOnly || (opts && opts.readonly)) return [];
+    // 14 Dec 2026: the thread's own project, as _proposalMenuItems reads it.
+    if (AppView._topicApp().readOnly || (opts && opts.readonly)) return [];
     const it = item || {};
     // Message ids: the row when the field is unset, when it is set, and its
     // tooltip.
@@ -24671,11 +24681,15 @@ const AppView = {
    */
   askBotForChanges(sessionId, title, number) {
     const messages = window.UsernodeReact && window.UsernodeReact.messages;
-    const app = AppView.appData || {};
+    // 14 Dec 2026: the change's own project (`_topicApp`, AppView's when no
+    // thread is open). In All workshop threads' column none is loaded, and
+    // the bot opened with no project and no change to talk about.
+    const project = AppView._topicApp();
+    const app = project.data || {};
     const reference = {
       type: 'proposal', sessionId: Number(sessionId), title: title || null,
       appId: Number(app.id) > 0 ? Number(app.id) : undefined,
-      appSlug: app.slug || App.currentApp || undefined,
+      appSlug: project.slug || undefined,
       number: Number(number) > 0 ? Number(number) : undefined,
     };
     if (messages && typeof messages.openBot === 'function') messages.openBot(reference);
@@ -24940,10 +24954,12 @@ const AppView = {
     const n = issue.number;
     const meta = AppView._ghIssuesMeta || {};
     const items = [];
+    // 14 Dec 2026: the request's own project, as _proposalMenuItems reads it.
+    const ro = AppView._topicApp().readOnly;
 
     // (#2365) Nothing on a closed issue is actionable work; sharing it and
     // opening it on GitHub still are.
-    if (!AppView.readOnly && issue.state !== 'closed') {
+    if (!ro && issue.state !== 'closed') {
       // "Pledge kudos" disables once the viewer has an open bounty here or
       // has spent their shared weekly allowance.
       // Not while kudos is parked (#5249, see _bountiesOffered).
@@ -25024,7 +25040,7 @@ const AppView = {
     }
     // #6000: a closed request offers the way to ask the group to reopen it.
     // The disabled row says why it cannot be started a second time.
-    if (!AppView.readOnly && issue.state === 'closed') {
+    if (!ro && issue.state === 'closed') {
       const reopenProposal = (AppView._govProposals || []).find((g) =>
         g.kind === 'reopen_issue' && g.status === 'open'
         && Number(g.payload && g.payload.issueNumber) === n);
@@ -25050,7 +25066,7 @@ const AppView = {
     // rows it has always had (tests/card-action-layout.test.js pins that list,
     // and the side panel's own Copy link is there for that page); this row is
     // the only thing this change adds to the menu.
-    if (!AppView.readOnly) items.push({
+    if (!ro) items.push({
       label: PlatformI18n.t('changes:issue.menu.copyLink'),
       icon: 'link',
       title: PlatformI18n.t('changes:issue.menu.copyLink'),
@@ -25105,7 +25121,10 @@ const AppView = {
   // _renderTopicHead rebuilds `#gc-thread-head` wholesale, which discards
   // the editor and any typed text along with it.
   beginIssueTitleEdit(n) {
-    const issue = (AppView._ghIssues || []).find((i) => i.number === n);
+    // 14 Dec 2026: the request wherever it is held (`_findItem`: the board's
+    // list, or the open thread's own row); All workshop threads' column has
+    // no board list.
+    const issue = AppView._findItem('issue', n);
     if (!issue) return;
     AppView._editingIssueTitle = n;
     AppView._editingSessionTitle = null;
@@ -25124,8 +25143,9 @@ const AppView = {
   async saveIssueTitle(n) {
     const input = document.getElementById('dev-issue-title-input');
     const errEl = document.getElementById('dev-issue-title-error');
-    const issue = (AppView._ghIssues || []).find((i) => i.number === n);
-    if (!input || input.disabled || !issue || !AppView.appData) return;
+    const issue = AppView._findItem('issue', n);
+    const slug = AppView._topicApp().slug;
+    if (!input || input.disabled || !issue || !slug) return;
     const newTitle = input.value.trim();
     // Empty or unchanged → treat as cancel (the server would no-op too).
     if (!newTitle || newTitle === issue.title) {
@@ -25139,7 +25159,7 @@ const AppView = {
       if (errEl) { errEl.textContent = msg; errEl.classList.remove('hidden'); }
     };
     try {
-      const res = await fetch(`/api/apps/${AppView.appData.slug}/github-issues/${n}/title`, {
+      const res = await fetch(`/api/apps/${slug}/github-issues/${n}/title`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title: newTitle }),
@@ -25517,7 +25537,8 @@ const AppView = {
   async giveIssueBounty(issueNumber) {
     // Every door to this is gated by _bountiesOffered; a stale one is a no-op.
     if (!AppView._bountiesOffered()) return;
-    const slug = AppView.appData && AppView.appData.slug;
+    // 14 Dec 2026: the request's own project, as markIssueInProgress.
+    const slug = AppView._topicApp().slug;
     if (!slug) return;
     const key = `bounty:${issueNumber}`;
     if (AppView._bountyInFlight.has(key)) return;
@@ -25558,7 +25579,9 @@ const AppView = {
   // broadcast reconciles everyone (including this client) with authoritative
   // data moments later.
   async markIssueInProgress(issueNumber) {
-    const slug = AppView.appData && AppView.appData.slug;
+    // 14 Dec 2026: the request's own project (`_topicApp`), as Copy link
+    // reads it: in All workshop threads' column none is loaded.
+    const slug = AppView._topicApp().slug;
     if (!slug) return;
     try {
       const resp = await fetch(`/api/apps/${slug}/github-issues/${issueNumber}/claim`, {
@@ -25605,7 +25628,8 @@ const AppView = {
   // left alone when live sessions remain (it covers those too) and the
   // WS-driven refetch reconciles shortly.
   async clearIssueClaim(issueNumber, userId) {
-    const slug = AppView.appData && AppView.appData.slug;
+    // 14 Dec 2026: the request's own project, as markIssueInProgress.
+    const slug = AppView._topicApp().slug;
     if (!slug) return;
     try {
       const hasTarget = userId != null;
@@ -27370,7 +27394,8 @@ const AppView = {
 
   async rerunShots(sessionId, button) {
     const id = Number(sessionId);
-    const slug = AppView.appData && AppView.appData.slug;
+    // 14 Dec 2026: the change's own project (`_topicApp`).
+    const slug = AppView._topicApp().slug;
     if (!Number.isInteger(id) || id <= 0 || !slug) return;
     if (button) button.disabled = true;
     try {

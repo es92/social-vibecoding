@@ -23,25 +23,46 @@ import { RichMessage, useMessages } from '../../lib/i18n/react';
 import { useHiddenClass } from '../../lib/legacy-dom';
 import { useDialog } from './use-dialog';
 
+/**
+ * A bare number, or the request's number with the project to file the vote
+ * on (14 Dec 2026: All workshop threads' column, where AppView holds no
+ * project; the close dialog's payload, close-issue.tsx).
+ */
+export type ReopenIssuePayload = number | string | { issueNumber?: number | string; slug?: string };
+
+function readPayload(payload?: ReopenIssuePayload | null): { issueNumber: number | string; slug: string } {
+  if (payload && typeof payload === 'object') {
+    return {
+      issueNumber: payload.issueNumber ?? '',
+      slug: typeof payload.slug === 'string' ? payload.slug : '',
+    };
+  }
+  return { issueNumber: payload ?? '', slug: '' };
+}
+
 export function ReopenIssueDialog() {
   const t = useMessages('dialogs');
   const reasonRef = useRef<HTMLTextAreaElement>(null);
   const errorRef = useRef<HTMLDivElement>(null);
   const targetRef = useRef<number | string | null>(null);
+  const slugRef = useRef('');
   const [issueNumber, setIssueNumber] = useState<number | string>('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const dialog = useDialog<number | string>('reopenIssue', {
+  const dialog = useDialog<ReopenIssuePayload>('reopenIssue', {
     onOpen: (payload) => {
-      targetRef.current = payload ?? null;
-      setIssueNumber(payload ?? '');
+      const next = readPayload(payload);
+      targetRef.current = next.issueNumber === '' ? null : next.issueNumber;
+      slugRef.current = next.slug;
+      setIssueNumber(next.issueNumber);
       setError('');
       if (reasonRef.current) reasonRef.current.value = '';
       setTimeout(() => reasonRef.current?.focus(), 0);
     },
     onClose: () => {
       targetRef.current = null;
+      slugRef.current = '';
       setError('');
       if (reasonRef.current) reasonRef.current.value = '';
     },
@@ -53,13 +74,14 @@ export function ReopenIssueDialog() {
     event?.preventDefault();
     const target = targetRef.current;
     const appView = window.AppView;
-    const appData = appView?.appData;
-    if (!target || !appData) return;
+    // The payload's project, else AppView's.
+    const slug = slugRef.current || appView?.appData?.slug || '';
+    if (!target || !slug) return;
     const reason = (reasonRef.current?.value || '').trim();
 
     setBusy(true);
     try {
-      const resp = await fetch(`/api/apps/${appData.slug}/issues`, {
+      const resp = await fetch(`/api/apps/${slug}/issues`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -84,7 +106,7 @@ export function ReopenIssueDialog() {
     // re-reads at once, wherever it is shown.
     (window.App?._liveRefresh as
       ((kind: string, ids: null, opts: Record<string, unknown>) => unknown) | undefined)
-      ?.('issue', null, { appSlug: appData.slug, issueNumber: target });
+      ?.('issue', null, { appSlug: slug, issueNumber: target });
     await (appView?._loadDevFeed as (() => Promise<void>) | undefined)?.();
   }
 
