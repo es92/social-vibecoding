@@ -1949,7 +1949,7 @@
   },
   "row.inviteNudge.ask": {
     "text": "It's better with your people: invite one or two friends? They can use it straight away and help shape it.",
-    "description": "Second line of a notification from Homeroom bot to somebody new to a project, under a line saying what they first did there. \"It\" is the project. Tapping the row opens the project's page, where the Invite button is."
+    "description": "Second line of a notification from Homeroom bot to somebody new to a project, under a line saying what they first did there. \"It\" is the project. Tapping the row opens the project's page, where Invite is: a button in the banner, or the first row under its three dots."
   },
   "ask.invite_sent.title": {
     "text": "Hear when they join?",

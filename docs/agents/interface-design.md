@@ -219,12 +219,33 @@ carry most of them.
   (`guest-project.tsx`) carries `data-guest-h-project` and the project's
   colour as `--ghp-color`, and one block of `public/css/app.css` ("THE
   SIGNED-OUT PROJECT PAGE, VERSION H") draws it from `--ghp-*` tokens in
-  light and dark: the project card white on the cream with the colour only
-  behind its picture, its name in the serif, Open and the sign-up buttons
-  the sun pill, Join and Share the white one, every section a white card
-  under a serif heading. "See what visitors see" (`visitor-view.tsx`) draws
-  the same page, on the same ground, under its own bar.
-  `tests/guest-project-h.test.js` holds it.
+  light and dark: under the banner (next rule) a "How this app works" strip
+  of three points, every section a white card under a serif heading, the
+  join card's button the sun pill, a tally in words ("11 voted yes", and
+  "2 voted no" only when somebody did), then "Want one for your own
+  group?" in a dashed box and "More open apps on Homeroom". "See what
+  visitors see" (`visitor-view.tsx`) draws the same page, on the same
+  ground, under its own bar. `tests/guest-project-h.test.js` holds it.
+
+- **One banner heads a project's page, whoever is looking (Round 2, 15 Dec
+  2026).** `features/guest/project-card.tsx` draws it for the signed-out
+  project page and for the hub (`workshop/community-card.tsx`), and one
+  block of `public/css/app.css` ("THE APP PAGE'S BANNER", `.apb`, `--apb-*`
+  tokens in light and dark) styles both: the brand's sky, the project's
+  picture with "Open full screen" on it, then the tile and the name in the
+  serif, one line about who is around, and one row of buttons that ends in
+  a round ⋯. The row holds ONE sun pill, the thing this viewer most likely
+  wants (Join for somebody not in it, "Open <name>" for a member, Invite
+  where there is no app to open), at most one white pill beside it, and
+  everything else is a row of the ⋯: Share and Use as template signed out;
+  Invite people, Share and Open editor on the hub, ahead of the menu's own
+  rows (`HubMenuActs`, `actions-row.tsx`). A member reads "You're a member"
+  over the name; joining changes the row and nothing else. With no app to
+  open (Homeroom's own community, a first version still being built) the
+  banner has no picture (`data-app-banner-bare`). Do not add a third pill to
+  the row or a second header for one kind of viewer: add a row to the ⋯.
+  `tests/community-hub-details.test.js` and `tests/guest-discover.test.js`
+  hold it.
 
 - **Settings and Profile wear the brand's editorial voice (#7072, 24 Nov
   2026).** A sky band at the head of the page, headings

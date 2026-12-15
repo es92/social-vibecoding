@@ -2345,7 +2345,7 @@
   },
   "communityCard.audience.justYouSoFar": {
     "text": "Just you so far",
-    "description": "Who a project is for, shown at the top of its Hub to the one person in it while nobody else has joined, with an Invite button beside it. \"Just you\" is the name of that audience (beside Private community and Public community); \"so far\" says it can grow."
+    "description": "Who a project is for, shown at the top of its Hub to the one person in it while nobody else has joined, with Invite in the same banner (a button, or the first row under its three dots). \"Just you\" is the name of that audience (beside Private community and Public community); \"so far\" says it can grow."
   },
   "communityCard.audience.withMembers_one": {
     "text": "{{audience}} · {{count}} member",

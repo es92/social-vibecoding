@@ -56,10 +56,8 @@ const WIP_HIDES = [
   'html:root body:has(> #platform-tabs:not(.hidden):not(.platform-tabs-route-hidden):not(.platform-tabs-folded)) #platform-header #header-title > span:has(> span > #header-title-name > svg):has(.header-place-name) > #header-app-tile, html:root body:has(> #platform-tabs:not(.hidden):not(.platform-tabs-route-hidden):not(.platform-tabs-folded)) #platform-header #header-title > span:has(.header-place-name) > span > #header-title-name:has(> svg)',
   // (A request's own page hid its title band here while the top bar named the place; the band and the page went
   // in stage 7 of one thread host.)
-  // The project's preview is a card beside the hero from 1024px; narrower, the hero keeps the picture at its side (20 Nov 2026).
-  'html:root #dev-workshop .wip-hero-preview',
-  // And where the card is there, the hero's own tilted copy of the picture is not.
-  'html:root #dev-workshop .dev-ws-hero-summary[data-has-preview] .wip-hero-art-pic',
+  // (15 Dec 2026: the project's preview card beside the hero, and the hero's own tilted copy of the picture it hid, went
+  // with the banner: the picture is the banner's own half now, drawn once.)
   // A pinned app's tile does not say when it was last opened under the look: its tiles say less (#4025).
   'html:root #app-list .app-card-opened',
 ];

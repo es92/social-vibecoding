@@ -2,15 +2,17 @@
  * `#dev-actions` — the Dev screen's toolbar: the shared Board/Workshop filter
  * strip — and `DevPlusMenu`, the ⋯ (it was the "+") and its menu.
  *
- * ── The ⋯ lives in the project hub's hero ────────────────────────────
+ * ── The ⋯ lives in the project hub's banner ──────────────────────────
  *
  * On the Workshop the ⋯ is not in this row. It sat at the end of All items'
  * search row, then closed the view-tab strip on every tab; the strip is gone
- * (the hub is one page with doors), so it ends the hero's members row,
- * beside Invite: the project's own menu, on the project's own card, leading
- * with Suggest an improvement. workshop/workshop.tsx hands `DevPlusMenu` to the
- * hero (`inHero`) and renders this row with `withPlus={false}` in All items'
- * pane head.
+ * (the hub is one page with doors), so it ends the banner's row of buttons
+ * (workshop/community-card.tsx): the project's own menu, on the project's
+ * own head. It leads with what the banner hands it (`hubActs`: Invite
+ * people, Share, Open editor; Round 2 of the app pages, 15 Dec 2026), then
+ * Suggest an improvement. workshop/workshop.tsx hands `DevPlusMenu` to the
+ * banner (`inHero`) and renders this row with `withPlus={false}` in All
+ * items' pane head.
  *
  * The standalone Board surface (./board-frame.tsx), unreachable since 'kanban'
  * retired as a view mode, still draws the row with its "+" at the end — the
@@ -84,9 +86,9 @@ export interface DevActionsRowProps {
    */
   withPlus?: boolean;
   /**
-   * Drawn in the project hero, beside Invite, rather than at the end of a
-   * strip: the ⋯ then wears the hero's neutral pill fill so the two read as
-   * one row of buttons. See `DevPlusMenu`.
+   * Drawn in the hub's banner, last in its row of buttons, rather than at
+   * the end of a strip: the banner's CSS makes it the row's white round
+   * button. See `DevPlusMenu`.
    */
   inHero?: boolean;
   /**
@@ -264,11 +266,11 @@ function PlusRow({
  *
  * ── Where it renders ────────────────────────────────────────────────────
  *
- * On the Workshop, at the END OF THE HUB HERO'S MEMBERS ROW, beside Invite
- * (community-card.tsx), in Invite's own neutral pill fill as a 32px circle
- * (`inHero`), so the two read as one row of buttons. Its menu hangs below
- * it, opening leftward from the row's end, and the hero lifts over the
- * cards under it while it is open (app.css).
+ * On the Workshop, at the END OF THE HUB BANNER'S ROW OF BUTTONS
+ * (community-card.tsx, `inHero`): the banner's white round button, as tall
+ * as the pills beside it (app.css, THE APP PAGE'S BANNER). Its menu hangs
+ * below it, opening leftward from the row's end, and the banner lifts over
+ * the cards under it while it is open.
  *
  * On the (unreachable) Board, at the end of `#dev-actions`, as it always was.
  *

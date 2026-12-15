@@ -1,6 +1,10 @@
 /**
- * The project page's hero: what this is, who it is for, and Join, at the top
- * of the project's own Workshop page, above where the app is.
+ * The project page's head: what this is, who it is for, and what you can do,
+ * at the top of the project's own Workshop page, above where the app is.
+ * It is the app page's banner (../../guest/project-card.tsx BannerFrame;
+ * Round 2 of the app and community pages, 15 Dec 2026), the one the
+ * signed-out project page wears, for a member and for somebody still
+ * deciding alike. "Hero" below is that banner: the class names kept the word.
  *
  * ── Why it leads the page ──────────────────────────────────────────────
  *
@@ -26,16 +30,16 @@
  *   chart that sat beside the faces (#3268) is gone, and the hub draws no
  *   charts.
  *
- *   JOIN, JOINED, INVITE, ⋯. Membership sits across from the name, because
- *   it is a fact about you and this project, the way a profile's Follow
- *   sits across from the person's name. An outsider sees Join, which asks
- *   in a popup under itself (below). A member sees Joined, which is also
- *   the way out: a tap asks before leaving, the same pill Discover draws.
- *   What you can DO here ends the members row: Invite opens Members &
- *   approvals, where the roster, invites and approvers are managed, for
- *   exactly whom the ⋯ menu offers it, and the ⋯ itself (`menu`, the
- *   page's DevPlusMenu) holds Suggest an improvement and the project's settings.
- *   This hero lists; it does not manage.
+ *   ONE ROW OF WHAT YOU CAN DO. One main button, the thing this viewer
+ *   most likely wants: Join for somebody not in it, which asks in a popup
+ *   under itself (below); "Open <name>" for a member, who reads "You're a
+ *   member" over the name; Invite where there is no app to open. At most
+ *   one white button beside it ("Open app" beside Join; "Make it public"
+ *   on a project that is just yours). Then the ⋯ (`menu`, the page's
+ *   DevPlusMenu), which leads with what did not earn a button (Invite
+ *   people, Share, Open editor: HubMenuActs) and holds Suggest an
+ *   improvement, Leave and the project's settings. This head lists; it
+ *   does not manage.
  *
  *   MAKE IT PUBLIC. Who a project is for can grow after it exists: Invite
  *   makes a Just-you project a private community, and "Make it public" (it
@@ -218,8 +222,8 @@ export type CommunityPayload = {
     change: { session_id: number; pr_number: number | null; pr_url: string | null } | null;
   } | null;
   /** The picture its group voted in for its card, and its preview loop
-      (routes/apps.js): the project card's, for somebody who has not
-      joined. Null without one. */
+      (routes/apps.js): the banner's picture, where there is an app to
+      open. Null without one. */
   cover?: ProjectCover | null;
   /** #4045: the viewer has a live invite link for a project that is still
       just theirs. Only ever true for a member, on a Just you project. The
