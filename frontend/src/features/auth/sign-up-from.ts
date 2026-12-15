@@ -31,6 +31,7 @@ export const SIGN_UP_FROM = [
   'ask',
   'chat',
   'heart',
+  'template',
   'use',
   'story',
   'story_sign_in',

@@ -57,7 +57,7 @@ import type { ReactNode } from 'react';
 
 import {
   AppWindowIcon, ArrowPathIcon, ArrowRightIcon, BookmarkIcon, BookmarkSolidIcon, ArrowUpTrayIcon, ChartBarIcon, ChevronLeftIcon, ChevronRightIcon, CogIcon, DraftEditIcon, EllipsisHorizontalIcon, EyeIcon, GitHubIcon, GlobeIcon, HashIcon, HomeIcon, KeyIcon, LightBulbIcon, LockIcon,
-  PencilSparklesIcon, PencilSquareIcon, UserGroupIcon,
+  PencilSparklesIcon, PencilSquareIcon, ShareIcon, UserGroupIcon, UserPlusIcon,
 } from '@/components/ui/icons';
 
 import { useMessages } from '../../lib/i18n/react';
@@ -127,11 +127,12 @@ export interface DevActionsRowProps {
    */
   visitorView?: { slug: string } | null;
   /**
-   * Drawn on the project card (workshop/community-card.tsx, for somebody who
-   * has not joined): the ⋯ is the card's 52px round glass button beside
-   * Open app and Join.
+   * WHAT THE HUB'S BANNER HANDS THE MENU TO LEAD WITH (Round 2, 15 Dec 2026;
+   * workshop/community-card.tsx HubMenuActs): Invite people, Share and Open
+   * editor, which were buttons in the old hero's row. The banner keeps one
+   * main button and this ⋯; each act is null where it is not offered.
    */
-  onCard?: boolean;
+  hubActs?: { invite: (() => void) | null; share: (() => void) | null; editor: (() => void) | null } | null;
   /**
    * THE HEAD'S PENCIL (1 Dec 2026, ./settings-pencil.tsx): this menu drawn
    * as Settings & rules alone, for the project named here, from a round
@@ -192,8 +193,6 @@ const PLUS_GROUP_CLS = 'px-5 pt-4 pb-1 text-xs font-bold uppercase tracking-[0.0
 /** The ⋯ in the hero: Invite's pill fill (`pillNeutral`), as a circle. */
 const HERO_BTN_CLS = 'dev-ws-plus-btn dev-ws-plus-btn-hero un-touch-target '
   + 'bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-900 dark:text-zinc-100';
-/** The ⋯ on the project card: its round glass button, on the project's colour. */
-const CARD_BTN_CLS = 'dev-ws-plus-btn dev-ws-plus-btn-card un-touch-target bg-white/15 hover:bg-white/25 text-white';
 const PLUS_SUB_CLS = 'block text-xs text-zinc-500 dark:text-zinc-400';
 /** The menu's one lit row, Suggest an improvement (the owner, 8 Oct 2026):
     the accent's tint behind it and its title bold. Every other row stays plain. */
@@ -318,7 +317,7 @@ export function DevPlusMenu({
   homeApp = null,
   homeCommunity = null,
   visitorView = null,
-  onCard = false,
+  hubActs = null,
   direct = null,
 }: DevActionsRowProps): ReactNode {
   const t = useMessages('project');
@@ -432,6 +431,8 @@ export function DevPlusMenu({
     }
     setOpenAs('menu');
   };
+  // Whether the banner's own acts lead the menu: the row after them draws the divider.
+  const leadsWithActs = !!(hubActs && (hubActs.invite || hubActs.share || hubActs.editor));
   // The pin row's glyph: filled while it is pinned.
   const PinIcon = pin?.pinned ? BookmarkSolidIcon : BookmarkIcon;
   // "Suggest to <original>": on a version (docs/plans/versions.md), for its
@@ -505,7 +506,7 @@ export function DevPlusMenu({
         aria-haspopup="true"
         aria-expanded="false"
         aria-label={plusLabel}
-        className={onCard ? CARD_BTN_CLS : inHero ? HERO_BTN_CLS : 'dev-ws-plus-btn un-touch-target'}
+        className={inHero ? HERO_BTN_CLS : 'dev-ws-plus-btn un-touch-target'}
         title={plusLabel}
       >
         {/* A ⋯, not a "+": on the hub the button sits in the hero beside
@@ -558,6 +559,38 @@ export function DevPlusMenu({
                 the ⋯'s now. The Homeroom menu's own action
                 (Improve.startSession), which keeps its row there too.
             */}
+            {/* THE BANNER'S OWN ACTS LEAD (Round 2, 15 Dec 2026): Invite
+                people, Share and Open editor were buttons in the hub's old
+                hero; the banner keeps one main button, and these are the
+                menu's first rows. A group of their own, closed by the
+                divider on whichever row follows. */}
+            {hubActs?.invite ? (
+              <PlusRow
+                data-plus="invite"
+                icon={<UserPlusIcon className={PLUS_ICON_CLS} aria-hidden="true" />}
+                title={t('project:menu.invite.title')}
+                sub={t('project:menu.invite.sub')}
+                onClick={() => { callAppView('_closePlusMenu'); hubActs.invite?.(); }}
+              />
+            ) : null}
+            {hubActs?.share ? (
+              <PlusRow
+                data-plus="share"
+                icon={<ShareIcon className={PLUS_ICON_CLS} aria-hidden="true" />}
+                title={t('project:menu.share.title')}
+                sub={t('project:menu.share.sub')}
+                onClick={() => { callAppView('_closePlusMenu'); hubActs.share?.(); }}
+              />
+            ) : null}
+            {hubActs?.editor ? (
+              <PlusRow
+                data-plus="open-editor"
+                icon={<AppWindowIcon className={PLUS_ICON_CLS} aria-hidden="true" />}
+                title={t('project:communityCard.openEditor')}
+                sub={t('project:menu.editor.sub')}
+                onClick={() => { callAppView('_closePlusMenu'); hubActs.editor?.(); }}
+              />
+            ) : null}
             {/* SEE WHAT VISITORS SEE (the hand-off of 11 Nov 2026), first:
                 this project's signed-out page, for the member, read only,
                 with the way back to the hub on it. Plain, not lit: Suggest
@@ -568,6 +601,7 @@ export function DevPlusMenu({
                 icon={<EyeIcon className={PLUS_ICON_CLS} aria-hidden="true" />}
                 title={t('project:menu.visitorView.title')}
                 sub={t('project:menu.visitorView.sub')}
+                dividerCls={leadsWithActs ? PLUS_ROW_DIVIDER_CLS : ''}
                 onClick={() => { callAppView('_closePlusMenu'); setVisiting(true); }}
               />
             ) : null}
@@ -581,7 +615,7 @@ export function DevPlusMenu({
               icon={<LightBulbIcon className={PLUS_ICON_CLS} aria-hidden="true" />}
               title={t('project:menu.suggest.title')}
               sub={t('project:menu.suggest.sub')}
-              dividerCls={visitorView ? PLUS_ROW_DIVIDER_CLS : ''}
+              dividerCls={visitorView || leadsWithActs ? PLUS_ROW_DIVIDER_CLS : ''}
             />
             <PlusRow
               data-plus="new-change"

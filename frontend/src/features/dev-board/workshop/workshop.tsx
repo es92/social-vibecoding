@@ -2553,13 +2553,13 @@ export function DevWorkshop(): ReactNode {
       {tab === 'status' && pending ? <HubSkeleton others={hubSkeletonOthers(slug)} /> : null}
       {tab === 'status' ? (pending ? null : (
       <>
-      {/* ── The hero: what it is, who it is for, who is around ──
-          FIRST ON THE PAGE, under the band: the tile and the name over
-          "Public community · 266 members", the description, this week's
-          faces, "40 active this week" and their names, and one row of
-          actions (Open app in the community's colour, Invite, the ⋯) with
-          Join at its far end; on a wide window the actions sit across from
-          the name. See ./community-card.tsx.
+      {/* ── The banner: what it is, who it is for, who is around ──
+          FIRST ON THE PAGE, under the band: the project's picture on the
+          brand's sky, the tile and the name over "Public community · 266
+          members", the description, this week's faces and "40 active this
+          week", and one row: the main button (Open, Join or Invite) and
+          the ⋯. The same banner whoever is looking, and the signed-out
+          page's too. See ./community-card.tsx.
 
           THE ⋯ IS THE HERO'S. It is ONE node (`DevPlusMenu`,
           ../actions-row.tsx) rendered here and nowhere else on this surface,
@@ -2578,9 +2578,9 @@ export function DevWorkshop(): ReactNode {
           // opens Needs you at its first card when votes are already
           // waiting on the new member, and otherwise stays on this hub.
           onJoinedByInvite={() => { if (owesVote(v.queue)) openTab('needs'); }}
-          // The hero's ⋯, or the project card's for somebody who has not
-          // joined (./community-card.tsx): the same one node either way.
-          menu={(place) => (
+          // The banner's ⋯ (./community-card.tsx), handed what the banner
+          // wants it to lead with: Invite people, Share, Open editor.
+          menu={(hubActs) => (
             <DevPlusMenu
               illustrationApp={actions.illustrationApp}
               canManageIllustration={actions.canManageIllustration}
@@ -2589,7 +2589,7 @@ export function DevWorkshop(): ReactNode {
               canCollaborate={actions.canCollaborate}
               showsMembers={actions.showsMembers}
               inHero
-              onCard={place === 'card'}
+              hubActs={hubActs}
               // SEE WHAT VISITORS SEE (11 Nov 2026): a member's, on a public
               // project; the platform's own has no page for visitors.
               visitorView={!actions.selfHosted && community?.is_member && community.audience === 'open' ? { slug } : null}

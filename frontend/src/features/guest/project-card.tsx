@@ -1,27 +1,36 @@
 /**
- * THE PROJECT CARD: one card for people still deciding (the hand-off of
- * 11 Nov 2026). It is the hero of a project's hub for somebody signed in who
- * has not joined (../dev-board/workshop/community-card.tsx) and the head of
- * the signed-out project page (./guest-project.tsx); only its buttons
- * differ, and the caller hands them in. Once somebody has joined, the hub
- * goes back to its own hero: the card is for deciding, not for every visit.
+ * THE APP PAGE'S BANNER (Round 2 of the app and community pages, 15 Dec
+ * 2026): one header for a project's page, whoever is looking. It heads the
+ * signed-out project page (./guest-project.tsx) and the project's hub for
+ * somebody signed in (../dev-board/workshop/community-card.tsx): not joined,
+ * opened from an invite link, or a member. The hub had a hero of its own for
+ * members and this card only for people still deciding; a member now keeps
+ * the same banner after joining, so nothing moves when they do.
  *
- *   - It wears the project's colour (lib/community-color.ts): the hub's
- *     `--community-tint`, the guest page's own reading of the icon.
+ *   - It stands on the brand's sky (public/brand/sky.webp), in light and
+ *     dark, never on the project's colour: the colour stays behind the
+ *     picture, and on the signed-in top bar.
  *   - Its picture leads (ProjectPreview): the project's preview loop where
  *     its group voted one in, playing on its own with a pause button and
  *     "Preview"; a still under reduced motion, Data Saver or
  *     "Play previews" off (lib/card-previews.ts previewsAllowed). Without a
  *     loop it is the featured illustration, and without that the icon on
  *     the project's colour, the same picture Discover's card shows
- *     (./guest-discover.tsx GuestCover).
- *   - Beside it, or under it on a narrow column: the tile, the name, what
- *     the project says it is (two lines at most), then the buttons.
+ *     (./guest-discover.tsx GuestCover). Where pressing it opens the app it
+ *     says so, "Open full screen", at its foot.
+ *   - Beside it, or under it on a narrow column: a line about the viewer
+ *     ("You're a member"), the tile and the name, what the project says it
+ *     is (two lines at most), who is around, then the buttons.
+ *   - WITH NO PICTURE the words stand alone on the sky: Homeroom's own
+ *     community has no app, and a project whose first version is still
+ *     being built has none to show yet.
  *
- * Under it, the people card (PeopleCard): who is around. The hub fills it
- * with faces and names, which a signed-in viewer already reads there; the
- * signed-out page with counts only, because the public overview carries no
- * names (src/services/public-project.js).
+ * `BannerFrame` is the sky and its two columns. `ProjectCard` fills the
+ * words' column itself, for the pages that hand it buttons; the member's
+ * hub fills it with its own hero (the roster's door, the invite line, the
+ * audience change up for a vote), which is why the frame is exported.
+ * One block of `public/css/app.css` ("THE APP PAGE'S BANNER") draws both
+ * from `--apb-*` tokens.
  *
  * THE ISLAND RULES. The first render is the still and nothing else: the
  * video mounts after the island does, so the prerender and the first client
@@ -29,10 +38,10 @@
  * leaves the still with nothing on the console.
  */
 
-import { type ReactNode, type Ref, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, type ReactNode, type Ref, useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { PauseIcon, PlayIcon } from '@/components/ui/icons';
+import { ArrowTopRightOnSquareIcon, EllipsisHorizontalIcon, PauseIcon, PlayIcon } from '@/components/ui/icons';
 import { cn } from '@/lib/utils';
 
 import { useMessages } from '../../lib/i18n/react';
@@ -47,29 +56,35 @@ export interface ProjectCover {
   preview_url?: string | null;
 }
 
-/** Which page the card heads: the hub's 760px column, or the wider signed-out page. */
+/** Which page the banner heads: the hub's column, or the wider signed-out page. */
 export type ProjectCardPlace = 'hub' | 'guest';
 
-/** The card's three kinds of button, shared by both pages' callers. */
-export const CARD_OPEN_BTN = 'flex h-[50px] min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-white px-3 text-[17px] font-bold text-zinc-950 hover:bg-zinc-100 md:h-[52px] md:px-5';
-export const CARD_GLASS_BTN = 'flex h-[50px] shrink-0 items-center justify-center rounded-full bg-white/15 px-4 text-[17px] font-bold text-white hover:bg-white/25 md:h-[52px] md:px-5';
-export const CARD_ROUND_BTN = 'flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25 md:h-[52px] md:w-[52px]';
-/** Join in the accent: the Button primitive's pillAccent, at the card's height. */
-export const CARD_JOIN_SIZE = 'h-[50px] shrink-0 px-5 text-[17px] font-bold md:h-[52px] md:px-6';
+/**
+ * The banner's buttons, shared by both pages' callers. The page's one main
+ * action is the sun pill and grows to fill the row; a second action beside
+ * it is the white pill; the ⋯ is the white round one. Their size, colours
+ * and press are the banner's own (app.css `.apb-btn`), the same in light
+ * and dark, and one rule for both pages: the hub's older rules for its
+ * hero's buttons weigh more than a utility class does.
+ */
+export const CARD_MAIN_BTN = 'apb-btn apb-btn-sun apb-btn-grow';
+export const CARD_SECOND_BTN = 'apb-btn apb-btn-white apb-btn-grow';
+export const CARD_ROUND_BTN = 'apb-btn apb-btn-white apb-btn-round';
 
-/** The white card under it, the GroupedList values: 20px, one hairline. */
+/** A white card on the page, the GroupedList values: 20px, one hairline. */
 export const PEOPLE_CARD = 'rounded-[20px] bg-white shadow-[inset_0_0_0_1px_var(--app-sheet-line)] dark:bg-zinc-900';
 
 /**
- * The card's picture, 16:10. A loop plays over the still once the island has
+ * The banner's picture, 16:10. A loop plays over the still once the island has
  * mounted and only where previews may play; the pause button stops it and
  * plays it again. Anything that goes wrong with the loop leaves the still.
  *
  * WITH `onOpen` THE PICTURE IS PRESSED TO OPEN THE APP (27 Nov 2026): it is
  * a picture of the running app, and people press it expecting the app. One
  * layer over the picture takes the press and hands the caller the picture's
- * own box, which the app then grows out of (features/auth/landing.tsx).
- * It is for a pointer or a finger only: the card's Open button beside it is
+ * own box, which the app then grows out of (features/auth/landing.tsx), and
+ * it says what the press does, "Open full screen", in a pill at its foot.
+ * It is for a pointer or a finger only: the banner's Open button beside it is
  * the same action with a name, so the layer is out of the tab order and
  * hidden from a screen reader, which would otherwise hear Open twice. The
  * pause button and its label are drawn after it and stay on top.
@@ -146,9 +161,14 @@ export function ProjectPreview({ app, cover, hero = false, onOpen }: {
           tabIndex={-1}
           aria-hidden="true"
           data-project-preview-open=""
-          className="absolute inset-0 h-full w-full cursor-pointer rounded-2xl hover:bg-white/10"
+          className="absolute inset-0 flex h-full w-full cursor-pointer items-end justify-end rounded-2xl p-2.5 hover:bg-white/10"
           onClick={(e) => onOpen(e.currentTarget.parentElement || e.currentTarget)}
-        />
+        >
+          <span data-project-preview-open-label="" className="apb-open-pill inline-flex h-[34px] items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold">
+            <ArrowTopRightOnSquareIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            {t('auth:guest.project.card.openFullScreen')}
+          </span>
+        </Button>
       ) : null}
       {canPlay && src ? (
         <div className="absolute bottom-2.5 start-2.5 flex items-center gap-1.5">
@@ -170,76 +190,185 @@ export function ProjectPreview({ app, cover, hero = false, onOpen }: {
 }
 
 /**
- * The card itself. `actions` is one row of buttons (Open, Join, ⋯ or Share),
- * the first growing to fill; `note` hangs under them.
+ * The sky and its two columns: the picture, then the words. With no
+ * `picture` the words have the banner to themselves. `color` is the
+ * project's, kept behind the picture (`--apb-color`).
  */
-export function ProjectCard({ place, app, cover, color, description, actions, note = null, headingLevel = 1, cardRef, onOpenPicture, ...data }: {
+export function BannerFrame({ place, picture = null, color, children, cardRef, className, ...data }: {
   place: ProjectCardPlace;
-  /** The project's identity: its slug, name and icon. */
-  app: GuestApp;
-  cover: ProjectCover | null | undefined;
+  picture?: ReactNode;
   /** The project's colour, or a CSS value that resolves to it. */
-  color: string;
-  description?: string | null;
-  actions: ReactNode;
-  note?: ReactNode;
-  /** The page's one large heading by default. */
-  headingLevel?: 1 | 2;
+  color?: string;
+  children: ReactNode;
   cardRef?: Ref<HTMLElement>;
-  /** Pressing the picture opens the app (ProjectPreview `onOpen`); the signed-out page hands it in. */
-  onOpenPicture?: (from: HTMLElement) => void;
+  className?: string;
 } & { [key: `data-${string}`]: string | undefined }) {
-  const Heading = headingLevel === 1 ? 'h1' : 'h2';
   return (
     <section
       ref={cardRef}
-      data-project-card={place}
+      data-app-banner={place}
+      data-app-banner-bare={picture ? undefined : ''}
       {...data}
-      className="flex flex-wrap items-center gap-x-5 gap-y-4 rounded-[22px] p-2.5 text-white md:rounded-3xl md:p-4"
-      style={{ background: color }}
+      className={cn('apb', className)}
+      style={color ? ({ '--apb-color': color } as CSSProperties) : undefined}
     >
-      <div className="min-w-0 flex-[1.15_1_340px]">
-        <ProjectPreview app={app} cover={cover} hero={place === 'guest'} onOpen={onOpenPicture} />
-      </div>
-      <div className="flex min-w-0 flex-[1_1_280px] flex-col gap-3 px-1.5 pb-1.5 md:px-0 md:pb-0">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="shrink-0 rounded-2xl shadow-[0_0_0_3px_#fff]"><GuestIcon app={app} size="lg" eager /></span>
-          <Heading
-            data-project-card-name=""
-            className={cn(
-              'min-w-0 font-extrabold leading-[1.1] tracking-[-0.02em] [overflow-wrap:anywhere]',
-              place === 'guest' ? 'text-[26px] md:text-[34px]' : 'text-[26px] md:text-[30px]',
-            )}
-          >
-            {app.name}
-          </Heading>
-        </div>
-        {description ? (
-          <p data-project-card-description="" className="line-clamp-2 text-[17px] leading-[24px] text-white/90 md:text-[18px] md:leading-[26px]">
-            {description}
-          </p>
-        ) : null}
-        <div data-project-card-actions="" className="mt-1 flex min-w-0 items-center gap-2">{actions}</div>
-        {note}
-      </div>
+      {picture ? <div className="apb-pic" data-app-banner-pic="">{picture}</div> : null}
+      <div className="apb-words" data-app-banner-words="">{children}</div>
     </section>
   );
 }
 
 /**
- * Who is around, in a white card of its own under the project card. On a
- * wide window one row, the audience at its far end; on a phone the audience
- * goes under the rest.
+ * The banner, filled: the tile and the name, the description, who is around
+ * and the buttons. `actions` is one row of buttons (the main one growing to
+ * fill, a second beside it, the ⋯ last); `chip` leads the words with a line
+ * about the viewer; `people` stands over the buttons; `note` hangs under
+ * them. `cover: false` draws no picture at all.
  */
-export function PeopleCard({ children, audience, ...data }: {
-  children?: ReactNode;
-  audience?: ReactNode;
+export function ProjectCard({ place, app, cover, color, description, actions, chip = null, people = null, note = null, headingLevel = 1, cardRef, onOpenPicture, ...data }: {
+  place: ProjectCardPlace;
+  /** The project's identity: its slug, name and icon. */
+  app: GuestApp;
+  /** What the picture shows; `false` for a banner with no picture. */
+  cover: ProjectCover | null | undefined | false;
+  /** The project's colour, or a CSS value that resolves to it. */
+  color: string;
+  description?: string | null;
+  actions: ReactNode;
+  chip?: ReactNode;
+  people?: ReactNode;
+  note?: ReactNode;
+  /** The page's one large heading by default. */
+  headingLevel?: 1 | 2;
+  cardRef?: Ref<HTMLElement>;
+  /** Pressing the picture opens the app (ProjectPreview `onOpen`). */
+  onOpenPicture?: (from: HTMLElement) => void;
 } & { [key: `data-${string}`]: string | undefined }) {
-  if (!children && !audience) return null;
+  const Heading = headingLevel === 1 ? 'h1' : 'h2';
   return (
-    <div {...data} className={cn(PEOPLE_CARD, 'flex flex-wrap items-center gap-x-4 gap-y-2.5 px-3.5 py-3 md:px-4')}>
-      {children ? <div className="flex min-w-0 flex-1 items-center gap-3">{children}</div> : null}
-      {audience ? <div className="w-full min-w-0 text-[13px] text-zinc-500 md:ms-auto md:w-auto md:shrink-0 dark:text-zinc-400">{audience}</div> : null}
+    <BannerFrame
+      place={place}
+      color={color}
+      cardRef={cardRef}
+      data-project-card={place}
+      {...data}
+      picture={cover === false ? null : <ProjectPreview app={app} cover={cover} hero={place === 'guest'} onOpen={onOpenPicture} />}
+    >
+      {chip}
+      <div className="flex min-w-0 items-center gap-3.5">
+        <span className="apb-tile shrink-0 rounded-2xl"><GuestIcon app={app} size="lg" eager /></span>
+        <Heading data-project-card-name="" className="apb-name min-w-0 [overflow-wrap:anywhere]">
+          {app.name}
+        </Heading>
+      </div>
+      {description ? (
+        <p data-project-card-description="" className="apb-desc line-clamp-2">
+          {description}
+        </p>
+      ) : null}
+      {people}
+      <div data-project-card-actions="" className="apb-actions">{actions}</div>
+      {note}
+    </BannerFrame>
+  );
+}
+
+/**
+ * Who is around, on one line over the buttons: up to four small faces, then
+ * the line's words. The faces are decoration (the words carry the numbers),
+ * so the caller hands them in already hidden from a screen reader.
+ */
+export function BannerPeople({ faces = null, children, ...data }: {
+  faces?: ReactNode;
+  children: ReactNode;
+} & { [key: `data-${string}`]: string | undefined }) {
+  return (
+    <div {...data} className="apb-people">
+      {faces}
+      <span className="apb-people-words">{children}</span>
+    </div>
+  );
+}
+
+/** One row of the banner's ⋯ menu. */
+export interface BannerMoreItem {
+  key: string;
+  icon: ReactNode;
+  label: string;
+  onSelect: () => void;
+}
+
+/**
+ * The banner's ⋯ where the page has no menu of its own (the signed-out
+ * page: Share and Use as template): the white round button, last in the row,
+ * and a short menu hung under it from the row's end. Escape or a press
+ * outside closes it; the arrows move between its rows. The hub's ⋯ is its
+ * own (../dev-board/actions-row.tsx DevPlusMenu), restyled by the banner.
+ */
+export function BannerMore({ label, items }: { label: string; items: BannerMoreItem[] }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const rows = () => Array.from(root.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') || []);
+    rows()[0]?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setOpen(false);
+        button.current?.focus({ preventScroll: true });
+        return;
+      }
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      const all = rows();
+      if (!all.length) return;
+      e.preventDefault();
+      const at = all.indexOf(document.activeElement as HTMLElement);
+      const next = e.key === 'ArrowDown' ? (at + 1) % all.length : (at - 1 + all.length) % all.length;
+      all[next].focus({ preventScroll: true });
+    };
+    const onDown = (e: Event) => {
+      if (root.current && !root.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onDown, true);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onDown, true);
+    };
+  }, [open]);
+  return (
+    <div ref={root} className="apb-more relative shrink-0" data-banner-more="">
+      <button
+        ref={button}
+        type="button"
+        data-banner-more-button=""
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={label}
+        title={label}
+        className={CARD_ROUND_BTN}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <EllipsisHorizontalIcon className="h-5 w-5" aria-hidden="true" />
+      </button>
+      {open ? (
+        <div role="menu" aria-label={label} data-banner-more-menu="" className="apb-menu">
+          {items.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              role="menuitem"
+              data-banner-more-item={item.key}
+              onClick={() => { setOpen(false); item.onSelect(); }}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }

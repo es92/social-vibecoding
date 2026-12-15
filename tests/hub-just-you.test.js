@@ -153,7 +153,7 @@ test('ready to try: Try it, with no line above it; once live, no card: Open app 
   const live = card(building({ step: null, of: null, line: 'live', mine: false, conversation_id: null }));
   assert.equal(live, '', 'once it is live there is no First version card');
   assert.match(read(HUB), /if \(!fv \|\| firstVersionLine\(fv\) === 'live'\) return null;/);
-  assert.match(read('frontend/src/features/dev-board/workshop/community-card.tsx'), /const appButton = appLive \? openApp : null;/);
+  assert.match(read('frontend/src/features/dev-board/workshop/community-card.tsx'), /const offersApp = !!canOpenApp && appLive;\s[\s\S]*?const appButton = offersApp \? \(/);
 });
 
 test('somebody else reading it while its plan waits: Planning it, and See the plan when they joined (#4074)', () => {

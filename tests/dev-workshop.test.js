@@ -2732,7 +2732,7 @@ test('an empty board still gets the All items pane, and the note names the ⋯ a
   // BUG g, the first half: the note told the viewer to press a "+" that was
   // not on screen. On the hub the ⋯ it names is in the hero above it (drawn
   // once the community record has answered, which this render has not).
-  assert.match(WORKSHOP, /menu=\{\(place\) => \(\s*<DevPlusMenu[\s\S]*?inHero\b[\s\S]*?\/>\s*\)\}/, 'the ⋯ the note names is the hub hero\'s');
+  assert.match(WORKSHOP, /menu=\{\(hubActs\) => \(\s*<DevPlusMenu[\s\S]*?inHero\b[\s\S]*?\/>\s*\)\}/, 'the ⋯ the note names is the hub banner\'s');
   assert.doesNotMatch(status, /Press <span[^>]*>⋯<\/span> on the hub/, 'so on the hub it does not say where');
 });
 
@@ -2970,15 +2970,16 @@ test('the ⋯ is the hub hero’s: once, at the end of its actions, and no page 
   // The menu comes with it, leading with the ask, then Settings & rules.
   assert.match(html, /id="dev-plus-menu"[\s\S]*?data-plus="issue"[\s\S]*?>Suggest an improvement<[\s\S]*?data-plus-group="settings"/);
   // #4045: no Joined across from them; Leave is a row of the ⋯.
-  assert.doesNotMatch(html, /data-ws-community-leave=""|class="dev-ws-hero-member"/);
+  assert.doesNotMatch(html, /data-ws-community-leave=""/);
   assert.match(html, /id="dev-plus-menu"[\s\S]*?data-plus="leave"[^>]*>[\s\S]*?>Leave Garden</);
   // The same props the toolbar row reads, from the same store, so the gates
   // (import on canCollaborate, the members row, Fork for a read-only viewer)
   // are the ones the menu always had.
-  // A function of where it is drawn: the hero, or the project card for
-  // somebody who has not joined (the hand-off of 11 Nov 2026), one node either way.
+  // A function of what the banner hands it to lead with (Invite people,
+  // Share, Open editor: Round 2 of the app pages, 15 Dec 2026). One banner
+  // for a member and for somebody who has not joined, so one node and one look.
   assert.match(WORKSHOP,
-    /menu=\{\(place\) => \(\s*<DevPlusMenu\s+illustrationApp=\{actions\.illustrationApp\}\s+canManageIllustration=\{actions\.canManageIllustration\}\s+selfHosted=\{actions\.selfHosted\}\s+readOnly=\{actions\.readOnly\}\s+canCollaborate=\{actions\.canCollaborate\}\s+showsMembers=\{actions\.showsMembers\}\s+inHero\b[\s\S]*?onWhoDecides=\{community\?\.can_manage[\s\S]*?onLeave=\{canLeave\(community\)[\s\S]*?\/>\s*\)\}/);
+    /menu=\{\(hubActs\) => \(\s*<DevPlusMenu\s+illustrationApp=\{actions\.illustrationApp\}\s+canManageIllustration=\{actions\.canManageIllustration\}\s+selfHosted=\{actions\.selfHosted\}\s+readOnly=\{actions\.readOnly\}\s+canCollaborate=\{actions\.canCollaborate\}\s+showsMembers=\{actions\.showsMembers\}\s+inHero\s+hubActs=\{hubActs\}[\s\S]*?onWhoDecides=\{community\?\.can_manage[\s\S]*?onLeave=\{canLeave\(community\)[\s\S]*?\/>\s*\)\}/);
   assert.equal((WORKSHOP.match(/<DevPlusMenu\b/g) || []).length, 1, 'rendered in one place on this surface');
 });
 
@@ -2993,16 +2994,22 @@ test('the ⋯ is drawn as Invite’s pill, a circle, and its menu hangs over the
   const decls = CSS.replace(/\/\*[\s\S]*?\*\//g, '');
   // Invite's fill (`pillNeutral`), on the button itself, as a circle.
   assert.match(ACTIONS_ROW, /const HERO_BTN_CLS = 'dev-ws-plus-btn dev-ws-plus-btn-hero un-touch-target '\s*\+ 'bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-900 dark:text-zinc-100';/);
-  assert.match(ACTIONS_ROW, /className=\{onCard \? CARD_BTN_CLS : inHero \? HERO_BTN_CLS : 'dev-ws-plus-btn un-touch-target'\}/, 'still a 44px hit box');
-  // On the project card it is the card's round glass button, 50px (52px from 768px).
-  assert.match(ACTIONS_ROW, /const CARD_BTN_CLS = 'dev-ws-plus-btn dev-ws-plus-btn-card un-touch-target bg-white\/15 hover:bg-white\/25 text-white';/);
-  assert.match(decls, /\.dev-ws-plus-btn\.dev-ws-plus-btn-card \{ width: 50px; height: 50px; \}/);
+  assert.match(ACTIONS_ROW, /className=\{inHero \? HERO_BTN_CLS : 'dev-ws-plus-btn un-touch-target'\}/, 'still a 44px hit box');
+  // Round 2 (15 Dec 2026): the old project card's glass button is gone with
+  // the card; on the banner the ⋯ is the white round button, as tall as the
+  // row's pills (50px, 52px from 768px), and filled while its menu is open.
+  assert.doesNotMatch(ACTIONS_ROW, /CARD_BTN_CLS|onCard/);
+  assert.doesNotMatch(decls, /dev-ws-plus-btn-card/);
+  assert.match(decls, /\.apb\.dev-ws-hero-summary \.dev-ws-hero-actions #dev-plus-btn \{[^}]*width: 50px;[^}]*height: 50px;[^}]*border-radius: 50%;[^}]*background-color: var\(--apb-white\);/);
+  assert.match(decls, /\.apb\.dev-ws-hero-summary \.dev-ws-hero-actions #dev-plus-btn\[aria-expanded="true"\] \{[^}]*background-color: var\(--apb-on\);[^}]*color: var\(--apb-on-ink\);/);
+  assert.match(decls, /\.apb\.dev-ws-hero-summary \.dev-ws-hero-actions #dev-plus-btn \{ width: 52px; height: 52px; \}/);
   // Bigger on the hub: 48px with a hairline ring, a control of its own.
   assert.match(decls, /\.dev-ws-hero \.dev-ws-plus-btn \{ width: 48px; height: 48px; box-shadow: inset 0 0 0 1px var\(--app-sheet-line\); \}/);
   // A ⋯, not a "+": on the hub it holds the project's settings as much as
   // anything to add, and a "+" beside Invite read as "add a member".
   assert.match(ACTIONS_ROW, /<EllipsisHorizontalIcon className="dev-ws-plus-glyph" aria-hidden="true" \/>/);
-  assert.ok(!/PlusIcon/.test(ACTIONS_ROW), 'no plus glyph');
+  // (UserPlusIcon is the Invite people row's glyph, Round 2: not the button's.)
+  assert.ok(!/\bPlusIcon\b/.test(ACTIONS_ROW), 'no plus glyph');
   // Open, it wears the lit tint and ring, as before.
   assert.match(decls,
     /\.dev-ws-plus-btn\[aria-expanded="true"\] \{\s*background: var\(--lit-tint\);\s*box-shadow: inset 0 0 0 1px var\(--lit-line\);\s*\}/);

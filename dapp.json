@@ -1424,9 +1424,9 @@
       "expectSelector": ".dev-ws-hero #dev-plus-menu [data-plus=\"import-pr\"]"
     },
     {
-      "name": "The hub's ⋯ menu leads with Suggest an improvement, then Build it now, then names its settings group (#1900, #852 review, B8)",
+      "name": "The hub's ⋯ menu holds the banner's own actions first where there are any (Invite people, Share, Open editor), then Suggest an improvement, then Build it now, then names its settings group (#1900, #852 review, B8; Round 2)",
       "path": "/?demo=1&ws=status&shot=plus-menu#app/usernode-2d5619/dev",
-      "expectSelector": "#dev-plus-menu > button[data-plus=\"issue\"]:first-child + button[data-plus=\"new-change\"] ~ [data-plus-group=\"settings\"]",
+      "expectSelector": "#dev-plus-menu > button[data-plus=\"issue\"] + button[data-plus=\"new-change\"] ~ [data-plus-group=\"settings\"]",
       "expectText": "Suggest an improvement"
     },
     {
@@ -2141,9 +2141,9 @@
       "expectSelector": "#board-filters-modal #board-filters-assignee"
     },
     {
-      "name": "Re-pointed: the ⋯ ends the hero's actions row, after Invite, in the hub's head after the project's name (across from it on a wide window)",
+      "name": "Re-pointed: the ⋯ ends the banner's actions row, after Invite, under the project's name in the banner's words (Round 2)",
       "path": "/?demo=1&ws=status#app/usernode-2d5619/dev",
-      "expectSelector": "#dev-workshop .dev-ws-hero.dev-ws-hero-summary[data-ws-community] > .dev-ws-hero-id ~ .dev-ws-hero-row > .dev-ws-hero-actions > .dev-ws-plus:last-child > #dev-plus-btn"
+      "expectSelector": "#dev-workshop .dev-ws-hero.dev-ws-hero-summary[data-ws-community][data-app-banner=\"hub\"] > [data-app-banner-words] > .dev-ws-hero-id ~ .dev-ws-hero-row > .dev-ws-hero-actions > .dev-ws-plus:last-child > #dev-plus-btn"
     },
     {
       "name": "A project's page opens on its Hub, the place bar naming it, with who is around this week on the hero and the votes you owe as For you's first door",
@@ -2173,9 +2173,9 @@
       "expectSelector": "body:has(.dev-ws-side[data-ws-side] #dev-topic-thread [data-thread-exits] > [data-thread-exit=\"close\"]:only-child) #dev-workshop [data-ws-stage] #dev-board-list [data-ai-line][aria-current=\"true\"]"
     },
     {
-      "name": "A project's hub leads with a hero that says what it is and who it is for (communities); opened from an invite link, who invited you and Join come first in it (#3700)",
+      "name": "A project's hub leads with a banner that says what it is and who it is for (communities); opened from an invite link, who invited you and Join come first among its actions (#3700; Round 2)",
       "path": "/?shot=invite-join#app/usernode-2d5619/dev/hub",
-      "expectSelector": "#dev-body #dev-workshop .dev-ws-hero[data-ws-community][data-audience=\"open\"]:has(> .dev-ws-invite-line + .dev-ws-hero-row [data-ws-invite-join]) > .dev-ws-hero-id [data-ws-community-name] + [data-ws-members-cell] > .wip-hub-meta > .wip-hub-meta-kind[data-audience=\"open\"]",
+      "expectSelector": "#dev-body #dev-workshop .dev-ws-hero[data-ws-community][data-audience=\"open\"]:has(> [data-app-banner-words] > .dev-ws-invite-line + .dev-ws-hero-row [data-ws-invite-join]) > [data-app-banner-words] > .dev-ws-hero-id [data-ws-community-name] + [data-ws-members-cell] > .wip-hub-meta > .wip-hub-meta-kind[data-audience=\"open\"]",
       "expectText": "Public community"
     },
     {
@@ -4388,10 +4388,10 @@
       "allowConsoleErrors": true
     },
     {
-      "name": "Signed out: a public project's page loads (#6003) under the signed-out site's own bar, as one page with no tabs: the project card with Join then Share, and no Pin (the hand-off of 11 Nov 2026; #6433)",
+      "name": "Signed out: a public project's page loads (#6003) under the signed-out site's own bar, as one page with no tabs: the banner with Join first and the ⋯ that holds Share and Use as template last, and no Pin (the hand-off of 11 Nov 2026; #6433; Round 2)",
       "path": "/app/staging-landing-open?shot=anon",
       "persona": "guest",
-      "expectSelector": "#auth-landing-screen:not(.hidden):has(#landing-header[data-guest-top] [data-landing-sign-in]:not(.hidden)) [data-guest-project=\"staging-landing-open\"]:not(:has([data-guest-pin-project], [data-guest-tab])) [data-guest-project-band] [data-project-card-actions] > [data-guest-join-project] + button[data-guest-share]",
+      "expectSelector": "#auth-landing-screen:not(.hidden):has(#landing-header[data-guest-top] [data-landing-sign-in]:not(.hidden)) [data-guest-project=\"staging-landing-open\"]:not(:has([data-guest-pin-project], [data-guest-tab])) [data-guest-project-band] [data-project-card-actions] > [data-guest-join-project] ~ [data-banner-more]:last-child > button[data-banner-more-button]",
       "allowConsoleErrors": true
     },
     {

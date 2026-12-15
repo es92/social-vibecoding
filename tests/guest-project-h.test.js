@@ -45,7 +45,8 @@ test('landing turns H on for a project page: the screen, its bar and a full-widt
 
 test('the project page stands in Home\'s frame: the Browse menu, the page in the column, and Home\'s footer', () => {
   const html = renderComponent(PAGE, 'GuestProjectPage', pageProps());
-  assert.match(html, /^<div data-guest-h="" data-guest-project-page="" class="gh-page"><div class="gh-lay"><aside class="gh-menu" data-guest-h-menu="">/);
+  // (React's server render hoists a preload for each of the banner's drawn faces ahead of it.)
+  assert.match(html, /^(?:<link rel="preload" as="image" href="\/brand\/groups\/avatar-[fm]\d\.webp"\/>)*<div data-guest-h="" data-guest-project-page="" class="gh-page"><div class="gh-lay"><aside class="gh-menu" data-guest-h-menu="">/);
   const col = html.indexOf('class="gh-col"');
   assert.ok(col > 0, 'the column');
   assert.ok(html.indexOf('data-guest-project="game-corner"') > col, 'the page in the column');
@@ -89,7 +90,7 @@ const block = () => {
 
 test('the project page carries its own H look: its hook and its colour, wherever it is drawn', () => {
   const html = renderComponent(PROJECT, 'GuestProject', { app: APP, onIntent() {}, onOpenInside() {}, onShare() {} });
-  assert.match(html, /^<div data-guest-project="game-corner" data-guest-h-project="" class="[^"]*" style="--ghp-color:[^"]+">/);
+  assert.match(html, /^(?:<link rel="preload" as="image" href="\/brand\/groups\/avatar-[fm]\d\.webp"\/>)*<div data-guest-project="game-corner" data-guest-h-project="" class="[^"]*" style="--ghp-color:[^"]+">/);
   const src = read(PROJECT);
   assert.match(src, /data-ghp-link=""[^>]*data-guest-votes-all=""|data-guest-votes-all=""[^>]*data-ghp-link=""/);
   assert.match(src, /data-guest-live-all=""[^>]*data-ghp-link=""|data-ghp-link=""[^>]*data-guest-live-all=""/);
@@ -116,11 +117,17 @@ test('one CSS block draws it from tokens, declared for light and for dark', () =
     const v = dark[1].match(new RegExp(`${ink}:\\s*([^;]+);`))[1];
     assert.match(v, /^(var\(--dark-[\w-]+\)|rgb\(255 254 234 \/ 0\.\d+\))$/, `${ink}: ${v}`);
   }
-  // The project's colour stays behind its picture.
-  assert.match(css, /\[data-project-preview\][^{]*\{[^}]*background: var\(--ghp-color\)/);
-  // Beside the menu the card's words keep room for "Sign up to open" whole.
-  assert.match(css, /\[data-project-card="guest"\] > :nth-child\(2\) \{ flex-basis: 340px; \}/);
-  // In the dark, Join and Share are Home's white pill in the dark, as Explore apps.
+  // The banner is its own block (THE APP PAGE'S BANNER, Round 2 of 15 Dec
+  // 2026), the hub's too. The project's colour stays behind its picture, and
+  // beside the menu the words keep room for "Sign up to open" whole.
+  const all = read('public/css/app.css');
+  const at = all.indexOf("/* ── THE APP PAGE'S BANNER");
+  assert.ok(at > 0, 'the banner block is there');
+  const banner = all.slice(at);
+  assert.match(banner, /html:root \.apb > \.apb-pic > \[data-project-preview\] \{[^}]*background: var\(--apb-color, #2a2e34\);/);
+  assert.match(banner, /html:root \.apb > \.apb-pic \{ flex: 1\.15 1 380px; min-width: 0; \}\s*html:root \.apb > \.apb-words \{[^}]*flex: 1 1 340px;/);
+  assert.doesNotMatch(css, /\[data-project-card="guest"\]/, 'the H block draws no card of its own any more');
+  // In the dark, the join card's second pill is Home's white pill in the dark, as Explore apps.
   assert.match(dark[1], /--ghp-white: var\(--dark-cream-fill\)/);
   // Visitor view stands on the same ground.
   assert.match(css, /\[data-ghp-ground\][^{]*\{[^}]*background: var\(--ghp-ground\)/);

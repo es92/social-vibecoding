@@ -40,7 +40,7 @@ export function GuestProjectPage({ apps, month, onKind, onHow, onStart, account 
         <GuestMenu apps={apps || []} kind={undefined} onKind={onKind} month={month} onHow={onHow} account={project.signedIn ? null : account} />
         <div className="gh-main">
           <div className="gh-col">
-            <GuestProject {...project} />
+            <GuestProject {...project} others={apps} />
           </div>
         </div>
       </div>

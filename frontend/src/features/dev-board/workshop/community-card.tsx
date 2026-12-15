@@ -74,9 +74,11 @@
 
 import { useEffect, useLayoutEffect, useReducer, useRef, useState, type ReactNode, type Ref } from 'react';
 
+import { cn } from '@/lib/utils';
+
 import { Button } from '@/components/ui/button';
 import { PersonAvatar } from '@/components/ui/feed';
-import { AppWindowIcon, ChevronRightIcon, LockIcon, PlayIcon, ShieldCheckIcon, UserGroupIcon, UserIcon, UserPlusIcon, XIcon } from '@/components/ui/icons';
+import { CheckIcon, ChevronRightIcon, LockIcon, PlayIcon, PlusIcon, ShieldCheckIcon, UserGroupIcon, UserIcon, UserPlusIcon, XIcon } from '@/components/ui/icons';
 import { InlineError } from '../../apps/load-error';
 import { plainErrorText } from '../../../lib/error-text';
 import { focusInOrLost } from '../../../lib/modal-focus';
@@ -89,10 +91,8 @@ import { invitedByLine, joinByInvite, useInviteOffer, type InviteJoin, type Invi
 import { carryLiveStartToNewChat } from '../../messages/new-chat-carry';
 import { hubShot, hubShotPayload } from './hub-shot';
 import { changeHref } from '../../../lib/change-href';
-import { communityScene } from '../../home/pinned-communities';
 import type { ApprovalPayload } from '../../who-decides/model';
-import { CardPreview } from '../../guest/card-preview';
-import { CARD_JOIN_SIZE, CARD_OPEN_BTN, PeopleCard, ProjectCard, type ProjectCover } from '../../guest/project-card';
+import { BannerFrame, CARD_MAIN_BTN, CARD_SECOND_BTN, ProjectPreview, type ProjectCover } from '../../guest/project-card';
 import type { GuestApp } from '../../guest/guest-data';
 
 type Audience = 'open' | 'invited' | 'solo';
@@ -766,10 +766,12 @@ function HeroIdentity({ slug, name, iconUrl, iconEmoji, data, member }: {
                 {solo || !data.audience_label ? (justYouSoFar(data, member) || audienceLine(data)) : data.audience_label}
               </span>
             </span>
-            {!solo && data.audience_label ? (
+            {!solo && data.audience_label && count > 0 ? (
               // Phone review #52 (23 Nov 2026): the faces and the count
               // looked like a way to see who is in it and did nothing; the
               // roster was three levels down the ⋯ menu. They open it.
+              // Zero says nothing: a project nobody is in yet (somebody
+              // still deciding sees this banner too) names its audience alone.
               <button
                 type="button"
                 className="wip-hub-meta-people"
@@ -918,9 +920,10 @@ function MakePublic({ slug, name, onOpened }: {
       <Button
         ref={btnRef}
         type="button"
-        variant="pillNeutral"
-        size="sm"
-        ink="neutral"
+        variant="unstyled"
+        size="none"
+        ink="none"
+        className="apb-btn apb-btn-white"
         data-ws-community-audience-change="open"
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -1073,20 +1076,57 @@ export function openEditor(slug: string): void {
   window.location.hash = `#app/${encodeURIComponent(slug)}/workshop`;
 }
 
+/**
+ * Share, from the banner's ⋯: the project's clean address, `/app/<slug>`,
+ * which opens its page for somebody signed out and the app for a member (the
+ * signed-out page's own Share, ../../auth/landing.tsx). The system's share
+ * sheet where there is one, else the link copied.
+ */
+export async function shareProject(slug: string, name: string): Promise<void> {
+  const url = `${location.origin}/app/${encodeURIComponent(slug)}`;
+  const nav = navigator as Navigator & { share?: (d: { title?: string; url?: string }) => Promise<void> };
+  if (typeof nav.share === 'function') {
+    try { await nav.share({ title: name, url }); } catch { /* dismissed */ }
+    return;
+  }
+  const ui = (window as unknown as { PlatformUI?: { toast?: (text: string) => void } }).PlatformUI;
+  try {
+    await navigator.clipboard.writeText(url);
+    ui?.toast?.(translate('project:communityCard.share.copied'));
+  } catch {
+    ui?.toast?.(url);
+  }
+}
+
+/**
+ * What the banner hands its ⋯ to lead with (../actions-row.tsx DevPlusMenu):
+ * the acts that were buttons in the old hero's row. Each is null where it is
+ * not offered.
+ */
+export interface HubMenuActs {
+  /** Invite people: a member's, where Invite is not the banner's own main button. */
+  invite: (() => void) | null;
+  /** Share the project's page: a public project's, never Homeroom's own. */
+  share: (() => void) | null;
+  /** Open editor (offersHubEditor). */
+  editor: (() => void) | null;
+}
+const NO_ACTS: HubMenuActs = { invite: null, share: null, editor: null };
+
 export function CommunityCard({ slug, name, iconUrl = null, iconEmoji = null, menu, canOpenApp = false, onJoinedByInvite, platform = false }: {
   slug: string;
-  /** Homeroom's own community: its hero wears the brand's own page (cream, the people, the three-colour rule). */
+  /** Homeroom's own community: it has no app, so its banner has no picture and Invite is its main button. */
   platform?: boolean;
   /** The app's identity as the page already knows it (improveStore), so the
       hero draws the same tile and name as the header's chip. */
   name?: string;
   iconUrl?: string | null;
   iconEmoji?: string | null;
-  /** The ⋯ and its menu (../actions-row.tsx DevPlusMenu), last on the
-      members row. The page renders it so its props stay the page's; as a
-      function it is told where it is drawn: the hero, or the project card
-      for somebody who has not joined (one node either way). */
-  menu?: ReactNode | ((place: 'hero' | 'card') => ReactNode);
+  /** The ⋯ and its menu (../actions-row.tsx DevPlusMenu), last in the
+      banner's row. The page renders it so its props stay the page's; as a
+      function it is handed what the banner wants the menu to lead with
+      (HubMenuActs: Invite people, Share, Open editor). */
+  menu?: ReactNode | ((acts: HubMenuActs) => ReactNode);
   /** Whether "Open app" leads the actions (#3367): every project but the
       platform's own, which is the page you are on. */
   canOpenApp?: boolean;
@@ -1108,7 +1148,7 @@ export function CommunityCard({ slug, name, iconUrl = null, iconEmoji = null, me
   const popRef = useRef<HTMLDivElement | null>(null);
 
   const load = () => reloadCommunity(slug);
-  const menuFor = (place: 'hero' | 'card'): ReactNode => (typeof menu === 'function' ? menu(place) : menu);
+  const menuFor = (acts: HubMenuActs): ReactNode => (typeof menu === 'function' ? menu(acts) : menu);
 
   // THE ANCHOR. While this card shows a Join button, the question for this
   // app is asked here. `visible` is what stops a card on a screen that is
@@ -1139,9 +1179,8 @@ export function CommunityCard({ slug, name, iconUrl = null, iconEmoji = null, me
   }, [slug, canJoin]);
 
   // Closing it: Escape, or a press anywhere outside the popup. A listener
-  // rather than a scrim, because this card is `.dev-ws-strip`, whose
-  // backdrop-filter makes it the containing block for anything fixed inside
-  // it — a full-screen scrim drawn here would cover the card and nothing else.
+  // rather than a scrim: the question hangs under its button, inside the
+  // banner, and the page behind it stays as it is.
   useEffect(() => {
     if (!asking) return undefined;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') asking.answer(false); };
@@ -1160,26 +1199,31 @@ export function CommunityCard({ slug, name, iconUrl = null, iconEmoji = null, me
 
   // BEFORE THE READ: the actions that depend on nothing the read says (Open
   // app and the ⋯), so a read that fails cannot take the project's settings
-  // off the page. The name and tile come with the read (HeroIdentity).
-  const openApp = canOpenApp ? (
-    <Button
-      type="button"
-      // ONE LOOK (25 Nov 2026): the page's one main action, the sun sticker.
-      variant="sun"
-      size="none"
-      ink="none"
-      className="dev-ws-open-app"
-      data-ws-community-open-app=""
-      onClick={() => { (window as any).App?.openAppTab?.(slug, 'app'); }}
-    >
-      <PlayIcon className="w-3 h-3" aria-hidden="true" />
-      {t('project:communityCard.openApp')}
-    </Button>
-  ) : null;
+  // off the page. The banner comes with the read.
+  const openTheApp = () => { (window as any).App?.openAppTab?.(slug, 'app'); };
   if (!data) {
-    return (openApp || menu) ? (
+    return (canOpenApp || menu) ? (
       <section className="dev-ws-hero" data-ws-community-pending="">
-        <div className="dev-ws-hero-row"><div className="dev-ws-hero-actions">{openApp}{menuFor('hero')}</div></div>
+        <div className="dev-ws-hero-row">
+          <div className="dev-ws-hero-actions">
+            {canOpenApp ? (
+              <Button
+                type="button"
+                // ONE LOOK (25 Nov 2026): the page's one main action, the sun sticker.
+                variant="sun"
+                size="none"
+                ink="none"
+                className="dev-ws-open-app"
+                data-ws-community-open-app=""
+                onClick={openTheApp}
+              >
+                <PlayIcon className="w-3 h-3" aria-hidden="true" />
+                {t('project:communityCard.openApp')}
+              </Button>
+            ) : null}
+            {menuFor(NO_ACTS)}
+          </div>
+        </div>
       </section>
     ) : null;
   }
@@ -1262,28 +1306,53 @@ export function CommunityCard({ slug, name, iconUrl = null, iconEmoji = null, me
       </button>
     </div>
   ) : null;
-  // WHO INVITED THEM, AND JOIN (asked 23 Nov 2026). The hero leads the way
-  // every hub's does, with what it is and who is here; under those words
-  // one line says who invited them, with their note, and "Join <name>" is
-  // the first button of the hero's own row, the size of Open app beside it.
-  // It was a card of its own above the name, its Join the card's full
-  // width, which pushed the project it was about down the page. The
-  // invite preview keeps that card (InviteCard): there it is the whole page.
+  // WHO INVITED THEM (asked 23 Nov 2026). The banner leads the way every
+  // hub's does, with what it is and who is here; under those words one line
+  // says who invited them, with their note, and "Join <name>" is the row's
+  // main button. The invite preview keeps its own card (InviteCard): there
+  // it is the whole page.
   const inviteLine = invited && offer ? (
     <div className="dev-ws-invite-line" data-ws-invite="">
       <p className="dev-ws-invite-from" data-ws-invite-from="">{invitedByLine(offer)}</p>
       {offer.note ? <p className="dev-ws-invite-note" data-ws-invite-note="">{t('project:communityCard.inviteCard.note', { note: offer.note })}</p> : null}
     </div>
   ) : null;
-  const inviteJoin = invited && offer ? (
+  // ONE HUB FROM THE FIRST DAY (15 Oct 2026), AND ONE BANNER FOR EVERYBODY
+  // (Round 2, 15 Dec 2026). Every hub leads the same way: the project's
+  // picture, the tile and the name over who it is for, the description, who
+  // is around when anybody else is, then what you can do. Somebody still
+  // deciding had the project card and a member a hero of their own, a white
+  // card with Open app, Open editor and Invite in a row; joining swapped one
+  // for the other. Now it is one banner (../../guest/project-card.tsx), the
+  // signed-out page's too, and what differs is the row:
+  //
+  //   not in it      Join (the main button), Open app, the ⋯
+  //   invited        Join <name>, Open app, the ⋯
+  //   a member       Open <name>, the ⋯; "You're a member" leads the words
+  //   with no app    Invite is the member's main button (Homeroom's own
+  //                  community; a first version still being built)
+  //
+  // Open editor, Invite and Share are the ⋯'s first rows (HubMenuActs).
+  //
+  // WHO IS AROUND is for a project with other people in it: never one that
+  // is just yours, and not one nobody else has joined yet.
+  const others = !solo && (Number(data.member_count) || 0) > 1;
+  // While its first version is on the way there is no app to open yet: the
+  // First version card says where its build stands (phone review #53).
+  const appLive = hubAppLive(data);
+  const offersApp = !!canOpenApp && appLive;
+  // JOIN, the row's main button for somebody not in it. Through the invite
+  // link this page was opened from, or the question every refusal asks; its
+  // popup hangs under it either way.
+  const joinButton = invited && offer ? (
     <span className="dev-ws-join-anchor">
       <Button
         ref={joinRef}
         type="button"
-        variant="pillAccent"
-        disabledStyle="dim"
-        size="sm"
-        ink="solid"
+        variant="unstyled"
+        size="none"
+        ink="none"
+        className={CARD_MAIN_BTN}
         data-ws-invite-join=""
         disabled={busy}
         onClick={() => {
@@ -1291,184 +1360,106 @@ export function CommunityCard({ slug, name, iconUrl = null, iconEmoji = null, me
           void joinThroughLink(true);
         }}
       >
-        {t('project:communityCard.inviteCard.join', { project: displayName })}
+        <span className="truncate">{t('project:communityCard.inviteCard.join', { project: displayName })}</span>
       </Button>
       {popup}
     </span>
-  ) : null;
-  // YOU AND THIS PROJECT, at the end of the action row: Join. Joined was
-  // here too, and was the way out; Leave is a row of the ⋯ now (#4045,
-  // canLeave), so a member's row is what they can do, not what they are.
-  const membership = invited || data.is_member ? null : (
+  ) : !data.is_member ? (
     <span className="dev-ws-join-anchor">
       <Button
         ref={joinRef}
         type="button"
-        variant="pillAccent"
-        size="sm"
-        ink="solid"
+        variant="unstyled"
+        size="none"
+        ink="none"
+        className={CARD_MAIN_BTN}
         data-ws-community-join=""
         aria-haspopup="dialog"
         aria-expanded={!!asking}
         disabled={busy && !asking}
         onClick={() => { void join(); }}
       >
+        <PlusIcon className="h-4 w-4" strokeWidth="2.4" aria-hidden="true" />
         {t('project:communityCard.join.button')}
       </Button>
       {popup}
     </span>
-  );
-  // ONE HUB FROM THE FIRST DAY (15 Oct 2026). A project's first week had a
-  // hero of its own (#4045, decision D): no name or tile, which the First
-  // version card was to draw, the people row as "Private community" over
-  // "3 people", and the description under it. A project Homeroom bot was
-  // not building (a ready-made app) then had no name on its hub at all, and
-  // looked nothing like an older project's. Now every hub leads the same
-  // way: the tile and the name over who it is for, the description, who is
-  // around when anybody else is, then what you can do. A link out on a
-  // project that is just yours leaves it "Just you so far": it is not a
-  // private community until somebody joins (Share it says the link is out).
-  //
-  // WHO IS AROUND is for a project with other people in it: never one that
-  // is just yours, and not one nobody else has joined yet.
-  const others = !solo && (Number(data.member_count) || 0) > 1;
-  // While its first version is on the way there is no app to open yet: the
-  // First version card says where its build stands. Once it is live, Open
-  // app is the hero's, as on every other hub (phone review #53: in a
-  // project's first week it moved to that card, under the project's name
-  // and tile a second time, with a full-width button of its own).
-  const appLive = hubAppLive(data);
-  const appButton = appLive ? openApp : null;
-  // OPEN EDITOR, between Open app and Invite (6 Dec 2026): the project's
-  // Workshop with a new private chat whose live preview starts at once. Who
-  // is a platform admin is read here, after the read, so only a browser
-  // says it and the prerendered page never did.
-  const isAdmin = typeof window !== 'undefined'
-    && !!(window as unknown as { App?: { user?: { isAdmin?: boolean } | null } }).App?.user?.isAdmin;
-  const editorButton = offersHubEditor({ member, appLive, canOpenApp: !!canOpenApp, platform: !!platform, isAdmin }) ? (
+  ) : null;
+  // OPEN: the main button for a member ("Open <name>"), the white second
+  // beside Join for anybody else ("Open app").
+  const appButton = offersApp ? (
     <Button
       type="button"
-      variant="pillNeutral"
-      size="sm"
-      ink="neutral"
-      data-ws-community-open-editor=""
-      onClick={() => openEditor(slug)}
+      variant="unstyled"
+      size="none"
+      ink="none"
+      className={cn(joinButton ? CARD_SECOND_BTN : CARD_MAIN_BTN, 'dev-ws-open-app')}
+      data-ws-community-open-app=""
+      onClick={openTheApp}
     >
-      <AppWindowIcon aria-hidden="true" />
-      {t('project:communityCard.openEditor')}
+      <span className="truncate">
+        {joinButton ? t('project:communityCard.openApp') : t('project:communityCard.openNamed', { project: displayName })}
+      </span>
     </Button>
   ) : null;
+  // INVITE is a MEMBER's (#3362): an invite link can be made by anyone in
+  // the community (services/community-invites.js). With an app to open it
+  // is a row of the ⋯; with none, it is the banner's main button.
+  const inviteButton = member && !offersApp ? (
+    <Button
+      type="button"
+      variant="unstyled"
+      size="none"
+      ink="none"
+      className={CARD_MAIN_BTN}
+      data-ws-community-invite=""
+      title={t('project:communityCard.invite.title')}
+      onClick={openInviteLinks}
+    >
+      <UserPlusIcon className="h-[18px] w-[18px]" aria-hidden="true" />
+      {t('project:communityCard.invite.button')}
+    </Button>
+  ) : null;
+  // WHAT THE ⋯ LEADS WITH. Who is a platform admin is read here, after the
+  // read, so only a browser says it and the prerendered page never did.
+  const isAdmin = typeof window !== 'undefined'
+    && !!(window as unknown as { App?: { user?: { isAdmin?: boolean } | null } }).App?.user?.isAdmin;
+  const acts: HubMenuActs = {
+    invite: member && offersApp ? openInviteLinks : null,
+    share: !platform && data.audience === 'open' ? () => { void shareProject(slug, displayName); } : null,
+    editor: offersHubEditor({ member, appLive, canOpenApp: !!canOpenApp, platform: !!platform, isAdmin })
+      ? () => openEditor(slug)
+      : null,
+  };
+  // THE PICTURE: the project's preview loop, its featured illustration or
+  // its icon on its colour, pressed to open the app. None where there is no
+  // app to show.
+  const cardApp: GuestApp = { slug, name: displayName, icon_url: iconUrl, icon_emoji: iconEmoji };
+  const picture = offersApp
+    ? <ProjectPreview app={cardApp} cover={data.cover} onOpen={openTheApp} />
+    : null;
 
-  // STILL DECIDING (the hand-off of 11 Nov 2026): signed in, not in it, and
-  // not opened from an invite link (which leads with who invited them). The
-  // hero is the project card, the one the signed-out page leads with: its
-  // picture, its name and what it is, then Open app, Join and the ⋯ (the
-  // same Join, popup and all, and the same menu). Who is around is a card
-  // of its own under it: this week's faces and names, which a signed-in
-  // viewer already reads on the hub, and who it is for. Once they join, the
-  // hero is the hub's own again.
-  if (!data.is_member && !invited) {
-    const cardApp: GuestApp = { slug, name: displayName, icon_url: iconUrl, icon_emoji: iconEmoji };
-    const count = Number(data.member_count) || 0;
-    return (
-      <div
-        ref={cardRef as Ref<HTMLDivElement>}
-        className="dev-ws-project-card flex flex-col gap-2.5 md:gap-3.5"
-        data-ws-community=""
-        data-ws-project-card=""
-        data-audience={data.audience}
-        style={asking ? { position: 'relative', zIndex: 5 } : undefined}
-      >
-        <ProjectCard
-          place="hub"
-          app={cardApp}
-          cover={data.cover}
-          color="var(--community-tint, #2a2e34)"
-          description={data.description}
-          actions={(
-            <>
-              {canOpenApp && appLive ? (
-                <button
-                  type="button"
-                  className={CARD_OPEN_BTN}
-                  data-ws-community-open-app=""
-                  onClick={() => { (window as any).App?.openAppTab?.(slug, 'app'); }}
-                >
-                  {t('project:communityCard.openApp')}
-                </button>
-              ) : null}
-              <span className="dev-ws-join-anchor">
-                <Button
-                  ref={joinRef}
-                  type="button"
-                  variant="pillAccent"
-                  size="none"
-                  ink="solid"
-                  className={CARD_JOIN_SIZE}
-                  data-ws-community-join=""
-                  aria-haspopup="dialog"
-                  aria-expanded={!!asking}
-                  disabled={busy && !asking}
-                  onClick={() => { void join(); }}
-                >
-                  {t('project:communityCard.join.button')}
-                </Button>
-                {popup}
-              </span>
-              {menuFor('card')}
-            </>
-          )}
-        />
-        <PeopleCard
-          data-ws-people-card=""
-          // Zero says nothing: with nobody in it yet, who it is for alone.
-          audience={count > 0 ? <HeroCount count={count} audience={data.audience} audienceLabel={data.audience_label} /> : (
-            <span className="dev-ws-hero-count" data-ws-members-cell="members">
-              <AudienceLabel audience={data.audience}>{data.audience_label}</AudienceLabel>
-            </span>
-          )}
-        >
-          {others ? <HeroActive activity={data.activity} /> : null}
-        </PeopleCard>
-      </div>
-    );
-  }
-
-  // The project's picture (its moving loop plays over it while it is pointed at) stands beside the hero, in its
-  // row, where there is one (asked 20 Nov 2026).
-  const previewBeside = !platform && !!data.cover?.illustration_url;
   return (
-    <>
-    <section
-      ref={cardRef}
-      data-has-preview={previewBeside ? '' : undefined}
-      // THE HUB'S HEAD (the hub as the project's summary): the hero leads
-      // with what it is, then who is around, and on a wide window what you
-      // can do sits across from the name (app.css `.dev-ws-hero-summary`).
+    <BannerFrame
+      place="hub"
+      cardRef={cardRef}
+      picture={picture}
+      color="var(--community-tint, #2a2e34)"
+      // THE HUB'S HEAD keeps the hero's names: the page's grid, the ⋯'s
+      // wiring and the declared checks look them up.
       className="dev-ws-hero dev-ws-hero-summary"
       data-ws-community=""
       data-audience={data.audience}
-      // Lifted while the popup is open: the popup hangs below the hero, over
-      // the card after it.
-      style={asking ? { position: 'relative', zIndex: 5 } : undefined}
     >
-      {/* The hero is a poster. At its side, for show only, the project's own
-          picture (the one its group voted in for its card) when it has one,
-          and its icon again, large, in front of it. */}
-      <>
-          {/* The brand kit's background this community wears on its pinned card (asked 20 Nov 2026), fading into the card toward the words. */}
-          <span className="wip-hero-wash" data-scene={platform ? 'home' : String(communityScene(slug))} aria-hidden="true" />
-          <span className="wip-hero-art" aria-hidden="true">
-            <span className="wip-hero-rings" />
-            <span className="wip-hero-stage">
-              {platform ? <img className="wip-hero-people" src="/brand/people.png" alt="" /> : null}
-              {!platform && data.cover?.illustration_url ? <img className="wip-hero-art-pic" src={data.cover.illustration_url} alt="" loading="lazy" /> : null}
-              <span className="app-icon-tile wip-hero-art-icon" hidden={platform} data-icon={appIconKind({ slug, name: displayName, icon_url: iconUrl || null, icon_emoji: iconEmoji || null })}>
-                <AppIconContent app={{ slug, name: displayName, icon_url: iconUrl || null, icon_emoji: iconEmoji || null }} />
-              </span>
-            </span>
-          </span>
-      </>
+      {/* A LINE ABOUT THE VIEWER, for a member of a community with other
+          people in it or open to them. A project that is just yours says
+          "Just you so far" under its name instead. */}
+      {member && !solo ? (
+        <span className="apb-chip" data-ws-member-chip="">
+          <CheckIcon strokeWidth="2.4" aria-hidden="true" />
+          {t('project:communityCard.member')}
+        </span>
+      ) : null}
       {/* WHAT IT IS AND WHO IT IS FOR: the tile and the name, the page's one
           large heading, over "Public community · 266 members", or "Just you
           so far" to the one person in a project that is just theirs. */}
@@ -1476,54 +1467,23 @@ export function CommunityCard({ slug, name, iconUrl = null, iconEmoji = null, me
       {data.description ? (
         <p className="dev-ws-hero-desc" data-ws-community-description="">{data.description}</p>
       ) : null}
-      {/* WHO IS AROUND: this week's faces, how many, and their names. Only
-          with other people in it: a project that is just yours, or one
-          nobody else has joined, has nobody else to name. */}
+      {/* WHO IS AROUND: this week's faces and how many. Only with other
+          people in it: a project that is just yours, or one nobody else has
+          joined, has nobody else to name. */}
       {others ? <HeroActive activity={data.activity} /> : null}
       {inviteLine}
-      {/* WHAT YOU CAN DO HERE, one row: Open app in the community's colour,
-          Invite, the ⋯, and across from them Join. Invite is the small one
-          unless the Invite card is drawn below (then it is the card's), and
-          it comes back here once that card's ✕ closes it. "Make it public"
-          and "Make it private" are rows of the ⋯ (#4045), and so is Leave. A
-          project that is just yours offers Invite here too, beside "Just
-          you so far" (#4896): it was left to the Share it card at the foot
-          of the hub (ShareItCard), and a newcomer met "Just you" with
-          nothing beside it. The ⋯ stays LAST among the actions; Join is the
-          row's, pushed to the far end. */}
+      {/* WHAT YOU CAN DO HERE, one row: the main button growing to fill it,
+          a white second where there is one ("Open app" beside Join; "Make
+          it public" on a project that is just yours, WipHeroPublic), and the
+          ⋯ LAST. Leave, and making it private, are rows of the ⋯ (#4045). */}
       <div className="dev-ws-hero-row">
-      <div className="dev-ws-hero-actions">
-        {/* Opened from an invite link: Join leads the row, before Open app. */}
-        {inviteJoin}
-        {appButton}
-        {/* Open editor is the outlined second, between Open app and Invite:
-            the Workshop with a new chat whose live preview starts at once
-            (openEditor). */}
-        {editorButton}
-        {/* Invite is a full-size button beside Open app, its
-            outlined second, with the invite glyph; on Homeroom's own hub,
-            which has no Open app, it stands alone in the row. It was a small
-            pill at the end of the line about who is here, with a drawn arrow
-            to it that was left pointing at nothing once the pill wrapped. */}
-        {member ? (
-          <Button
-            type="button"
-            variant="pillNeutral"
-            size="sm"
-            ink="neutral"
-            data-ws-community-invite=""
-            title={t('project:communityCard.invite.title')}
-            onClick={openInviteLinks}
-          >
-            <UserPlusIcon aria-hidden="true" />
-            {t('project:communityCard.invite.button')}
-          </Button>
-        ) : null}
-        {/* "Make it public" after them (WipHeroPublic). */}
-        <WipHeroPublic slug={slug} name={displayName} data={data} />
-        {menuFor('hero')}
-      </div>
-      {membership ? <span className="dev-ws-hero-member">{membership}</span> : null}
+        <div className="dev-ws-hero-actions">
+          {joinButton}
+          {appButton}
+          {inviteButton}
+          <WipHeroPublic slug={slug} name={displayName} data={data} />
+          {menuFor(acts)}
+        </div>
       </div>
       {data.audience_change ? (
         <a
@@ -1535,21 +1495,7 @@ export function CommunityCard({ slug, name, iconUrl = null, iconEmoji = null, me
           <ChevronRightIcon className="w-3.5 h-3.5" aria-hidden="true" />
         </a>
       ) : null}
-    </section>
-    {previewBeside ? (
-      // The picture at rest; pointing at it plays the project's loop over it, as a featured card on Home does
-      // (../../guest/card-preview.tsx: after a moment's hover, one at a time, never on a phone or under reduced motion).
-      <div className="wip-hero-preview" data-ws-hero-preview="">
-        {data.cover?.illustration_url ? (
-          <img className={data.cover.illustration_dark_url ? 'wip-hero-preview-pic dark:hidden' : 'wip-hero-preview-pic'} src={data.cover.illustration_url} alt="" draggable={false} />
-        ) : null}
-        {data.cover?.illustration_url && data.cover.illustration_dark_url ? (
-          <img className="wip-hero-preview-pic hidden dark:block" src={data.cover.illustration_dark_url} alt="" draggable={false} />
-        ) : null}
-        {data.cover?.preview_url ? <CardPreview src={data.cover.preview_url} /> : null}
-      </div>
-    ) : null}
-    </>
+    </BannerFrame>
   );
 }
 

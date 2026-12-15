@@ -155,15 +155,12 @@ test('the channel is a hub card at its old address; Join asks under its button a
   const css = read('public/css/app.css');
   assert.match(css, /\.dev-ws-join-pop \{\s*position: absolute; top: calc\(100% \+ 12px\)/,
     'it hangs from the button');
-  assert.match(css, /\.dev-ws-hero \.dev-ws-hero-member \.dev-ws-join-pop \{ inset-inline-start: auto; inset-inline-end: -6px; \}/,
-    'from its right edge in the hero, where Join ends the actions row (#852)');
-  // #7060: on a phone Join sits right of the screen's middle, so a popup
-  // centred under it ran off the right edge. It lines up with the card's
-  // actions row instead, and the arrow is drawn by Join itself.
-  assert.match(css, /@media \(max-width: 767\.98px\) \{\s*\.dev-ws-project-card \[data-project-card-actions\] \{ position: relative; \}[\s\S]*?\.dev-ws-project-card \.dev-ws-join-pop \{[^}]*inset-inline-end: 0;[^}]*width: min\(300px, 100%\);/,
-    'the phone popup ends at the card\'s actions row and is never wider than it');
-  assert.match(css, /\.dev-ws-project-card \[data-ws-community-join\]\[aria-expanded="true"\]::after \{[^}]*top: calc\(100% \+ 4px\)[^}]*inset-inline-start: calc\(50% - 7px\)/,
-    'and its arrow hangs from the Join button, centred whatever the label says');
+  // Round 2 (15 Dec 2026): Join leads the banner's row at every width, so
+  // the popup hangs from its START edge and never leaves the page (#852 had
+  // it at the row's end, #7060 lined a phone's up with the old card's row).
+  assert.match(css, /\.dev-ws-hero-summary \.dev-ws-hero-actions \.dev-ws-join-pop \{\s*inset-inline: 0 auto;\s*width: min\(20rem, var\(--platform-float-w\)\);/,
+    'from Join\'s start edge, never wider than the page lets a float be');
+  assert.doesNotMatch(css, /\.dev-ws-hero-member|\.dev-ws-project-card/, 'the old hero\'s member slot and the old project card are gone');
   // #4045: Leave is a row of the hub's ⋯ (it was the Joined pill), through
   // the same call Discover makes, and never the creator's.
   assert.match(src, /home\.setMembership\(slug, false\)/, 'Leave goes through the same call Discover makes');
@@ -177,8 +174,12 @@ test('the channel is a hub card at its old address; Join asks under its button a
   assert.match(src, /const member = data\.is_member && !offer\?\.preview;/);
   // #4896: on a project that is just yours too, beside "Just you so far":
   // it was left to the Share it card, and a newcomer met "Just you" alone.
-  assert.match(src, /\{member \? \(\s*<Button[\s\S]{0,160}data-ws-community-invite=""/,
-    'Invite is offered to members, a project of one included');
+  // Round 2 (15 Dec 2026): with an app to open, Open is the banner's main
+  // button and Invite people leads the ⋯; with none, Invite is the main one.
+  assert.match(src, /const inviteButton = member && !offersApp \? \(\s*<Button[\s\S]{0,200}data-ws-community-invite=""/,
+    'Invite is the main button of a member\'s banner with no app to open, a project of one included');
+  assert.match(src, /invite: member && offersApp \? openInviteLinks : null,/,
+    'and a row of the ⋯ where Open is');
   assert.doesNotMatch(src, /_plusMenuShowsMembers/, 'not by the members dialog\'s gate');
 });
 
@@ -198,24 +199,18 @@ test('the hero leads the hub, above what is for you and what went live; who is a
     'its tile and name are the header chip\'s');
 });
 
-test('6 Dec 2026: Open editor sits between Open app and Invite, and opens the Workshop with a live start', () => {
+test('6 Dec 2026: Open editor opens the Workshop with a live start; Round 2: it is a row of the banner\'s ⋯', () => {
   const src = read(CARD);
-  // The hero's row: Open app, the outlined Open editor, then Invite.
-  const row = src.slice(src.indexOf('<div className="dev-ws-hero-actions">'), src.indexOf('<WipHeroPublic'));
-  const appAt = row.indexOf('{appButton}');
-  const editorAt = row.indexOf('{editorButton}');
-  const inviteAt = row.indexOf('{member ? (');
-  assert.ok(appAt >= 0 && appAt < editorAt && editorAt < inviteAt, 'between Open app and Invite');
-  assert.match(src, /variant="pillNeutral"\s+size="sm"\s+ink="neutral"\s+data-ws-community-open-editor=""\s+onClick=\{\(\) => openEditor\(slug\)\}/,
-    'the same outlined pill as Invite, and its own press');
-  assert.match(src, /<AppWindowIcon aria-hidden="true" \/>\s*\{t\('project:communityCard\.openEditor'\)\}/,
-    'the app window glyph, then the label');
-  // The hero's look makes it the row's pill, as Invite is (its glyph hidden
-  // there, as Open app's and Invite's are in that look).
-  const css = read('public/css/app.css');
-  assert.match(css, /\.dev-ws-hero-row :is\(button, a\):is\([^)]*\[data-ws-community-open-editor\][^)]*\) \{\s*height: 44px;/,
-    'the same pill as the row');
-  assert.match(css, /:is\(\[data-ws-community-open-app\], \[data-ws-community-invite\], \[data-ws-community-open-editor\]\) > svg \{ display: none; \}/);
+  // The banner's row: Join, Open, Invite, Make it public, then the ⋯, which
+  // is handed Open editor to lead with (it was an outlined pill in the row).
+  const row = src.slice(src.indexOf('<div className="dev-ws-hero-actions">'), src.indexOf('</BannerFrame>'));
+  const at = (s) => row.indexOf(s);
+  assert.ok(at('{joinButton}') >= 0 && at('{joinButton}') < at('{appButton}') && at('{appButton}') < at('{inviteButton}')
+    && at('{inviteButton}') < at('<WipHeroPublic') && at('<WipHeroPublic') < at('{menuFor(acts)}'),
+    'Join, Open, Invite, Make it public, the ⋯ last');
+  assert.doesNotMatch(src, /data-ws-community-open-editor|editorButton/, 'no Open editor button in the row');
+  assert.match(src, /editor: offersHubEditor\(\{ member, appLive, canOpenApp: !!canOpenApp, platform: !!platform, isAdmin \}\)\s*\? \(\) => openEditor\(slug\)\s*: null,/,
+    'the ⋯ is handed it, for whoever is offered it');
   const catalog = JSON.parse(read('frontend/locales/en/project.json'));
   assert.equal(catalog['communityCard.openEditor'].text, 'Open editor');
 
@@ -230,10 +225,13 @@ test('6 Dec 2026: Open editor sits between Open app and Invite, and opens the Wo
   assert.equal(offersHubEditor({ member: true, appLive: true, canOpenApp: false, platform: true, isAdmin: false }), false, 'not to anyone else there');
   assert.equal(hubAppLive({ first_version: { line: 'building' } }), false);
 
-  // The pending hero draws only what needs no read: no editor there.
-  const pending = renderToHtml(createElement(loadTsx(CARD).CommunityCard, { slug: 'notes', name: 'Notes', canOpenApp: true }));
+  // The pending hero draws only what needs no read: its ⋯ is handed no acts.
+  let handed = 'never called';
+  const pending = renderToHtml(createElement(loadTsx(CARD).CommunityCard, {
+    slug: 'notes', name: 'Notes', canOpenApp: true, menu: (acts) => { handed = acts; return null; },
+  }));
   assert.match(pending, /data-ws-community-open-app=""/);
-  assert.doesNotMatch(pending, /data-ws-community-open-editor/);
+  assert.deepEqual({ ...handed }, { invite: null, share: null, editor: null });
 });
 
 test('6 Dec 2026: openEditor carries a live start, then lands on the project\'s Workshop', () => {

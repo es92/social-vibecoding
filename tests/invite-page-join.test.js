@@ -437,8 +437,8 @@ test('the hero of a page opened from a link says who invited them under what it 
   assert.doesNotMatch(html, /class="dev-ws-invite"/, 'no card of its own in the hero');
   assert.ok(html.indexOf('data-ws-community-name=""') < html.indexOf('data-ws-invite=""'), 'the name first, then who invited them');
   assert.ok(html.indexOf('data-ws-community-description=""') < html.indexOf('data-ws-invite=""'), 'under what it is');
-  assert.match(html, /<div class="dev-ws-invite-line" data-ws-invite=""><p class="dev-ws-invite-from" data-ws-invite-from="">@maya invited you<\/p><p class="dev-ws-invite-note" data-ws-invite-note="">“Come vote”<\/p><\/div><div class="dev-ws-hero-row"><div class="dev-ws-hero-actions"><span class="dev-ws-join-anchor"><button type="button" data-ws-invite-join="" class="rounded-full bg-violet-600 hover:bg-violet-500 disabled:opacity-50 px-3 py-1.5 text-sm font-medium text-white transition-colors">Join Arena<\/button><\/span>/,
-    'Join leads the hero\'s own row, the size of its other buttons');
+  assert.match(html, /<div class="dev-ws-invite-line" data-ws-invite=""><p class="dev-ws-invite-from" data-ws-invite-from="">@maya invited you<\/p><p class="dev-ws-invite-note" data-ws-invite-note="">“Come vote”<\/p><\/div><div class="dev-ws-hero-row"><div class="dev-ws-hero-actions"><span class="dev-ws-join-anchor"><button type="button" data-ws-invite-join="" class="apb-btn apb-btn-sun apb-btn-grow"><span class="truncate">Join Arena<\/span><\/button><\/span><button type="button" data-ws-community-open-app="" class="apb-btn apb-btn-white apb-btn-grow dev-ws-open-app"><span class="truncate">Open app<\/span><\/button>/,
+    'Join leads the banner\'s row as its main button, Open app the white second beside it (Round 2, 15 Dec 2026)');
   assert.ok(html.indexOf('data-ws-invite-join=""') < html.indexOf('data-ws-community-open-app=""'), 'before Open app');
   assert.doesNotMatch(html, /will see that you joined|data-ws-invite-seen/, 'the Join stands alone (#4395)');
   assert.doesNotMatch(html, /data-ws-community-join=""/, 'one Join on the hero');
@@ -450,10 +450,12 @@ test('the hero of a page opened from a link says who invited them under what it 
 test('a member, or a page opened any other way, has no invite head', async () => {
   const plain = await hero({ offer: null });
   assert.doesNotMatch(plain, /data-ws-invite=""/);
-  assert.match(plain, /data-ws-community-join=""[^>]*>Join<\/button>/, 'the ordinary Join');
+  assert.match(plain, /data-ws-community-join=""[^>]*>(?:<svg[\s\S]*?<\/svg>)?Join<\/button>/, 'the ordinary Join');
   const member = await hero({ offer: PAGE_OFFER, community: { ...COMMUNITY, is_member: true } });
   assert.doesNotMatch(member, /data-ws-invite=""/, 'joined already (in another tab, say): the hero as for any member');
-  assert.match(member, /data-ws-community-invite=""/, 'a member\'s Invite');
+  // Round 2: with an app to open, a member's Invite is the ⋯'s first row.
+  assert.match(member, /data-ws-member-chip=""/, 'a member\'s banner');
+  assert.match(member, /data-ws-community-open-app=""[^>]*><span class="truncate">Open Arena<\/span>/, 'with Open <name> its main button');
   assert.doesNotMatch(member, /data-ws-community-join=""/, 'and no Join (Leave is a row of the ⋯, #4045)');
   // `?shot=invite-join`: drawn as an invitee sees it, whoever is looking.
   const shot = await hero({ offer: { ...PAGE_OFFER, token: null, preview: true }, community: { ...COMMUNITY, is_member: true } });
@@ -477,7 +479,7 @@ test('the page lands its Join, and the platform reaches it by URL', () => {
   // new one: the manifest stands at its floor (tests/lib/check-cap.js).
   const checks = JSON.parse(read('dapp.json')).tests.filter((t) => /shot=invite-join/.test(t.path));
   assert.equal(checks.length, 1, 'a declared check reaches the invite head');
-  assert.match(checks[0].expectSelector, /:has\(> \.dev-ws-invite-line \+ \.dev-ws-hero-row \[data-ws-invite-join\]\) > \.dev-ws-hero-id \[data-ws-community-name\] \+ \[data-ws-members-cell\] > \.wip-hub-meta > \.wip-hub-meta-kind\[data-audience="open"\]$/);
+  assert.match(checks[0].expectSelector, /:has\(> \[data-app-banner-words\] > \.dev-ws-invite-line \+ \.dev-ws-hero-row \[data-ws-invite-join\]\) > \[data-app-banner-words\] > \.dev-ws-hero-id \[data-ws-community-name\] \+ \[data-ws-members-cell\] > \.wip-hub-meta > \.wip-hub-meta-kind\[data-audience="open"\]$/);
   assert.match(read('public/css/app.css'), /\.dev-ws-invite \{\s+display: flex; flex-direction: column; gap: 10px;/);
   assert.match(read('public/css/app.css'), /\.dev-ws-invite-line \{ display: flex; flex-direction: column; gap: 2px; min-width: 0; \}/);
 });

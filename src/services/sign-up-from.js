@@ -29,6 +29,7 @@ const SIGN_UP_FROM = Object.freeze([
   'ask',
   'chat',
   'heart',
+  'template',
   'use',
   'story',
   'story_sign_in',

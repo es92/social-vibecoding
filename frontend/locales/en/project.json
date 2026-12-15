@@ -2453,7 +2453,7 @@
   },
   "communityCard.join.button": {
     "text": "Join",
-    "description": "Button in the action row at the top of a project's Hub, for a person who is not a member: opens a small popup asking whether to join the community."
+    "description": "The main button of the banner at the top of a project's Hub, after a plus, for a person who is not a member: opens a small popup asking whether to join the community."
   },
   "communityCard.join.question": {
     "text": "Join {{project}}?",
@@ -2473,19 +2473,51 @@
   },
   "communityCard.openApp": {
     "text": "Open app",
-    "description": "Button in the action row at the top of a project's Hub, after a play icon. Open is a verb: goes to the running app."
+    "description": "Button in the banner at the top of a project's Hub, beside Join, for somebody who has not joined; and the one button shown while the Hub is still loading. Open is a verb: goes to the running app."
   },
   "communityCard.openEditor": {
     "text": "Open editor",
-    "description": "Button in the action row at the top of a project's Hub, between Open app and Invite, after an app window icon. Opens the project's Workshop with a new private chat that starts a live preview of the app."
+    "description": "Row near the top of a project's ⋯ menu on its Hub, for a member, after an app window icon. Opens the project's Workshop with a new private chat that starts a live preview of the app."
   },
   "communityCard.invite.button": {
     "text": "Invite",
-    "description": "Button in the action row at the top of a project's Hub, for a member. A verb: opens the pane that makes an invite link to the community."
+    "description": "The main button of the banner at the top of a project's Hub, for a member, on a project that has no app to open yet (and on Homeroom's own community). A verb: opens the pane that makes an invite link to the community."
   },
   "communityCard.invite.title": {
     "text": "Invite people with a link",
-    "description": "Tooltip of the Invite button in the action row at the top of a project's Hub."
+    "description": "Tooltip of the Invite button in the banner at the top of a project's Hub."
+  },
+  "communityCard.member": {
+    "text": "You’re a member",
+    "description": "A small chip with a check at the top of the banner on a project's Hub, over the project's name, for somebody who has joined the project's community."
+  },
+  "communityCard.openNamed": {
+    "text": "Open {{project}}",
+    "description": "The main button of the banner at the top of a project's Hub, for a member. Open is a verb: goes to the running app. {{project}} is the project's name."
+  },
+  "communityCard.share.copied": {
+    "text": "Link copied",
+    "description": "Short confirmation shown after Share in a project's ⋯ menu copied the address of the project's page, on a device with no share sheet."
+  },
+  "menu.invite.title": {
+    "text": "Invite people",
+    "description": "First row of a project's ⋯ menu on its Hub, for a member: opens the pane that makes an invite link to the community. Invite is a verb."
+  },
+  "menu.invite.sub": {
+    "text": "Bring someone in with a link",
+    "description": "Second line of the row Invite people in a project's ⋯ menu."
+  },
+  "menu.share.title": {
+    "text": "Share",
+    "description": "Row near the top of a project's ⋯ menu on its Hub, on a public project: shares the address of the project's page, or copies it. Share is a verb."
+  },
+  "menu.share.sub": {
+    "text": "Send this project’s page to anyone",
+    "description": "Second line of the Share row in a project's ⋯ menu. The page is the project's public page, which anybody can open."
+  },
+  "menu.editor.sub": {
+    "text": "A new chat with a live preview of the app",
+    "description": "Second line of the row Open editor in a project's ⋯ menu on its Hub: it opens the project's Workshop with a new private chat whose live preview of the app starts at once."
   },
   "topic.frame.resizeSpecPanel": {
     "text": "Resize plan panel",

@@ -115,7 +115,10 @@ test('#3268: the hub\'s head is what it is and who is around this week', async (
     await reloadCommunity('garden-solo');
     const menu = createElement('span', { className: 'dev-ws-plus' }, createElement('button', { id: 'dev-plus-btn' }));
     const hero = renderToHtml(createElement(CommunityCard, { slug: 'garden-head', name: 'Garden', iconEmoji: '🌱', menu }));
-    assert.match(hero, /^<section class="dev-ws-hero dev-ws-hero-summary" data-ws-community="" data-audience="open">/);
+    // Round 2 (15 Dec 2026): the head is the app page's banner. With no app
+    // to open it has no picture (bare), and "You're a member" leads its words.
+    assert.match(hero, /^<section data-app-banner="hub" data-app-banner-bare="" data-ws-community="" data-audience="open" class="apb dev-ws-hero dev-ws-hero-summary"[^>]*><div class="apb-words" data-app-banner-words=""><span class="apb-chip" data-ws-member-chip=""><svg[^>]*>[\s\S]*?<\/svg>You’re a member<\/span><div class="dev-ws-hero-id" data-ws-community-id="">/);
+    assert.equal(message('project:communityCard.member'), 'You’re a member');
     assert.match(hero, /<div class="dev-ws-hero-id" data-ws-community-id=""><span class="app-icon-tile dev-ws-hero-tile" data-icon="emoji" aria-hidden="true"><span[^>]*>🌱<\/span><\/span><span class="dev-ws-hero-id-text"><h1 class="dev-ws-hero-name" data-ws-community-name="">Garden<\/h1><span class="dev-ws-hero-id-sub" data-ws-members-cell="members"><span class="wip-hub-meta"><span class="wip-hub-meta-kind" data-audience="open"><svg[^>]*>[\s\S]*?<\/svg><span class="dev-ws-hero-audience" data-ws-community-audience="">Public community<\/span><\/span><button type="button" class="wip-hub-meta-people" data-ws-members-open=""[^>]*>(?:<span class="dev-ws-hero-faces"[\s\S]*?<\/span><\/span>)?266 members<\/button><\/span><\/span><\/span><\/div>/,
       'the tile and the name over who it is for and how many are in it');
     const at = (needle) => hero.indexOf(needle);
@@ -133,14 +136,16 @@ test('#3268: the hub\'s head is what it is and who is around this week', async (
     assert.match(solo, /<div class="dev-ws-hero-actions"><button[^>]*data-ws-community-invite=""[^>]*>(?:<svg[\s\S]*?<\/svg>)?Invite<\/button><span class="dev-ws-plus"><button id="dev-plus-btn"><\/button><\/span><\/div>/,
       'Invite, then the ⋯');
     assert.doesNotMatch(solo, /data-ws-active-people/, 'no faces: nobody else to name');
-    // Somebody outside it (an admin's look) is still deciding: the project
-    // card (the hand-off of 11 Nov 2026), its people card reading the
-    // audience's name, and no Invite: making a link is a member's.
+    assert.doesNotMatch(solo, /data-ws-member-chip/, '"Just you so far" says it: no member line on a project of one');
+    // Somebody outside it (an admin's look) is still deciding: the same
+    // banner (Round 2), reading the audience's name, with Join its main
+    // button and no Invite: making a link is a member's.
     await reloadCommunity('garden-solo-outside');
     const outside = renderToHtml(createElement(CommunityCard, { slug: 'garden-solo-outside', name: 'Garden', menu }));
-    assert.match(outside, /^<div class="dev-ws-project-card[^"]*" data-ws-community="" data-ws-project-card="" data-audience="solo">/);
-    assert.match(outside, /data-ws-community-audience=""><svg[^>]*>[\s\S]*?<\/svg><b>Just you<\/b><\/span>/);
-    assert.doesNotMatch(outside, /Just you so far|data-ws-community-invite/);
+    assert.match(outside, /^<section data-app-banner="hub" data-app-banner-bare="" data-ws-community="" data-audience="solo" class="apb dev-ws-hero dev-ws-hero-summary"/);
+    assert.match(outside, /<span class="dev-ws-hero-audience" data-ws-community-audience="">Just you<\/span>/);
+    assert.match(outside, /<div class="dev-ws-hero-actions"><span class="dev-ws-join-anchor"><button type="button" data-ws-community-join=""/);
+    assert.doesNotMatch(outside, /Just you so far|data-ws-community-invite|data-ws-member-chip/);
   } finally {
     globalThis.fetch = realFetch;
   }
@@ -153,11 +158,12 @@ test('#3268: the hub\'s head is what it is and who is around this week', async (
   assert.match(hero, /className="dev-ws-hero dev-ws-hero-summary"/, 'the hub\'s head, always');
   assert.ok(hero.indexOf('<HeroActive') < hero.lastIndexOf('<div className="dev-ws-hero-row">'), 'then what you can do');
   assert.doesNotMatch(CARD_SRC, /HeroActivity|HeroPulse/, 'who is around is one row');
-  // The people, Invite and the ⋯ lead the row; Join is across from them at
-  // its far end. "Make it public" and Leave are the ⋯'s now (#4045), and
-  // Open app gives way to the First version card while that is being built,
-  // and is the hero's again once it is live (phone review #53).
-  assert.match(CARD_SRC, /const appLive = hubAppLive\(data\);\s*const appButton = appLive \? openApp : null;/);
+  // Join leads the row and the ⋯ ends it (Round 2). "Make it public" and
+  // Leave are the ⋯'s (#4045), and Open gives way to the First version card
+  // while that is being built, and is the banner's again once it is live
+  // (phone review #53).
+  assert.match(CARD_SRC, /const appLive = hubAppLive\(data\);\s*const offersApp = !!canOpenApp && appLive;/);
+  assert.match(CARD_SRC, /const appButton = offersApp \? \(/);
   const { hubAppLive } = loadTsx(CARD);
   assert.equal(hubAppLive({ first_version: null }), true);
   assert.equal(hubAppLive({ first_version: { line: 'building' } }), false);
@@ -244,14 +250,17 @@ test('one hub from the first day: a new project leads with its tile and name, an
     const menu = createElement('span', { className: 'dev-ws-plus' }, createElement('button', { id: 'dev-plus-btn' }));
     const draw = (slug) => renderToHtml(createElement(CommunityCard, { slug, name: 'Garden', iconEmoji: '🌱', menu, canOpenApp: true }));
     const fresh = draw('garden-new');
-    assert.match(fresh, /^<section class="dev-ws-hero dev-ws-hero-summary" data-ws-community="" data-audience="solo">/,
+    assert.match(fresh, /^<section data-app-banner="hub" data-ws-community="" data-audience="solo" class="apb dev-ws-hero dev-ws-hero-summary"/,
       'the hub\'s head, as on every project');
-    assert.match(fresh, /<div class="dev-ws-hero-id" data-ws-community-id=""><span class="app-icon-tile dev-ws-hero-tile" data-icon="emoji" aria-hidden="true">[\s\S]*?<h1 class="dev-ws-hero-name" data-ws-community-name="">Garden<\/h1><span class="dev-ws-hero-id-sub" data-ws-members-cell="members"><span class="wip-hub-meta"><span class="wip-hub-meta-kind" data-audience="solo"><svg[^>]*>[\s\S]*?<\/svg><span class="dev-ws-hero-audience" data-ws-community-audience="">Just you so far<\/span><\/span><\/span><\/span><\/span><\/div><p class="dev-ws-hero-desc" data-ws-community-description="">Seeds, swaps and Sunday digs\.<\/p><div class="dev-ws-hero-row"><div class="dev-ws-hero-actions"><button[^>]*data-ws-community-open-app=""[\s\S]*?<\/button><button[^>]*data-ws-community-open-editor=""[^>]*>(?:<svg[\s\S]*?<\/svg>)?Open editor<\/button><button[^>]*data-ws-community-invite=""[^>]*>(?:<svg[\s\S]*?<\/svg>)?Invite<\/button><span class="dev-ws-plus">/,
-      'its tile and name over "Just you so far", its description, then Open app, Open editor, Invite and the ⋯');
+    assert.match(fresh, /<div class="dev-ws-hero-id" data-ws-community-id=""><span class="app-icon-tile dev-ws-hero-tile" data-icon="emoji" aria-hidden="true">[\s\S]*?<h1 class="dev-ws-hero-name" data-ws-community-name="">Garden<\/h1><span class="dev-ws-hero-id-sub" data-ws-members-cell="members"><span class="wip-hub-meta"><span class="wip-hub-meta-kind" data-audience="solo"><svg[^>]*>[\s\S]*?<\/svg><span class="dev-ws-hero-audience" data-ws-community-audience="">Just you so far<\/span><\/span><\/span><\/span><\/span><\/div><p class="dev-ws-hero-desc" data-ws-community-description="">Seeds, swaps and Sunday digs\.<\/p><div class="dev-ws-hero-row"><div class="dev-ws-hero-actions"><button[^>]*data-ws-community-open-app=""[^>]*><span class="truncate">Open Garden<\/span><\/button><span class="dev-ws-plus">/,
+      'its tile and name over "Just you so far", its description, then Open <name> and the ⋯, which holds Invite people and Open editor (Round 2)');
     assert.doesNotMatch(fresh, /data-ws-active-people|dev-ws-hero-week|data-ws-seats/, 'nobody else to name, and no first week\'s row');
     // A link out does not make it a private community: somebody joining does.
     const link = draw('garden-new-link');
-    assert.match(link, /data-ws-community-audience="">Just you so far<\/span>[\s\S]*data-ws-community-invite=""/);
+    assert.match(link, /data-ws-community-audience="">Just you so far<\/span>[\s\S]*data-ws-community-open-app=""/);
+    // With no app to open yet, Invite is the banner's main button.
+    assert.match(renderToHtml(createElement(CommunityCard, { slug: 'garden-new-link', name: 'Garden', menu })),
+      /data-ws-community-audience="">Just you so far<\/span>[\s\S]*<button type="button" data-ws-community-invite=""[^>]*class="apb-btn apb-btn-sun apb-btn-grow">/);
     assert.doesNotMatch(link, /Private community|data-ws-seats|dev-ws-hero-seat/);
     // A group in its first week reads as any group does: who is around too.
     const group = draw('garden-new-group');
@@ -280,9 +289,10 @@ test('#3276: the hero\'s rows wrap instead of running past a phone\'s edge', () 
   };
   assert.match(rule('.dev-ws-hero-people'), /display: flex; flex-wrap: wrap;/);
   assert.match(rule('.dev-ws-hero-row > .dev-ws-hero-actions'), /min-width: 0; flex-wrap: wrap;/);
-  assert.match(rule('.dev-ws-hero-member'), /margin-inline-start: auto; flex: none;/);
-  // The Join popup hangs from the right of its button, which ends the row.
-  assert.match(CSS, /\.dev-ws-hero \.dev-ws-hero-member \.dev-ws-join-pop \{ inset-inline-start: auto; inset-inline-end: -6px; \}/);
+  // Round 2 (15 Dec 2026): Join leads the banner's row, so its popup hangs
+  // from its start edge; the far-end slot it had is gone.
+  assert.doesNotMatch(CSS, /\.dev-ws-hero-member/);
+  assert.match(CSS, /\.dev-ws-hero-summary \.dev-ws-hero-actions \.dev-ws-join-pop \{\s*inset-inline: 0 auto;/);
   // THE HUB'S HEAD stacks on a phone: name, description, who is around, then
   // the actions. From 768px the actions sit across from the name, packed
   // into the hole beside it, and the ⋯'s menu opens leftward into the column.
@@ -581,9 +591,9 @@ test('Needs you has no toggle: it is a page of its own, the header its way back'
   assert.match(read('public/js/app.js'), /'workshop-screen': \['arrow', '\/'\],/);
 });
 
-// ── Still deciding: the project card (the hand-off of 11 Nov 2026) ───────
+// ── Still deciding: the same banner (Round 2 of the app pages, 15 Dec 2026) ──
 
-test('signed in but not in it: the hub leads with the project card, Open app, Join and the ⋯, and the people card under it', async () => {
+test('signed in but not in it: the hub leads with the banner, Join, Open app and the ⋯; a member keeps it, with Open <name>', async () => {
   const { CommunityCard, reloadCommunity } = loadTsx(CARD);
   const five = ['evan', 'talha', 'zura', 'scraido2', 'kempis'].map((u, i) => ({ id: i + 1, username: u, display_name: null }));
   const record = (slug, member) => community({
@@ -602,37 +612,44 @@ test('signed in but not in it: the hub leads with the project card, Open app, Jo
   try {
     await reloadCommunity('garden-outsider');
     await reloadCommunity('garden-member');
-    const menu = (place) => createElement('span', { className: 'dev-ws-plus', 'data-place': place });
+    // The ⋯ is handed what the banner wants it to lead with (HubMenuActs).
+    const menu = (acts) => createElement('span', {
+      className: 'dev-ws-plus',
+      'data-acts': Object.keys(acts).filter((k) => acts[k]).join(','),
+    });
     const html = renderToHtml(createElement(CommunityCard, { slug: 'garden-outsider', name: 'Garden', canOpenApp: true, menu }));
-    // (React's server render hoists a preload for the card's picture ahead of it.)
-    assert.match(html, /^(?:<link rel="preload" as="image" href="\/app-illustrations\/abc"\/>)?<div class="dev-ws-project-card[^"]*" data-ws-community="" data-ws-project-card="" data-audience="open"><section data-project-card="hub"/);
-    assert.match(html, /style="background:var\(--community-tint, #2a2e34\)"/, 'in the project\'s colour');
+    // (React's server render hoists a preload for the banner's picture ahead of it.)
+    assert.match(html, /^(?:<link rel="preload" as="image" href="\/app-illustrations\/abc"\/>)?<section data-app-banner="hub" data-ws-community="" data-audience="open" class="apb dev-ws-hero dev-ws-hero-summary" style="--apb-color:var\(--community-tint, #2a2e34\)"><div class="apb-pic" data-app-banner-pic=""><div data-project-preview=""/);
     // Its picture: the featured illustration, and no video in the first
-    // render (the loop mounts after, where it may play).
+    // render (the loop mounts after, where it may play); "Open full screen"
+    // on it, the press that opens the app.
     assert.match(html, /<img src="\/app-illustrations\/abc"/);
     assert.doesNotMatch(html, /<video/);
-    assert.match(html, /<h1 data-project-card-name=""[^>]*>Garden<\/h1>/);
-    assert.match(html, /data-project-card-description=""[^>]*>Seeds, swaps and Sunday digs\.</);
-    // Open app, the same Join (popup and all), and the ⋯ drawn for the card.
-    const actions = html.slice(html.indexOf('data-project-card-actions'));
-    assert.ok(actions.indexOf('data-ws-community-open-app') < actions.indexOf('data-ws-community-join'));
-    assert.ok(actions.indexOf('data-ws-community-join') < actions.indexOf('data-place="card"'));
-    assert.match(html, /<button type="button" data-ws-community-join="" aria-haspopup="dialog" aria-expanded="false" class="rounded-full bg-violet-600 /);
-    // Who is around, in its own card: the faces and names a signed-in
-    // viewer reads on the hub, and who it is for.
-    assert.match(html, /<div data-ws-people-card=""[^>]*>[\s\S]*data-ws-active-people="34"[\s\S]*data-ws-community-audience=""/);
-    assert.doesNotMatch(html, /dev-ws-hero-id|data-ws-community-invite/, 'not the member\'s hero');
+    assert.match(html, /data-project-preview-open=""[^>]*><span data-project-preview-open-label="" class="apb-open-pill [^"]*"><svg[^>]*>[\s\S]*?<\/svg>Open full screen<\/span><\/button>/);
+    assert.equal(message('auth:guest.project.card.openFullScreen'), 'Open full screen');
+    // The words: the hub's own head, the name the page's one large heading.
+    assert.match(html, /<div class="apb-words" data-app-banner-words=""><div class="dev-ws-hero-id" data-ws-community-id="">[\s\S]*?<h1 class="dev-ws-hero-name" data-ws-community-name="">Garden<\/h1>/);
+    assert.match(html, /<p class="dev-ws-hero-desc" data-ws-community-description="">Seeds, swaps and Sunday digs\.<\/p>/);
+    // Who is around: the faces and names a signed-in viewer reads on the hub.
+    assert.match(html, /data-ws-active-people="34"/);
+    // Join (popup and all) is the main button, Open app the white second,
+    // and the ⋯ last, handed Share alone: Invite and the editor are a member's.
+    assert.match(html, /<div class="dev-ws-hero-actions"><span class="dev-ws-join-anchor"><button type="button" data-ws-community-join="" aria-haspopup="dialog" aria-expanded="false" class="apb-btn apb-btn-sun apb-btn-grow"><svg[^>]*>[\s\S]*?<\/svg>Join<\/button><\/span><button type="button" data-ws-community-open-app="" class="apb-btn apb-btn-white apb-btn-grow dev-ws-open-app"><span class="truncate">Open app<\/span><\/button><span class="dev-ws-plus" data-acts="share"><\/span><\/div>/);
+    assert.doesNotMatch(html, /data-ws-community-invite|data-ws-member-chip|data-project-card|data-ws-people-card/, 'no Invite and no member line; the old project card and people card are gone');
     // Zero says nothing: a project nobody is in yet says who it is for alone.
     await reloadCommunityAs('garden-empty', { member_count: 0, members: [], activity: null });
     const empty = renderToHtml(createElement(CommunityCard, { slug: 'garden-empty', name: 'Garden', canOpenApp: true, menu }));
-    assert.match(empty, /<span class="dev-ws-hero-count" data-ws-members-cell="members"><span class="dev-ws-hero-audience" data-ws-community-audience=""><svg[^>]*>[\s\S]*?<\/svg><b>Public community<\/b><\/span><\/span>/);
+    assert.match(empty, /<span class="wip-hub-meta-kind" data-audience="open"><svg[^>]*>[\s\S]*?<\/svg><span class="dev-ws-hero-audience" data-ws-community-audience="">Public community<\/span><\/span><\/span><\/span><\/span><\/div>/);
     assert.doesNotMatch(empty, /0 members|data-ws-active-people/);
-    // A member keeps the hub's own hero, the ⋯ drawn for it.
+    // A member keeps the same banner: "You're a member" leads its words, Open
+    // <name> is the main button, and the ⋯ leads with Invite people, Share
+    // and Open editor.
     const member = renderToHtml(createElement(CommunityCard, { slug: 'garden-member', name: 'Garden', canOpenApp: true, menu }));
-    // (Its poster is the same picture, preloaded the same way.)
-    assert.match(member, /^(?:<link rel="preload" as="image" href="\/app-illustrations\/abc"\/>)?<section (?:data-has-preview="" )?class="dev-ws-hero dev-ws-hero-summary"/);
-    assert.match(member, /data-place="hero"/);
-    assert.doesNotMatch(member, /data-project-card/);
+    assert.match(member, /^(?:<link rel="preload" as="image" href="\/app-illustrations\/abc"\/>)?<section data-app-banner="hub" data-ws-community="" data-audience="open" class="apb dev-ws-hero dev-ws-hero-summary"/);
+    assert.match(member, /<div class="apb-words" data-app-banner-words=""><span class="apb-chip" data-ws-member-chip="">/);
+    assert.match(member, /<div class="dev-ws-hero-actions"><button type="button" data-ws-community-open-app="" class="apb-btn apb-btn-sun apb-btn-grow dev-ws-open-app"><span class="truncate">Open Garden<\/span><\/button><span class="dev-ws-plus" data-acts="invite,share,editor"><\/span><\/div>/);
+    assert.equal(message('project:communityCard.openNamed', { project: 'Garden' }), 'Open Garden');
+    assert.doesNotMatch(member, /data-ws-community-join|data-ws-community-invite=/, 'no Join, and Invite is the ⋯\'s');
   } finally {
     globalThis.fetch = realFetch;
   }

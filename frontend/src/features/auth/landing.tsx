@@ -868,6 +868,7 @@ export function intentTitle(intent: GuestIntent, t: Translate, waitlist: boolean
     case 'ask': return waitlist ? t('auth:guest.sheet.waitlistAsk') : t('auth:guest.sheet.ask');
     case 'chat': return waitlist ? t('auth:guest.sheet.waitlistChat', { project }) : t('auth:guest.sheet.chat', { project });
     case 'heart': return waitlist ? t('auth:guest.sheet.waitlistHeart', { project }) : t('auth:guest.sheet.heart', { project });
+    case 'template': return waitlist ? t('auth:guest.sheet.waitlistTemplate', { project }) : t('auth:guest.sheet.template', { project });
     default: return t('auth:guest.sheet.use', { project });
   }
 }

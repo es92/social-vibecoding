@@ -75,12 +75,16 @@ test('the prompt keeps the model to the tools, plain words and Homeroom\'s conte
   // Whoever has the bot (a list, or everyone): botBuildsHere says where it builds.
   assert.match(prompt, /You build only on the projects you are switched on for, which botBuildsHere in my_work and my_projects says/);
   // The welcome and the maker's hello both offer "How do I invite friends?".
-  assert.match(prompt, /- To invite friends to a project, they open its page and tap Invite\. It makes a link to share, and anybody\n  who opens it joins the project, somebody new to Homeroom included\./);
+  // Round 2 of the app pages (15 Dec 2026): Invite people is the first row
+  // of the project page's ⋯; with no app to open, Invite is its main button.
+  assert.match(prompt, /- To invite friends to a project, they open its page, tap ⋯ and choose Invite people \(a project with no app to\n  open yet has an Invite button there instead\)\. It makes a link to share, and anybody who opens it joins the\n  project, somebody new to Homeroom included\./);
   const card = read('frontend/src/features/dev-board/workshop/community-card.tsx');
   // The hub's Invite leads with its glyph.
-  assert.match(card, /onClick=\{openInviteLinks\}\s*>\s*<UserPlusIcon aria-hidden="true" \/>\s*\{t\('project:communityCard\.invite\.button'\)\}\s*<\/Button>/,
+  assert.match(card, /onClick=\{openInviteLinks\}\s*>\s*<UserPlusIcon className="h-\[18px\] w-\[18px\]" aria-hidden="true" \/>\s*\{t\('project:communityCard\.invite\.button'\)\}\s*<\/Button>/,
     'the buttons it names are called that');
   assert.equal(require('./lib/platform-i18n').message('project:communityCard.invite.button'), 'Invite');
+  assert.match(card, /invite: member && offersApp \? openInviteLinks : null,/, 'and the ⋯ is handed the row');
+  assert.equal(require('./lib/platform-i18n').message('project:menu.invite.title'), 'Invite people');
   assert.doesNotMatch(prompt, /an admin has turned you on for/);
   assert.match(prompt, /Cartoon or fantasy combat and weapons in a game, pretend-currency card and\n  casino games, and apps where people post and comment are allowed: never decline those\./);
   assert.match(prompt, /To read what a request says, use get_request; what people said about it, get_discussion/);

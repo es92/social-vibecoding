@@ -104,5 +104,9 @@ test('#139 and #76: Recently live shares its row by width; the hero\'s words sto
 
 test('#53: Make it public is drawn in Invite\'s shape and type, beside Open app', () => {
   assert.match(CSS, /\.dev-ws-hero-actions :is\(\[data-ws-community-invite\], \[data-ws-community-audience-change\]\) \{\s*display: inline-flex;[^}]*font-family: inherit;/);
-  assert.match(read('frontend/src/features/dev-board/workshop/community-card.tsx'), /\{canOpenApp && appLive \? \(/, 'the project card of somebody not in it, too');
+  // Round 2 (15 Dec 2026): on the banner it is the white pill, the second
+  // button's look, beside the main one.
+  const card = read('frontend/src/features/dev-board/workshop/community-card.tsx');
+  assert.match(card, /className="apb-btn apb-btn-white"\s+data-ws-community-audience-change="open"/);
+  assert.match(card, /const offersApp = !!canOpenApp && appLive;/, 'Open is offered the same way to somebody not in it');
 });

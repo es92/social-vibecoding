@@ -132,7 +132,9 @@ test('Try it where it can open here: the viewer anywhere, the app\'s own address
   assert.match(read(DISCOVER), /<TryLink app=\{app\} className="flex min-w-0 flex-col items-center gap-1\.5 no-underline" onOpenInside=\{open\} inside=\{signedIn\}>/);
   assert.match(read(PROJECT), /const canTry = signedIn \|\| canTryHere\(app, inHomeroomApp\(\)\);/);
   assert.match(read(PROJECT), /const openInside = signedIn \|\| preview \|\| app\.guest_ready === true;/);
-  assert.match(read(PROJECT), /\{canTry \? \(\s+<TryLink app=\{app\} inside=\{openInside\} onOpenInside=\{onOpenInside\} className=\{CARD_OPEN_BTN\}>/);
+  // Round 2 (15 Dec 2026): Open is the white second button beside Join, and
+  // the main one for somebody signed in (who has no Join).
+  assert.match(read(PROJECT), /\{canTry \? \(\s+<TryLink app=\{app\} inside=\{openInside\} onOpenInside=\{onOpenInside\} className=\{signedIn \? CARD_MAIN_BTN : CARD_SECOND_BTN\}>/);
   // The opener is handed the link that was pressed, for the app to grow out of.
   assert.match(read(DISCOVER), /e\.preventDefault\(\);\s+onOpenInside\(app, e\.currentTarget\);/);
   // Rendered as a visitor with no account: an app with a guest's view keeps
@@ -746,7 +748,7 @@ test('while the directory loads, placeholders; when it cannot be read, a line an
 
 const projectProps = (app) => ({ app, primaryClass: 'pill', onIntent() {}, onOpenInside() {}, onShare() {} });
 
-test('a project page: All communities, the project card in its colour with Open <name>, Join and Share, and no Pin or tabs', () => {
+test('a project page: All communities, the banner with Join, Open app and the ⋯ that holds Share and Use as template, and no Pin or tabs', () => {
   const html = renderComponent(PROJECT, 'GuestProject', projectProps(APPS[0]));
   assert.match(html, /data-guest-project="game-corner"/);
   assert.match(html, /<button type="button" data-guest-all-communities=""[^>]*><svg[^>]*>[\s\S]*?<\/svg>All communities<\/button>/);
@@ -755,39 +757,68 @@ test('a project page: All communities, the project card in its colour with Open 
   // header's periwinkle tint, which is the header's own ink.
   assert.match(html, /data-guest-all-communities="" class="un-touch-target inline-flex h-9 items-center gap-1 self-start rounded-full bg-\[var\(--one-surface\)\] [^"]*shadow-\[inset_0_0_0_1px_var\(--one-edge-line\),1\.5px_1\.5px_0_0_var\(--one-edge-shade\)\] mb-3\.5"/);
   assert.doesNotMatch(read(PROJECT), /--brand-tint|--brand-ink/);
-  // Pressing the card's picture opens the app, as the first button does: one
-  // layer over the picture, for a pointer or a finger only (the Open button
-  // beside it is the same action with a name).
-  assert.match(html, /<div data-project-preview="" data-guest-hero=""[^>]*>[\s\S]*?<button type="button" tabindex="-1" aria-hidden="true" data-project-preview-open="" class="absolute inset-0 h-full w-full cursor-pointer rounded-2xl hover:bg-white\/10"><\/button><\/div>/);
-  assert.match(html, /<section data-project-card="guest" data-guest-project-band=""/);
-  assert.match(html, /<h1 data-project-card-name=""[^>]*>Game Corner<\/h1>/);
-  assert.match(html, /<p data-project-card-description=""[^>]*>Classic games, fresh every day\.<\/p>/);
-  // Open, by name, where the app has a view for somebody with no account.
-  assert.match(html, /<a href="https:\/\/game-corner\.example" data-guest-try="game-corner"[^>]*><span class="truncate">Open Game Corner<\/span><\/a>/);
-  assert.equal(message('auth:guest.project.openNamed', { project: 'Game Corner' }), 'Open Game Corner');
+  // THE BANNER (Round 2 of the app pages, 15 Dec 2026): the picture, then
+  // the words, on the brand's sky. Pressing the picture opens the app, as
+  // Open app does: one layer over it, for a pointer or a finger only (the
+  // button beside it is the same action with a name), wearing "Open full
+  // screen" in its corner.
+  assert.match(html, /<section data-app-banner="guest" data-project-card="guest" data-guest-project-band="" class="apb" style="--apb-color:[^"]+"><div class="apb-pic" data-app-banner-pic=""><div data-project-preview="" data-guest-hero=""[^>]*>[\s\S]*?<button type="button" tabindex="-1" aria-hidden="true" data-project-preview-open="" class="absolute inset-0 flex h-full w-full cursor-pointer items-end justify-end rounded-2xl p-2\.5 hover:bg-white\/10"><span data-project-preview-open-label="" class="apb-open-pill [^"]*"><svg[^>]*>[\s\S]*?<\/svg>Open full screen<\/span><\/button><\/div><\/div><div class="apb-words" data-app-banner-words="">/);
+  assert.equal(message('auth:guest.project.card.openFullScreen'), 'Open full screen');
+  assert.match(html, /<h1 data-project-card-name="" class="apb-name [^"]*">Game Corner<\/h1>/);
+  assert.match(html, /<p data-project-card-description="" class="apb-desc line-clamp-2">Classic games, fresh every day\.<\/p>/);
+  // Its row: Join, the main button; Open app, the white one, where the app
+  // has a view for somebody with no account; then the ⋯.
+  assert.match(html, /<div data-project-card-actions="" class="apb-actions"><button type="button" data-guest-join-project="" class="apb-btn apb-btn-sun apb-btn-grow"><svg[^>]*>[\s\S]*?<\/svg>Join<\/button><a href="https:\/\/game-corner\.example" data-guest-try="game-corner" class="apb-btn apb-btn-white apb-btn-grow"><span class="truncate">Open app<\/span><\/a><div class="apb-more relative shrink-0" data-banner-more=""><button type="button" data-banner-more-button="" aria-haspopup="menu" aria-expanded="false" aria-label="More options" title="More options" class="apb-btn apb-btn-white apb-btn-round">/);
+  assert.equal(message('auth:guest.project.openApp'), 'Open app');
+  assert.equal(message('auth:guest.project.more'), 'More options');
   assert.doesNotMatch(html, /data-guest-use=|data-guest-needs-account=/);
-  assert.match(html, /data-guest-join-project=""/);
-  assert.match(html, new RegExp(`data-guest-share="" aria-label="${message('auth:guest.project.share')}"`));
+  // The ⋯ holds Share and Use as template; closed, it draws no menu.
+  assert.doesNotMatch(html, /data-banner-more-menu|data-guest-share=/);
+  assert.match(read(PROJECT), /\{ key: 'share', icon: <ShareIcon aria-hidden="true" \/>, label: t\('auth:guest\.project\.share'\), onSelect: \(\) => onShare\(app\) \},\s*\{ key: 'template', icon: <AppWindowIcon aria-hidden="true" \/>, label: t\('auth:guest\.project\.useAsTemplate'\), onSelect: useAsTemplate \},/);
+  assert.equal(message('auth:guest.project.useAsTemplate'), 'Use as template');
+  // Somebody signed in (a waitlisted account) has no Join: Open, by name, is
+  // their main button, and Share stands alone beside it.
+  const signedIn = renderComponent(PROJECT, 'GuestProject', { ...projectProps(APPS[0]), signedIn: true });
+  assert.match(signedIn, /<div data-project-card-actions="" class="apb-actions"><a [^>]*data-guest-try="game-corner" class="apb-btn apb-btn-sun apb-btn-grow"><span class="truncate">Open Game Corner<\/span><\/a><button type="button" data-guest-share="" aria-label="Share" class="apb-btn apb-btn-white apb-btn-round">/);
+  assert.equal(message('auth:guest.project.openNamed', { project: 'Game Corner' }), 'Open Game Corner');
+  assert.doesNotMatch(signedIn, /data-guest-join-project|data-banner-more|data-guest-template/);
   // #6433 asked for Pin to go from the signed-out page; the tabs went with
   // the rebuild (the hand-off of 11 Nov 2026).
   assert.doesNotMatch(html, /data-guest-pin-project|role="tablist"|data-guest-tab=|data-guest-members-only/);
-  // Who is around: numbers only, from the minimums, as one line in the
-  // card under its buttons (the signed-out page's redesign, 26 Nov 2026).
-  // Its members now; the week's count comes with the overview.
+  // Who is around: numbers only, over the buttons (Round 2), with a few
+  // drawn faces that are pictures, not the people. How many built it now;
+  // the week's count comes with the overview.
   const words = text(html);
-  assert.equal(message('auth:guest.project.audienceMembers', { count: 87 }), '<0>Public community</0> · 87 members');
-  assert.ok(words.includes('Public community'));
-  assert.ok(words.includes('· 87 members'));
-  assert.doesNotMatch(html, /data-guest-people-active/);
+  assert.match(html, /<div data-guest-people="" class="apb-people"><span class="apb-faces" aria-hidden="true">(?:<img src="\/brand\/groups\/avatar-[fm]\d\.webp" alt="" width="30" height="30" decoding="async" draggable="false"\/>){3}<\/span><span class="apb-people-words"><span data-guest-people-collaborators=""><b>3<\/b> collaborators<\/span><\/span><\/div>/);
+  assert.equal(message('auth:guest.project.people.collaborators', { count: 3 }), '<0>3</0> collaborators');
+  assert.equal(message('auth:guest.project.people.collaborators', { count: 1 }), '<0>1</0> collaborator');
+  assert.doesNotMatch(html, /data-guest-people-active|data-guest-people-members/);
   const card = html.slice(html.indexOf('data-guest-project-band'), html.indexOf('</section>'));
-  assert.ok(card.indexOf('data-project-card-actions') < card.indexOf('data-guest-people=""'), 'under the buttons, in the card');
-  // The join card: a game is played, and the line without a count before the
-  // month's is known. No "Made together" label over it.
-  assert.ok(words.includes(message('auth:guest.project.madeByPlayers')));
-  assert.ok(words.includes(message('auth:guest.project.membersVote')));
-  assert.equal(message('auth:guest.project.membersVote'), 'Members vote on every change.');
-  assert.match(html, /data-guest-made-join=""[^>]*>Sign up to vote and suggest</);
-  assert.doesNotMatch(html, /Made together/);
+  assert.ok(card.indexOf('data-guest-people=""') < card.indexOf('data-project-card-actions'), 'over the buttons, in the banner');
+  // HOW THIS APP WORKS, a strip under the banner: three points, each its
+  // tile, a title and a line.
+  const how = html.slice(html.indexOf('<section data-guest-how=""'), html.indexOf('data-guest-cols'));
+  assert.match(how, /<span data-ghp-cap="">How this app works<\/span><h2 data-ghp-serif="" class="[^"]*">Its collaborators own it<\/h2>/);
+  assert.deepEqual([...how.matchAll(/<div data-guest-how-point="(\w+)"[^>]*><span data-ghp-tag="(\w+)"[^>]*aria-hidden="true">/g)].map((m) => [m[1], m[2]]),
+    [['run', 'run'], ['change', 'change'], ['votes', 'votes']]);
+  for (const [key, title, sub] of [
+    ['run', 'Run by its collaborators', 'No company decides'],
+    ['change', 'Anyone can change it', 'Describe it, Homeroom builds it'],
+    ['votes', 'Votes make it live', 'Enough yes votes and it ships'],
+  ]) {
+    assert.equal(message(`auth:guest.project.how.${key}.title`), title);
+    assert.equal(message(`auth:guest.project.how.${key}.sub`), sub);
+    assert.ok(text(how).includes(title) && text(how).includes(sub), `${key} is on the strip`);
+  }
+  assert.ok(html.indexOf('</section>') < html.indexOf('<section data-guest-how=""'), 'under the banner');
+  // The join card: Help build it, and the button that says what joining is for.
+  assert.equal(message('auth:guest.project.helpBuild.title'), 'Help build it');
+  assert.equal(message('auth:guest.project.helpBuild.sub'), 'Suggest changes. Vote on what ships.');
+  assert.ok(words.includes('Help build it') && words.includes('Suggest changes. Vote on what ships.'));
+  assert.match(html, /data-guest-made-join=""[^>]*>Sign up to contribute</);
+  assert.doesNotMatch(html, /Made together|Members vote on every change|Sign up to vote and suggest/);
+  // Without the directory's other apps (See what visitors see), no More open apps.
+  assert.doesNotMatch(html, /data-guest-more-apps/);
 });
 
 test('a project page reads its overview: counts from the minimums in the card, no What it\'s like, two changes then the rest, what went live this month and who approved it', () => {
@@ -810,13 +841,12 @@ test('a project page reads its overview: counts from the minimums in the card, n
   const page = (o) => renderComponent(PROJECT, 'GuestProject', { ...projectProps(o.app), initialOverview: o });
   const html = page(overview());
   const words = text(html);
-  assert.ok(words.includes(message('auth:guest.project.activeWeek_other', { count: 34 })));
-  // Members and the week's people, on one line in the card, a dot between.
-  assert.match(html, /<p data-guest-people=""[^>]*><svg[\s\S]*?data-guest-people-members=""[\s\S]*?<span aria-hidden="true">·<\/span><b data-guest-people-active=""/);
+  // How many built it and the week's people, on one line in the banner, a
+  // dot between; the overview's count of builders wins over the directory's.
+  assert.match(html, /<span class="apb-people-words"><span data-guest-people-collaborators=""><b>3<\/b> collaborators<\/span><span aria-hidden="true"> · <\/span><span data-guest-people-active=""><b>34<\/b> active this week<\/span><\/span>/);
+  assert.equal(message('auth:guest.project.people.active', { count: 34 }), '<0>34</0> active this week');
   // What it's like is gone: Recently live shows the same changes.
   assert.doesNotMatch(html, /data-guest-like/);
-  assert.equal(message('auth:guest.project.membersVoteMonth_other', { count: 39 }), 'Members vote on every change. 39 went live this month.');
-  assert.ok(words.includes(message('auth:guest.project.membersVoteMonth_other', { count: 39 })));
   // Up for a vote · 13: two rows, then the rest, which See all opens in place.
   assert.ok(words.includes(message('auth:guest.project.upForVoteCount_other', { count: 13 })));
   assert.equal([...html.matchAll(/<div data-guest-vote="/g)].length, 2);
@@ -829,7 +859,13 @@ test('a project page reads its overview: counts from the minimums in the card, n
   // Vote button, drawn from 768 to 1023.98px) has no window left.
   assert.match(html, /<div data-guest-vote="1"[^>]*><button type="button" data-guest-vote-open=""/);
   assert.match(html, new RegExp(`<span class="relative h-\\[72px\\] w-\\[72px\\] shrink-0 [^"]*"><img src="${pic(101)}"`));
-  assert.ok(words.includes(message('auth:guest.project.yes_other', { count: 11 })));
+  // The tally in words: how many voted yes, in green with a check, and how
+  // many voted no only when somebody did (Round 2).
+  assert.match(html, /<span data-guest-vote-yes="" class="inline-flex items-center gap-1 text-\[color:var\(--ghp-yes\)\]"><svg[^>]*>[\s\S]*?<\/svg>11 voted yes<\/span><\/span>/);
+  assert.equal(message('auth:guest.project.votedYes', { count: 1 }), '1 voted yes');
+  assert.doesNotMatch(html, /data-guest-vote-no/);
+  const split = page(overview({ votes: [{ id: 5, pr_number: 5, title: 'Change 5', summary: null, yes: 12, no: 2, pictures: null }] }));
+  assert.match(split, /12 voted yes<\/span><span data-guest-vote-no="" class="text-\[color:var\(--ghp-no\)\]">2 voted no<\/span>/);
   assert.doesNotMatch(html, /data-guest-vote-btn|Before · After|What change 1 does\./);
   // Two columns from 768px: a 300px side column beside the Discussion, 340px from 1024px.
   assert.match(html, /<div data-guest-cols="" class="flex flex-col md:mt-8 md:grid md:grid-cols-\[300px_minmax\(0,1fr\)\] md:items-start md:gap-5 lg:grid-cols-\[340px_minmax\(0,1fr\)\] lg:gap-6"><div data-guest-side="" class="contents md:flex md:min-w-0 md:flex-col /);
@@ -845,15 +881,49 @@ test('a project page reads its overview: counts from the minimums in the card, n
   assert.doesNotMatch(row13, /data-guest-merged-approved/);
   assert.match(html, /data-guest-live-more=""[\s\S]*?36 more live this month/);
   assert.doesNotMatch(html, /username|Homeroom bot/, 'no names');
-  // Under the minimums a count says nothing; under three pictures, no strip;
-  // with nothing this month, no count sentence and no more row.
+  // Under its minimum the week's count says nothing (how many built it is
+  // said from one, as Featured's card says it); under three pictures, no
+  // strip; with nothing this month, no more row.
   const quiet = page(overview({
     activity: { active_week: 4, merged_month: 0 },
     merged: overview().merged.slice(0, 2),
     app: { ...APPS[0], member_count: 12, builders: 1, open_votes: 3 },
   }));
-  assert.doesNotMatch(quiet, /data-guest-people|data-guest-like=|data-guest-live-more/);
-  assert.ok(text(quiet).includes(message('auth:guest.project.membersVote')));
+  assert.match(quiet, /<span data-guest-people-collaborators=""><b>1<\/b> collaborator<\/span><\/span><\/div>/);
+  assert.doesNotMatch(quiet, /data-guest-people-active|data-guest-like=|data-guest-live-more/);
+  const nobody = page(overview({ activity: { active_week: 4, merged_month: 0 }, app: { ...APPS[0], builders: 0 } }));
+  assert.doesNotMatch(nobody, /data-guest-people/, 'no line at all with neither count to say');
+});
+
+test('the foot of a project page: Use as template in its own box, then More open apps on Homeroom', () => {
+  const { moreApps } = loadTsx(PROJECT);
+  // Other projects only, in the directory's order, three at most.
+  assert.deepEqual(moreApps(APPS, 'game-corner').map((a) => a.slug), ['todo-list', 'fresh-one']);
+  assert.deepEqual(moreApps([...APPS, { slug: 'a' }, { slug: 'b' }], 'game-corner').map((a) => a.slug), ['todo-list', 'fresh-one', 'a']);
+  assert.deepEqual(moreApps(null, 'game-corner'), []);
+  const html = renderComponent(PROJECT, 'GuestProject', { ...projectProps(APPS[0]), others: APPS });
+  // The template box: what a copy carries and what it leaves, in a game's words.
+  assert.match(html, /<section data-guest-template=""[^>]*><span data-ghp-template-tile=""[^>]*aria-hidden="true"><svg[^>]*>[\s\S]*?<\/svg><\/span><div[^>]*><h2 data-ghp-serif="" class="[^"]*">Want one for your own group\?<\/h2><p data-ghp-mut="" class="[^"]*">Use Game Corner as a template: you get the app, with none of its members, posts or game history\. This one keeps growing here\.<\/p><\/div><button type="button" data-guest-template-use="" class="apb-btn apb-btn-white apb-btn-sm shrink-0"><svg[^>]*>[\s\S]*?<\/svg>Use as template<\/button><\/section>/);
+  assert.equal(message('auth:guest.project.template.body', { project: 'Todo List' }),
+    'Use Todo List as a template: you get the app, with none of its members, posts or data. This one keeps growing here.');
+  // It asks to sign up for that, and the sheet says so.
+  const src = read(PROJECT);
+  assert.match(src, /const useAsTemplate = \(\) => onIntent\(\{ kind: 'template', app \}\);/);
+  assert.match(src, /data-guest-template-use=""[\s\S]{0,120}?onClick=\{useAsTemplate\}/);
+  assert.match(read(LANDING), /case 'template': return waitlist \? t\('auth:guest\.sheet\.waitlistTemplate', \{ project \}\) : t\('auth:guest\.sheet\.template', \{ project \}\);/);
+  assert.equal(message('auth:guest.sheet.template', { project: 'Game Corner' }), 'Sign up to use Game Corner as a template');
+  assert.equal(message('auth:guest.sheet.waitlistTemplate', { project: 'Game Corner' }), 'Create your account to use Game Corner as a template');
+  // More open apps: a card each, a door to that project's page, with how
+  // many are in it when anybody is; Explore all is the way back to the list.
+  assert.ok(html.indexOf('data-guest-template=""') < html.indexOf('data-guest-more-apps=""'), 'under the template box');
+  assert.match(html, /<section data-guest-more-apps=""[^>]*><div[^>]*><h2 data-ghp-cap="">More open apps on Homeroom<\/h2><button type="button" data-guest-more-apps-all=""[^>]*>Explore all<\/button><\/div>/);
+  assert.match(html, /<a href="\/app\/todo-list" data-guest-more-app="todo-list"[^>]*>[\s\S]*?<b class="[^"]*">Todo List<\/b><span data-ghp-mut="" class="[^"]*">1 member<\/span><\/span><\/a><a href="\/app\/fresh-one" data-guest-more-app="fresh-one"[^>]*>[\s\S]*?<b class="[^"]*">Fresh<\/b><\/span><\/a>/);
+  assert.doesNotMatch(html, /data-guest-more-app="game-corner"/, 'never the project the page is about');
+  assert.match(src, /data-guest-more-apps-all=""[\s\S]{0,120}?onClick=\{\(\) => onAllCommunities\?\.\(\)\}/);
+  // Somebody signed in has their own ways to make a project: no template box.
+  assert.doesNotMatch(renderComponent(PROJECT, 'GuestProject', { ...projectProps(APPS[0]), signedIn: true, others: APPS }), /data-guest-template/);
+  // The landing hands the page the directory it already read.
+  assert.match(read('frontend/src/features/guest/guest-project-page.tsx'), /<GuestProject \{\.\.\.project\} others=\{apps\} \/>/);
 });
 
 test('an app with no view for visitors yet: Sign up to open, with a line saying it needs a free account', () => {
@@ -1251,8 +1321,27 @@ test('the project card\'s picture: the still first, a loop only after mount and 
   assert.match(src, /onError=\{\(\) => \{ markPreviewFailed\(src\); setCanPlay\(false\); \}\}/);
   assert.match(src, /aria-label=\{paused \? t\('auth:guest\.project\.card\.play'\) : t\('auth:guest\.project\.card\.pause'\)\}/);
   assert.equal(message('auth:guest.project.card.previewLabel'), 'Preview');
-  // Buttons on a phone are 50px; 52px from 768px.
-  assert.match(src, /export const CARD_OPEN_BTN = 'flex h-\[50px\][^']* md:h-\[52px\]/);
+  // The banner's buttons (Round 2, 15 Dec 2026) are named here and drawn by
+  // one CSS block: 50px on a phone, 52px from 768px.
+  assert.match(src, /export const CARD_MAIN_BTN = 'apb-btn apb-btn-sun apb-btn-grow';/);
+  assert.match(src, /export const CARD_SECOND_BTN = 'apb-btn apb-btn-white apb-btn-grow';/);
+  assert.match(src, /export const CARD_ROUND_BTN = 'apb-btn apb-btn-white apb-btn-round';/);
+  const css = read('public/css/app.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.match(css, /:is\(button, a\)\.apb-btn\.apb-btn\.apb-btn\.apb-btn \{[^}]*height: 50px;/);
+  assert.match(css, /@media \(min-width: 768px\) \{\s*[^{}]*:is\(button, a\)\.apb-btn\.apb-btn\.apb-btn\.apb-btn \{ height: 52px;/);
+});
+
+test('the banner\'s ⋯: a menu button whose rows are menu items, closed until pressed', () => {
+  const CARD_TSX = 'frontend/src/features/guest/project-card.tsx';
+  const html = renderComponent(CARD_TSX, 'BannerMore', {
+    label: 'More options', items: [{ key: 'share', label: 'Share', onSelect() {} }],
+  });
+  assert.match(html, /^<div class="apb-more relative shrink-0" data-banner-more=""><button type="button" data-banner-more-button="" aria-haspopup="menu" aria-expanded="false" aria-label="More options" title="More options" class="apb-btn apb-btn-white apb-btn-round"><svg[^>]*>[\s\S]*?<\/svg><\/button><\/div>$/);
+  const src = read(CARD_TSX);
+  assert.match(src, /role="menu"[\s\S]{0,200}?data-banner-more-menu=""/);
+  assert.match(src, /role="menuitem"[\s\S]{0,200}?data-banner-more-item=\{item\.key\}/);
+  assert.match(src, /if \(e\.key === 'Escape'\)/, 'Escape closes it');
+  assert.match(src, /'ArrowDown'[\s\S]*?'ArrowUp'/, 'the arrow keys move through its rows');
 });
 
 test('See what visitors see: the visitor\'s own page under a bar with the way back, read only', () => {
