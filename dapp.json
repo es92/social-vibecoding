@@ -2251,9 +2251,9 @@
       "expectText": "Homeroom"
     },
     {
-      "name": "The hub's discussion is its Discussion card (#general as posts, with a Start a post box and the sort), beside the thin column on a wide window, For you has no #general row, and Suggest an improvement leads the hero's ⋯, Build it now next (#852 review, B8; 26 Nov 2026)",
+      "name": "The hub's discussion is its Discussion card (#general as posts, with a Start a post box and the sort), beside the thin column on a wide window, For you has no #general row, and the banner's ⋯ holds Suggest an improvement, after the banner's own actions where there are any (#852 review, B8; 26 Nov 2026; Round 2)",
       "path": "/?demo=1&ws=status#app/usernode-2d5619/workshop",
-      "expectSelector": "#dev-workshop .dev-ws[data-ws-tab=\"status\"]:has(> .dev-ws-tabbody > .dev-ws-hub-cols[data-ws-hub-cols=\"two\"] > [data-ws-hub-discussion=\"full\"] > form[data-ws-discussion-compose=\"post\"] + [data-ws-discussion-sort]):not(:has([data-ws-hub-for-you] [data-ws-channel])):not(:has([data-ws-start-change])) #dev-plus-menu > [data-plus=\"issue\"]:first-child",
+      "expectSelector": "#dev-workshop .dev-ws[data-ws-tab=\"status\"]:has(> .dev-ws-tabbody > .dev-ws-hub-cols[data-ws-hub-cols=\"two\"] > [data-ws-hub-discussion=\"full\"] > form[data-ws-discussion-compose=\"post\"] + [data-ws-discussion-sort]):not(:has([data-ws-hub-for-you] [data-ws-channel])):not(:has([data-ws-start-change])) #dev-plus-menu > [data-plus=\"issue\"]",
       "expectText": "Discussion"
     },
     {

@@ -160,3 +160,29 @@ test('the project page\'s menu has Home\'s sign-in corner, and none for a waitin
   assert.match(page, /month=\{month\} onHow=\{onHow\} account=\{project\.signedIn \? null : account\} \/>/);
   assert.match(read(LANDING), /onStart=\{startFromHome\}\n\s*account=\{menuAccount\}\n\s*\/>/);
 });
+
+// How this app works is laid out by the strip's own width, not the window's:
+// the Browse menu beside the page takes a third of a laptop's window. A
+// wrapping row of four left one pair alone on a row at 800 to 1200px and
+// squeezed each pair's lines into two at 1280px.
+test('How this app works never leaves a pair alone on a row: one grid, stepped by the strip\'s width', () => {
+  const css = read('public/css/app.css');
+  assert.match(css, /\[data-guest-how\] \{ border-radius: 22px; container: guest-how \/ inline-size; \}/);
+  assert.match(css, /\[data-guest-how-parts\] \{ display: grid; grid-template-columns: minmax\(0, 1fr\); align-items: center; gap: 0\.875rem 1\.75rem; \}/);
+  const steps = [...css.matchAll(/@container guest-how \(min-width: (\d+)px\) \{\n\s*html:root \[data-guest-h-project\] \[data-guest-how-parts\] \{ grid-template-columns: ([^;]+); \}/g)]
+    .map((m) => [Number(m[1]), m[2]]);
+  assert.deepEqual(steps, [
+    [520, '220px minmax(0, 1fr)'],
+    [780, 'repeat(3, minmax(0, 1fr))'],
+    [1000, '220px repeat(3, minmax(0, 1fr))'],
+  ]);
+  // The heading stands beside the three, then over them, then in their row.
+  assert.match(css, /\(min-width: 520px\) \{[^@]*\[data-guest-how-head\] \{ grid-row: 1 \/ span 3; \}/);
+  assert.match(css, /\(min-width: 780px\) \{[^@]*\[data-guest-how-head\] \{ grid-row: auto; grid-column: 1 \/ -1; \}/);
+  assert.match(css, /\(min-width: 1000px\) \{[^@]*\[data-guest-how-head\] \{ grid-column: auto; \}/);
+  // The parts are the grid's own children, and nothing in the markup sizes them.
+  const src = read('frontend/src/features/guest/guest-project.tsx');
+  const how = src.slice(src.indexOf('<section data-guest-how=""'), src.indexOf('</section>', src.indexOf('<section data-guest-how=""')));
+  assert.match(how, /<section data-guest-how="" className=\{cn\(PEOPLE_CARD, 'mt-4 px-5 py-4 md:mt-5'\)\}>\n\s*<div data-guest-how-parts="">\n\s*<div data-guest-how-head=""/);
+  assert.doesNotMatch(how, /flex-\[|flex-wrap/);
+});

@@ -38211,7 +38211,25 @@ html:root [data-guest-h-project] [data-ghp-cap] { margin: 0; font-size: 0.71875r
 html:root [data-guest-h-project] [data-ghp-serif] { margin: 0; font-family: var(--ghp-serif); font-weight: 460; letter-spacing: -0.03em; color: var(--ghp-ink); }
 html:root [data-guest-h-project] [data-ghp-mut] { color: var(--ghp-mut); }
 html:root [data-guest-h-project] :is([data-guest-how], [data-guest-more-apps]) b { color: var(--ghp-ink); }
-html:root [data-guest-h-project] [data-guest-how] { border-radius: 22px; }
+html:root [data-guest-h-project] [data-guest-how] { border-radius: 22px; container: guest-how / inline-size; }
+/* The strip's parts, by the strip's own width, in one grid. On a phone each
+   has its row. From 520px the heading stands beside the three, one under
+   another; from 780px it keeps a row and the three share the next evenly;
+   from 1000px all four sit on one. A wrapping row of four left one pair
+   alone at a laptop's width and squeezed their lines into two at 1280px. */
+html:root [data-guest-h-project] [data-guest-how-parts] { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 0.875rem 1.75rem; }
+@container guest-how (min-width: 520px) {
+  html:root [data-guest-h-project] [data-guest-how-parts] { grid-template-columns: 220px minmax(0, 1fr); }
+  html:root [data-guest-h-project] [data-guest-how-head] { grid-row: 1 / span 3; }
+}
+@container guest-how (min-width: 780px) {
+  html:root [data-guest-h-project] [data-guest-how-parts] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  html:root [data-guest-h-project] [data-guest-how-head] { grid-row: auto; grid-column: 1 / -1; }
+}
+@container guest-how (min-width: 1000px) {
+  html:root [data-guest-h-project] [data-guest-how-parts] { grid-template-columns: 220px repeat(3, minmax(0, 1fr)); }
+  html:root [data-guest-h-project] [data-guest-how-head] { grid-column: auto; }
+}
 html:root [data-guest-h-project] [data-ghp-tag="run"] { background: var(--ghp-tag-run-bg); color: var(--ghp-tag-run-ink); }
 html:root [data-guest-h-project] [data-ghp-tag="change"] { background: var(--ghp-tag-change-bg); color: var(--ghp-tag-change-ink); }
 html:root [data-guest-h-project] [data-ghp-tag="votes"] { background: var(--ghp-tag-votes-bg); color: var(--ghp-tag-votes-ink); }

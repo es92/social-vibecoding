@@ -572,27 +572,35 @@ export function GuestProject({ app, onIntent, onOpenInside, onShare, onAllCommun
 
       {/* HOW THIS APP WORKS (Round 2): one strip under the banner, for a
           visitor only, saying whose it is in three short pairs. A member's
-          hub does not carry it: they are in it. */}
-      <section data-guest-how="" className={cn(PEOPLE_CARD, 'mt-4 flex flex-wrap items-center gap-x-7 gap-y-3.5 px-5 py-4 md:mt-5')}>
-        <div className="flex min-w-0 flex-[0_1_220px] flex-col">
-          <span data-ghp-cap="">{t('auth:guest.project.how.label')}</span>
-          <h2 data-ghp-serif="" className="text-[22px] leading-[1.15]">{t('auth:guest.project.how.title')}</h2>
-        </div>
-        {([
-          ['run', UserGroupIcon],
-          ['change', LightBulbIcon],
-          ['votes', CheckIcon],
-        ] as const).map(([key, Icon]) => (
-          <div key={key} data-guest-how-point={key} className="flex min-w-0 flex-[1_1_200px] items-center gap-2.5">
-            <span data-ghp-tag={key} className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px]" aria-hidden="true">
-              <Icon className="h-[17px] w-[17px]" />
-            </span>
-            <div className="min-w-0">
-              <b className="block text-[15px] font-semibold leading-5">{t(HOW_POINTS[key].title)}</b>
-              <span data-ghp-mut="" className="block text-[13px] leading-[18px]">{t(HOW_POINTS[key].sub)}</span>
-            </div>
+          hub does not carry it: they are in it. Where each part sits is
+          app.css's, by the strip's own width (the menu beside the page takes
+          a third of a laptop's window): one row where all four fit, the
+          heading over an even row of three where they do not, the heading
+          beside the three in a column narrower still, and one under another
+          on a phone. No pair is left alone on a row, and no line is squeezed
+          into two. */}
+      <section data-guest-how="" className={cn(PEOPLE_CARD, 'mt-4 px-5 py-4 md:mt-5')}>
+        <div data-guest-how-parts="">
+          <div data-guest-how-head="" className="flex min-w-0 flex-col">
+            <span data-ghp-cap="">{t('auth:guest.project.how.label')}</span>
+            <h2 data-ghp-serif="" className="text-[22px] leading-[1.15]">{t('auth:guest.project.how.title')}</h2>
           </div>
-        ))}
+          {([
+            ['run', UserGroupIcon],
+            ['change', LightBulbIcon],
+            ['votes', CheckIcon],
+          ] as const).map(([key, Icon]) => (
+            <div key={key} data-guest-how-point={key} className="flex min-w-0 items-center gap-2.5">
+              <span data-ghp-tag={key} className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px]" aria-hidden="true">
+                <Icon className="h-[17px] w-[17px]" />
+              </span>
+              <div className="min-w-0">
+                <b className="block text-[15px] font-semibold leading-5">{t(HOW_POINTS[key].title)}</b>
+                <span data-ghp-mut="" className="block text-[13px] leading-[18px]">{t(HOW_POINTS[key].sub)}</span>
+              </div>
+            </div>
+          ))}
+        </div>
       </section>
 
       {/* TWO COLUMNS FROM 768px (f-so2, 26 Nov 2026; from 1024px until
