@@ -74,6 +74,8 @@ const APPS = [
     illustration_id: 'abcabcabcabcabcabcabcabcabcabcab', illustration_dark_id: null,
     preview_id: 'cdecdecdecdecdecdecdecdecdecdecd',
     member_count: '12', open_votes: '3', last_merged_at: '2026-06-09T00:00:00.000Z',
+    approver_policy: 'anyone', approvals_required: null, has_creator: true,
+    governance_rules: { preset: 'you_or_the_group', groups: [], rules: [{ group: 'creator', kind: 'atLeast', n: 1 }, { group: 'members', kind: 'majority', n: null }] },
   },
   {
     id: 2, name: 'App Two', slug: 'app-two', status: 'running',
@@ -85,6 +87,7 @@ const APPS = [
     featured: false, featured_order: null,
     illustration_id: null, illustration_dark_id: null,
     member_count: '0', open_votes: '0', last_merged_at: null,
+    approver_policy: 'invited', approvals_required: 2, governance_rules: null, has_creator: true,
   },
   {
     id: 3, name: 'App Three', slug: 'app-three', status: 'running',
@@ -213,6 +216,50 @@ function get(baseUrl, path) {
 }
 
 // ─── GET /api/public/apps ─────────────────────────────────────────
+
+// WHO SAYS YES, by name, on every card (15 Dec 2026): the signed-out project
+// page says how a change goes live in the project's own terms, so the
+// directory names the rule. The name only: no rules, groups or people.
+test('apps list: each card names its approval rule, and nothing else about it', async () => {
+  const { approvalRuleOf } = require('../src/services/public-app-directory');
+  const stored = (preset, rules, groups = []) => ({ preset, groups, rules });
+  const MAJORITY = { group: 'members', kind: 'majority', n: null };
+  const CREATOR = { group: 'creator', kind: 'atLeast', n: 1 };
+  // The four presets, by their stored name or by rules that are one.
+  assert.equal(approvalRuleOf({ governance_rules: stored('you_or_the_group', [CREATOR, MAJORITY]), has_creator: true }), 'you_or_the_group');
+  assert.equal(approvalRuleOf({ governance_rules: stored(null, [MAJORITY, CREATOR]) }), 'you_or_the_group');
+  assert.equal(approvalRuleOf({ governance_rules: stored('two_yeses', [{ group: 'members', kind: 'atLeast', n: 2 }]) }), 'two_yeses');
+  assert.equal(approvalRuleOf({ governance_rules: stored('open_floor', [{ group: 'members', kind: 'atLeast', n: 1 }]) }), 'open_floor');
+  assert.equal(approvalRuleOf({ governance_rules: stored('group_vote', [MAJORITY]) }), 'group_vote');
+  // Rules of its own.
+  assert.equal(approvalRuleOf({ governance_rules: stored(null, [{ group: 'admins', kind: 'atLeast', n: 2 }]) }), 'custom');
+  // You or the group with no creator left is the group's vote, the half that can pass.
+  assert.equal(approvalRuleOf({ governance_rules: stored('you_or_the_group', [CREATOR, MAJORITY]), has_creator: false }), 'group_vote');
+  // Still on the two columns: Group vote on the default rule, its own otherwise.
+  assert.equal(approvalRuleOf({ approver_policy: 'anyone', approvals_required: null, governance_rules: null }), 'group_vote');
+  assert.equal(approvalRuleOf({ approver_policy: 'anyone', approvals_required: 3, governance_rules: null }), 'custom');
+  assert.equal(approvalRuleOf({ approver_policy: 'invited', approvals_required: null, governance_rules: null }), 'custom');
+  assert.equal(approvalRuleOf({ governance_rules: 'not json' }), 'group_vote', 'rules nobody can read are the columns\' rule');
+
+  const srv = await startTestServer(makeMockPool());
+  try {
+    const { body } = await get(srv.baseUrl, '/api/public/apps');
+    const rule = (slug) => body.apps.find((a) => a.slug === slug).approval_rule;
+    assert.equal(rule('app-one'), 'you_or_the_group');
+    assert.equal(rule('app-two'), 'custom');
+    assert.equal(rule('app-three'), 'group_vote');
+    for (const app of body.apps) {
+      for (const key of ['governance_rules', 'approver_policy', 'approvals_required', 'has_creator', 'created_by']) {
+        assert.ok(!(key in app), `${key} stays off the card`);
+      }
+    }
+  } finally {
+    await srv.close();
+  }
+  // The row carries what the name is read from.
+  const sql = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'src/services/public-app-directory.js'), 'utf8');
+  assert.match(sql, /a\.approver_policy, a\.approvals_required, a\.governance_rules,\n\s*\(a\.created_by IS NOT NULL\) AS has_creator,/);
+});
 
 test('apps list: 200 with apps + embedded contributors, wallets by default', async () => {
   const srv = await startTestServer(makeMockPool());

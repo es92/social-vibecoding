@@ -23,8 +23,10 @@
  *                     faces, how many built it and how many were active
  *                     this week, numbers only.
  *   How this app      one strip: "Its collaborators own it", and three
- *   works             pairs (run by its collaborators, anyone can change
- *                     it, votes make it live).
+ *   works             pairs: run by its collaborators; who can change it
+ *                     (anyone, or its collaborators where only people let
+ *                     in take part); and what makes a change live, by the
+ *                     project's approval rule (./guest-data.ts howPoints).
  *   Hearts and plays  how many times the app was played (or opened) and how
  *                     many accounts gave it a heart, with the heart to give
  *                     one (../popularity/hearts-plays.tsx). Signed out, the
@@ -78,7 +80,7 @@ import { crewFaces } from '../communities/card';
 import { BannerMore, BannerPeople, CARD_MAIN_BTN, CARD_ROUND_BTN, CARD_SECOND_BTN, PEOPLE_CARD, ProjectCard } from './project-card';
 import {
   type GuestApp, type GuestMerged, type GuestOverview, type GuestTopContributors, type GuestVote, MIN_ACTIVE,
-  buildersOf, canTryHere, fetchOverview, inHomeroomApp,
+  buildersOf, canTryHere, fetchOverview, howPoints, inHomeroomApp,
 } from './guest-data';
 
 /** What somebody tried to do: the sign-in sheet is titled for it. */
@@ -110,13 +112,6 @@ const ROW_LINE = 'shadow-[inset_0_-1px_0_var(--app-sheet-line)]';
 /** A list's closing row ("10 more up for a vote"): the plane under the rows. */
 const MORE_ROW = 'flex min-h-[56px] w-full items-center gap-3 bg-zinc-50 px-3.5 py-2 text-start dark:bg-zinc-800/60';
 const MORE_PILL = 'inline-flex h-8 min-w-[56px] shrink-0 items-center justify-center rounded-lg bg-violet-100 px-2 text-[13px] font-bold text-violet-700 dark:bg-violet-950 dark:text-violet-300';
-
-/** The strip's three pairs, each a title over one line (HOW THIS APP WORKS). */
-const HOW_POINTS = {
-  run: { title: 'auth:guest.project.how.run.title', sub: 'auth:guest.project.how.run.sub' },
-  change: { title: 'auth:guest.project.how.change.title', sub: 'auth:guest.project.how.change.sub' },
-  votes: { title: 'auth:guest.project.how.votes.title', sub: 'auth:guest.project.how.votes.sub' },
-} as const;
 
 /** A game is played; anything else is used. */
 function playsIt(app: GuestApp): boolean {
@@ -452,6 +447,9 @@ export function GuestProject({ app, onIntent, onOpenInside, onShare, onAllCommun
   }
 
   const openLabel = t('auth:guest.project.openNamed', { project: app.name });
+  // The strip's pairs, for this project: the overview's card where it has
+  // come (the one read by slug), else the directory's.
+  const how = howPoints(overview?.app ?? app);
   // Whether Open keeps the app inside Homeroom (TryLink): then the picture does too.
   const openInside = signedIn || preview || app.guest_ready === true;
   // THE PICTURE DOES WHAT THE FIRST BUTTON SAYS (27 Nov 2026). Open where the
@@ -574,11 +572,13 @@ export function GuestProject({ app, onIntent, onOpenInside, onShare, onAllCommun
           visitor only, saying whose it is in three short pairs. A member's
           hub does not carry it: they are in it. Where each part sits is
           app.css's, by the strip's own width (the menu beside the page takes
-          a third of a laptop's window): one row where all four fit, the
-          heading over an even row of three where they do not, the heading
+          a third of a laptop's window): the heading over an even row of
+          three where the longest line fits a third of it, the heading
           beside the three in a column narrower still, and one under another
           on a phone. No pair is left alone on a row, and no line is squeezed
-          into two. */}
+          into two. The second and third pairs are this project's own
+          (./guest-data.ts howPoints): who can change it follows who may take
+          part, and what makes a change live follows its approval rule. */}
       <section data-guest-how="" className={cn(PEOPLE_CARD, 'mt-4 px-5 py-4 md:mt-5')}>
         <div data-guest-how-parts="">
           <div data-guest-how-head="" className="flex min-w-0 flex-col">
@@ -595,8 +595,8 @@ export function GuestProject({ app, onIntent, onOpenInside, onShare, onAllCommun
                 <Icon className="h-[17px] w-[17px]" />
               </span>
               <div className="min-w-0">
-                <b className="block text-[15px] font-semibold leading-5">{t(HOW_POINTS[key].title)}</b>
-                <span data-ghp-mut="" className="block text-[13px] leading-[18px]">{t(HOW_POINTS[key].sub)}</span>
+                <b className="block text-[15px] font-semibold leading-5">{t(how[key].title)}</b>
+                <span data-ghp-mut="" className="block text-[13px] leading-[18px]">{t(how[key].sub)}</span>
               </div>
             </div>
           ))}

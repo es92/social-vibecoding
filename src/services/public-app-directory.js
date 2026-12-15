@@ -10,6 +10,8 @@ const { loadContributors, shapeContributor } = require('./contributors');
 const { APP_CATEGORIES } = require('./app-manifest');
 const { signinEnabled } = require('./edge-gate');
 const { FLAGGED_STATES } = require('./discovery-curation');
+const { governanceFromRow } = require('../workflow/rules/governance-gate.ts');
+const { matchPreset } = require('./governance-rules');
 
 // Apps that do not currently have a usable deployment never appear in the
 // public directory. View-private and self-hosted rows are filtered in SQL too.
@@ -80,6 +82,25 @@ function directoryCategory(raw, inferred) {
   return categoryOf(inferred) || chosen;
 }
 
+// WHO SAYS YES, by name, for the strip that says how a project works
+// (frontend/src/features/guest/guest-data.ts howPoints): one of the four
+// presets (services/governance-rules.js PRESET_KEYS), or 'custom' for a
+// project with rules of its own. Read off the apps row as the project's own
+// page reads it (services/governance.js describeApproval): a project still
+// on the two columns is Group vote on the default rule and its own
+// otherwise. You or the group with no creator left (apps.created_by is ON
+// DELETE SET NULL) is Group vote too, the only half of it that can pass.
+// The name only: never the rules, the groups or who is in them.
+function approvalRuleOf(app) {
+  const gov = governanceFromRow(app);
+  if (!gov.rules) {
+    return gov.approverPolicy === 'anyone' && gov.approvalsRequired == null ? 'group_vote' : 'custom';
+  }
+  const preset = gov.rules.preset || matchPreset(gov.rules.rules);
+  if (preset === 'you_or_the_group' && app.has_creator === false) return 'group_vote';
+  return preset || 'custom';
+}
+
 function shapeApp(app, contributorRows, includeWallets) {
   return {
     id: app.id,
@@ -88,6 +109,7 @@ function shapeApp(app, contributorRows, includeWallets) {
     status: app.status,
     collab_visibility: app.collab_visibility,
     view_visibility: app.view_visibility,
+    approval_rule: approvalRuleOf(app),
     created_at: app.created_at,
     last_deploy_at: app.last_deploy_at,
     // Home-card presentation fields. The icon path is relative to the
@@ -156,6 +178,8 @@ async function listPublicApps(pool, { includeWallets = true, slug = null } = {})
   const { rows: apps } = await pool.query(
     `SELECT a.id, a.name, a.slug, a.status, a.collab_visibility,
               a.view_visibility, a.created_at, a.last_deploy_at,
+              a.approver_policy, a.approvals_required, a.governance_rules,
+              (a.created_by IS NOT NULL) AS has_creator,
               a.icon_emoji, a.icon_image_id, a.icon_color, a.anon_shell, a.guest_shell,
               a.manifest_snapshot->>'description' AS description,
               a.manifest_snapshot->>'category' AS category,
@@ -275,6 +299,7 @@ async function publicMonthActivity(pool) {
 }
 
 module.exports = {
+  approvalRuleOf,
   listPublicApps,
   publicMonthActivity,
   isPublicDirectoryApp,

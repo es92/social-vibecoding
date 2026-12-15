@@ -60,6 +60,46 @@ const APPS = [
 
 // ─── guest-data.ts ────────────────────────────────────────────────
 
+// HOW THIS APP WORKS says what is true of the project it is on (15 Dec
+// 2026). The mockup's three pairs were the same everywhere, and two were
+// wrong on some projects: "Anyone can change it" where only people let in
+// take part, and "Votes make it live" where one person's yes does.
+test('How this app works follows the project: who may take part, and its approval rule', () => {
+  const { howPoints } = loadTsx(DATA);
+  const words = (app) => {
+    const how = howPoints(app);
+    return ['run', 'change', 'votes'].map((k) => [message(how[k].title), message(how[k].sub)]);
+  };
+  const RUN = ['Run by its collaborators', 'No company decides'];
+  const OPEN = ['Anyone can change it', 'Describe it, Homeroom builds it'];
+  const INVITED = ['Its collaborators change it', 'They describe it, Homeroom builds it'];
+  // Who runs it is the same everywhere; who can change it is anybody on a
+  // project open to join, and its collaborators on any other.
+  assert.deepEqual(words({ collab_visibility: 'public', approval_rule: 'group_vote' }).slice(0, 2), [RUN, OPEN]);
+  assert.deepEqual(words({ collab_visibility: 'private', approval_rule: 'group_vote' }).slice(0, 2), [RUN, INVITED]);
+  assert.deepEqual(words({ collab_visibility: 'members', approval_rule: 'group_vote' })[1], INVITED,
+    'any value but public is people let in, as the server reads the column');
+  assert.deepEqual(words({ approval_rule: 'group_vote' })[1], OPEN, 'not told: the line the page always had');
+  // What makes a change live, by the rule. Nobody is named: the creator is "its creator".
+  for (const [rule, title, sub] of [
+    ['you_or_the_group', 'Its creator or the group says yes', 'Their yes ships it, or most of the group’s'],
+    ['two_yeses', 'Two yeses make it live', 'Any two collaborators say yes'],
+    ['open_floor', 'One yes makes it live', 'Any collaborator can approve a change'],
+    ['group_vote', 'Votes make it live', 'Most active collaborators say yes'],
+    ['custom', 'Its approvers make it live', 'The project sets who says yes'],
+  ]) {
+    assert.deepEqual(words({ collab_visibility: 'public', approval_rule: rule })[2], [title, sub], rule);
+  }
+  // A rule the page was not told, or does not know, reads as the line true of every rule.
+  const ANY = ['Votes make it live', 'Enough yes votes and it ships'];
+  assert.deepEqual(words({ collab_visibility: 'public' })[2], ANY);
+  assert.deepEqual(words({ collab_visibility: 'public', approval_rule: null })[2], ANY);
+  assert.deepEqual(words({ collab_visibility: 'public', approval_rule: 'toString' })[2], ANY);
+  // The page reads the overview's card where it has come, else the directory's.
+  assert.match(read(PROJECT), /const how = howPoints\(overview\?\.app \?\? app\);/);
+  assert.match(read(PROJECT), /\{t\(how\[key\]\.title\)\}<\/b>/);
+});
+
 test('the sorts: most active, newest, most built, most members, alphabetical, ties in the directory\'s order', () => {
   const { sortApps } = loadTsx(DATA);
   const slugs = (sort) => sortApps(APPS, sort).map((a) => a.slug);

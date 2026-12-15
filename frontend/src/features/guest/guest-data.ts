@@ -45,6 +45,60 @@ export interface GuestApp extends PublicApp {
   plays?: number;
   /** How many accounts gave it a heart. */
   hearts?: number;
+  /**
+   * Who may start a change and vote: anybody who joins ('public'), or only
+   * people let in (anything else, as src/services/app-access.js
+   * checkAppAccess reads the column).
+   */
+  collab_visibility?: string | null;
+  /**
+   * Who says yes to a change, by the rule's name (src/services/
+   * public-app-directory.js approvalRuleOf): one of the four presets, or
+   * 'custom' for a project with rules of its own. Absent from an older
+   * server and from a directory read kept from before it carried one.
+   */
+  approval_rule?: ApprovalRule | null;
+}
+
+/** A project's approval rule, by name (GuestApp.approval_rule). */
+export type ApprovalRule = 'you_or_the_group' | 'two_yeses' | 'open_floor' | 'group_vote' | 'custom';
+
+/** One pair of the strip that says how a project works: a title over one line, as message ids. */
+export interface HowPoint { title: string; sub: string }
+
+const HOW_RUN: HowPoint = { title: 'auth:guest.project.how.run.title', sub: 'auth:guest.project.how.run.sub' };
+/** Who can change it, by who may take part. */
+const HOW_CHANGE: Record<'open' | 'invited', HowPoint> = {
+  open: { title: 'auth:guest.project.how.change.title', sub: 'auth:guest.project.how.change.sub' },
+  invited: { title: 'auth:guest.project.how.changeInvited.title', sub: 'auth:guest.project.how.changeInvited.sub' },
+};
+/** What makes a change live, by the project's rule. */
+const HOW_RULE: Record<ApprovalRule, HowPoint> = {
+  you_or_the_group: { title: 'auth:guest.project.how.creatorOrGroup.title', sub: 'auth:guest.project.how.creatorOrGroup.sub' },
+  two_yeses: { title: 'auth:guest.project.how.twoYeses.title', sub: 'auth:guest.project.how.twoYeses.sub' },
+  open_floor: { title: 'auth:guest.project.how.openFloor.title', sub: 'auth:guest.project.how.openFloor.sub' },
+  group_vote: { title: 'auth:guest.project.how.groupVote.title', sub: 'auth:guest.project.how.groupVote.sub' },
+  custom: { title: 'auth:guest.project.how.ownRules.title', sub: 'auth:guest.project.how.ownRules.sub' },
+};
+/** The rule's pair where the project's rule is not known: true of every rule, and says the least. */
+const HOW_VOTES: HowPoint = { title: 'auth:guest.project.how.votes.title', sub: 'auth:guest.project.how.votes.sub' };
+
+/**
+ * HOW THIS APP WORKS, for this project (./guest-project.tsx): the strip's
+ * three pairs, each true of the project it is on. Who runs it is the same
+ * everywhere. Who can change it follows who may take part: anybody, or only
+ * the people let in. What makes a change live follows the project's rule:
+ * its creator's yes or the group's, two yeses, any one yes, the group's
+ * vote, or approvers the project named. A rule this page was not told (an
+ * older server) reads as the line that is true of every rule.
+ */
+export function howPoints(app: Pick<GuestApp, 'collab_visibility' | 'approval_rule'>): { run: HowPoint; change: HowPoint; votes: HowPoint } {
+  const rule = app.approval_rule;
+  return {
+    run: HOW_RUN,
+    change: app.collab_visibility && app.collab_visibility !== 'public' ? HOW_CHANGE.invited : HOW_CHANGE.open,
+    votes: (rule && Object.prototype.hasOwnProperty.call(HOW_RULE, rule) ? HOW_RULE[rule] : null) || HOW_VOTES,
+  };
 }
 
 export interface GuestVote {

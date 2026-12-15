@@ -164,7 +164,10 @@ test('the project page\'s menu has Home\'s sign-in corner, and none for a waitin
 // How this app works is laid out by the strip's own width, not the window's:
 // the Browse menu beside the page takes a third of a laptop's window. A
 // wrapping row of four left one pair alone on a row at 800 to 1200px and
-// squeezed each pair's lines into two at 1280px.
+// squeezed each pair's lines into two at 1280px. Each step starts where the
+// longest line a project can show still fits on one line (15 Dec 2026: the
+// pairs follow the project's rules, and those lines are longer), so there is
+// no single row of all four.
 test('How this app works never leaves a pair alone on a row: one grid, stepped by the strip\'s width', () => {
   const css = read('public/css/app.css');
   assert.match(css, /\[data-guest-how\] \{ border-radius: 22px; container: guest-how \/ inline-size; \}/);
@@ -172,14 +175,18 @@ test('How this app works never leaves a pair alone on a row: one grid, stepped b
   const steps = [...css.matchAll(/@container guest-how \(min-width: (\d+)px\) \{\n\s*html:root \[data-guest-h-project\] \[data-guest-how-parts\] \{ grid-template-columns: ([^;]+); \}/g)]
     .map((m) => [Number(m[1]), m[2]]);
   assert.deepEqual(steps, [
-    [520, '220px minmax(0, 1fr)'],
-    [780, 'repeat(3, minmax(0, 1fr))'],
-    [1000, '220px repeat(3, minmax(0, 1fr))'],
+    [540, '220px minmax(0, 1fr)'],
+    [890, 'repeat(3, minmax(0, 1fr))'],
   ]);
-  // The heading stands beside the three, then over them, then in their row.
-  assert.match(css, /\(min-width: 520px\) \{[^@]*\[data-guest-how-head\] \{ grid-row: 1 \/ span 3; \}/);
-  assert.match(css, /\(min-width: 780px\) \{[^@]*\[data-guest-how-head\] \{ grid-row: auto; grid-column: 1 \/ -1; \}/);
-  assert.match(css, /\(min-width: 1000px\) \{[^@]*\[data-guest-how-head\] \{ grid-column: auto; \}/);
+  // The heading stands beside the three, then over them.
+  assert.match(css, /\(min-width: 540px\) \{[^@]*\[data-guest-how-head\] \{ grid-row: 1 \/ span 3; \}/);
+  assert.match(css, /\(min-width: 890px\) \{[^@]*\[data-guest-how-head\] \{ grid-row: auto; grid-column: 1 \/ -1; \}/);
+  // Room for the longest line at each step: beside a 220px heading and a
+  // 28px gap, and in a third of the strip less two gaps, each less the
+  // tile and its gap (42px).
+  const LONGEST = 234;
+  assert.ok(540 - 220 - 28 - 42 >= LONGEST, 'beside the heading');
+  assert.ok((890 - 2 * 28) / 3 - 42 >= LONGEST, 'in a third of the strip');
   // The parts are the grid's own children, and nothing in the markup sizes them.
   const src = read('frontend/src/features/guest/guest-project.tsx');
   const how = src.slice(src.indexOf('<section data-guest-how=""'), src.indexOf('</section>', src.indexOf('<section data-guest-how=""')));

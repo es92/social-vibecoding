@@ -220,7 +220,11 @@ carry most of them.
   colour as `--ghp-color`, and one block of `public/css/app.css` ("THE
   SIGNED-OUT PROJECT PAGE, VERSION H") draws it from `--ghp-*` tokens in
   light and dark: under the banner (next rule) a "How this app works" strip
-  of three points, every section a white card under a serif heading, the
+  of three points, the second and third the project's own (`guest-data.ts`
+  `howPoints`: who can change it follows who may take part, and what makes
+  a change live follows its approval rule, named by the directory's
+  `approval_rule`; a new rule or setting gets its pair there), every
+  section a white card under a serif heading, the
   join card's button the sun pill, a tally in words ("11 voted yes", and
   "2 voted no" only when somebody did), then "Want one for your own
   group?" in a dashed box and "More open apps on Homeroom". "See what
