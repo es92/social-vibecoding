@@ -9212,16 +9212,18 @@ function registerTools(server, ctx) {
         concurrency: z.number().int().min(1).max(9).optional().describe('Builds at once (default: all of them, at most 9).'),
         // Added after clients cached the tool list, so it takes "true" as text too.
         sharedPlans: textBoolean().optional().describe('Build every arm from one plan per brief, pack and repeat (default false).'),
+        framework: z.union([z.literal(1), z.literal(2)]).optional().describe('1 (default), or 2 to build each brief as a React tables project made from a brief (default starter only; the benchmark account needs the tables-framework grant).'),
         note: z.string().optional(),
       },
       outputSchema: {
         runId: z.number(), status: z.string(), capUsd: z.number(), trials: z.number(), notApplicable: z.number(), estimateUsd: z.number(),
+        framework: z.number().optional(),
         sharedPlans: z.boolean().optional(),
         briefs: z.array(z.object({ taskId: z.number(), ref: z.string().nullable(), appName: z.string(), template: z.string().nullable() })),
         contextPackIds: z.array(z.number()), references: z.number(), nextStep: z.string(),
       },
       annotations: writeAnnotations,
-    }, async ({ briefSet, refs, briefs, models, contextPackIds, references, repeats, capUsd, confirmLargeCap, concurrency, sharedPlans, note }) => {
+    }, async ({ briefSet, refs, briefs, models, contextPackIds, references, repeats, capUsd, confirmLargeCap, concurrency, sharedPlans, framework, note }) => {
       const guard = scopeGuard(WRITE_SCOPE) || studioAdminOnly();
       if (guard) return guard;
       if (typeof capUsd !== 'number' || !Number.isFinite(capUsd) || capUsd <= 0) {
@@ -9243,6 +9245,7 @@ function registerTools(server, ctx) {
       const r = await callPlatform(baseUrl, accessToken, 'POST', '/api/bot-studio/launch', {
         briefSet, refs, briefs, models, contextPackIds, references, repeats, capUsd, confirmLargeCap: confirmLargeCap === true, concurrency, note,
         ...(sharedPlans != null ? { sharedPlans } : {}),
+        ...(framework != null ? { framework } : {}),
       });
       if (!r.ok) return studioRefusal(r, 'brief, pack or model');
       const b = r.body || {};
@@ -9256,6 +9259,7 @@ function registerTools(server, ctx) {
         })),
         contextPackIds: (run.contextPackIds || []).map(sNum), references: sNum(b.references),
         sharedPlans: run.sharedPlans === true,
+        framework: sNum(run.framework) === 2 ? 2 : 1,
         nextStep: `Launched studio run ${sNum(run.id)}: ${sNum(b.trials)} builds, about $${sNum(b.estimateUsd)} at catalog prices against a cap of $${sNum(run.capUsd) || capUsd}. Tell the person. Watch it with get_bench_studio_run (pass the cursor it returns as since). For each reference, get_bench_reference_order with the run, the brief's taskId and the pack, start a fresh Claude Code session on it with only the order, and hand the result in with submit_bench_reference.`,
       });
     });

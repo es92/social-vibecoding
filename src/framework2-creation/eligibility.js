@@ -97,4 +97,46 @@ async function currentRun(pool, runId, question) {
   return !!run && current(pool, run.app_id, run.issue_number, question);
 }
 
-module.exports = { VERSION, RECOVERY_GUIDE, COMPACT_SPEC, usesCompactSpec, usesRecoveryStarter, version, usesReactGuide, VARIANT, assignment, resolve, resolveStored, priorCard, current, currentRun };
+// The creation versions a project made from a brief records today
+// (homeroom-bot-dm.js, both first-version inserts): none for a project that
+// is not React tables, no compact spec for one made from a design.
+function briefVersions(app, { fromDesign = false } = {}) {
+  const variant = assignment(app);
+  return {
+    creation_variant: variant,
+    creation_contract_version: variant ? VERSION : null,
+    guidance_version: variant ? RECOVERY_GUIDE : null,
+    spec_format_version: variant && !fromDesign ? COMPACT_SPEC : null,
+  };
+}
+
+// What resolveStored would answer for a React tables project its creator
+// made from a brief today, with no record to read: the App bench studio's
+// v2 trials (services/bench/runner.js) plan and build as that project does.
+// Null for any other project.
+function briefContext(app) {
+  const row = { ...briefVersions(app), framework: app?.framework, tables_starter: app?.tables_starter };
+  if (!reactTables(row)) return null;
+  return {
+    variant: VARIANT, version: version(row),
+    ...(usesReactGuide(row) ? { reactGuide: true } : {}),
+    ...(usesCompactSpec(row) ? { compactSpec: true } : {}),
+    audience: 'solo',
+  };
+}
+
+// The build flags a resolved context gives a build (homeroom-bot-live.js
+// buildAndPropose): member access for any, and for a first version of this
+// contract its structured access, React guide and compact spec. The live
+// bot (homeroom-bot.js) and the App bench studio read them here.
+function buildFlags(context, { firstVersion = false } = {}) {
+  if (!context) return {};
+  if (!firstVersion || context.version !== VERSION) return { memberAccess: true };
+  return {
+    memberAccess: true, structuredAccess: true,
+    ...(context.reactGuide ? { reactGuide: true } : {}),
+    ...(context.compactSpec ? { compactSpec: true } : {}),
+  };
+}
+
+module.exports = { briefVersions, briefContext, buildFlags, VERSION, RECOVERY_GUIDE, COMPACT_SPEC, usesCompactSpec, usesRecoveryStarter, version, usesReactGuide, VARIANT, assignment, resolve, resolveStored, priorCard, current, currentRun };

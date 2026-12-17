@@ -17,6 +17,10 @@
 //     design/sketch.json and its emoji as the app's icon. The card is made
 //     here once, so every arm reads the same one; the request each trial
 //     files quotes it, as a project's first request does;
+//   * for a React tables host (studio.js HOSTS), the v2 starter in its place,
+//     as creation makes it for a project made from a brief
+//     (app-creator.js creationStarter: framework2/starter, then the recovery
+//     files);
 //   * the context pack's files on top (services/bench/packs.js), a pack file
 //     replacing a starter file of the same path.
 //
@@ -47,9 +51,10 @@ function requestCard(sketch) {
 
 /**
  * The files of a first commit: the starter for the app's name, its card, and
- * the pack's files on top. Pure but for the template code's own reads.
+ * the pack's files on top; the v2 starter when the host `app` is a React
+ * tables project. Pure but for the template code's own reads.
  */
-function filesFor({ input, pack = null, sketch = null }) {
+function filesFor({ input, pack = null, sketch = null, app = null }) {
   const { getTemplateFiles, fillAppName } = require('../template');
   const { slugOf } = require('./taste');
   // Its name in the page: a trial's preview runs as the studio's host app,
@@ -59,6 +64,11 @@ function filesFor({ input, pack = null, sketch = null }) {
     description: input.description || null,
     sketch: sketch && sketch.design ? { design: sketch.design, model: sketch.model || null, ready_at: sketch.readyAt || null } : null,
   }), input.appName);
+  if (require('../../framework2-creation/eligibility').briefContext(app)) {
+    const v2 = require('../../framework2/starter').starterFiles(files, input.appName);
+    require('../../framework2-creation/starter').addRecovery(v2);
+    return packs.withPackFiles(v2, pack);
+  }
   return packs.withPackFiles(files, pack);
 }
 
@@ -85,10 +95,10 @@ async function readRow(pool, { runId, taskId, packId }) {
   return rows[0] || null;
 }
 
-async function make(pool, id, { runId, input, pack, repo, github, user, deps }) {
+async function make(pool, id, { runId, input, pack, app, repo, github, user, deps }) {
   try {
     const sketch = deps.makeSketch ? await deps.makeSketch({ input }) : await makeSketch(pool, { input, user, deps });
-    const files = filesFor({ input, pack, sketch });
+    const files = filesFor({ input, pack, sketch, app });
     const branch = scaffoldBranch(runId, id);
     const sha = await github.createBenchScaffold(repo.owner, repo.repo, branch, files, `Initialize ${input.appName} from Homeroom template`);
     await pool.query(
@@ -110,11 +120,11 @@ async function make(pool, id, { runId, input, pack, repo, github, user, deps }) 
  * or { ok: false, error }. Never throws.
  */
 async function ensure(pool, {
-  runId, taskId, pack = null, input, repo, github, user = null, deps = {}, waitMs = WAIT_MS, pollMs = POLL_MS,
+  runId, taskId, pack = null, input, app = null, repo, github, user = null, deps = {}, waitMs = WAIT_MS, pollMs = POLL_MS,
   claimant = null,
 }) {
   const packId = pack && pack.id ? Number(pack.id) : null;
-  const args = { runId, input, pack, repo, github, user, deps };
+  const args = { runId, input, pack, app, repo, github, user, deps };
   const by = claimant == null ? null : String(claimant);
   try {
     const { rows: [claimed] } = await pool.query(

@@ -609,4 +609,39 @@ test('the App bench studio against the full PostgreSQL schema', { timeout: 12000
     assert.deepEqual(hosts.map((h) => h.app?.id), [host.id, host.id, host.id], JSON.stringify(hosts));
     assert.deepEqual(await making.started(), [...before, host.id], 'the host app is made once');
   });
+
+  await t.test('a React tables launch needs the benchmark account\'s pilot grant, then builds in a host of its own', async () => {
+    const runner = require('../src/services/bench/runner');
+    const body = {
+      briefs: [{ name: 'Chore Wheel', brief: 'Share the chores of our flat and who does each this week.' }], capUsd: 5, framework: 2,
+    };
+    const before = await making.started();
+    const game = await studio.launch(pool, {}, { ...body, briefs: [{ ...body.briefs[0], template: 'game-blocks' }] }, { actorId: evan.id, deps });
+    assert.equal(game.status, 400);
+    const refused = await studio.launch(pool, {}, body, { actorId: evan.id, deps });
+    assert.equal(refused.status, 403);
+    assert.equal(refused.code, 'no_tables_grant');
+    assert.equal(await studio.hostRow(pool, { framework: 2 }), null);
+    assert.deepEqual(await making.started(), before, 'no project is made without the grant');
+
+    await pool.query('UPDATE users SET can_create_tables_projects = TRUE WHERE username = $1', [runner.BENCH_USERNAME]);
+    const v2 = await studio.launch(pool, {}, body, { actorId: evan.id, deps });
+    assert.equal(v2.ok, true, v2.error);
+    assert.equal(v2.run.framework, 2);
+    const host = await studio.hostRow(pool, { framework: 2 });
+    assert.equal(host.framework, 2);
+    assert.equal(host.tables_starter, 'react-vite');
+    assert.notEqual(host.id, (await studio.hostRow(pool)).id, 'the v1 host is another project');
+    assert.deepEqual(await making.started(), [...before, host.id], 'the React tables host is made once');
+    const { rows: [task] } = await pool.query('SELECT app_id FROM bench_tasks WHERE id = $1', [v2.briefs[0].taskId]);
+    assert.equal(Number(task.app_id), host.id);
+    const shown = await studio.gallery(pool, { taskId: v2.briefs[0].taskId });
+    assert.equal(shown.briefs[0].framework, 2);
+
+    // The same brief as a classic project is another task, on the v1 host.
+    const v1 = await studio.launch(pool, {}, { ...body, framework: 1 }, { actorId: evan.id, deps });
+    assert.equal(v1.ok, true, v1.error);
+    assert.notEqual(v1.briefs[0].taskId, v2.briefs[0].taskId);
+    assert.equal((await studio.gallery(pool, { taskId: v1.briefs[0].taskId })).briefs[0].framework, 1);
+  });
 });

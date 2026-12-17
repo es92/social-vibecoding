@@ -1815,15 +1815,19 @@ test('React first-version guidance matches the starter and defers sample data un
   assert.match(live.buildPrompt({ ...opts, reactGuide: false }), /brand\/icon/);
 });
 
-test('the stored guide follows generated and supplied specs on live first versions only', async () => {
+// A bench trial of a React tables first version (services/bench/runner.js)
+// is built as the live one is, and never proposed.
+const BENCH_TRIAL = { origin: { lane: 'bench', trialId: 5 }, propose: false };
+
+test('the stored guide follows generated and supplied specs on live first versions and their bench trials only', async () => {
   const args = { ...BUILD_ARGS, firstVersion: true, memberAccess: true, structuredAccess: true, reactGuide: true,
     origin: { lane: 'live', runId: 17 }, app: { ...APP, framework: 2, tables_starter: 'react-vite' } };
-  for (const patch of [{}, { presetSpec: SPEC }, { reactGuide: false }, { origin: { lane: 'bench' } },
-    { firstVersion: false }, { app: APP }]) {
+  for (const patch of [{}, { presetSpec: SPEC }, BENCH_TRIAL, { reactGuide: false }, { origin: null },
+    { propose: false }, { firstVersion: false }, { app: APP }]) {
     const h = buildHarness({ spec: SPEC });
     const result = await live.buildAndPropose({ ...args, ...patch, pool: h.pool, deps: h.deps });
     assert.ok(result.ok, result.error);
-    const enabled = !Object.keys(patch).length || !!patch.presetSpec;
+    const enabled = !Object.keys(patch).length || !!patch.presetSpec || patch === BENCH_TRIAL;
     const prompt = h.calls.exec.opts.prompt;
     assert.equal(prompt.includes('REACT TABLES FIRST VERSION'), enabled);
     assert.ok(prompt.includes(require('../src/framework2-creation/spec-contract').paragraph));
@@ -1831,7 +1835,7 @@ test('the stored guide follows generated and supplied specs on live first versio
   }
 });
 
-test('compact first specs keep approved choices and reuse the Markdown contract only on the assigned live path', async () => {
+test('compact first specs keep approved choices and reuse the Markdown contract only on the assigned live path and its bench trials', async () => {
   const args = { ...BUILD_ARGS, firstVersion: true, memberAccess: true, structuredAccess: true, reactGuide: true, compactSpec: true,
     origin: { lane: 'live', runId: 17 }, app: { ...APP, framework: 2, tables_starter: 'react-vite' } };
   const action = { open: '', fields: [{ label: 'Item name', type: 'text' }], submit: 'Add item', transition: '', result: '' };
@@ -1851,11 +1855,18 @@ test('compact first specs keep approved choices and reuse the Markdown contract 
     assert.doesNotMatch(prompt, /spec drawings|the spec wins/);
   }
   for (const patch of [{ compactSpec: false }, { reactGuide: false }, { firstVersion: false },
-    { origin: { lane: 'bench' } }, { app: APP }, { structuredAccess: false }]) {
+    { origin: null }, { propose: false }, { app: APP }, { structuredAccess: false }]) {
     const h = buildHarness({ spec: SPEC });
     await live.buildAndPropose({ ...args, ...patch, pool: h.pool, deps: h.deps });
     assert.doesNotMatch(h.calls.writer, /compact Markdown spec/);
   }
+  // A bench trial gets the compact spec and the plan's main action too.
+  const bench = buildHarness({ spec: SPEC });
+  const benched = await live.buildAndPropose({ ...args, ...BENCH_TRIAL, pool: bench.pool, deps: bench.deps });
+  assert.ok(benched.ok, benched.error);
+  assert.match(bench.calls.writer, /compact Markdown spec/);
+  assert.ok(bench.calls.exec.opts.prompt.includes(JSON.stringify(action)));
+  assert.equal(bench.calls.promoted.length, 0, 'a bench trial is never proposed');
   for (const spec of ['# Incomplete', SPEC + '\n### Screen markup\n', SPEC + '\n## Unrelated', SPEC.replace('\nx\n', '\n\n')]) {
     const h = buildHarness({ spec });
     const result = await live.buildAndPropose({ ...args, pool: h.pool, deps: h.deps });

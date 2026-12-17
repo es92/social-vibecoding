@@ -839,6 +839,8 @@ async function buildStage(ctx) {
     ...(ctx.reviewer ? { review: { reviewer: ctx.reviewer, owner: { trialId: trial.id }, onState: null } } : {}),
     // And its build-speed tweaks (bot-configs.js TWEAKS), a first version's.
     ...(ctx.tweaks?.length ? { tweaks: ctx.tweaks } : {}),
+    // A React tables first version's creation flags (firstVersionStage).
+    ...(ctx.creationFlags || {}),
   });
   if (ctx.onBuilt) {
     try { await ctx.onBuilt({ ...built, sight }); } catch (err) { durableSteps.rethrowStop(err, 'built'); }
@@ -1323,7 +1325,7 @@ async function screenshotStep(ctx, sessionId, key = 'capture') {
     }
     const step = deps.captureStep || ((args) => require('./capture').captureTrial(args));
     return step({
-      pool, trialId: trial.id, worker: deps.worker, containerName, appId: app.id,
+      pool, trialId: trial.id, worker: deps.worker, containerName, appId: app.id, framework: app.framework,
       ...(steps.active ? {
         detached: {
           sessionId: Number(sessionId),
@@ -1379,9 +1381,35 @@ function firstVersionModels(ctx) {
  * `planned.plan` is null when no plan could be written, and `looked.screen`
  * null when no look was drawn (or HOMEROOM_BOT_EARLY_FIRST_LOOK=0).
  */
+/**
+ * The creation context a studio trial's first version is planned and built
+ * with: a React tables project's (a v2 host's, studio.js HOSTS) is the one a
+ * project its creator made from a brief gets today
+ * (framework2-creation/eligibility.js briefContext); null for any other app,
+ * which plans and builds as before. Pure.
+ */
+function creationContext(app) {
+  return require('../../framework2-creation/eligibility').briefContext(app);
+}
+
+/**
+ * The answers a creator gives a plan by tapping Build it without changing
+ * anything: the suggested one to each question, and for a React tables
+ * project's access question "Use shared data", which it must confirm before
+ * anything is built (homeroom-bot.js goAhead). Pure.
+ */
+function buildItAnswers(questions) {
+  const first = Array.isArray(questions) ? questions[0] : null;
+  return first?.accessId && Array.isArray(first.answers) ? [first.answers[1]] : [];
+}
+
 async function earlySteps(ctx, { input, starter }) {
   const { pool, user, app, deps } = ctx;
   const steps = stepsOf(ctx);
+  // A React tables project's plan asks its access question and names its
+  // main action; its build draws no early first look (buildAndPropose skips
+  // one under member access), so none is drawn.
+  const context = creationContext(app);
   const fvPlan = deps.firstVersionPlan || require('../first-version-plan');
   const early = deps.earlyLook || require('../first-version-early-look');
   // The project as a plan at Make it sees it: its own name, nobody else in
@@ -1399,7 +1427,8 @@ async function earlySteps(ctx, { input, starter }) {
     const meter = metered();
     const t0 = Date.now();
     const made = await fvPlan.makePlan(pool, {
-      app: project, user, brief: input.brief, deps: { ...(deps.planDeps || {}), limits: meter.limits, bot: botView },
+      app: project, user, brief: input.brief, ...(context ? { context } : {}),
+      deps: { ...(deps.planDeps || {}), limits: meter.limits, bot: botView },
     });
     return {
       plan: made && made.plan ? made.plan : null, model: made?.model || null,
@@ -1407,7 +1436,7 @@ async function earlySteps(ctx, { input, starter }) {
     };
   });
   if (!planned.plan) return { planned, looked: null };
-  const looked = !early.enabled() ? null : await steps.once('early_look', async () => {
+  const looked = !early.enabled() || context ? null : await steps.once('early_look', async () => {
     const meter = metered();
     const t0 = Date.now();
     const drawn = await early.drawScreen(pool, { app: project, user, brief: input.brief, plan: planned.plan }, {
@@ -1472,7 +1501,7 @@ async function planFirstVersion(ctx, { input, starter, replay, base, models }) {
     if (triage.verdict !== 'ready') return { triage, triaged, helperUsd, meta, outcome: outcomeOf('ok') };
     plan = bot.planFor(triaged.parsed);
   }
-  const chosen = bot.choicesFrom(plan.questions, []);
+  const chosen = bot.choicesFrom(plan.questions, buildItAnswers(plan.questions));
   const buildNote = `${triage.buildNote || ''}${bot.creatorChoiceNote(chosen, { bullets: plan.bullets })}`;
   return {
     triage, plan, chosen, buildNote, triaged, helperUsd, meta,
@@ -1538,7 +1567,7 @@ async function sharedFirstVersionPlan(ctx, args) {
     const kept = row.plan || {};
     return {
       triage: kept.triage ? { ...kept.triage, shared: true } : { verdict: 'ready', buildNote: row.buildNote, shared: true },
-      plan: { bullets: kept.bullets || [], questions: kept.questions || [] },
+      plan: { bullets: kept.bullets || [], questions: kept.questions || [], ...(kept.mainAction ? { mainAction: kept.mainAction } : {}) },
       chosen: kept.chosen || [],
       buildNote: row.buildNote,
       presetSpec: row.specMd,
@@ -1596,7 +1625,7 @@ async function firstVersionStage(ctx) {
   const models = firstVersionModels(ctx);
   step('scaffold');
   const made = await steps.once('scaffold', () => (deps.scaffold || scaffold.ensure)(pool, {
-    runId: ctx.trial.run_id, taskId: ctx.task?.id, pack: ctx.pack || null, input, repo, github: deps.github, user: ctx.user, deps,
+    runId: ctx.trial.run_id, taskId: ctx.task?.id, pack: ctx.pack || null, input, app: ctx.app, repo, github: deps.github, user: ctx.user, deps,
     claimant: steps.active && ctx.trial?.id ? `trial:${ctx.trial.id}` : null,
   }));
   if (!made || !made.ok) return { status: 'infra_fail', error: `scaffold: ${made?.error || 'not made'}` };
@@ -1651,9 +1680,17 @@ async function firstVersionStage(ctx) {
     };
   }
   const { plan, chosen, buildNote } = planned;
+  // A React tables project's build: its creation flags, and the main action
+  // its plan named, as a live first version of one is built (homeroom-bot.js).
+  const context = creationContext(ctx.app);
+  const creationFlags = context ? {
+    ...require('../../framework2-creation/eligibility').buildFlags(context, { firstVersion: true }),
+    ...require('../../framework2-creation/main-action').property(plan?.mainAction),
+  } : null;
   step('spec');
   const built = await buildStage({
     ...ctx,
+    ...(creationFlags ? { creationFlags } : {}),
     model: models.build,
     specModel: models.spec !== models.build ? models.spec : null,
     snapshot: { ...replay, texts: { seed, build_note: buildNote } },
@@ -1956,6 +1993,8 @@ module.exports = {
   STAGE_RUNNERS,
   triageStage,
   firstVersionStage,
+  creationContext,
+  buildItAnswers,
   sideBuildStage,
   laterSideBuildStage,
   replayBuildStage,

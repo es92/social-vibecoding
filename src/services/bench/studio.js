@@ -50,6 +50,15 @@ const repoRef = require('../repo-ref');
 const SUITE_NAME = 'App bench studio';
 const HOST_KEY = 'default';
 const HOST_NAME = 'App bench';
+// A host per framework a launch can ask for (validateLaunch `framework`):
+// the v1 host above, and a React tables one (framework 2, react-vite) for
+// first versions made as a project from a brief is made with the
+// tables-framework pilot grant. Its key and name are its own, so neither
+// host is ever the other.
+const HOSTS = new Map([
+  [1, { key: HOST_KEY, name: HOST_NAME }],
+  [2, { key: 'react-tables', name: 'App bench (React tables)' }],
+]);
 const STARTER_FILE = path.join(__dirname, 'suites', 'app-bench-starter.json');
 const TODAY = 'today';
 const REFERENCE_PREFIX = 'reference:';
@@ -110,12 +119,12 @@ async function isHostApp(pool, appId) {
   return rows.length > 0;
 }
 
-async function hostRow(pool) {
+async function hostRow(pool, { framework = 1 } = {}) {
   const { rows } = await pool.query(
-    `SELECT a.id, a.slug, a.name, a.repo_url, a.status, a.self_hosted
+    `SELECT a.id, a.slug, a.name, a.repo_url, a.status, a.self_hosted, a.framework, a.tables_starter
        FROM bench_studio_hosts h JOIN apps a ON a.id = h.app_id
       WHERE h.key = $1`,
-    [HOST_KEY],
+    [HOSTS.get(framework).key],
   );
   return rows[0] || null;
 }
@@ -126,9 +135,15 @@ async function hostRow(pool) {
  * insert starts the app-creation machine: its database, its repository,
  * its first deploy). Waits for its repository, which creation makes within
  * seconds; never for its deploy. Resolves { ok, app } or a refusal.
+ *
+ * The React tables host (`framework` 2) is made only for a benchmark user
+ * holding the tables-framework pilot grant, read under the lock the create
+ * route reads it under (routes/apps.js POST /api/apps): the Admin grant stays
+ * the only way a v2 project comes to be.
  */
-async function ensureHost(pool, config, { deps = {}, waitMs = HOST_WAIT_MS, pollMs = 2000 } = {}) {
-  let host = await hostRow(pool);
+async function ensureHost(pool, config, { framework = 1, deps = {}, waitMs = HOST_WAIT_MS, pollMs = 2000 } = {}) {
+  const { key, name } = HOSTS.get(framework);
+  let host = await hostRow(pool, { framework });
   if (!host) {
     const runner = require('./runner');
     const user = deps.user || await runner.ensureBenchUser(pool, config);
@@ -137,7 +152,15 @@ async function ensureHost(pool, config, { deps = {}, waitMs = HOST_WAIT_MS, poll
     try {
       await client.query('BEGIN');
       await client.query("SELECT pg_advisory_xact_lock(hashtext('bench_studio_host'))");
-      const { rows: [have] } = await client.query('SELECT app_id FROM bench_studio_hosts WHERE key = $1 AND app_id IS NOT NULL', [HOST_KEY]);
+      const { rows: [have] } = await client.query('SELECT app_id FROM bench_studio_hosts WHERE key = $1 AND app_id IS NOT NULL', [key]);
+      if (!have && framework === 2) {
+        const { rows: [granted] } = await client.query(
+          'SELECT can_create_tables_projects FROM users WHERE id = $1 FOR SHARE', [user.id]);
+        if (!granted?.can_create_tables_projects) {
+          await client.query('ROLLBACK');
+          return httpError(403, `The benchmark account (${user.username || 'its user'}) does not have the tables-framework pilot grant. Grant it from the admin console to build React tables first versions.`, { code: 'no_tables_grant' });
+        }
+      }
       if (!have) {
         const slug = `app-bench-${crypto.randomBytes(3).toString('hex')}`;
         // The create route's own insert (routes/apps.js POST /api/apps):
@@ -145,8 +168,8 @@ async function ensureHost(pool, config, { deps = {}, waitMs = HOST_WAIT_MS, poll
         // Its insert starts its making (src/workflow/app-creation/).
         const { rows: [app] } = await client.query(
           `WITH new_app AS (
-             INSERT INTO apps (name, slug, created_by, status, collab_visibility, view_visibility)
-             VALUES ($1, $2, $3, 'creating', 'private', 'private')
+             INSERT INTO apps (name, slug, created_by, status, collab_visibility, view_visibility, framework, tables_starter)
+             VALUES ($1, $2, $3, 'creating', 'private', 'private', $4, CASE WHEN $4::smallint = 2 THEN 'react-vite' END)
              RETURNING *
            ), membership AS (
              INSERT INTO app_collaborators (app_id, user_id, status, accepted_at)
@@ -154,12 +177,12 @@ async function ensureHost(pool, config, { deps = {}, waitMs = HOST_WAIT_MS, poll
              ON CONFLICT (app_id, user_id) DO NOTHING
            )
            SELECT * FROM new_app`,
-          [HOST_NAME, slug, user.id],
+          [name, slug, user.id, framework],
         );
         await client.query(
           `INSERT INTO bench_studio_hosts (key, app_id) VALUES ($1, $2)
            ON CONFLICT (key) DO UPDATE SET app_id = EXCLUDED.app_id`,
-          [HOST_KEY, app.id],
+          [key, app.id],
         );
         created = app;
       }
@@ -171,14 +194,14 @@ async function ensureHost(pool, config, { deps = {}, waitMs = HOST_WAIT_MS, poll
       client.release();
     }
     if (created) log.info('bench', 'Studio host app being made', { appId: created.id, slug: created.slug });
-    host = await hostRow(pool);
+    host = await hostRow(pool, { framework });
   }
   const deadline = Date.now() + waitMs;
   while (host && !host.repo_url && host.status === 'creating' && Date.now() + pollMs <= deadline) {
     // eslint-disable-next-line no-await-in-loop
     await sleep(pollMs);
     // eslint-disable-next-line no-await-in-loop
-    host = await hostRow(pool);
+    host = await hostRow(pool, { framework });
   }
   if (!host) return httpError(500, 'The studio\'s host app is missing');
   if (!host.repo_url) {
@@ -223,9 +246,11 @@ function starterBriefs(file = STARTER_FILE) {
  * `template` is the starter the first commit is scaffolded from
  * (services/app-templates.js), `empty` when absent, as a new project's is.
  * The same brief from a game starter and from `empty` is two tasks, so a
- * run can build both side by side.
+ * run can build both side by side. So is the same brief as a React tables
+ * project (`framework` 2), which only the default starter can be, as the
+ * create route allows.
  */
-async function resolveBriefs(pool, body = {}) {
+async function resolveBriefs(pool, body = {}, { framework = 1 } = {}) {
   const taste = require('./taste');
   const snapshots = require('../homeroom-bot-snapshots');
   const starter = starterBriefs();
@@ -259,7 +284,10 @@ async function resolveBriefs(pool, body = {}) {
   for (const item of items) {
     const v = taste.validateInput('first_version', { appName: item.appName, brief: item.brief, template: item.template });
     if (!v.ok) return v;
-    const key = studioKey(v.input.appName, v.input.brief, v.input.template);
+    if (framework === 2 && v.input.template && v.input.template !== require('../app-templates').DEFAULT_TEMPLATE) {
+      return httpError(400, `A React tables first version starts from the default starter, not ${v.input.template}`);
+    }
+    const key = studioKey(v.input.appName, v.input.brief, v.input.template, framework);
     if (seen.has(key)) continue;
     seen.add(key);
     out.push({ ref: item.ref || null, appName: v.input.appName, brief: v.input.brief, template: v.input.template, key });
@@ -268,14 +296,15 @@ async function resolveBriefs(pool, body = {}) {
 }
 
 /**
- * The key a brief's task is found by: the same name, brief and starter, the
- * same task. The default starter adds nothing, so a brief's task from before
- * starters were named is still found. Pure.
+ * The key a brief's task is found by: the same name, brief, starter and
+ * framework, the same task. The default starter and framework 1 add nothing,
+ * so a brief's task from before either was named is still found. Pure.
  */
-function studioKey(appName, brief, template = null) {
+function studioKey(appName, brief, template = null, framework = 1) {
   const appTemplates = require('../app-templates');
   const starter = template && template !== appTemplates.DEFAULT_TEMPLATE ? `\n${template}` : '';
-  return crypto.createHash('sha256').update(`${appName}\n${brief}${starter}`).digest('hex').slice(0, 32);
+  const tables = framework === 2 ? '\nreact-tables' : '';
+  return crypto.createHash('sha256').update(`${appName}\n${brief}${starter}${tables}`).digest('hex').slice(0, 32);
 }
 
 async function taskFor(pool, { suiteId, host, item }) {
@@ -332,7 +361,11 @@ function validateLaunch(body = {}) {
     }
   }
   if (body.sharedPlans != null && typeof body.sharedPlans !== 'boolean') return httpError(400, 'sharedPlans is true or false');
+  // 2 builds each brief as a React tables project (HOSTS).
+  const framework = body.framework == null ? 1 : Number(body.framework);
+  if (!HOSTS.has(framework)) return httpError(400, 'framework is 1, or 2 for React tables first versions');
   return {
+    framework,
     ok: true, models, packIds, references, repeats, capUsd: Math.round(capUsd * 100) / 100, concurrency,
     note: body.note ? String(body.note).slice(0, MAX_NOTE_CHARS) : null,
     sharedPlans: body.sharedPlans === true,
@@ -390,11 +423,11 @@ async function launch(pool, config, body = {}, { actorId = null, deps = {} } = {
     const why = require('./shared-plans').mismatchOf(v.models.map((m) => planningOf(m, recipes.get(m) || null, { settings, config })));
     if (why) return httpError(400, why);
   }
-  const briefs = await resolveBriefs(pool, body);
+  const briefs = await resolveBriefs(pool, body, { framework: v.framework });
   if (!briefs.ok) return briefs;
   const loaded = await packs.loadForLaunch(pool, v.packIds);
   if (!loaded.ok) return loaded;
-  const host = await ensureHost(pool, config, { deps });
+  const host = await ensureHost(pool, config, { framework: v.framework, deps });
   if (!host.ok) return host;
   const suiteId = await ensureSuite(pool, { actorId });
   const tasks = [];
@@ -472,7 +505,7 @@ async function launch(pool, config, body = {}, { actorId = null, deps = {} } = {
     ok: true,
     run: {
       id: run.id, status: run.status, capUsd: Number(run.cap_usd), concurrency, models: v.models, contextPackIds: v.packIds, repeats: v.repeats,
-      sharedPlans: v.sharedPlans,
+      sharedPlans: v.sharedPlans, framework: v.framework,
     },
     trials: plan.task.length,
     notApplicable: plan.status.filter((s) => s === 'not_applicable').length,
@@ -1499,8 +1532,9 @@ async function gallery(pool, { taskId = null, limit = 20 } = {}) {
   const taste = require('./taste');
   const snapshots = require('../homeroom-bot-snapshots');
   const { rows: tasks } = await pool.query(
-    `SELECT t.id, t.snapshot_id, t.tags, t.created_at
+    `SELECT t.id, t.snapshot_id, t.tags, t.created_at, a.framework
        FROM bench_tasks t JOIN bench_suites s ON s.id = t.suite_id
+       LEFT JOIN apps a ON a.id = t.app_id
       WHERE s.name = $1 AND t.stage = 'first_version' AND ($2::int IS NULL OR t.id = $2::int)
       ORDER BY t.id DESC
       LIMIT $3`,
@@ -1530,6 +1564,8 @@ async function gallery(pool, { taskId = null, limit = 20 } = {}) {
     const input = taste.inputOf(await snapshots.readSnapshot(pool, t.snapshot_id));
     briefs.push({
       taskId: Number(t.id), ref: t.tags?.taste_ref || null, appName: input.appName, brief: clip(input.brief, 1200),
+      // Built as a React tables project (its host's framework, HOSTS).
+      framework: Number(t.framework) === 2 ? 2 : 1,
       builds: byTask.get(Number(t.id)) || [],
     });
   }
@@ -1565,6 +1601,7 @@ module.exports = {
   transcriptOf,
   SUITE_NAME,
   HOST_KEY,
+  HOSTS,
   TODAY,
   REFERENCE_PREFIX,
   MAX_BRIEFS,

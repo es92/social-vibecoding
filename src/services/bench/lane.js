@@ -664,7 +664,7 @@ function liveDeps(deps = {}) {
 async function loadTrialContext(pool, trialId) {
   const { rows: [row] } = await pool.query(
     `SELECT tr.*, t.stage, t.snapshot_id, t.reference, t.tags, t.issue_number AS task_issue, t.source_run_id AS task_source_run,
-            a.id AS app_id, a.slug AS app_slug, a.name AS app_name, a.repo_url, a.self_hosted,
+            a.id AS app_id, a.slug AS app_slug, a.name AS app_name, a.repo_url, a.self_hosted, a.framework, a.tables_starter,
             r.baseline_model AS run_baseline, r.kind AS run_kind, r.shared_plans AS run_shared_plans,
             r.recorded_plans AS run_recorded_plans
        FROM bench_trials tr
@@ -924,7 +924,12 @@ async function executeTrial(pool, config, trialRow, deps = {}) {
     if (!snapshot) throw new Error('the task\'s snapshot is gone');
     user = deps.user || await runner.ensureBenchUser(pool, config);
     const settings = await bot.readSettings(pool);
-    const app = { id: row.app_id, slug: row.app_slug, name: row.app_name, repo_url: row.repo_url, self_hosted: row.self_hosted };
+    // Its framework too: a studio v2 trial's host is a React tables project
+    // (studio.js HOSTS), whose builds and screenshots follow it.
+    const app = {
+      id: row.app_id, slug: row.app_slug, name: row.app_name, repo_url: row.repo_url, self_hosted: row.self_hosted,
+      framework: row.framework, tables_starter: row.tables_starter,
+    };
     const task = { id: row.task_id, stage: row.stage, reference: row.reference || {}, tags: row.tags || {} };
     const studio = await studioContext(pool, config, row, settings);
     // A core run's arm may name an effort (`vendor/model@max`): the trial

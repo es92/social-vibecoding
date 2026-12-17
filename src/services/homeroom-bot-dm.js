@@ -7444,14 +7444,13 @@ async function recordFirstBrief(db, { app, user, brief, design }) {
   // while it holds one (a full pool would wait on itself).
   const settings = await settingsModule().readSettings(db);
   const botBuilds = await botWorksFor(db, settings, user);
-  const variant = botBuilds ? creation.assignment(app) : null;
+  const v = botBuilds ? creation.briefVersions(app, { fromDesign: !!design?.design }) : creation.briefVersions(null);
   const { rows } = await db.query(
     `INSERT INTO homeroom_bot_first_versions (app_id, user_id, brief, bot_builds, creation_variant, creation_contract_version, guidance_version, spec_format_version)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
      ON CONFLICT (app_id) DO NOTHING
      RETURNING app_id, bot_builds`,
-    [app.id, user.id, text, botBuilds, variant, variant ? creation.VERSION : null,
-      variant ? creation.RECOVERY_GUIDE : null, variant && !design?.design ? creation.COMPACT_SPEC : null],
+    [app.id, user.id, text, botBuilds, v.creation_variant, v.creation_contract_version, v.guidance_version, v.spec_format_version],
   );
   return rows[0];
 }
@@ -7742,13 +7741,12 @@ async function startFirstVersion(pool, config, { app, user, brief, earlyPlan = f
   if (!text || !app?.id || !user?.id) return null;
   const settings = await settingsModule().readSettings(pool);
   const bot = (await botWorksFor(pool, settings, user)) ? await settingsModule().ensureBotUser(pool, config) : null;
-  const variant = bot ? creation.assignment(app) : null;
+  const v = bot ? creation.briefVersions(app, { fromDesign }) : creation.briefVersions(null);
   await pool.query(
     `INSERT INTO homeroom_bot_first_versions (app_id, user_id, brief, bot_builds, creation_variant, creation_contract_version, guidance_version, spec_format_version)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
      ON CONFLICT (app_id) DO NOTHING`,
-    [app.id, user.id, text, !!bot, variant, variant ? creation.VERSION : null,
-      variant ? creation.RECOVERY_GUIDE : null, variant && !fromDesign ? creation.COMPACT_SPEC : null],
+    [app.id, user.id, text, !!bot, v.creation_variant, v.creation_contract_version, v.guidance_version, v.spec_format_version],
   );
   if (bot && earlyPlan) await require('./first-version-plan').startEarlyPlan(pool, { app, user, brief: text, config, bot });
   if (!bot) {

@@ -65,7 +65,8 @@ type Home = {
   starter: { ref: string; appName: string }[];
   limits: { briefs: number; models: number; packs: number; references: number; concurrency: number; livePreviews: number; previewHours: number };
 };
-type Brief = { taskId: number; ref: string | null; appName: string; brief: string; builds: StudioBuild[] };
+// framework 2: built as a React tables project (services/bench/studio.js HOSTS).
+type Brief = { taskId: number; ref: string | null; appName: string; brief: string; framework?: number; builds: StudioBuild[] };
 type Watch = { run: { id: number; status: string }; counts: Record<string, number>; trials: StudioBuild[] };
 
 async function send(url: string, method: string, body?: unknown) {
@@ -190,7 +191,9 @@ export function StudioGallery({ briefs, canWrite, act }: { briefs: Brief[] | nul
       {briefs.map((brief) => (
         <section key={brief.taskId} className="space-y-3" data-studio-brief={brief.ref || brief.taskId}>
           <div>
-            <h4 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">{brief.appName}</h4>
+            <h4 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
+              {brief.appName}{brief.framework === 2 ? <span className={`${AdminUI.muted} font-normal`}> · React tables</span> : null}
+            </h4>
             <p className={`${AdminUI.muted} line-clamp-3`}>{brief.brief}</p>
           </div>
           {brief.builds.length ? (
@@ -341,6 +344,8 @@ function LaunchForm({ home, say, onLaunched, initialModels = null }: {
   const [packIds, setPackIds] = useState<number[]>([0]);
   const [references, setReferences] = useState(0);
   const [cap, setCap] = useState('20');
+  // 2 builds each brief as a React tables project from a brief would be.
+  const [framework, setFramework] = useState(1);
   const [busy, setBusy] = useState(false);
   const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   const launch = async () => {
@@ -363,6 +368,7 @@ function LaunchForm({ home, say, onLaunched, initialModels = null }: {
         contextPackIds: packIds.length ? packIds : [0],
         references,
         capUsd,
+        framework,
       });
       say(`Launched run ${out.run.id}: ${out.trials} builds, about ${usd(out.estimateUsd)} against a cap of ${usd(out.run.capUsd)}.`);
       onLaunched(out.run.id);
@@ -381,6 +387,11 @@ function LaunchForm({ home, say, onLaunched, initialModels = null }: {
       <label className={AdminUI.label} htmlFor="admin-bench-studio-own-name">And a brief of your own</label>
       <input id="admin-bench-studio-own-name" className={AdminUI.input} value={ownName} onChange={(e) => setOwnName(e.target.value)} placeholder="App name" />
       <textarea className={AdminUI.textarea} rows={3} value={ownBrief} onChange={(e) => setOwnBrief(e.target.value)} placeholder="What a creator would type when making the app" aria-label="Brief" />
+      <label className={AdminUI.label} htmlFor="admin-bench-studio-framework">Project kind</label>
+      <select id="admin-bench-studio-framework" className={AdminUI.select} value={framework} onChange={(e) => setFramework(Number(e.target.value))}>
+        <option value={1}>Classic (framework 1)</option>
+        <option value={2}>React tables (needs the benchmark account's tables-framework grant)</option>
+      </select>
       <label className={AdminUI.label} htmlFor="admin-bench-studio-models">Models (comma separated; today is the live bot's own)</label>
       <input id="admin-bench-studio-models" className={AdminUI.input} value={models} onChange={(e) => setModels(e.target.value)} />
       <fieldset className="space-y-1">
