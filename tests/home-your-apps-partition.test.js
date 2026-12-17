@@ -214,6 +214,56 @@ test('filterApps: an exact name or slug match leads; the rest keep input order (
   assert.deepEqual(slugs('   '), apps.map((a) => a.slug), 'blank query: everything, unchanged');
 });
 
+// ── searchPool: what Home's search looks through ──────────────────
+//
+// The "Your communities" section under the grid is not displayed (app.css),
+// so a community you joined, or pinned on the Communities page, without its
+// app in My apps must be in the grid's own search, or Home finds nothing.
+
+test('searchPool: your apps first, then the communities you are in or pinned, each once', () => {
+  const Home = makeHome();
+  const apps = [
+    app({ slug: 'stranger', name: 'Stranger' }),
+    app({ slug: 'joined', name: 'Joined', is_member: true }),
+    app({ slug: 'mine', name: 'Mine', is_favorited: true, is_member: true }),
+    app({ slug: 'followed', name: 'Followed' }),
+    app({ slug: 'demo-tile', name: 'Demo', is_member: true, demo: true }),
+  ];
+  const { yours } = Home.partitionApps(apps);
+  const pool = () => [...Home.searchPool(apps, yours).map((a) => a.slug)];
+  assert.deepEqual(pool(), ['mine', 'joined'],
+    'a joined community is searched; a stranger and a demo tile are not; your app is listed once');
+  Home.setCommunityPins(['followed']);
+  assert.deepEqual(pool(), ['mine', 'joined', 'followed'],
+    'a community pinned without joining is searched too');
+  assert.equal(Home.searchPool([], []).length, 0);
+});
+
+test('a search finds a joined community whose app is not in My apps', () => {
+  const { Home, sandbox } = makePublishingHome();
+  Home._apps = [
+    app({ slug: 'garden', name: 'Garden Club', is_favorited: true }),
+    app({ slug: 'gardeners', name: 'Gardeners', is_member: true }),
+    app({ slug: 'gardenia', name: 'Gardenia' }),
+  ];
+  Home._appsLoaded = true;
+  Home._query = 'garden';
+  Home.render();
+  const grid = () => JSON.parse(JSON.stringify(vm.runInContext('gridStore.get()', sandbox)));
+  assert.equal(grid().view, 'search');
+  assert.deepEqual(grid().items.map((item) => item.app.slug), ['garden', 'gardeners'],
+    'your app, then the community you are in; not a community you are not in');
+
+  // Pins arrive after the words were typed: the results take them at once.
+  Home.setCommunityPins(['gardenia']);
+  assert.deepEqual(grid().items.map((item) => item.app.slug), ['garden', 'gardeners', 'gardenia']);
+
+  // Nothing of yours matches: the grid's own "none match" line, as before.
+  Home._query = 'zzz';
+  Home.render();
+  assert.equal(grid().emptyQuery, 'zzz');
+});
+
 test('filterApps: accents are set aside for the match and the exact lead (#5891)', () => {
   const Home = makeHome();
   const apps = [
@@ -275,8 +325,9 @@ test('render: the grid places the yours partition, never rest', () => {
   assert.ok(render.length > 200, 'located render()');
   assert.match(render, /const \{ yours \} = Home\.partitionApps\(apps\)/);
   assert.doesNotMatch(render, /rest\.map\(/, 'no All Apps grid on home');
-  // Search is scoped to the personal list; browse.js owns search-all.
-  assert.match(render, /Home\.filterApps\(yours, query\)/);
+  // Search is scoped to the personal list and the communities you are in
+  // or pinned (searchPool); Communities to join owns the rest.
+  assert.match(render, /Home\.filterApps\(Home\.searchPool\(apps, yours\), query\)/);
   // The un-queried view no longer MAPS the partition into cards directly —
   // it renders the LAYOUT, and the partition feeds that (presentIds /
   // currentLayout) instead. Placing from the layout is what allows holes.

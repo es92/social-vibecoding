@@ -30,8 +30,10 @@
  * WHAT HOME KEEPS (`HomeCommunityMatches`, `#home-communities-section`):
  * Home's search still finds your communities. While something is typed in
  * Home's field the section lists the ones that match, pinned or joined,
- * each a tile that opens its hub, so a search for a community you are in is
- * never answered with an offer to make it. With nothing typed it is hidden.
+ * each a tile that opens its hub. With nothing typed it is hidden, and the
+ * look does not display it at all (app.css): the grid's own search lists
+ * the same communities' projects (home.js `Home.searchPool`), so a search
+ * for a community you are in is never answered with an offer to make it.
  * It is also where the account's pins are read and kept fresh
  * (./home-pins-store.ts `wireHomePins`), since Home is always mounted.
  *

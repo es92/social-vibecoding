@@ -33,7 +33,7 @@
   },
   "grid.headingSearch": {
     "text": "Your projects",
-    "description": "Heading over the project tiles on the Home screen while something is typed in its search field: every project of the viewer's that matches, pinned to Home or not. Pairs with \"Your communities\", the heading over the matching communities further down."
+    "description": "Heading over the project tiles on the Home screen while something is typed in its search field: every project of the viewer's that matches, pinned to Home or not, including the projects of the communities they joined or pinned."
   },
   "grid.seeLess": {
     "text": "Show less",

@@ -558,6 +558,39 @@ const Home = {
     return rankSearch(apps, query, (a) => [a?.name, a?.slug]);
   },
 
+  // WHAT HOME'S SEARCH LOOKS THROUGH: your apps (isYours) in their order,
+  // then every other project whose community you are in (isJoined) or
+  // pinned, in the list's own order: the Communities page's Joined and
+  // Pinned groups. Each project is listed once. The "Your communities"
+  // section under the grid listed those, but it is not displayed
+  // (#home-communities-section in app.css), so a search for a community you
+  // joined without pinning its app found nothing at all: Communities to
+  // join leaves out the ones you are in, and the Make offer stays quiet
+  // while one of them matches.
+  searchPool(apps, yours) {
+    const listed = new Set(yours.map((a) => a && a.slug));
+    const pinned = Home._communityPins;
+    const more = (apps || []).filter((a) => a && a.slug && !a.demo && !listed.has(a.slug)
+      && (Home.isJoined(a) || pinned.has(a.slug)));
+    return more.length ? [...yours, ...more] : yours;
+  },
+
+  // The communities pinned on the Communities page, by slug
+  // (features/home/home-pins-store.ts): a pin needs no membership, so
+  // is_member does not say it. index.tsx hands the list in whenever it
+  // changes, because the suites run this module with its imports stripped.
+  _communityPins: new Set(),
+  setCommunityPins(slugs) {
+    const next = new Set((slugs || []).filter(Boolean));
+    const cur = Home._communityPins;
+    if (next.size === cur.size && [...next].every((slug) => cur.has(slug))) return;
+    Home._communityPins = next;
+    // Only a search reads them. The same guards as load()'s repaint: no
+    // grid painted over a failed read's answer, nor before the apps came.
+    if (!Home._appsLoaded || Home._lastLoadFailed || !(Home._query || '').trim()) return;
+    Home.render();
+  },
+
   // How many admin-featured tiles the "Featured apps" row shows.
   FEATURED_LIMIT: 6,
 
@@ -1032,7 +1065,8 @@ const Home = {
     let create = null;
 
     if (query) {
-      // Active search over YOUR apps: one flat grid of matches. Section
+      // Active search over YOUR apps and the communities you are in or
+      // pinned (searchPool): one flat grid of matches. Section
       // header, widget strip and drag affordance all step aside until
       // the query clears — reorder is only meaningful against the
       // canonical ordering. The two fixed sections below the grid are
@@ -1040,7 +1074,7 @@ const Home = {
       // steps aside with the rest: it ends the launcher, not a result list.
       //
       view = 'search';
-      const matches = Home.filterApps(yours, query);
+      const matches = Home.filterApps(Home.searchPool(apps, yours), query);
       if (!matches.length) {
         emptyQuery = query;
       } else {

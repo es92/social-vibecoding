@@ -110,6 +110,7 @@ import { useMessages } from '../../lib/i18n/react';
 import { useStoreState } from '../../lib/use-store-state';
 import { useVisibilityHiddenClass } from '../../lib/visibility-store';
 import { gridStore } from './grid-store';
+import { homePinsStore } from './home-pins-store';
 import { HOME_SEARCH_SHORTCUT_KEYS } from './search-shortcut';
 import { keepHomeAnchor } from './scroll-anchor';
 
@@ -128,6 +129,15 @@ import './home.js';
 onAppFace((patch) => {
   if (typeof window === 'undefined') return;
   (window as any).Home?.applyAppFace?.(patch);
+});
+
+// The communities pinned on the Communities page (./home-pins-store.ts):
+// Home's search lists their projects too (Home.searchPool), and a pin needs
+// no membership, so the apps list cannot say which they are. Handed in from
+// here for the same reason as the face above.
+homePinsStore.subscribe(() => {
+  if (typeof window === 'undefined') return;
+  (window as any).Home?.setCommunityPins?.(homePinsStore.get().pins.map((pin) => pin.slug));
 });
 
 /** Fold or unfold Pinned projects' grid: the flag "Show all N apps" has always set. */
@@ -396,9 +406,10 @@ export function HomeScreen() {
                 Down while rows are held back; up once they are out and
                 folding would hide some; plain words when neither. */}
             {/* A search lists every project of yours that matches, pinned
-                or not (Home.isYours), so its heading says that (phone
-                review #13): "Pinned projects" over an unpinned one was
-                wrong, beside "Your communities" under it. */}
+                or not (Home.isYours), and every one whose community you
+                are in or pinned (Home.searchPool), so its heading says that
+                (phone review #13): "Pinned projects" over an unpinned one
+                was wrong. */}
             {grid.view === 'search' ? t('home:grid.headingSearch') : moreCount > 0 ? (
               /* "Show all 17", no noun: the heading it ends names them, and
                  "apps" there was a third name for one thing (phone review,
@@ -484,9 +495,10 @@ export function HomeScreen() {
             YOUR COMMUNITIES THAT MATCH THE SEARCH (./pinned-communities.tsx
             HomeCommunityMatches). Home no longer lists your communities:
             they are the Communities tab's page (`#communities`,
-            ../communities/). The section is hidden until something is typed
-            in the field above, so a search here still finds them. It stays
-            mounted, since it is what reads the pins.
+            ../communities/). The section is not displayed (app.css): the
+            grid's search lists the projects of the communities you are in
+            or pinned (Home.searchPool), so a search here still finds them.
+            It stays mounted, since it is what reads the pins.
         */}
         <HomeCommunityMatches />
         {/*
