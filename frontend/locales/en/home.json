@@ -3,13 +3,17 @@
     "text": "Search apps and communities…",
     "description": "Placeholder inside the search field at the top of the Home screen, which filters the viewer's pinned apps and communities and the communities they can join. This is the wording on a phone or a tablet, and before the device is known: it names no keyboard shortcut."
   },
-  "search.placeholderCtrl": {
-    "text": "Search apps and communities… (Ctrl+K)",
-    "description": "Placeholder inside Home's search field on a computer that is not a Mac. Ctrl+K is the keyboard shortcut that puts the cursor in this field; keep the key name as written."
+  "search.placeholderPlain": {
+    "text": "Search apps and communities",
+    "description": "Placeholder inside the search field at the top of the Home screen on a computer, where a small key chip (\"Ctrl K\") stands at the field's end. It filters the viewer's pinned apps and communities and the communities they can join."
   },
-  "search.placeholderCmd": {
-    "text": "Search apps and communities… (Cmd+K)",
-    "description": "Placeholder inside Home's search field on a Mac. Cmd+K (the Command key and K) is the keyboard shortcut that puts the cursor in this field; keep the key name as written."
+  "search.keyCtrl": {
+    "text": "Ctrl K",
+    "description": "Small key chip at the end of Home's search field on a computer that is not a Mac: the keyboard shortcut (the Control key and K) that puts the cursor in the field. Only key names, kept short."
+  },
+  "search.keyCmd": {
+    "text": "⌘ K",
+    "description": "Small key chip at the end of Home's search field on a Mac: the keyboard shortcut (the Command key, drawn as its ⌘ sign, and K) that puts the cursor in the field."
   },
   "search.label": {
     "text": "Search apps and communities",

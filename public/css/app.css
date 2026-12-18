@@ -39547,6 +39547,10 @@ html:root #home-screen {
   --home-hero-foot: #5d6358;
   --home-hero-link: #1f5fb0;
   --home-hero-tile-hover: rgb(18 26 14 / 0.04);
+  --home-hero-key-bg: rgb(18 26 14 / 0.05);
+  --home-hero-key-ink: #75746a;
+  --home-hero-key-line: rgb(18 26 14 / 0.1);
+  --home-hero-icon-edge: 0 0 0 1px rgb(18 26 14 / 0.06), 0 2px 4px -1px rgb(18 26 14 / 0.12);
 }
 html:root.dark #home-screen {
   --gh-hero-ink: var(--dark-cream-ink);
@@ -39585,6 +39589,10 @@ html:root.dark #home-screen {
   --home-hero-foot: var(--home-h-mut);
   --home-hero-link: var(--home-h-card-live);
   --home-hero-tile-hover: rgb(255 254 234 / 0.05);
+  --home-hero-key-bg: rgb(255 254 234 / 0.08);
+  --home-hero-key-ink: var(--home-h-mut);
+  --home-hero-key-line: rgb(255 254 234 / 0.14);
+  --home-hero-icon-edge: 0 0 0 1px rgb(255 254 234 / 0.1), 0 2px 4px -1px rgb(0 0 0 / 0.4);
 }
 /* The sky, and what stands in it. Its ::before is the picture, faded out
    down the page so the tiles under the hero sit in the last of it. */
@@ -39614,7 +39622,12 @@ html:root #home-screen .home-hero-words {
   padding: 30px 28px 30px 40px;
 }
 html:root #home-screen .home-hero-words > .gh-stat { min-height: 36px; }
-html:root #home-screen .home-hero-title { max-width: none; color: var(--gh-hero-ink); }
+/* The greeting is one line at every width: the heading spans the column and
+   does not wrap, and hero.tsx greets without the name when it would not fit. */
+html:root #home-screen .home-hero-title {
+  max-width: none; align-self: stretch; color: var(--gh-hero-ink);
+  line-height: 1.09; white-space: nowrap; overflow: hidden; text-overflow: clip;
+}
 /* Home's search, the words' whole width, 46px, white and round. */
 html:root #home-screen .home-hero-search { width: 100%; }
 html:root #home-screen #home-search-bar #home-search-input {
@@ -39625,6 +39638,17 @@ html:root #home-screen #home-search-bar #home-search-input {
 html:root #home-screen #home-search-bar #home-search-input::placeholder { color: var(--home-hero-field-mut); }
 html:root #home-screen #home-search-bar #home-search-input:focus-visible { box-shadow: var(--home-hero-field-edge), 0 0 0 2px var(--home-h-ink), 0 0 0 4px var(--home-h-sun); }
 html:root #home-screen .home-hero-search-glyph { width: 18px; height: 18px; color: var(--home-hero-field-mut); }
+/* The key chip at the field's end, on a computer (hero.tsx HeroSearchKey);
+   it steps aside for the clear button once something is typed. */
+html:root #home-screen .home-hero-search-key {
+  position: absolute; inset-inline-end: 14px; top: 50%; transform: translateY(-50%);
+  height: 24px; padding: 0 8px; border-radius: 6px; display: inline-flex; align-items: center;
+  font-family: inherit; font-size: 12px; font-weight: 600; letter-spacing: 0.02em; white-space: nowrap;
+  background: var(--home-hero-key-bg); color: var(--home-hero-key-ink); box-shadow: inset 0 0 0 1px var(--home-hero-key-line);
+  pointer-events: none;
+}
+html:root #home-screen #home-search-bar .home-hero-search:has(> .home-hero-search-key) #home-search-input { padding-inline-end: 84px; }
+html:root #home-screen #home-search-input:not(:placeholder-shown) ~ .home-hero-search-key { display: none; }
 /* New project is the hero's sun pill: the page's own rules for it (THE
    PAGE'S TOP ACTION) give way here. */
 html:root #home-screen #home-search-bar #home-new-project-top {
@@ -39640,7 +39664,7 @@ html:root #home-screen .home-hero-votes-short { display: none; }
 /* GET STARTED, in the right column (features/home/panels/get-started.tsx):
    a heading in the page's serif with Hide at its end, then two white cards
    of one size, stretched so they end with the buttons beside them. */
-html:root #home-screen #home-started-section.home-started { display: flex; flex-direction: column; gap: 10px; }
+html:root #home-screen #home-started-section.home-started { display: flex; flex-direction: column; gap: 14px; }
 html:root #home-screen #home-started-section > .home-area-label { min-height: 36px; padding: 0; margin: 0; }
 html:root #home-screen #home-started-section > .home-area-label > span:first-child { color: var(--home-hero-head); }
 html:root #home-screen #home-started-section .home-started-close {
@@ -39679,7 +39703,7 @@ html:root .home-started-progress > .home-started-count { font-size: 13px; font-w
   color: var(--home-hero-name); text-decoration: none;
 }
 .home-latest:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.home-latest-note { position: absolute; top: -16px; inset-inline-start: -10px; z-index: 2; }
+.home-latest-note { position: absolute; top: -24px; inset-inline-start: -10px; z-index: 2; }
 .home-latest-picture { flex: none; width: 176px; border-radius: 16px 0 0 16px; overflow: hidden; display: grid; place-items: center; background: var(--home-hero-explore-bg); }
 .home-latest-picture > img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .home-latest-picture > .home-latest-icon { width: 64px; height: 64px; border-radius: 17px; font-size: 32px; }
@@ -39697,16 +39721,18 @@ html:root .home-started-progress > .home-started-count { font-size: 13px; font-w
 .home-latest-open { font-weight: 650; color: var(--home-hero-link); white-space: nowrap; }
 .home-latest:hover .home-latest-open { text-decoration: underline; text-underline-offset: 3px; }
 /* Pinned apps, in the sky under the hero. */
-html:root #home-screen .home-sky > #home-apps-section { padding-inline: 40px; margin-top: 4px; }
+html:root #home-screen .home-sky > #home-apps-section { padding-inline: 40px; margin-top: -15px; }
 @media (min-width: 768px) {
   html:root #home-screen .home-hero:has(> .home-hero-aside > :is(#home-started-section:not(.hidden), [data-home-hero-latest])) {
     grid-template-columns: minmax(0, 1fr) 460px;
   }
   html:root #home-screen .home-hero-aside { display: flex; flex-direction: column; min-width: 0; padding: 30px 40px 30px 0; }
-  html:root #home-screen .home-hero-aside > #home-started-section { flex: 1 1 auto; }
-  html:root #home-screen .home-hero-aside .home-started-cards { flex: 1 1 auto; }
-  html:root #home-screen .home-hero-aside .home-started-card { flex: 1 1 0; }
-  html:root #home-screen .home-hero-aside > [data-home-hero-latest] { margin-block: auto; }
+  /* The cards keep the design's size, 80px, whatever the words beside them
+     do: the column sits at the top, its heading level with the pill, and
+     with a one-line greeting the second card ends level with the buttons. */
+  html:root #home-screen .home-hero-aside .home-started-card { height: 80px; }
+  /* The newest change at the top too, its bubble level with the pill. */
+  html:root #home-screen .home-hero-aside > [data-home-hero-latest] { margin-top: 26px; }
   /* One column (nothing beside the words): the search and the buttons share a line. */
   html:root #home-screen .home-hero:not(:has(> .home-hero-aside > :is(#home-started-section:not(.hidden), [data-home-hero-latest]))) .home-hero-words {
     display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; row-gap: 14px;
@@ -39714,6 +39740,7 @@ html:root #home-screen .home-sky > #home-apps-section { padding-inline: 40px; ma
   }
   html:root #home-screen .home-hero:not(:has(> .home-hero-aside > :is(#home-started-section:not(.hidden), [data-home-hero-latest]))) .home-hero-words > :not(.home-hero-search, .home-hero-actions) { grid-column: 1 / -1; justify-self: start; }
   html:root #home-screen .home-hero:not(:has(> .home-hero-aside > :is(#home-started-section:not(.hidden), [data-home-hero-latest]))) .home-hero-actions { flex-wrap: nowrap; }
+  html:root #home-screen .home-hero:not(:has(> .home-hero-aside > :is(#home-started-section:not(.hidden), [data-home-hero-latest]))) .home-hero-words > .home-hero-title { justify-self: stretch; }
 }
 /* A phone: the words a little tighter, the two actions sharing one row, and
    Get started under the words, still in the sky. No newest change. */
@@ -39736,7 +39763,58 @@ html:root #home-screen .home-sky > #home-apps-section { padding-inline: 40px; ma
   html:root #home-screen .home-started-card { min-height: 58px; padding: 0 14px 0 8px; gap: 12px; }
   html:root #home-screen .home-started-tile { width: 40px; height: 40px; }
   html:root #home-screen .home-started-meter { width: 44px; }
-  html:root #home-screen .home-sky > #home-apps-section { padding-inline: 16px; margin-top: 18px; }
+  html:root #home-screen .home-sky > #home-apps-section { padding-inline: 16px; margin-top: 3px; }
+  html:root #home-screen .home-sky:not(:has(#home-started-section:not(.hidden))) > #home-apps-section { margin-top: -5px; }
+}
+/* ── THE ICON GRID (18 Dec 2026) ─────────────────────────────────────────
+   Pinned apps in the sky are app icons with their names under them, no card
+   and no box round the grid: a tile is a column (the icon, the name on one
+   line, and a status such as "Error" under it), and only the pointer gives
+   it a soft ground. From 768px the columns are 104px, as many as the row
+   holds (home.js viewCols draws the stored layout in reading order in that
+   many, HomeLayout.repack); a phone keeps four. Three ids, so the older
+   tile rules (a card per tile from 768px, the icon beside the words from
+   1024px) give way here. The drag overlay follows the grid's own gaps and
+   rows (--home-cell-h is the tile's whole height, its status line too). */
+html:root #home-screen #home-apps-section > .wip-card:has(> #app-list) {
+  padding: 0; border-radius: 0; background: none; background-color: transparent; box-shadow: none;
+}
+html:root #home-screen #home-apps-section #app-list {
+  --home-cell-h: 116px;
+  padding: 0; grid-template-columns: repeat(auto-fill, 104px); gap: 6px 8px;
+}
+html:root #home-screen #home-apps-section #app-list > .home-grid-overlay { inset: 0; gap: 6px 8px; }
+html:root #home-screen #home-apps-section #app-list > .app-card {
+  flex-direction: column; align-items: center; justify-content: flex-start; gap: 8px;
+  padding: 8px 4px 6px; border-radius: 16px; text-align: center;
+  background: none; background-color: transparent; box-shadow: none;
+}
+html:root #home-screen #home-apps-section #app-list > .app-card:hover { background-color: var(--home-hero-tile-hover); }
+html:root #home-screen #home-apps-section #app-list > .app-card > .relative { width: 64px; height: 64px; aspect-ratio: auto; }
+html:root #home-screen #home-apps-section #app-list > .app-card > .relative > .app-icon-tile {
+  width: 64px; height: 64px; border-radius: 17px; font-size: 1.5rem; box-shadow: var(--home-hero-icon-edge);
+}
+html:root #home-screen #home-apps-section #app-list > .app-card > .min-w-0 { flex: none; width: 100%; }
+html:root #home-screen #home-apps-section #app-list .app-card-title {
+  display: block; margin: 0; min-height: 0; text-align: center;
+  font-size: 12.5px; line-height: 16px; font-weight: 500;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  -webkit-line-clamp: unset; line-clamp: none;
+}
+html:root #home-screen #home-apps-section #app-list :is(.app-card-desc, .app-card-people) { display: none; }
+html:root #home-screen #home-apps-section #app-list :is(.app-card-status, .app-card-retry) { justify-content: center; text-align: center; font-size: 11.5px; line-height: 14px; }
+html:root #home-screen #home-apps-section #app-list > .home-create-tile { align-self: start; }
+@media (max-width: 767.98px) {
+  html:root #home-screen #home-apps-section #app-list {
+    --home-cell-h: 112px;
+    grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 4px;
+  }
+  html:root #home-screen #home-apps-section #app-list > .home-grid-overlay { gap: 6px 4px; }
+  html:root #home-screen #home-apps-section #app-list > .app-card { padding-inline: 2px; }
+  html:root #home-screen #home-apps-section #app-list > .app-card > .relative,
+  html:root #home-screen #home-apps-section #app-list > .app-card > .relative > .app-icon-tile { width: 60px; height: 60px; }
+  html:root #home-screen #home-apps-section #app-list > .app-card > .relative > .app-icon-tile { border-radius: 16px; }
+  html:root #home-screen #home-apps-section #app-list .app-card-title { font-size: 12px; }
 }
 /* No challenge open: a card with a star in a sun disc, not a bare line. */
 html:root #home-screen .home-challenges-note {

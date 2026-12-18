@@ -147,7 +147,7 @@ test('the two-row default counts rows that HOLD apps, not row indices (#1367)', 
   // behind "Show all" instead — where a compact New project entry stands in
   // for it (#4757) — see createTileCollapsed below.
   const HOME = read('frontend/src/features/home/home.js');
-  assert.match(HOME, /const rowBound = HomeLayout\.defaultRowBound\(layout, cols, rowBudget\);/);
+  assert.match(HOME, /const rowBound = wide \? Home\.WIDE_ROWS - 1 : HomeLayout\.defaultRowBound\(layout, cols, rowBudget\);/);
   assert.doesNotMatch(HOME, /collapsedRowBound/);
   assert.match(HOME, /canvas\.filter\(\(it\) => it\.row <= rowBound\)/);
   assert.match(HOME, /canvas\.some\(\(it\) => it\.row > rowBound\)/);

@@ -666,6 +666,50 @@ const Home = {
     return HomeLayout.columnsForWidth();
   },
 
+  // ── The icon grid (18 Dec 2026) ────────────────────────────────────
+  //
+  // From 768px the pins are app icons, 104px tiles 8px apart, as many
+  // columns as the row holds (app.css "THE ICON GRID"). The STORED layout
+  // keeps its four columns (the server's MAX_COLS); the computer draws it in
+  // reading order (HomeLayout.repack) and folds it to two rows, and a drop
+  // there is saved by repacking the icons' new order into four columns
+  // (_planFor, _onGridPlace). A phone draws the stored four columns as they
+  // are, holes and all, as before.
+  WIDE_TILE_W: 104,
+  WIDE_TILE_GAP: 8,
+  WIDE_ROWS: 2,
+  _viewCols: 0,
+  // The icons' own layout while the computer draws one, else null: what the
+  // drag works against (currentLayoutCached) in place of the stored one.
+  _viewLayout: null,
+
+  _wideGrid() {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+    try { return !!window.matchMedia(DESKTOP_QUERY).matches; } catch { return false; }
+  },
+
+  // How many icon columns the grid's row holds, measured off #app-list. An
+  // unmeasurable grid (Home not on screen yet) keeps the last answer, or
+  // works it out from the window.
+  viewCols() {
+    let width = 0;
+    try { width = document.getElementById('app-list')?.clientWidth || 0; } catch { width = 0; }
+    const pitch = Home.WIDE_TILE_W + Home.WIDE_TILE_GAP;
+    if (width > 0) {
+      Home._viewCols = Math.max(1, Math.floor((width + Home.WIDE_TILE_GAP) / pitch));
+    } else if (!Home._viewCols) {
+      const guess = (typeof window !== 'undefined' && window.innerWidth) || 1024;
+      Home._viewCols = Math.max(1, Math.floor((guess * 0.6) / pitch));
+    }
+    return Home._viewCols;
+  },
+
+  // The columns a drag resolves cells in: the icons' while the computer
+  // draws them, else the stored four.
+  dragCols() {
+    return Home._viewLayout ? (Home._viewCols || Home.viewCols()) : Home.currentCols();
+  },
+
   // ── How much of the screen the launcher may take ───────────────────
   //
   // The collapsed grid used to be two rows at every viewport, full stop. Two
@@ -1040,6 +1084,7 @@ const Home = {
       // steps aside with the rest: it ends the launcher, not a result list.
       //
       view = 'search';
+      Home._viewLayout = null;
       const matches = Home.filterApps(yours, query);
       if (!matches.length) {
         emptyQuery = query;
@@ -1052,10 +1097,16 @@ const Home = {
       // (column, row) cell the viewer chose — holes and all. There is no
       // flow: a tile's position comes from the layout model, never from its
       // order in this array.
-      const cols = Home.currentCols();
+      const storedCols = Home.currentCols();
       // Read the real arrangement: currentLayout repairs it, caches it for
       // the drag maths and persists a repair.
-      const layout = Home.currentLayout(cols);
+      const stored = Home.currentLayout(storedCols);
+      // From 768px the icons, in reading order, as many columns as fit
+      // (the icon grid, above); a phone draws the stored cells.
+      const wide = Home._wideGrid();
+      const cols = wide ? Home.viewCols() : storedCols;
+      const layout = wide ? HomeLayout.repack(stored, cols) : stored;
+      Home._viewLayout = wide ? layout : null;
       // THE STRIP'S PINNED PART (#5323): Home no longer publishes anything
       // here. The strip's pins are the viewer's own list now — a My apps
       // tile dropped on the "Pin here" slot pins through the drag recognizer
@@ -1084,7 +1135,8 @@ const Home = {
       //
       // The trailing Create tile never widens this window: when it would
       // start a row past it, it goes behind "Show all N apps" (#3047, below).
-      const rowBound = HomeLayout.defaultRowBound(layout, cols, rowBudget);
+      // The icons fold to two rows (the icon grid, above).
+      const rowBound = wide ? Home.WIDE_ROWS - 1 : HomeLayout.defaultRowBound(layout, cols, rowBudget);
       // AN ADD THAT LANDS BELOW THE FOLD OPENS THE GRID (#1567). The whole
       // point of repainting on add is that the viewer SEES the app arrive;
       // a collapsed grid that holds it back turns the tick into the only
@@ -1334,7 +1386,9 @@ const Home = {
   _attachGridPlacement(listEl, enabled) {
     Home._detachGridPlacement();
     if (!enabled || !window.unNative?.attachGridPlacement) return;
-    const cols = Home.currentCols();
+    // The icons' columns while the computer draws them (dragCols): attached
+    // after the paint that decided them, and attached again on the next.
+    const cols = Home.dragCols();
     Home._placementHandle = window.unNative.attachGridPlacement(listEl, {
       itemSelector: '.app-card[data-yours]:not([data-demo])',
       cellFromPoint: (x, y, info) => {
@@ -1556,7 +1610,9 @@ const Home = {
 
   _attachDiscoverPlacement(railEl, opts = {}) {
     if (!railEl || !window.unNative?.attachGridPlacement) return null;
-    const cols = Home.currentCols();
+    // The grid's columns when the drag starts, not when the rail was wired:
+    // the icon grid's count follows the window (dragCols).
+    let cols = Home.dragCols();
     const gridEl = () => (typeof document !== 'undefined'
       ? document.getElementById('app-list') : null);
     const handle = window.unNative.attachGridPlacement(railEl, {
@@ -1568,6 +1624,7 @@ const Home = {
       cellFromPoint: (x, y, info) => Home._targetCellFor(x, y, info, cols),
       canPlace: (el, cell) => !!Home._planFor(el, cell, cols),
       onLift: (el) => {
+        cols = Home.dragCols();
         const slug = Home._dragSlug(el);
         const onCanvas = (Home._layoutCache || [])
           .some((it) => it.type === 'app' && it.slug === slug);
@@ -4781,7 +4838,7 @@ ${basic ? '' : `<div class="card-menu-slug">${escapeHtml(app.slug)}</div><div cl
   // through here, so appending it is what makes a card dragged in from
   // Discover an ordinary drop rather than a special case in five callbacks.
   currentLayoutCached(cols) {
-    const layout = Home._layoutCache || Home.currentLayout(cols);
+    const layout = Home._viewLayout || Home._layoutCache || Home.currentLayout(cols);
     return Home._incoming ? layout.concat([Home._incoming]) : layout;
   },
 
@@ -4805,7 +4862,7 @@ ${basic ? '' : `<div class="card-menu-slug">${escapeHtml(app.slug)}</div><div cl
 
   _itemFor(el) {
     if (!el) return null;
-    const layout = Home._layoutCache || [];
+    const layout = Home._viewLayout || Home._layoutCache || [];
     const slug = Home._dragSlug(el);
     return layout.find((it) => it.type === 'app' && it.slug === slug)
       || (Home._incoming && Home._incoming.slug === slug ? Home._incoming : null);
@@ -4944,15 +5001,17 @@ ${basic ? '' : `<div class="card-menu-slug">${escapeHtml(app.slug)}</div><div cl
   // actually on screen, and defer the repaint to onSettle (this fires while
   // _dragActive still holds, so an immediate render() would be swallowed).
   _onGridPlace(el, cell, cols) {
-    const item = Home._itemFor(el);
-    if (!item) return;
-    const next = HomeLayout.place(Home.currentLayoutCached(cols), item, cell.col, cell.row, cols);
-    if (!next) return;
+    const plan = Home._planFor(el, cell, cols);
+    if (!plan) return;
+    // The icons' new order is saved as the stored four columns, in the same
+    // reading order (the icon grid, at currentCols).
+    const storedCols = Home._viewLayout ? Home.currentCols() : cols;
+    const next = Home._viewLayout ? HomeLayout.repack(plan.next, storedCols) : plan.next;
     Home._layoutCache = next;
     if (!Home._layouts) Home._layouts = {};
-    Home._layouts[String(cols)] = next;
+    Home._layouts[String(storedCols)] = next;
     Home._rerenderPending = true;
-    Home._persistLayout(cols, next);
+    Home._persistLayout(storedCols, next);
   },
 
   // ===== The drag-time grid overlay =====
@@ -5027,7 +5086,16 @@ ${basic ? '' : `<div class="card-menu-slug">${escapeHtml(app.slug)}</div><div cl
     const overlay = document.createElement('div');
     overlay.id = 'home-grid-overlay';
     overlay.className = 'home-grid-overlay';
-    overlay.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+    // The icon grid's columns are fixed 104px tracks: its USED tracks are
+    // copied, as the rows are, so the cells sit behind the icons.
+    let colTemplate = `repeat(${cols}, minmax(0, 1fr))`;
+    if (Home._viewLayout) {
+      try {
+        const used = String(getComputedStyle(listEl).gridTemplateColumns || '').trim();
+        if (used && used !== 'none') colTemplate = used.split(/\s+/).slice(0, cols).join(' ');
+      } catch { /* the even columns */ }
+    }
+    overlay.style.gridTemplateColumns = colTemplate;
     const rowTemplate = Home._overlayRowTemplate(listEl);
     if (rowTemplate) overlay.style.gridTemplateRows = rowTemplate;
     let cells = '';
@@ -5072,7 +5140,10 @@ ${basic ? '' : `<div class="card-menu-slug">${escapeHtml(app.slug)}</div><div cl
     const key = `${HomeLayout.idOf(item)}@${cell.col},${cell.row},${cols}`;
     if (Home._planMemo && Home._planMemo.key === key) return Home._planMemo.plan;
     const layout = Home.currentLayoutCached(cols);
-    const next = HomeLayout.place(layout, item, cell.col, cell.row, cols);
+    const placed = HomeLayout.place(layout, item, cell.col, cell.row, cols);
+    // The icons keep no holes: a drop lands in reading order, so the plan
+    // the tint, the glide and the save read is already packed.
+    const next = placed && Home._viewLayout ? HomeLayout.repack(placed, cols) : placed;
     const plan = next ? { item, layout, next } : null;
     Home._planMemo = { key, plan };
     return plan;
@@ -5230,7 +5301,7 @@ ${basic ? '' : `<div class="card-menu-slug">${escapeHtml(app.slug)}</div><div cl
     if (shot !== 'home-grid') return;
     if (!listEl || listEl.offsetParent === null) return; // not the visible grid
     if (Home._dragActive) return; // a real gesture owns the overlay
-    const cols = Home.currentCols();
+    const cols = Home.dragCols();
     Home._showGridOverlay(listEl, cols, null);
     // The kit sets .un-reordering for the span of a real lift, and the CSS
     // hangs the tiles' pointer-events:none off it — the thing that makes an

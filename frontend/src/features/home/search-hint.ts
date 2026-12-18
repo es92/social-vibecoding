@@ -10,6 +10,7 @@
 import { useEffect, useState } from 'react';
 
 import { useMessages } from '../../lib/i18n/react';
+import { DESKTOP_QUERY } from '../../lib/layout';
 
 export type SearchHint = 'none' | 'ctrl' | 'cmd';
 
@@ -44,12 +45,34 @@ export function useSearchHint(): SearchHint {
   return hint;
 }
 
-/** Home's search placeholder, with this device's shortcut when it has one. */
+/**
+ * The key Home's search shows as a chip at the field's end (the welcome
+ * hero, 18 Dec 2026): this device's own, on a computer's width only. A
+ * phone, a tablet and the first render show none.
+ */
+export function useHomeSearchKey(): SearchHint {
+  const hint = useSearchHint();
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    let query: MediaQueryList | null = null;
+    try { query = window.matchMedia(DESKTOP_QUERY); } catch { return undefined; }
+    const read = () => setWide(!!query?.matches);
+    read();
+    query.addEventListener?.('change', read);
+    return () => query?.removeEventListener?.('change', read);
+  }, []);
+  return wide ? hint : 'none';
+}
+
+/**
+ * Home's search placeholder: "Search apps and communities" beside the key's
+ * chip, and "Search apps and communities…" where there is none. The key is
+ * not named in the words any more; the chip and the field's
+ * aria-keyshortcuts carry it.
+ */
 export function useHomeSearchPlaceholder(): string {
   const t = useMessages('home');
-  const hint = useSearchHint();
+  const key = useHomeSearchKey();
   // Whole literals, so the catalog inventory can see each id asked for.
-  if (hint === 'cmd') return t('home:search.placeholderCmd');
-  if (hint === 'ctrl') return t('home:search.placeholderCtrl');
-  return t('home:search.placeholder');
+  return key === 'none' ? t('home:search.placeholder') : t('home:search.placeholderPlain');
 }

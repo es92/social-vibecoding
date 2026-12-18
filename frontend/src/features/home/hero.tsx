@@ -36,7 +36,7 @@
  * client render must agree with it.
  */
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { CheckIcon, PlusIcon } from '@/components/ui/icons';
 
@@ -46,6 +46,7 @@ import { useIsomorphicLayoutEffect } from '../../lib/legacy-dom';
 import { useStoreState } from '../../lib/use-store-state';
 import { communityScopeStore } from '../workshop/community-scope';
 import { gridStore } from './grid-store';
+import { useHomeSearchKey } from './search-hint';
 import { panelsStore, type WeekLatestView, type WeekView } from './panels-store';
 
 /** The Needs you page, where every vote waiting on the viewer is listed (../communities/all-cards.tsx NEEDS_PAGE). */
@@ -111,6 +112,7 @@ function viewer(): { name: string } | null {
 export function HeroGreeting() {
   const t = useMessages('home');
   const [said, setSaid] = useState<{ part: DayPart; name: string } | null>(null);
+  const heading = useRef<HTMLHeadingElement | null>(null);
   useIsomorphicLayoutEffect(() => {
     const read = () => {
       const who = viewer();
@@ -118,8 +120,34 @@ export function HeroGreeting() {
     };
     read();
     document.addEventListener('sv:session', read);
-    return () => document.removeEventListener('sv:session', read);
+    // A wider window may have room for the name again: greet afresh and measure.
+    window.addEventListener('resize', read);
+    return () => {
+      document.removeEventListener('sv:session', read);
+      window.removeEventListener('resize', read);
+    };
   }, []);
+  // ONE LINE, ALWAYS (18 Dec 2026): a greeting with the name that does not
+  // fit on the heading's one line greets without it. Measured before the
+  // paint, and again whenever the heading's box changes (Home shown, the
+  // window resized) or the page's fonts arrive, since the serif decides
+  // the width.
+  const current = useRef(said);
+  current.current = said;
+  useIsomorphicLayoutEffect(() => {
+    const el = heading.current;
+    if (!el) return undefined;
+    const check = () => {
+      const now = current.current;
+      if (!now || !now.name || !el.clientWidth) return;
+      if (el.scrollWidth > el.clientWidth + 1) setSaid({ part: now.part, name: '' });
+    };
+    check();
+    let observer: ResizeObserver | null = null;
+    try { observer = new ResizeObserver(check); observer.observe(el); } catch { /* measured once */ }
+    try { document.fonts?.ready?.then(check); } catch { /* no font events */ }
+    return () => observer?.disconnect();
+  }, [said]);
   if (!said) return null;
   const { part, name } = said;
   // Whole literals, so the catalog inventory can see each id asked for.
@@ -133,7 +161,23 @@ export function HeroGreeting() {
       : part === 'afternoon' ? t('home:hero.greeting.afternoonPlain')
         : t('home:hero.greeting.eveningPlain');
   }
-  return <h1 className="gh-hero-title home-hero-title" data-home-hero-title="">{words}</h1>;
+  return <h1 ref={heading} className="gh-hero-title home-hero-title" data-home-hero-title="">{words}</h1>;
+}
+
+/**
+ * The search's key chip, "Ctrl K" (or "⌘ K" on a Mac), at the field's end on
+ * a computer (./search-hint.ts useHomeSearchKey). Hidden from a screen
+ * reader: the field's own aria-keyshortcuts announces the shortcut.
+ */
+export function HeroSearchKey() {
+  const t = useMessages('home');
+  const key = useHomeSearchKey();
+  if (key === 'none') return null;
+  return (
+    <kbd className="home-hero-search-key" aria-hidden="true">
+      {key === 'cmd' ? t('home:search.keyCmd') : t('home:search.keyCtrl')}
+    </kbd>
+  );
 }
 
 /**

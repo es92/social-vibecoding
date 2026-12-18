@@ -356,10 +356,13 @@ test('beside the New project card the grid draws no tile and gives up no cell', 
   Home.render();
   assert.equal(model().create.inCard, false, 'the tile stays on a phone');
   sandbox.matchMedia = (q) => ({ matches: q === '(min-width: 768px)' || q === '(min-width: 1280px)' });
+  // From 768px the grid is the icon grid (18 Dec 2026): as many columns as
+  // its row holds, folded to two rows. Six here, so the twelve fill both.
+  Home._viewCols = 6;
   Home.render();
   const state = model();
   assert.equal(state.create.inCard, true);
-  assert.equal(state.items.length, 12, 'four apps to the last row');
+  assert.equal(state.items.length, 12, 'six icons to the last row');
   assert.equal(moreCount(), 0, 'nothing is held back');
   assert.doesNotMatch(
     renderGrid({ ready: true, items: [], create: { ...CREATE, heldBack: false, inCard: true, placement: null } }),

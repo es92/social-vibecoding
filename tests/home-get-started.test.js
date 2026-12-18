@@ -339,7 +339,11 @@ test('Get started is the welcome hero\'s right column, and steps aside while sea
   assert.match(ISLAND, /<div id="home-row" className="home-row">\s*\{CHALLENGES_PAUSED \? null : <ChallengesSection \/>\}\s*<\/div>/);
   assert.ok(!CSS.includes('.home-row > #home-started-section'), 'no rule places it in the row any more');
   assert.match(CSS, /#home-screen:has\(#home-search-input\[placeholder\]:not\(\[placeholder=""\]\):not\(:placeholder-shown\)\) #home-started-section \{\s*display: none;\s*\}/);
-  // The two cards are one column, stretched in the hero's right column from 768px.
+  // The two cards are one column in the hero's right column, the design's
+  // 80px on a computer whatever the words beside them do (never stretched),
+  // under a heading that is 14px above them.
   assert.ok(CSS.includes('html:root #home-screen .home-started-cards { display: flex; flex-direction: column; gap: 10px; }'));
-  assert.ok(CSS.includes('html:root #home-screen .home-hero-aside .home-started-card { flex: 1 1 0; }'));
+  assert.ok(CSS.includes('html:root #home-screen .home-hero-aside .home-started-card { height: 80px; }'));
+  assert.ok(CSS.includes('html:root #home-screen #home-started-section.home-started { display: flex; flex-direction: column; gap: 14px; }'));
+  assert.doesNotMatch(CSS, /\.home-started-card \{ flex: 1 1 0; \}/);
 });

@@ -73,7 +73,15 @@ test('the greeting: the part of the day, and the first word of the chosen name',
   assert.match(src, /useIsomorphicLayoutEffect\(\(\) => \{/);
   assert.match(src, /document\.addEventListener\('sv:session', read\)/);
   assert.match(src, /return user \? \{ name: firstName\(user\.displayName\) \} : null;/);
-  assert.match(src, /<h1 className="gh-hero-title home-hero-title" data-home-hero-title="">\{words\}<\/h1>/);
+  assert.match(src, /<h1 ref=\{heading\} className="gh-hero-title home-hero-title" data-home-hero-title="">\{words\}<\/h1>/);
+  // One line, always: a greeting with the name that overflows the heading
+  // greets without it, measured when the heading's box changes and when the
+  // fonts arrive, and a resize greets afresh.
+  assert.match(src, /if \(el\.scrollWidth > el\.clientWidth \+ 1\) setSaid\(\{ part: now\.part, name: '' \}\);/);
+  assert.match(src, /new ResizeObserver\(check\)/);
+  assert.match(src, /document\.fonts\?\.ready\?\.then\(check\)/);
+  assert.match(src, /window\.addEventListener\('resize', read\)/);
+  assert.match(CSS, /html:root #home-screen \.home-hero-title \{[^}]*white-space: nowrap; overflow: hidden;/);
   for (const id of ['morning', 'afternoon', 'evening', 'morningPlain', 'afternoonPlain', 'eveningPlain']) {
     assert.ok(src.includes(`'home:hero.greeting.${id}'`), id);
   }
@@ -128,12 +136,29 @@ test('the hero keeps the search row\'s id and Home\'s one search field, inside t
   assert.doesNotMatch(doc, /data-home-hero-title/, 'no greeting before anybody is known');
 });
 
+test('the search: plain words and a key chip on a computer, the ellipsis and no chip on a phone', () => {
+  const { message } = require('./lib/platform-i18n');
+  assert.equal(message('home:search.placeholderPlain'), 'Search apps and communities');
+  assert.equal(message('home:search.placeholder'), 'Search apps and communities…');
+  assert.equal(message('home:search.keyCtrl'), 'Ctrl K');
+  assert.equal(html('HeroSearchKey', {}), '', 'no chip in the prerender, nor on a phone');
+  const src = read(HERO);
+  assert.match(src, /<kbd className="home-hero-search-key" aria-hidden="true">\s*\{key === 'cmd' \? t\('home:search\.keyCmd'\) : t\('home:search\.keyCtrl'\)\}/);
+  const hint = read('frontend/src/features/home/search-hint.ts');
+  assert.match(hint, /return wide \? hint : 'none';/);
+  assert.match(hint, /return key === 'none' \? t\('home:search\.placeholder'\) : t\('home:search\.placeholderPlain'\);/);
+  assert.match(ISLAND, /<HeroSearchKey \/>\s*<\/div>\s*<HeroActions \/>/);
+  assert.ok(CSS.includes('html:root #home-screen #home-search-input:not(:placeholder-shown) ~ .home-hero-search-key { display: none; }'));
+});
+
 test('the layout: two columns from 768px while the right column holds something; the newest change is a computer\'s', () => {
   assert.ok(CSS.includes('grid-template-columns: minmax(0, 1fr) 460px;'));
   assert.ok(CSS.includes('html:root #home-screen .home-hero-aside { display: flex; flex-direction: column; min-width: 0; padding: 30px 40px 30px 0; }'));
   assert.ok(CSS.includes('padding: 30px 28px 30px 40px;'));
   assert.ok(CSS.includes('html:root #home-screen .home-hero-aside > [data-home-hero-latest] { display: none; }'));
-  assert.ok(CSS.includes('html:root #home-screen .home-sky > #home-apps-section { padding-inline: 40px; margin-top: 4px; }'));
+  assert.ok(CSS.includes('html:root #home-screen .home-sky > #home-apps-section { padding-inline: 40px; margin-top: -15px; }'));
+  // The newest change sits at the top of the column, its bubble level with the pill.
+  assert.ok(CSS.includes('html:root #home-screen .home-hero-aside > [data-home-hero-latest] { margin-top: 26px; }'));
   assert.match(CSS, /mask-image: linear-gradient\(180deg, #000 0, #000 36%, rgb\(0 0 0 \/ 0\.6\) 62%, rgb\(0 0 0 \/ 0\.18\) 84%, transparent 100%\);/);
   // Nothing fades the hero as it scrolls.
   assert.doesNotMatch(CSS, /#home-search-bar\[data-revealed="false"\]/);
@@ -225,4 +250,55 @@ test('weekView: nothing at zero or without an answer, and the change\'s own page
   HP.render();
   assert.equal(sandbox.panelsStore.get().week.changes, 3);
   assert.equal(sandbox.panelsStore.get().week.latest.href, '#app/trail-log/dev/changes/12');
+});
+
+// ── The icon grid ─────────────────────────────────────────────────────
+
+const HomeLayout = (() => {
+  const sandbox = {};
+  vm.createContext(sandbox);
+  vm.runInContext(`${read('frontend/src/features/home/home-layout.js').replace(/^export .*$/gm, '')}\n;globalThis.__L = HomeLayout;`, sandbox);
+  return sandbox.__L;
+})();
+
+test('repack: the stored cells in reading order, as many columns as the icons have, and back', () => {
+  const at = (l) => l.map((it) => `${it.slug}@${it.col},${it.row}`);
+  // A phone's layout with a hole (b at col 2, c on the next row).
+  const stored = [
+    { type: 'app', slug: 'c', col: 0, row: 1 },
+    { type: 'app', slug: 'a', col: 0, row: 0 },
+    { type: 'app', slug: 'b', col: 2, row: 0 },
+    { type: 'app', slug: 'o', col: 0, row: HomeLayout.MAX_ROWS },
+  ];
+  assert.deepEqual(at(HomeLayout.repack(stored, 9)), ['a@0,0', 'b@1,0', 'c@2,0', 'o@3,0'], 'the icons keep the order and drop the hole');
+  assert.deepEqual(at(HomeLayout.repack(stored, 2)), ['a@0,0', 'b@1,0', 'c@0,1', 'o@1,1']);
+  // A drop on the icons is saved back as the stored four columns, in the same order.
+  const view = HomeLayout.repack(stored, 9);
+  const moved = HomeLayout.place(view, view[0], 6, 0, 9);
+  assert.deepEqual(at(HomeLayout.repack(HomeLayout.repack(moved, 9), 4)), ['b@0,0', 'c@1,0', 'o@2,0', 'a@3,0']);
+  // Past the canvas is the overflow region, in order.
+  const many = Array.from({ length: 4 * HomeLayout.MAX_ROWS + 2 }, (_, i) => ({ type: 'app', slug: `s${i}`, col: i % 4, row: Math.floor(i / 4) }));
+  const packed = HomeLayout.repack(many, 4);
+  assert.equal(packed.filter((it) => it.row >= HomeLayout.MAX_ROWS).length, 2);
+});
+
+test('home.js draws the stored layout as icons from 768px and saves a drop as four columns', () => {
+  const home = read('frontend/src/features/home/home.js');
+  assert.match(home, /const layout = wide \? HomeLayout\.repack\(stored, cols\) : stored;\s*Home\._viewLayout = wide \? layout : null;/);
+  assert.match(home, /const rowBound = wide \? Home\.WIDE_ROWS - 1 : HomeLayout\.defaultRowBound\(layout, cols, rowBudget\);/);
+  assert.match(home, /WIDE_TILE_W: 104,\s*WIDE_TILE_GAP: 8,\s*WIDE_ROWS: 2,/);
+  assert.match(home, /Math\.floor\(\(width \+ Home\.WIDE_TILE_GAP\) \/ pitch\)/, 'as many columns as auto-fill makes');
+  assert.match(home, /const next = placed && Home\._viewLayout \? HomeLayout\.repack\(placed, cols\) : placed;/);
+  assert.match(home, /const next = Home\._viewLayout \? HomeLayout\.repack\(plan\.next, storedCols\) : plan\.next;[\s\S]{0,200}?Home\._persistLayout\(storedCols, next\);/);
+  assert.match(home, /const layout = Home\._viewLayout \|\| Home\._layoutCache \|\| Home\.currentLayout\(cols\);/);
+  // The server's four columns are untouched.
+  assert.match(read('frontend/src/features/home/home-layout.js'), /MAX_COLS: 4,/);
+});
+
+test('the icons: 104px columns from 768px, four on a phone, no card and no box', () => {
+  assert.ok(CSS.includes('padding: 0; grid-template-columns: repeat(auto-fill, 104px); gap: 6px 8px;'));
+  assert.ok(CSS.includes('grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 4px;'));
+  assert.match(CSS, /html:root #home-screen #home-apps-section #app-list > \.app-card > \.relative > \.app-icon-tile \{\s*width: 64px; height: 64px; border-radius: 17px;/);
+  assert.match(CSS, /html:root #home-screen #home-apps-section > \.wip-card:has\(> #app-list\) \{\s*padding: 0; border-radius: 0; background: none;/);
+  assert.ok(CSS.includes('html:root #home-screen #home-apps-section #app-list :is(.app-card-desc, .app-card-people) { display: none; }'));
 });

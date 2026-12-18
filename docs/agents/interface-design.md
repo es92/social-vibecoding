@@ -314,7 +314,13 @@ carry most of them.
   project with "N votes waiting on you"; from 768px its right column is Get
   started (a serif heading with Hide, two white cards), else the newest
   change that went live in the viewer's apps, else nothing and one column.
-  The sky runs on behind Pinned apps and fades into the page; the side menu under it is see-through
+  The greeting is one line (without the name when it would not fit), the
+  Get started cards are 80px and never stretch, and the search shows a
+  "Ctrl K" chip on a computer. The sky runs on behind Pinned apps, which
+  are app icons with their names under them and no card: 104px columns,
+  as many as fit, two rows folded, from 768px (the stored layout keeps its
+  four columns and is drawn in reading order, `HomeLayout.repack`), four
+  columns and three rows on a phone; the side menu under it is see-through
   cream with the same rows, on H's ground (cream, its five washes and
   grain; #131318 and a night-blue bar in the dark), which every signed-in
   screen paints through `--home-washes` (app.css "THE TOP BAR AND THE MENU, VERSION H").

@@ -94,7 +94,7 @@ import { openAddAppsSheet } from './add-apps-sheet';
 import { chromeStore } from './chrome-store';
 import { useHomeSearchPlaceholder } from './search-hint';
 import { CreateCompact } from './create-tile';
-import { HeroActions, HeroGreeting, HeroLatest, HeroStat } from './hero';
+import { HeroActions, HeroGreeting, HeroLatest, HeroSearchKey, HeroStat } from './hero';
 import { StartedSection } from './panels/get-started';
 import { ChallengesSection } from './panels/sections';
 import { CHALLENGES_PAUSED } from '../leaderboard/challenges-paused';
@@ -228,6 +228,7 @@ export function HomeScreen() {
                 >
                   &times;
                 </button>
+                <HeroSearchKey />
               </div>
               <HeroActions />
             </div>

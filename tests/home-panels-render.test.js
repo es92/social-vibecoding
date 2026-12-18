@@ -1354,10 +1354,14 @@ test('the placement recognizer owns the grid, and the flow reorder is gone', () 
 
 test('a drop writes the whole width through PUT /api/home-layout', () => {
   const place = HOME.match(/_onGridPlace\(el, cell, cols\) \{[\s\S]*?\n {2}\},/)[0];
-  assert.match(place, /HomeLayout\.place\(/);
-  assert.match(place, /if \(!next\) return;/, 'an illegal drop persists nothing');
+  // The drop commits the same plan the tint and the glide read (_planFor,
+  // which is HomeLayout.place, packed for the icon grid), saved in the
+  // stored four columns.
+  assert.match(place, /Home\._planFor\(el, cell, cols\)/);
+  assert.match(HOME.match(/_planFor\(el, cell, cols\) \{[\s\S]*?\n {2}\},/)[0], /HomeLayout\.place\(/);
+  assert.match(place, /if \(!plan\) return;/, 'an illegal drop persists nothing');
   assert.match(place, /_rerenderPending = true/, 'repaint is deferred to onSettle');
-  assert.match(place, /_persistLayout\(cols, next\)/);
+  assert.match(place, /_persistLayout\(storedCols, next\)/);
   const persist = HOME.match(/async _persistLayout\(cols, layout, \{ quiet = false \} = \{\}\) \{[\s\S]*?\n {2}\},/)[0];
   assert.match(persist, /'\/api\/home-layout'/);
   assert.match(persist, /method: 'PUT'/);

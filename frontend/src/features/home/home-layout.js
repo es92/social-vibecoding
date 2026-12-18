@@ -265,6 +265,28 @@ const HomeLayout = {
     ));
   },
 
+  // ── The icon grid's reading view (18 Dec 2026) ─────────────────────
+  //
+  // From 768px Home draws its pins as app icons, as many 104px columns as
+  // the row holds (features/home/home.js viewCols), while the stored layout
+  // stays what the server keeps: four columns, MAX_COLS unchanged. The two
+  // meet in reading order. `repack` lays any layout out densely in `cols`
+  // columns in that order: the stored cells read row by row become the
+  // icons' cells, and a drop on the icons is saved by repacking the icons'
+  // new order back into four columns. A hole a phone left in the stored
+  // layout reads as nothing on a computer, and a drop there closes it.
+  // Items past the canvas stay in the overflow region, in order.
+  // Pure — unit-tested in tests/home-hero.test.js.
+  repack(layout, cols) {
+    const n = Math.max(1, Math.trunc(Number(cols)) || 1);
+    return HomeLayout.readingOrder(layout).map((it, i) => {
+      const row = Math.floor(i / n);
+      return row < HomeLayout.MAX_ROWS
+        ? { ...it, col: i % n, row }
+        : { ...it, col: 0, row: HomeLayout.MAX_ROWS };
+    });
+  },
+
   // ── Deriving a layout ──────────────────────────────────────────────
 
 

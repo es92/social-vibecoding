@@ -192,11 +192,14 @@ test('home.js installs the shortcut in _wireSearch, and the field announces the 
 
 // ── 4. The words ──────────────────────────────────────────────────────
 
-test('the search box names the device\'s own shortcut, and none on a phone', () => {
+test('the search box shows the device\'s own shortcut as a chip on a computer, and none on a phone', () => {
   const plain = message('home:search.placeholder');
   assert.equal(plain, 'Search apps and communities…', 'a phone, a tablet and the first render name no key');
-  assert.equal(message('home:search.placeholderCtrl'), `${plain} (Ctrl+K)`);
-  assert.equal(message('home:search.placeholderCmd'), `${plain} (Cmd+K)`, 'a Mac says Cmd');
+  // The welcome hero (18 Dec 2026): on a computer the words have no ellipsis
+  // and the key is a chip at the field's end (features/home/hero.tsx).
+  assert.equal(message('home:search.placeholderPlain'), 'Search apps and communities');
+  assert.equal(message('home:search.keyCtrl'), 'Ctrl K');
+  assert.equal(message('home:search.keyCmd'), '⌘ K', 'a Mac says Command');
   const { searchHintFor } = require('./lib/render-tsx').loadTsx('frontend/src/features/home/search-hint.ts');
   assert.equal(searchHintFor({ coarse: false, platform: 'MacIntel' }), 'cmd');
   assert.equal(searchHintFor({ coarse: false, platform: 'macOS' }), 'cmd');
