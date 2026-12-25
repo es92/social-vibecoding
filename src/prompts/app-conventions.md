@@ -425,6 +425,11 @@ a guest can look around, a private one too.
   that brings them back to the same page signed in. To ask before they
   try (a disabled button, say), call
   `usernode.askForAccount({ action: 'post a photo' })`.
+- **A sign-up bar lies over the bottom left of a guest's screen** ("You're
+  looking around. Make an account to join in."), at every screen size, until
+  they close it. On a phone it takes most of the width. Keep what your app
+  has at the bottom clear of it with the bottom safe-area value: see "The
+  sign-up bar is part of the bottom inset".
 - Platform services (AI, file storage, the user directory) refuse guest
   tokens with `account_required`.
 
@@ -3476,7 +3481,8 @@ ways — no app-side plumbing, just the bridge `<script>`:
   `var(--un-safe-inset-bottom, env(safe-area-inset-bottom, 0px))`: the
   property wins inside the platform frame, and the `env()` fallback keeps
   it exact when the app is opened standalone (where the property is
-  deliberately left unset). The usernode-native kit's own CSS already
+  deliberately left unset, except the bottom one while the sign-up bar
+  shows: see below). The usernode-native kit's own CSS already
   uses this form, so **kit bars, sheets, action sheets, modals, toasts
   and nav bars inset themselves correctly with no change to your app.**
 - **`usernode.safeAreaInsets`** — `{ top, right, bottom, left }` in px
@@ -3487,14 +3493,48 @@ ways — no app-side plumbing, just the bridge `<script>`:
   on keyboard/toolbar moves, and whenever your frame's rect shifts;
   listen if your app re-measures in JS.
 
+### The sign-up bar is part of the bottom inset
+
+At the app's own address, a guest sees Homeroom's sign-up bar at the bottom
+left of the screen, over your page. (So does a member who opens the app with
+"See it as a visitor", and a visitor with a private app's link; the words
+differ.) While it shows, the bridge sets `--un-safe-inset-bottom` to the
+device's own bottom inset plus the space the bar takes: 53px on a screen with
+no inset, more when the person uses larger text. It does this at every screen
+width. When the bar is closed the property is unset again and `env()` answers.
+
+- **Nothing to add for an app that uses the `var(..., env(...))` form.** Its
+  bottom bars, sheets, toasts and floating buttons sit above the sign-up bar,
+  and move down when it is closed.
+- **Anything pinned to the bottom without that value is under the bar** for
+  these visitors: `bottom: 0` with fixed padding, or bare
+  `env(safe-area-inset-bottom)`.
+- **Use the value once per element.** A bar that adds it to its padding and
+  to its height or margin as well moves twice as far.
+- **On a floating button, add it to `bottom`, not to the padding.**
+  `.un-safe-bottom` pads the element, which is right for a full-width bar and
+  makes a button taller.
+- **A full-screen page or game gets shorter by this value** where it is on
+  `body`'s padding, as the scaffold has it. Size the page with
+  `box-sizing: border-box`, or subtract the value from `100dvh`.
+- **In JS**, `usernode.safeAreaInsets` holds the device's own four insets from
+  the time the bar is drawn, with the bar added to `bottom` while it shows;
+  `usernode:safe-area-changed` fires when the bar is drawn, when its size
+  changes and when it is closed. For everybody else at the app's own address
+  the four numbers stay `0` and the event does not fire: use the CSS form
+  there.
+- The bar is not drawn inside Homeroom, in the phone app, in an embed or in a
+  preview, so none of this applies there. To see it, open the app's own
+  address in a private window.
+
 Notes:
 
 - These are the **safe area only**. On-screen keyboard clearance is a
   separate concern your app already sees correctly through
   `visualViewport` (and the kit's `--un-kb-inset` / `attachKeyboardAvoidance`).
-- Values are `0` on desktop and on devices with no notch — every branch
-  collapses to today's behaviour, so the `var(..., env(...))` form is
-  safe to adopt unconditionally.
+- Values are `0` on desktop and on devices with no notch (apart from the
+  sign-up bar, above) — every branch collapses to today's behaviour, so the
+  `var(..., env(...))` form is safe to adopt unconditionally.
 - Your app's own viewport meta does **not** need `viewport-fit=cover` for
   the forwarded properties to work (it is still required for bare `env()`
   to work standalone).

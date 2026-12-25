@@ -1894,6 +1894,137 @@ test('a library that will not load is answered with an error, to the platform', 
   assert.match(h.posted[0].message.error, /did not load/);
 });
 
+// One-line labels keep one line in the app's picture (#7947): SnapDOM gives
+// a shrink-to-fit button's copy an exact width and `white-space: normal`, so
+// text that measures a hair wider in the SVG wraps out of its box.
+
+async function oneLinePlugin() {
+  const h = snapshotHarness();
+  h.ask({ __usernode_snapshot: 'render', id: 'l1', scale: 1 });
+  for (let i = 0; i < 3; i++) await h.flush();
+  h.loadLibrary();
+  for (let i = 0; i < 5; i++) await h.flush();
+  h.window.getComputedStyle = (el) => el.computed;
+  const plugin = h.captures[0].opts.plugins.find((p) => p.name === 'homeroom-one-line');
+  return { h, plugin };
+}
+
+function fakeLive(opts = {}) {
+  const ranges = [];
+  const el = {
+    nodeType: 1,
+    tagName: opts.tag || 'BUTTON',
+    isConnected: true,
+    childNodes: opts.children || [{ nodeType: 3, textContent: opts.text ?? '🍳 Cook Mode' }],
+    scrollWidth: opts.scrollWidth ?? 100,
+    clientWidth: opts.clientWidth ?? 100,
+    computed: {
+      whiteSpace: opts.whiteSpace || 'normal',
+      textOverflow: opts.textOverflow || 'ellipsis',
+    },
+    style: { setProperty: (name) => { throw new Error(`the live element was written: ${name}`); } },
+    ownerDocument: {
+      createRange() {
+        const range = {
+          selected: null,
+          selectNodeContents(node) { this.selected = node; },
+          getClientRects: () => opts.rects || [{ top: 0, bottom: 18, width: 50, height: 18 }],
+        };
+        ranges.push(range);
+        return range;
+      },
+    },
+  };
+  return { el, ranges };
+}
+
+function fakeCopy() {
+  const props = {};
+  return {
+    nodeType: 1,
+    isConnected: false,
+    style: { setProperty(name, value, priority) { props[name] = [value, priority]; } },
+    props,
+  };
+}
+
+test('the app\'s picture passes the one-line plugin to the drawing library', async () => {
+  const { plugin } = await oneLinePlugin();
+  assert.ok(plugin, 'homeroom-one-line is in plugins');
+  assert.equal(typeof plugin.afterClone, 'function');
+  assert.doesNotThrow(() => plugin.afterClone({}), 'no node map changes nothing');
+});
+
+test('one-line text is pinned with the map in either direction, and the live page is never written', async () => {
+  for (const liveFirst of [true, false]) {
+    const { plugin } = await oneLinePlugin();
+    const { el: live, ranges } = fakeLive({ children: [{ nodeType: 3, textContent: ' ' }] });
+    const copy = fakeCopy();
+    const map = new Map(liveFirst ? [[live, copy]] : [[copy, live]]);
+    plugin.afterClone({ nodeMap: map });
+    assert.deepEqual(copy.props, {
+      'white-space': ['nowrap', 'important'],
+      'text-overflow': ['clip', 'important'],
+    });
+    assert.equal(ranges[0].selected, live, 'the copy is measured from the live element');
+  }
+});
+
+test('one-line text tolerates differing boxes and ignores empty rects', async () => {
+  const { plugin } = await oneLinePlugin();
+  const { el: live } = fakeLive({
+    rects: [
+      { top: 0, bottom: 0, width: 0, height: 0 },
+      { top: 0, bottom: 18, width: 40, height: 18 },
+      { top: 2, bottom: 24, width: 20, height: 22 },
+    ],
+  });
+  const copy = fakeCopy();
+  plugin.afterClone({ nodeMap: new Map([[live, copy]]) });
+  assert.equal(copy.props['white-space'][0], 'nowrap');
+});
+
+test('multi-line text, form fields, element-only and empty elements are left alone', async () => {
+  const { plugin } = await oneLinePlugin();
+  const cases = [
+    ['wrapped paragraph', fakeLive({ tag: 'P', rects: [
+      { top: 0, bottom: 18, width: 100, height: 18 },
+      { top: 18, bottom: 36, width: 100, height: 18 },
+    ] })],
+    ['input', fakeLive({ tag: 'INPUT' })],
+    ['textarea', fakeLive({ tag: 'TEXTAREA' })],
+    ['select', fakeLive({ tag: 'SELECT' })],
+    ['only element children', fakeLive({ children: [{ nodeType: 1, tagName: 'SPAN' }] })],
+    ['no children', fakeLive({ children: [] })],
+    ['hidden', fakeLive({ rects: [] })],
+  ];
+  for (const [name, { el: live }] of cases) {
+    const copy = fakeCopy();
+    plugin.afterClone({ nodeMap: new Map([[live, copy]]) });
+    assert.deepEqual(copy.props, {}, name);
+  }
+});
+
+test('a pre-formatted label keeps its white-space, and a cut-off label keeps its ellipsis', async () => {
+  const { plugin } = await oneLinePlugin();
+  const { el: pre } = fakeLive({ whiteSpace: 'pre-wrap', textOverflow: 'ellipsis' });
+  const preCopy = fakeCopy();
+  plugin.afterClone({ nodeMap: new Map([[pre, preCopy]]) });
+  assert.equal(preCopy.props['white-space'], undefined, 'white-space left alone');
+  assert.equal(preCopy.props['text-overflow'][0], 'clip', 'still fits, so no stray ellipsis');
+
+  const { el: cut } = fakeLive({ textOverflow: 'ellipsis', scrollWidth: 140, clientWidth: 100 });
+  const cutCopy = fakeCopy();
+  plugin.afterClone({ nodeMap: new Map([[cut, cutCopy]]) });
+  assert.equal(cutCopy.props['white-space'][0], 'nowrap', 'stays on one line');
+  assert.equal(cutCopy.props['text-overflow'], undefined, 'the ellipsis it already had remains');
+
+  const { el: fitted } = fakeLive({ textOverflow: 'ellipsis' });
+  const fittedCopy = fakeCopy();
+  plugin.afterClone({ nodeMap: new Map([[fitted, fittedCopy]]) });
+  assert.equal(fittedCopy.props['text-overflow'][0], 'clip', 'a label that fits is not given an ellipsis');
+});
+
 // ── 4. The seams ──────────────────────────────────────────────────────
 
 test('the drawing library is the pinned copy, recorded in the vendor README, served to apps', () => {

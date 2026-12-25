@@ -15,7 +15,8 @@
 //   * the platform's own services (AI, storage, the user directory) refuse a
 //     guest token with account_required;
 //   * the scaffold: a guest reads, a guest's write is 401 account_required;
-//   * the bridge sheet appears on account_required (unit level).
+//   * the bridge sheet appears on account_required (unit level);
+//   * the strip's room is part of --un-safe-inset-bottom while it shows.
 //
 // Run with: node --test tests/app-host-guests.test.js
 
@@ -666,6 +667,133 @@ test('the embed mark is kept for the frame\'s later pages, and is never read out
   // A frame with no mark at all (the shell's own) stays silent.
   const shell = await runBridge(BRIDGE[0], { inIframe: true, search: '?token=abc&un-embedded=1', storage: memoryStorage() });
   assert.equal(shell.window.usernode.askForAccount, undefined);
+});
+
+// ── The strip's room ────────────────────────────────────────────────────
+//
+// The strip lies over the bottom of the app's page, so while it shows, the
+// space it takes is part of --un-safe-inset-bottom, the value apps already
+// keep their bottom bars clear of the home indicator with. The two blocks of
+// the bridge that do it are run together here on made-up measures; in a real
+// browser it is tests/sign-up-bar-inset-browser.test.js.
+
+function safeAreaBlock(file) {
+  const src = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+  const a = src.indexOf('/* __USERNODE_SAFE_AREA_BEGIN__ */');
+  const b = src.indexOf('/* __USERNODE_SAFE_AREA_END__ */');
+  assert.ok(a > 0 && b > a, `${file}: safe-area block markers`);
+  return src.slice(a, b);
+}
+
+function runRoom(file, { cookie = '__Host-usernode_guest=1', device = [0, 0, 0, 0], stripHeight = 40.9, loading = false, framed = false } = {}) {
+  const screen = { device, stripHeight };
+  const props = new Map();
+  const body = makeElement('body');
+  const listeners = { document: {}, window: {} };
+  const on = (which) => (t, fn) => { (listeners[which][t] = listeners[which][t] || []).push(fn); };
+  const document = {
+    body, cookie, title: 'Photo Wall', readyState: loading ? 'loading' : 'complete',
+    documentElement: { style: { setProperty: (k, v) => props.set(k, v), removeProperty: (k) => props.delete(k) }, classList: { toggle() {} } },
+    createElement: (tag) => Object.assign(makeElement(tag), {
+      getBoundingClientRect() { return { height: this.className === 'strip' && !this.hidden ? screen.stripHeight : 0 }; },
+    }),
+    addEventListener: on('document'),
+  };
+  const location = { href: 'https://photo-wall.example.org/', origin: 'https://photo-wall.example.org', hostname: 'photo-wall.example.org', pathname: '/', search: '' };
+  const events = [];
+  const window = {
+    document, location, usernode: {}, addEventListener: on('window'),
+    dispatchEvent: (e) => { events.push({ type: e.type, detail: { ...e.detail }, value: props.get('--un-safe-inset-bottom') || '' }); },
+    getComputedStyle: (n) => (n.className === 'edges'
+      ? { paddingTop: `${screen.device[0]}px`, paddingRight: `${screen.device[1]}px`, paddingBottom: `${screen.device[2]}px`, paddingLeft: `${screen.device[3]}px` }
+      : { bottom: `${12 + screen.device[2]}px` }),
+  };
+  window.window = window;
+  window.parent = framed ? { postMessage() {} } : window;
+  const sandbox = { window, document, location, URL, Promise, CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init.detail; } } };
+  vm.createContext(sandbox);
+  vm.runInContext(`(function (_inIframe, _hasNativeChannel) {\n${safeAreaBlock(file)}\n${guestBlock(file)}\n})(${framed}, false);`, sandbox);
+  const strip = () => body.children.find((c) => c.id === '__un-guest')._shadow.children.find((c) => c.className === 'strip');
+  return {
+    screen, events, strip,
+    value: () => props.get('--un-safe-inset-bottom'),
+    names: () => [...props.keys()],
+    numbers: () => ({ ...window.usernode.safeAreaInsets }),
+    fire: (which, type) => { for (const fn of listeners[which][type] || []) fn({}); },
+    close: () => strip().children.find((c) => c.tagName === 'BUTTON').click(),
+  };
+}
+
+for (const file of BRIDGE) {
+  test(`${file}: while the strip shows, its room is part of the bottom inset`, () => {
+    for (const cookie of ['__Host-usernode_guest=1', '__Host-usernode_guest=link', '__Host-usernode_guest=look']) {
+      const env = runRoom(file, { cookie, device: [47, 0, 34, 0] });
+      assert.equal(env.value(), '87px', `${cookie}: the device's 34, the 12 under the strip, its 40.9`);
+      assert.deepEqual(env.names(), ['--un-safe-inset-bottom'], 'the other three stay unset, so env() answers');
+      assert.deepEqual(env.numbers(), { top: 47, right: 0, bottom: 87, left: 0 });
+      assert.deepEqual(env.events, [{ type: 'usernode:safe-area-changed', detail: { top: 47, right: 0, bottom: 87, left: 0 }, value: '87px' }],
+        'the event says the same four numbers, once the property is set');
+
+      env.close();
+      assert.equal(env.value(), undefined, 'closed: unset, not 0px');
+      assert.deepEqual(env.numbers(), { top: 47, right: 0, bottom: 34, left: 0 }, 'the device\'s own');
+      assert.deepEqual(env.events[1], { type: 'usernode:safe-area-changed', detail: { top: 47, right: 0, bottom: 34, left: 0 }, value: '' });
+      assert.equal(env.events.length, 2);
+    }
+  });
+}
+
+test('the strip\'s room is measured again when the window changes', () => {
+  const env = runRoom(BRIDGE[0]);
+  assert.equal(env.value(), '53px');
+  env.fire('window', 'resize');
+  assert.equal(env.events.length, 1, 'nothing changed, nothing said');
+  env.screen.stripHeight = 60;
+  env.fire('window', 'resize');
+  assert.equal(env.value(), '72px', 'larger text, a taller strip');
+  env.screen.device = [0, 47, 21, 47];
+  env.fire('window', 'orientationchange');
+  assert.equal(env.value(), '93px');
+  assert.deepEqual(env.numbers(), { top: 0, right: 47, bottom: 93, left: 47 });
+  env.close();
+  env.fire('window', 'resize');
+  assert.equal(env.value(), undefined, 'and stays closed');
+});
+
+test('its room is there while the page is still loading, before the strip can be drawn', () => {
+  const env = runRoom(BRIDGE[0], { loading: true });
+  assert.equal(env.value(), 'calc(53px + env(safe-area-inset-bottom, 0px))');
+  assert.deepEqual(env.events, [], 'the numbers wait for the strip itself');
+  env.fire('document', 'DOMContentLoaded');
+  assert.equal(env.value(), '53px', 'the same room, now measured');
+  // Those first 53px are the strip's own CSS, so the two cannot drift apart.
+  const css = guestBlock(BRIDGE[0]);
+  assert.match(css, /bottom:calc\(" \+ STRIP_GAP \+ "px \+ env\(safe-area-inset-bottom,0px\)\);min-height:" \+ STRIP_HEIGHT \+ "px/);
+  assert.match(css, /STRIP_GAP \+ STRIP_HEIGHT/);
+});
+
+test('with no strip there is no room: signed in, or inside a frame', () => {
+  for (const opts of [{ cookie: 'theme=dark' }, { framed: true }]) {
+    for (const loading of [true, false]) {
+      const env = runRoom(BRIDGE[0], { ...opts, loading, device: [47, 0, 34, 0] });
+      if (loading) env.fire('document', 'DOMContentLoaded');
+      env.fire('window', 'resize');
+      assert.deepEqual(env.names(), []);
+      assert.deepEqual(env.numbers(), { top: 0, right: 0, bottom: 0, left: 0 });
+      assert.deepEqual(env.events, []);
+    }
+  }
+});
+
+test('the conventions tell app authors that the bottom inset includes the bar', () => {
+  const doc = fs.readFileSync(path.join(__dirname, '..', 'src/prompts/app-conventions.md'), 'utf8');
+  const at = doc.indexOf('### The sign-up bar is part of the bottom inset');
+  assert.ok(at > doc.indexOf('## Safe-area insets inside the app frame'));
+  const part = doc.slice(at, doc.indexOf('\nNotes:', at));
+  for (const said of ['--un-safe-inset-bottom', 'usernode.safeAreaInsets', 'usernode:safe-area-changed', 'unset again', 'at every screen']) assert.ok(part.includes(said), said);
+  const block = guestBlock(BRIDGE[0]);
+  const px = (name) => Number(new RegExp(`var ${name} = (\\d+);`).exec(block)[1]);
+  assert.ok(part.includes(`${px('STRIP_GAP') + px('STRIP_HEIGHT')}px`), 'the figure it gives is the bridge\'s');
 });
 
 test('the bridge copy carries no em dash', () => {

@@ -6943,7 +6943,21 @@
   // properties are deliberately left UNSET rather than zeroed, so the
   // `env()` fallback in that `var()` form wins — which is the correct
   // value outside an iframe. There is nothing to time out on.
+  //
+  // One exception. At an app's own address, somebody who is not signed in
+  // sees Homeroom's sign-up bar over the bottom of the page (the guest block
+  // below). While it shows, `--un-safe-inset-bottom` is set to the device's
+  // own bottom inset plus the space the bar takes, so whatever an app keeps
+  // off the bottom of the screen keeps off the bar too. When the bar closes
+  // the property is unset again. `usernode.safeAreaInsets` and the event say
+  // the same: from the time the bar is drawn they carry the device's own
+  // insets, with the bar added to `bottom` for as long as it shows. The other
+  // three properties stay unset throughout.
   /* __USERNODE_SAFE_AREA_BEGIN__ */
+  // (bottom, insets): what --un-safe-inset-bottom is, or null to unset it,
+  // and the four numbers in px, or null to leave them as they are. Called by
+  // the guest block alone, which never draws the bar inside a frame.
+  var _insetForSignUpBar = null;
   (function () {
     var EDGES = ["top", "right", "bottom", "left"];
     var _insets = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -6987,7 +7001,7 @@
       apply(value);
     }
 
-    function apply(value) {
+    function apply(value, cssIsSet) {
       var next = normalize(value);
       if (!next) return;
       var changed = false;
@@ -6997,6 +7011,7 @@
       if (!changed) return;
       for (var j = 0; j < EDGES.length; j++) {
         _insets[EDGES[j]] = next[EDGES[j]];
+        if (cssIsSet) continue;
         try {
           document.documentElement.style.setProperty(
             "--un-safe-inset-" + EDGES[j],
@@ -7015,6 +7030,17 @@
         }));
       } catch (_) {}
     }
+
+    var _barHasRoom = false;
+    _insetForSignUpBar = function (bottom, insets) {
+      try {
+        var style = document.documentElement.style;
+        if (bottom) style.setProperty("--un-safe-inset-bottom", bottom);
+        else if (_barHasRoom) style.removeProperty("--un-safe-inset-bottom");
+        _barHasRoom = !!bottom;
+      } catch (_) {}
+      if (insets) apply(insets, true);
+    };
 
     // Standalone: no shell to ask, and env() already works here. Leave the
     // custom properties unset so CSS falls through to it.
@@ -7412,6 +7438,16 @@
   // guest hint is set, a slim strip says "You're looking around. Make an
   // account to join in." with "Sign up".
   //
+  // THE STRIP'S ROOM. It lies over the bottom of the app's page, so while it
+  // shows, the space it takes is part of --un-safe-inset-bottom (the
+  // safe-area block above), at every screen width: an app that keeps its
+  // bottom bar off the home indicator keeps it off the strip as well. The
+  // room is first set from the strip's own measures as this script runs,
+  // before the page is first painted, so an app's bar does not move when the
+  // strip is drawn; from then on it is the strip's real size, measured, and
+  // measured again when the window, the text size or the device's insets
+  // change. Closing the strip gives it back.
+  //
   // NARROW BY DESIGN. Only a top-level page on the app's own address (never
   // inside the platform's frame, the native WebView or the platform itself).
   // fetch and XMLHttpRequest are wrapped only to READ the status of the
@@ -7516,10 +7552,18 @@
       } catch (_) { return null; }
     }
 
+    // The strip's measures, in px: how far it floats above the device's
+    // bottom inset, and its height. Larger text can make it taller.
+    var STRIP_GAP = 12;
+    var STRIP_HEIGHT = 41;
+
     var CSS = [
       ":host{all:initial}",
       "*{box-sizing:border-box}",
       "[hidden]{display:none!important}",
+      // Nothing to see: its padding is what env() says on each edge, which a
+      // script can only read off an element.
+      ".edges{position:fixed;left:0;bottom:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}",
       ".scrim{position:fixed;inset:0;z-index:999998;background:rgba(0,0,0,0.32)}",
       ".sheet{position:fixed;left:0;right:0;bottom:0;z-index:999998;margin:0 auto;max-width:480px;padding:20px calc(20px + env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) calc(20px + env(safe-area-inset-left,0px));border-radius:20px 20px 0 0;background:#fff;color:#18181b;box-shadow:0 -10px 30px rgba(0,0,0,0.2);font:15px/1.4 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}",
       ".title{margin:0 0 6px;font-size:19px;font-weight:700}",
@@ -7528,7 +7572,7 @@
       ".primary{background:#7C3AED;color:#fff}",
       ".secondary{background:#f4f4f5;color:#18181b}",
       ".quiet{background:transparent;color:#52525b;margin-bottom:0}",
-      ".strip{position:fixed;left:calc(12px + env(safe-area-inset-left,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:999997;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 76px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px));padding:6px 6px 6px 14px;border-radius:999px;background:#18181b;color:#f4f4f5;box-shadow:0 2px 10px rgba(0,0,0,0.3);font:13px/1.3 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}",
+      ".strip{position:fixed;left:calc(12px + env(safe-area-inset-left,0px));bottom:calc(" + STRIP_GAP + "px + env(safe-area-inset-bottom,0px));min-height:" + STRIP_HEIGHT + "px;z-index:999997;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 76px - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px));padding:6px 6px 6px 14px;border-radius:999px;background:#18181b;color:#f4f4f5;box-shadow:0 2px 10px rgba(0,0,0,0.3);font:13px/1.3 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}",
       ".strip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
       ".strip a{flex:none;padding:6px 12px;border-radius:999px;background:#7C3AED;color:#fff;font-weight:650;text-decoration:none}",
       ".strip button{flex:none;width:28px;height:28px;padding:0;border:0;border-radius:999px;background:transparent;color:#a1a1aa;font:18px/1 system-ui,sans-serif;cursor:pointer}",
@@ -7588,7 +7632,9 @@
       strip.appendChild(stripText);
       strip.appendChild(stripLink);
       strip.appendChild(stripClose);
+      var edges = el("div", "edges");
 
+      root.appendChild(edges);
       root.appendChild(strip);
       root.appendChild(scrim);
       root.appendChild(sheet);
@@ -7599,15 +7645,63 @@
       }
       dismiss.addEventListener("click", close);
       scrim.addEventListener("click", close);
-      stripClose.addEventListener("click", function () { strip.hidden = true; });
+      stripClose.addEventListener("click", function () { strip.hidden = true; stripRoom(); });
       document.addEventListener("keydown", function (e) {
         if (e && e.key === "Escape" && !sheet.hidden) close();
       });
 
       document.body.appendChild(host);
       ui = { host: host, sheet: sheet, scrim: scrim, title: title, text: text,
-        email: email, signin: signin, dismiss: dismiss, strip: strip, stripText: stripText, stripLink: stripLink, stripClose: stripClose };
+        email: email, signin: signin, dismiss: dismiss, strip: strip, stripText: stripText, stripLink: stripLink, stripClose: stripClose, edges: edges };
       return ui;
+    }
+
+    // The room the strip takes, handed to the safe-area block (the header
+    // comment). Read off the strip and off the device's own insets, so it is
+    // right whatever its words, the text size or the phone.
+    function stripRoom() {
+      if (typeof _insetForSignUpBar !== "function") return;
+      if (!ui) { _insetForSignUpBar(null, null); return; }
+      if (typeof window.getComputedStyle !== "function") return;
+      var pad = window.getComputedStyle(ui.edges);
+      var insets = {
+        top: parseFloat(pad.paddingTop) || 0,
+        right: parseFloat(pad.paddingRight) || 0,
+        bottom: parseFloat(pad.paddingBottom) || 0,
+        left: parseFloat(pad.paddingLeft) || 0,
+      };
+      // Closed, or taken off the page by the app: no height, so no room.
+      var height = ui.strip.hidden ? 0 : ui.strip.getBoundingClientRect().height;
+      if (height > 0) {
+        // `bottom` is its distance from the foot of the screen, the device's
+        // inset included.
+        var below = parseFloat(window.getComputedStyle(ui.strip).bottom) || 0;
+        insets.bottom = Math.ceil(below + height);
+      }
+      _insetForSignUpBar(height > 0 ? insets.bottom + "px" : null, insets);
+    }
+
+    // Before the strip can be drawn (it needs the page's body): the same
+    // room, from the measures its own CSS is made of.
+    function stripRoomAhead() {
+      if (typeof _insetForSignUpBar !== "function") return;
+      _insetForSignUpBar("calc(" + (STRIP_GAP + STRIP_HEIGHT) + "px + env(safe-area-inset-bottom, 0px))", null);
+    }
+
+    function followStrip() {
+      if (typeof window.addEventListener === "function") {
+        window.addEventListener("resize", stripRoom);
+        window.addEventListener("orientationchange", stripRoom);
+      }
+      if (typeof window.ResizeObserver !== "function") return;
+      // Larger text, or a browser's own bar sliding away, with no resize.
+      // Answered in the next frame: moving the page from inside the
+      // observer would make an app's own observers report a loop.
+      try {
+        var watch = new window.ResizeObserver(function () { window.requestAnimationFrame(stripRoom); });
+        watch.observe(ui.strip, { box: "border-box" });
+        watch.observe(ui.edges, { box: "border-box" });
+      } catch (_) { /* the window's own events are left */ }
     }
 
     function show(action) {
@@ -7696,8 +7790,10 @@
 
     function showStrip() {
       var kind = embedded ? null : guestKind();
-      var u = kind ? build() : null;
-      if (!u) return;
+      if (!kind) return;
+      var u = build();
+      // Nowhere to draw it: no strip, so no room for one either.
+      if (!u) { stripRoom(); return; }
       if (kind === "link") {
         u.stripText.textContent = "You're looking around. A member can invite you to take part.";
         u.stripLink.textContent = "Sign in";
@@ -7708,8 +7804,11 @@
         u.stripLink.href = ACCOUNT_PATH + "?look=off&next=" + encodeURIComponent(location.pathname + location.search);
       }
       u.strip.hidden = false;
+      stripRoom();
+      followStrip();
     }
     if (document.readyState === "loading") {
+      if (!embedded && guestKind()) stripRoomAhead();
       document.addEventListener("DOMContentLoaded", showStrip);
     } else {
       showStrip();
@@ -9310,6 +9409,64 @@
       return "#ffffff";
     }
 
+    // SnapDOM writes each element's computed width onto its copy and keeps
+    // `white-space: normal`. A shrink-to-fit label (a button, a tag) then has
+    // no slack, so text that measures slightly wider in the drawn SVG — an
+    // emoji in another colour face, say — wraps onto a second line and spills
+    // out of its box, while the page showed it on one line (#7947). Pin a
+    // one-line label's copy with `nowrap`, and keep a label that fits from
+    // gaining an ellipsis. Only the copy is touched, never the page.
+    function keepOneLine(ctx) {
+      var map = ctx && ctx.nodeMap;
+      if (!map || typeof map.forEach !== "function") return;
+      var writes = [];
+      map.forEach(function (a, b) {
+        try {
+          // Whichever side of the pair is in the page is the original.
+          var live = a && a.nodeType === 1 && a.isConnected ? a
+            : b && b.nodeType === 1 && b.isConnected ? b : null;
+          var copy = live === b ? a : b;
+          if (!live || !copy || copy.nodeType !== 1 || copy.isConnected || !copy.style) return;
+          if (typeof live.tagName !== "string") return;
+          if (live.namespaceURI && live.namespaceURI !== "http://www.w3.org/1999/xhtml") return;
+          var tag = live.tagName.toUpperCase();
+          if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+          var hasText = false;
+          var kids = live.childNodes || [];
+          for (var i = 0; i < kids.length; i++) {
+            if (kids[i] && kids[i].nodeType === 3) { hasText = true; break; }
+          }
+          if (!hasText) return;
+          var doc = live.ownerDocument || document;
+          var range = doc.createRange();
+          range.selectNodeContents(live);
+          var rects = range.getClientRects();
+          var top = -Infinity, bottom = Infinity, any = false;
+          for (var j = 0; j < rects.length; j++) {
+            var r = rects[j];
+            if (!r || (!r.width && !r.height)) continue;
+            any = true;
+            if (r.top > top) top = r.top;
+            if (r.bottom < bottom) bottom = r.bottom;
+          }
+          if (!any || !(top < bottom)) return;
+          var cs = window.getComputedStyle(live);
+          var pin = !!cs && cs.whiteSpace === "normal";
+          var to = cs && cs.textOverflow;
+          var clip = !to || to !== "clip";
+          if (clip && !(live.scrollWidth <= live.clientWidth)) clip = false;
+          if (!pin && !clip) return;
+          writes.push({ copy: copy, pin: pin, clip: clip });
+        } catch (_) { /* one odd element must not lose the picture */ }
+      });
+      for (var k = 0; k < writes.length; k++) {
+        try {
+          if (writes[k].pin) writes[k].copy.style.setProperty("white-space", "nowrap", "important");
+          if (writes[k].clip) writes[k].copy.style.setProperty("text-overflow", "clip", "important");
+        } catch (_) { /* same */ }
+      }
+    }
+
     function draw(snapdom, scale) {
       var w = window.innerWidth;
       var h = window.innerHeight;
@@ -9323,6 +9480,7 @@
         clip: { x: window.scrollX, y: window.scrollY, width: w, height: h },
         backgroundColor: ground(),
         exclude: ["#__un-platform-link", "#__un-homeroom-foot"],
+        plugins: [{ name: "homeroom-one-line", afterClone: keepOneLine }],
       }).then(function (result) {
         return result.toCanvas();
       }).then(function (canvas) {
