@@ -5,7 +5,7 @@
  * each with the Votes and Testing cards its own page draws; changes that
  * compete are one short row each and ONE vote between them; an open vote to
  * close the request competes with them the same way (Close it in Neither's
- * place), or stands alone as its own Votes card.
+ * place), or stands alone, voted on in the page's status card.
  *
  *   ───────────────────────────────────────────────
  *   CHANGE #406 · DEWI                (a single change)
@@ -60,7 +60,6 @@ import type { MouseEvent as ReactMouseEvent, ReactNode, RefObject } from 'react'
 import { RichMessage, useMessages } from '../../../lib/i18n/react';
 import { i18n, t as translate } from '../../../lib/i18n/runtime';
 import { useStoreState } from '../../../lib/use-store-state';
-import { govVoteSavedStore } from '../card/cards-store';
 import { projectChangesOnGithub } from '../../../lib/change-ref';
 import { changeHref } from '../../../lib/change-href';
 import { reload as reloadTab } from '../../../lib/tab-build';
@@ -69,22 +68,22 @@ import { CheckIcon, ChevronDownIcon, ChevronRightIcon, EllipsisHorizontalIcon, X
 import { Button } from '@/components/ui/button';
 import { PersonAvatar } from '@/components/ui/feed';
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton';
-import { ActionButton, ChangeTag, VoteButton } from '../card/dev-card';
+import { ActionButton, ChangeTag } from '../card/dev-card';
 import type { Standing } from '../../../lib/work-state';
-import type { ActionSpec, DevCardModel } from '../card/model';
+import type { DevCardModel } from '../card/model';
 import { ChangeFoot, ChangeGates, PreviousShotsLine, ShotsCard , headPill, phaseOf, panelDetail } from './change-head';
 import { ballotHeadline, fixStanding } from './card-model';
 import { leadRow } from './rail-model';
 import { StepLayer, ThreadCardContext, ThreadFoot , NoPicture } from './thread-card';
 import { closeStep, openStep, publishLead, publishParts, useOpenStep } from './step-store';
 import { changePartsOf } from './status-parts';
+import { useDecisionVote } from './decision-vote';
 import { releaseSentence } from '../../../lib/release-eta';
 import { useReleaseNow } from '../../../lib/use-release-now';
 import { dotLine } from './topic-page';
 import { changeDetailAsk, mergeChangePatch } from './change-detail-refresh';
 import type { ChangeThreadView, TopicBody } from './model';
-import { ChangeSheets, readChangeDetail } from './topic-head';
-import { outcomeLine, type GovernanceView } from './governance-model';
+import { ChangeSheets, Roster, readChangeDetail } from './topic-head';
 import { RequestWords, sentences } from './request-head';
 import { openRequestSpec, type RequestSpecCard } from './request-model';
 import { holdVotesInView, onVotesAsked, takeVotesInView } from './votes-in-view';
@@ -98,6 +97,7 @@ import {
   ballotVotes,
   closesList,
   elsewhereFor,
+  loneCloseVote,
   type Ballot,
   type FoldedReply,
   type ThreadElsewhere,
@@ -517,9 +517,11 @@ function ShotsPair({ id, number, s }: {
 }
 
 /**
- * The page a door asked for this change (./votes-in-view.ts): once its
- * section is drawn, its Votes card (or, still being built, its section) is
- * brought into view and held there while the page settles.
+ * The page a door asked for this vote (./votes-in-view.ts), a change's by its
+ * id or a vote to close's by `close:<id>` (#6439; a key of its own, so it
+ * never collides with a change's): once it is drawn (`ready`), its Votes card
+ * (or, for a change still being built, its section) is brought into view and
+ * held there while the page settles.
  *
  * 7 Dec 2026 (bug 03): a change with nothing left to vote on (`settled`:
  * it went in) takes its door's ask and holds nothing, so its request opens
@@ -527,27 +529,28 @@ function ShotsPair({ id, number, s }: {
  * address, a vote's card or notification) know only its id, so this
  * section, which has its state, is where that is decided.
  */
-function useInView(id: number, ready: boolean, box: RefObject<HTMLElement | null>, settled = false, target = '[data-change-gate="votes"]', carded = false): void {
+function useVoteInView(key: number | string, ready: boolean, box: RefObject<HTMLElement | null>, { settled = false, carded = false }: { settled?: boolean; carded?: boolean } = {}): void {
   useEffect(() => {
     if (!ready) return undefined;
     let release: (() => void) | null = null;
     const show = () => {
-      if (settled) { takeVotesInView(id); return; }
+      if (settled) { takeVotesInView(key); return; }
       const el = box.current;
       // A lone change under the card look votes from its foot; its Votes
       // card is in the layer (./thread-card.tsx), put away until opened.
       // 10 Dec 2026: the request's one change votes from the status card
-      // over the reply box (`carded`), found from the section's own page.
+      // over the reply box (`carded`), found from the section's own page. 25
+      // Dec 2026: and so does its vote to close.
       const status = carded ? el?.closest('.dev-request')?.querySelector<HTMLElement>('#gc-thread-status .dev-status-card') || null : null;
-      const card = el ? (status || el.querySelector<HTMLElement>('.dev-thread-foot') || el.querySelector<HTMLElement>(target) || el) : null;
-      if (!card || !takeVotesInView(id)) return;
+      const card = el ? (status || el.querySelector<HTMLElement>('.dev-thread-foot') || el.querySelector<HTMLElement>('[data-change-gate="votes"]') || el) : null;
+      if (!card || !takeVotesInView(key)) return;
       release?.();
       release = holdVotesInView(card);
     };
     show();
     const off = onVotesAsked(show);
     return () => { off(); release?.(); };
-  }, [id, ready, settled, target, carded]);
+  }, [key, ready, settled, carded]);
 }
 
 /** "#6159, #6210, #6212, and 6 more": the numbers, as the language lists them. */
@@ -875,7 +878,7 @@ function ChangeBlock({ item, plan = null, request, onChanged, sole = false }: {
   // 10 Dec 2026: the request's status card speaks for it (./request-head.tsx
   // `carded`), so it is voted on there and draws no vote panel here.
   const carded = leads && thread.carded === item.id;
-  useInView(item.id, !!view || item.state === 'underway', box, item.state === 'merged', undefined, carded);
+  useVoteInView(item.id, !!view || item.state === 'underway', box, { settled: item.state === 'merged', carded });
   // As text, so a re-read that changes nothing publishes nothing: the view
   // is a new object on every render, and the request's head re-renders on
   // each publish.
@@ -1200,71 +1203,6 @@ function CompetingRow({ item, i, view, plan = null, onOpen }: {
   );
 }
 
-interface CloseRow {
-  yes: number;
-  /** The No votes, for the picker's No side. */
-  no: number;
-  need: number;
-  myVote: 'yes' | 'no' | null;
-  /** The revision this read was asked for (#6990: a vote's re-read settles its applied value). */
-  at: number;
-}
-
-/** A vote to close's own read (routes/issues.js GET governance/:id): its tally and the viewer's vote. */
-function useCloseRow(slug: string | null, close: ThreadItem | null, revision: number): CloseRow | null {
-  const [row, setRow] = useState<CloseRow | null>(null);
-  useEffect(() => {
-    if (!slug || !close) { setRow(null); return undefined; }
-    let live = true;
-    // #6990: a re-read after a vote asks for the CURRENT answer, not the
-    // worker's saved copy from before it.
-    fetch(`/api/apps/${encodeURIComponent(slug)}/governance/${close.id}`, { credentials: 'same-origin', cache: 'no-cache' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json) => {
-        const p = json && json.proposal;
-        if (!live || !p) return;
-        setRow({
-          yes: Number(p.qualified_yes_count ?? p.up_count) || 0,
-          no: Number(p.qualified_no_count ?? p.down_count) || 0,
-          need: Math.max(1, Number(p.votes_required) || 1),
-          myVote: p.my_vote === 'up' ? 'yes' : p.my_vote === 'down' ? 'no' : null,
-          at: revision,
-        });
-      })
-      .catch(() => {});
-    return () => { live = false; };
-  }, [slug, close?.id, revision]);
-  return row;
-}
-
-/** What a saved vote (#6990) asks a Votes card to show before its re-read lands. */
-export interface AppliedVote {
-  mine: 'yes' | 'no' | null;
-  yes: number;
-}
-
-/**
- * #6990: a Votes card's own tally with the vote `castIssueVote` just saved
- * applied to it. `yes` moves by one only when the viewer's side changes —
- * +1 going to yes, −1 leaving yes — and stays inside 0..need, so a "need of
- * 1" never reads 2 of 1. A null `vote` (the server toggled the same side
- * off) clears `mine` and takes back the yes it was counting.
- */
-export function applyVote(
-  yes: number,
-  mine: 'yes' | 'no' | null,
-  need: number,
-  vote: 'yes' | 'no' | null,
-): AppliedVote {
-  const cap = Math.max(1, Number(need) || 1);
-  const from = Math.max(0, Math.min(cap, Number(yes) || 0));
-  if (vote === null) return { mine: null, yes: mine === 'yes' ? Math.max(0, from - 1) : from };
-  let next = from;
-  if (vote === 'yes' && mine !== 'yes') next = Math.min(cap, from + 1);
-  else if (vote === 'no' && mine === 'yes') next = Math.max(0, from - 1);
-  return { mine: vote, yes: next };
-}
-
 /** A Votes card's bar, one segment per yes the rule needs. #6439: an ended card's bar is full and drawn done. */
 function Bar({ yes, need, label, done = false }: { yes: number; need: number; label: string; done?: boolean }): ReactNode {
   return (
@@ -1377,7 +1315,7 @@ export function Competing({ slug, data, anchor, options, close, onChanged, plans
   const [open, setOpen] = useState<ReadonlySet<number>>(() => new Set());
   const box = useRef<HTMLDivElement>(null);
   const views = useChangeViews(options, revision);
-  const closeRow = useCloseRow(slug, close, revision);
+  const closeVote = useDecisionVote(slug, close ? close.id : null);
   const thread = useContext(ThreadCardContext);
   // The card look's foot asks "Which one should go live?" after Vote is pressed.
   const [asking, setAsking] = useState(false);
@@ -1417,11 +1355,7 @@ export function Competing({ slug, data, anchor, options, close, onChanged, plans
     const wasFocused = !!from && document.activeElement === from;
     setBusy(true);
     try {
-      for (const v of ballotVotes(ballot, pick)) {
-        if (v.kind === 'close') await av.castIssueVote?.(v.issueId, 'up', { reason: null });
-        else if (v.vote === null) await av.retractVote?.(v.sessionId, v.epoch);
-        else await av.castVote?.(v.sessionId, v.vote, v.epoch, { reason: null });
-      }
+      for (const v of ballotVotes(ballot, pick)) await av.voteOn?.(v, v.vote, { reason: null });
     } finally {
       setBusy(false);
       setAsking(false);
@@ -1452,8 +1386,8 @@ export function Competing({ slug, data, anchor, options, close, onChanged, plans
         kind: 'close' as const,
         title: null,
         thumbs: null,
-        yes: closeRow?.yes ?? 0,
-        need: closeRow?.need ?? 1,
+        yes: closeVote?.tally.yes ?? 0,
+        need: closeVote?.tally.needed ?? 1,
       }
       : { key: 'neither', label: t('project:topic.thread.ballot.neither'), pick: 'neither' as const, kind: 'neither' as const, title: null, thumbs: null, yes: 0, need: 1 },
   ];
@@ -1623,28 +1557,6 @@ function useBallotInView(options: ThreadItem[], box: RefObject<HTMLElement | nul
   }, [ids]);
 }
 
-/**
- * #6439: a door that sends someone straight to a vote to close opens the
- * request's page at its close card, not at the top (./votes-in-view.ts).
- * The ask is `close:<id>`, a key of its own so it never collides with a
- * change's id.
- */
-function useCloseInView(close: ThreadItem, box: RefObject<HTMLElement | null>): void {
-  useEffect(() => {
-    let release: (() => void) | null = null;
-    const show = () => {
-      const card = box.current?.querySelector<HTMLElement>('[data-change-gate="close"]') || box.current;
-      if (!card) return;
-      if (!takeVotesInView(`close:${close.id}`)) return;
-      release?.();
-      release = holdVotesInView(card);
-    };
-    show();
-    const off = onVotesAsked(show);
-    return () => { off(); release?.(); };
-  }, [close.id]);
-}
-
 /** The newest replies posted on a vote to close, read from its own thread (#6439). */
 async function readCloseReplies(slug: string | null, closeId: number): Promise<FoldedReply[]> {
   if (!slug) return [];
@@ -1665,92 +1577,30 @@ async function readCloseReplies(slug: string | null, closeId: number): Promise<F
 }
 
 /**
- * A decision's Yes and No as the one vote control takes them: the Vote the
- * change page's bar draws (../card/dev-card.tsx VoteButton), which opens the
- * same "Your vote" picker it opens everywhere and sends the line written in
- * it with `castIssueVote`. The tallies are the card's own counts.
+ * A vote to close the request: who proposed it and why, and the replies
+ * people posted on it, so nothing posted there is lost. While it is open and
+ * voted on by itself, the request's status card is its one place to vote (25
+ * Dec 2026, ./request-head.tsx: the card, the head and the description card,
+ * as a change's), so this draws no vote, only who has given one, by name, as
+ * a change's Votes and a decision's own page say it (AppView keeps the names,
+ * and reads them again when the vote moves: `_rereadDecision`). Once it has
+ * ended (#6439) it says how, and how the viewer had voted.
  */
-export function decisionVoteSpecs(id: number, votes: { yes: number; no?: number | null; mine: 'yes' | 'no' | null }): { yes: ActionSpec; no: ActionSpec } {
-  const av = appView();
-  const solo = av && typeof av._voteSolo === 'function' ? av._voteSolo() : {};
-  return {
-    yes: {
-      key: 'yes',
-      label: '',
-      cls: `gc-vote-btn gc-vote-btn-yes${votes.mine === 'yes' ? ' gc-vote-active' : ''}`,
-      tally: String(Math.max(0, Number(votes.yes) || 0)),
-      act: { fn: 'castIssueVote', args: [id, 'up'] },
-      ...solo,
-    },
-    no: {
-      key: 'no',
-      label: '',
-      cls: `gc-vote-btn gc-vote-btn-no${votes.mine === 'no' ? ' gc-vote-active' : ''}`,
-      tally: votes.no == null ? '' : String(Math.max(0, Number(votes.no) || 0)),
-      act: { fn: 'castIssueVote', args: [id, 'down'] },
-    },
-  };
-}
-
-/**
- * #6990: the vote the server saved on decision `id` (`castIssueVote`
- * publishes it, ../card/cards-store.ts govVoteSavedStore), heard once each
- * time it moves, so the card that cast it shows it at once and reads again.
- */
-function useDecisionVoteSaved(id: number, onSaved: (vote: 'yes' | 'no' | null) => void): void {
-  const saved = useStoreState(govVoteSavedStore)[String(id)] || null;
-  const seq = saved ? saved.seq : 0;
-  const seen = useRef(seq);
-  const latest = useRef(onSaved);
-  latest.current = onSaved;
-  useEffect(() => {
-    if (seq === seen.current) return;
-    seen.current = seq;
-    latest.current(saved ? saved.vote : null);
-  }, [seq]);
-}
-
-/**
- * A vote to close the request: who proposed it and why, then the bar a
- * change's page ends with (./thread-card.tsx ThreadFoot): where the vote
- * stands, and its one Vote. While it is open that Vote is the place to vote;
- * once it has ended (#6439) the bar stays, reading how it ended, with no
- * Vote. Replies people posted on the vote are shown under it, so nothing
- * posted there is lost.
- */
-function CloseVote({ slug, close, onChanged }: { slug: string | null; close: ThreadItem; onChanged: () => void }): ReactNode {
+function CloseVote({ slug, close }: { slug: string | null; close: ThreadItem }): ReactNode {
   const t = useMessages('project');
-  const [revision, setRevision] = useState(0);
   const [all, setAll] = useState<FoldedReply[] | null>(null);
   const [loadingAll, setLoadingAll] = useState(false);
-  // #6990: the vote just saved, shown until the re-read below replaces it.
-  const [applied, setApplied] = useState<AppliedVote | null>(null);
-  const row = useCloseRow(slug, close, revision);
-  // The revision the vote's own re-read will answer at; `applied` holds the
-  // card until a read asked for at least that one lands (a read already on
-  // its way from before the vote cannot overwrite it).
-  const appliedAt = useRef(-1);
   const box = useRef<HTMLDivElement>(null);
-  useCloseInView(close, box);
   const done = close.status !== 'open';
-  useEffect(() => {
-    if (applied && row && row.at >= appliedAt.current) setApplied(null);
-  }, [row, applied]);
-  const mine = applied ? applied.mine : row ? row.myVote : close.myVote || null;
-  useDecisionVoteSaved(close.id, (vote) => {
-    const base = applied || { mine: row ? row.myVote : close.myVote || null, yes: row ? row.yes : 0 };
-    appliedAt.current = revision + 1;
-    setApplied(applyVote(base.yes, base.mine, row ? row.need : 1, vote));
-    setRevision((n) => n + 1);
-    onChanged();
-  });
+  useVoteInView(`close:${close.id}`, true, box, { carded: !done });
+  const av = appView();
+  useEffect(() => { if (!done) void av?._loadGovVoteRoster?.(close.id); }, [close.id, done]);
+  const voters = done ? null : av?._govVoteRoster?.[close.id];
   const showAll = async () => {
     if (loadingAll) return;
     setLoadingAll(true);
     try { setAll(await readCloseReplies(slug, close.id)); } finally { setLoadingAll(false); }
   };
-  const yes = applied ? applied.yes : row ? row.yes : 0;
-  const need = row ? row.need : 1;
   const folded = close.folded || [];
   const replies = all || folded;
   const more = !all && Number(close.replies) > folded.length;
@@ -1761,25 +1611,24 @@ function CloseVote({ slug, close, onChanged }: { slug: string | null; close: Thr
     : close.outcome === 'elsewhere'
       ? t('project:topic.thread.close.closedElsewhere')
       : t('project:topic.thread.close.keptOpen');
-  const said = mine ? t(mine === 'yes' ? 'project:topic.thread.close.saidYes' : 'project:topic.thread.close.saidNo') : null;
-  const specs = done ? null : decisionVoteSpecs(close.id, { yes, no: row ? row.no : null, mine });
+  const mine = close.myVote || null;
   return (
     <div ref={box} className="mt-3" data-close-proposal={close.id} data-close-outcome={close.outcome || undefined}>
       <div className={KICKER}>{t('project:topic.thread.close.kicker', { by: close.by || t('project:topic.thread.page.someone') })}</div>
       <p className="mt-0.5 block min-w-0 text-start text-[15px] font-[650] leading-snug text-zinc-900 dark:text-zinc-100">
         {close.reason || close.title || t('project:topic.thread.item.close')}
       </p>
-      <div data-change-gate="close" data-done={done ? 'true' : 'false'} data-tone={done || mine ? 'muted' : 'ask'} role="group" aria-label={t('project:topic.thread.close.votes')}>
-        <ThreadFoot
-          what="close"
-          headline={done ? outcome : t('project:topic.thread.close.figure', { yes, need })}
-          sub={done ? said : (said || t('project:topic.thread.close.note'))}
-          tone={done ? 'muted' : null}
-          progress={done ? null : Math.min(1, yes / Math.max(1, need))}
-        >
-          {specs ? <VoteButton yes={specs.yes} no={specs.no} /> : null}
-        </ThreadFoot>
-      </div>
+      {voters && voters.phase === 'ready' ? <div className="dev-topic-roster" data-close-roster=""><Roster r={voters} /></div> : null}
+      {done ? (
+        <div data-change-gate="close" data-done="true" data-tone="muted" role="group" aria-label={t('project:topic.thread.close.votes')}>
+          <ThreadFoot
+            what="close"
+            headline={outcome}
+            sub={mine ? t(mine === 'yes' ? 'project:topic.status.head.votedYes' : 'project:topic.status.head.votedNo') : null}
+            tone="muted"
+          />
+        </div>
+      ) : null}
       {replies.length ? (
         <div className="flex flex-col gap-1 px-1 pt-2" data-thread-fold={`close:${close.id}`}>
           {replies.map((reply) => (
@@ -1798,88 +1647,6 @@ function CloseVote({ slug, close, onChanged }: { slug: string | null; close: Thr
           {t('project:topic.thread.close.showAll')}
         </button>
       ) : null}
-    </div>
-  );
-}
-
-/**
- * #6440: a governance vote on its decision's page, as the bar a change's page
- * ends with (./thread-card.tsx ThreadFoot): the tally and the votes the rule
- * needs, and the one Vote, while it counts; once it has ended it says how
- * (passed and applied, rejected, withdrawn, no longer needed) and offers no
- * Vote. The `data-change-gate="close"` a close vote's card has always carried
- * stays, so the checks on it keep selecting the same things.
- */
-export function GovVote({ g }: { g: GovernanceView }): ReactNode {
-  const t = useMessages('project');
-  const [revision, setRevision] = useState(0);
-  const box = useRef<HTMLDivElement>(null);
-  // While the vote is open the tally is the page's own; a vote sent here
-  // re-reads it, because the row the page was drawn from is now one behind.
-  const [sent, setSent] = useState<GovernanceView['votes'] | null>(null);
-  // #6990: the vote just saved, shown until the re-read below replaces it.
-  const [applied, setApplied] = useState<AppliedVote | null>(null);
-  useEffect(() => {
-    // #6990: run on every vote sent (revision > 0).
-    if (revision <= 0) return undefined;
-    const id = Number(g.id);
-    if (!id) return undefined;
-    let live = true;
-    // #6990: ask for the CURRENT answer, not the worker's pre-vote copy.
-    fetch(`/api/apps/${encodeURIComponent(pageSlug() || '')}/governance/${id}`, { credentials: 'same-origin', cache: 'no-cache' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json) => {
-        const p = json && json.proposal;
-        if (!live || !p) return;
-        setSent({
-          yes: Number(p.qualified_yes_count ?? p.up_count) || 0,
-          no: Number(p.qualified_no_count ?? p.down_count) || 0,
-          need: Math.max(1, Number(p.approvals_required ?? p.votes_required) || 1),
-          mine: p.my_vote === 'up' ? 'yes' : p.my_vote === 'down' ? 'no' : null,
-          open: g.votes.open,
-          outcome: g.votes.outcome,
-        });
-        // The re-read wins, even when it disagrees (someone else voted too).
-        setApplied(null);
-      })
-      .catch(() => {});
-    return () => { live = false; };
-  }, [revision]);
-  const base = sent && sent.open === g.votes.open ? sent : g.votes;
-  const votes = applied ? { ...base, mine: applied.mine, yes: applied.yes } : base;
-  useDecisionVoteSaved(g.id, (vote) => {
-    const cur = applied || base;
-    setApplied(applyVote(cur.yes, cur.mine, base.need, vote));
-    setRevision((n) => n + 1);
-    (window as any).AppView?._renderTopicHead?.();
-  });
-  const ending = outcomeLine(votes.outcome);
-  const open = votes.open;
-  const mine = votes.mine;
-  const figure = t('project:topic.decision.votes.figure', { yes: votes.yes, need: votes.need });
-  const said = mine ? t(mine === 'yes' ? 'project:topic.thread.close.saidYes' : 'project:topic.thread.close.saidNo') : null;
-  const specs = open ? decisionVoteSpecs(g.id, { yes: votes.yes, no: votes.no, mine }) : null;
-  return (
-    <div ref={box} className="mt-3" data-gov-vote={g.id}>
-      <div
-        data-change-gate="close"
-        data-gov-outcome={votes.outcome}
-        data-done={open ? 'false' : 'true'}
-        data-tone={open ? (mine ? 'muted' : 'ask') : 'muted'}
-        role="group"
-        aria-label={t('project:topic.decision.votes.label')}
-      >
-        <ThreadFoot
-          what="decision"
-          headline={open ? figure : (ending ? translate(ending) : figure)}
-          sub={open ? (said || t('project:topic.decision.votes.note', { need: votes.need })) : (ending ? figure : null)}
-          tone={open ? null : 'muted'}
-          progress={open ? Math.min(1, votes.yes / Math.max(1, votes.need)) : null}
-          busy={!open && votes.outcome === 'applying'}
-        >
-          {specs ? <VoteButton yes={specs.yes} no={specs.no} /> : null}
-        </ThreadFoot>
-      </div>
     </div>
   );
 }
@@ -1911,7 +1678,9 @@ export function ThreadChanges({ slug, data, number, changes, close, onChanged, p
   const ballot = ballotOf(data, anchor);
   const competing = ballot ? new Set(ballot.options.map((o) => o.id)) : new Set<number>();
   const rest = changes.filter((c) => !competing.has(c.id));
-  const closeAlone = close && !(ballot && ballot.close && ballot.close.id === close.id) ? close : null;
+  // An ended vote to close is drawn here too; an open one only while it is
+  // not one of the ballot's choices.
+  const closeAlone = close && close.status !== 'open' ? close : loneCloseVote(data, close, number);
   return (
     <ThreadRequests.Provider value={Number(data.thread.requests) || 0}>
       <section className="mt-4 border-t border-[color:var(--app-sheet-line)]" data-thread-changes={changes.length}>
@@ -1920,7 +1689,7 @@ export function ThreadChanges({ slug, data, number, changes, close, onChanged, p
             options={ballot.options} close={ballot.close} onChanged={onChanged} plans={plans} />
         ) : null}
         {rest.map((item) => <Fragment key={item.id}><ChangeBlock item={item} plan={plans?.get(item.id) || null} request={number} onChanged={onChanged} sole={!ballot && changes.length === 1} /></Fragment>)}
-        {closeAlone ? <CloseVote slug={slug} close={closeAlone} onChanged={onChanged} /> : null}
+        {closeAlone ? <CloseVote slug={slug} close={closeAlone} /> : null}
         <Elsewhere list={elsewhere} slug={slug} onChanged={onChanged} />
       </section>
     </ThreadRequests.Provider>

@@ -1167,10 +1167,12 @@ test('5 Oct: a Yes on its change, or a vote on its project, makes the App tab as
   await AppView._firstVersionAsking.promise;
   assert.equal(h.status(), null, 'merged meanwhile: the app');
 
-  // castVote is where that note is made, once the server has taken the vote.
-  const cast = SRC.slice(SRC.indexOf('  async castVote(sessionId, vote'), SRC.indexOf('  async castIssueVote('));
-  assert.ok(cast.indexOf('AppView._noteOwnVote(sessionId, vote);') > cast.indexOf('if (!res.ok) {'),
+  // The one cast is where that note is made, once the server has taken the
+  // vote (_voteSaved, which makes it for a change alone).
+  const cast = SRC.slice(SRC.indexOf('  async _castOn(what, vote'), SRC.indexOf('  async _takeBackOn('));
+  assert.ok(cast.indexOf('AppView._voteSaved(what, vote, epoch);') > cast.indexOf('if (!res.ok) {'),
     'only a vote the server took');
+  assert.match(SRC, /_voteSaved\(what, vote, epoch = null\) \{\s+if \(what\.on === 'change'\) AppView\._noteOwnVote\(what\.id, vote\);/);
 
   // A vote on the project while the screen is up (vote_update, the merge's
   // among them) reads it again at once rather than repainting the record.

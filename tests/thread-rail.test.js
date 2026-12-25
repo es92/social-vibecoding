@@ -190,7 +190,7 @@ test('1 Dec 2026: a closed request ends at Closed, whatever its row still says, 
   assert.deepEqual(names(requestRail({ ...base, standing: building, closed: null, spunOut: [{ id: 91, number: 7082 }] })).slice(-1), ['Building']);
   // The head passes how it closed, and what went on; the step opens the change's own page.
   const head = read('frontend/src/features/dev-board/topic/request-head.tsx');
-  assert.match(head, /closed: r\.status\.closed \? \{ how: r\.status\.closedHow \|\| 'plain', at: r\.status\.closedAt \|\| null \} : null,\s*spunOut: threadRead\.data\?\.spunOut \|\| null,/);
+  assert.match(head, /closed: r\.status\.closed \? \{ how: r\.status\.closedHow \|\| 'plain', at: r\.status\.closedAt \|\| null \} : closePassed \? \{ how: 'vote', at: null \} : null,\s*spunOut: threadRead\.data\?\.spunOut \|\| null,/);
   assert.match(head, /if \(open\.kind === 'spunOut'\) \{\s*\/\/[^\n]*\n\s*\(window as any\)\.AppView\?\.openTopic\?\.\('proposal', open\.changeId\);/);
   assert.match(read('public/js/app-view.js'), /closedHow: closed && !merged \? how : null,\s*closedAt: closed && !merged \? \(issue\.closedAt \|\| null\) : null,/);
   assert.match(read(RAIL), /data-rail-after=\{s\.after \? '' : undefined\}/);

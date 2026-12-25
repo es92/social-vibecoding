@@ -255,12 +255,16 @@ test('a private member is offered no New project on Home and no New community on
 });
 
 test('the vote routes refuse a private member on a public app before anything is recorded', () => {
+  // Both routes ask the one refusal (services/vote-request.js), which asks
+  // for a private member first.
+  const shared = read('src/services/vote-request.js');
+  assert.match(shared, /async function voteRefusal\(pool, appId, userId\) \{\s+const communities = require\('\.\/communities'\);\s+return \(await communities\.privateVoteRefusal\(pool, appId, userId\)\)\s+\|\| /);
   const votes = read('src/routes/votes.js');
   const sessionVote = votes.slice(votes.indexOf("router.post('/api/sessions/:id/vote'"));
-  assert.match(sessionVote, /const session = sessionRows\[0\];\s+\/\/ A private member does not vote on a public app \(communities\.js\)\.\s+const privateRefusal = await communities\.privateVoteRefusal\(pool, session\.app_id, req\.user\?\.id\);\s+if \(privateRefusal\) return res\.status\(403\)\.json\(privateRefusal\);/);
+  assert.match(sessionVote, /const session = sessionRows\[0\];\s+(?:\/\/[^\n]*\s+)*const refusal = await voteRefusal\(pool, session\.app_id, req\.user\?\.id\);\s+if \(refusal\) return res\.status\(403\)\.json\(refusal\);/);
   const issues = read('src/routes/issues.js');
-  const issueVote = issues.slice(issues.indexOf("router.post('/api/issues/:id/vote'"));
-  assert.match(issueVote, /const issue = issueRows\[0\];\s+\/\/ A private member does not vote on a public app \(communities\.js\)\.\s+const privateRefusal = await communities\.privateVoteRefusal\(pool, issue\.app_id, req\.user\?\.id\);/);
+  const issueVote = issues.slice(issues.indexOf('const voteOnIssue = async (req, res, '));
+  assert.match(issueVote, /const issue = issueRows\[0\];\s+(?:\/\/[^\n]*\s+)*const refusal = side \? await voteRequest\.voteRefusal\(pool, issue\.app_id, req\.user\?\.id\) : null;\s+if \(refusal\) return res\.status\(403\)\.json\(refusal\);/);
   // And every tally and denominator leaves such a vote out (schema.sql).
   // (Followed by the verified-identity clause, tests/verified-identity-shell.test.js.)
   assert.match(read('src/db/schema.sql'), /AND pa\.view_visibility = 'public'\s+\)\s+AND NOT public_vote_needs_identity\(voter_id, target_app_id\)\s+\$\$;/);

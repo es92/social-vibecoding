@@ -3991,6 +3991,10 @@
     "text": "on a change",
     "description": "Small words after the time of a reply or a line in a request's discussion that was written on one of the request's changes that has no number yet: the request's page holds the discussion of the whole piece of work."
   },
+  "topic.request.stream.onClose": {
+    "text": "on closing it",
+    "description": "Small words after who voted and how, in a request's discussion, for a vote cast on the proposal to close the request rather than on one of its changes: \"maya voted no · on closing it\". \"It\" is the request whose page this is."
+  },
   "topic.request.stream.onRequest": {
     "text": "on #{{number}}",
     "description": "Small words after the time of a reply in a request's discussion that was written on another request of the same merged thread: {{number}} is that other request's number."
@@ -4411,6 +4415,10 @@
     "text": "Approve it, and it goes live.",
     "description": "Tooltip on the Approve button of a change on a project that is just the person's: their approval merges the change and puts it live. \"It\" is the change."
   },
+  "card.vote.title.approveDecision": {
+    "text": "Approve it, and it takes effect.",
+    "description": "Tooltip on the Approve button of a vote on something other than a change (closing a request, a rename, a new key), on a project that is just the person's: their approval is the one it needs, so it is carried out at once. \"It\" is what is voted on."
+  },
   "card.vote.title.votedYes": {
     "text": "You voted Yes. Press to change your vote.",
     "description": "Tooltip on a card's vote button after the person voted Yes on the proposal or request."
@@ -4454,6 +4462,10 @@
   "card.vote.picker.advisory": {
     "text": "Your vote is advisory: it’s recorded, but it doesn’t decide this change.",
     "description": "Note inside the vote picker shown to someone outside the people who decide on this project — not an approver where only approvers decide, or outside every group the project’s rules name. Their vote is recorded and shown, but does not affect the outcome."
+  },
+  "card.vote.picker.advisoryDecision": {
+    "text": "Your vote is advisory: it’s recorded, but it doesn’t decide this.",
+    "description": "Note inside the vote picker of a vote on something other than a change (closing a request, a rename, a new key), shown to someone outside the people who decide on this project. Their vote is recorded and shown, but does not affect the outcome."
   },
   "card.vote.picker.approve": {
     "text": "Approve",
@@ -6675,33 +6687,9 @@
     "text": "Votes on closing it",
     "description": "Spoken name of the Votes card of a proposal to close the request, on a request's page, under the request: its changes and its vote to close."
   },
-  "topic.thread.close.figure": {
-    "text": "{{yes}} of {{need}} yes",
-    "description": "Figure in the corner of the Votes card of a proposal to close the request: {{yes}} yes votes so far of the {{need}} the project's approval rule needs."
-  },
-  "topic.thread.close.yes": {
-    "text": "Yes",
-    "description": "Button on the Votes card of a proposal to close the request: vote yes, close it."
-  },
-  "topic.thread.close.no": {
-    "text": "No",
-    "description": "Button on the Votes card of a proposal to close the request: vote no, keep it open."
-  },
-  "topic.thread.close.sending": {
-    "text": "Sending…",
-    "description": "Label replacing Yes or No on the Votes card of a vote to close a request, or of a decision, while that vote is being sent."
-  },
   "topic.thread.close.note": {
     "text": "If it passes, every request here closes, and the changes up for a vote close with them.",
     "description": "Line under the Votes card of a proposal to close the request, before the person has voted: what happens if the vote passes."
-  },
-  "topic.thread.close.saidYes": {
-    "text": "You said yes. If it passes, every request here closes.",
-    "description": "Line under the Votes card of a proposal to close the request, once the person voted yes."
-  },
-  "topic.thread.close.saidNo": {
-    "text": "You said no.",
-    "description": "Line under the Votes card of a proposal to close the request, once the person voted no."
   },
   "topic.thread.close.closedByVote": {
     "text": "Closed by vote.",
@@ -6914,22 +6902,6 @@
   "topic.decision.card.proposedBy": {
     "text": "Proposed by {{name}}",
     "description": "Small line under what a vote on a project's decision page does (a rename, a secret change, a new card picture): who proposed the vote. {{name}} is their username. The time it was proposed follows it on the same line."
-  },
-  "topic.decision.votes.label": {
-    "text": "Votes",
-    "description": "Accessible name of the card on a governance vote's page that shows the tally and offers Yes and No."
-  },
-  "topic.decision.votes.name": {
-    "text": "Votes",
-    "description": "Heading of the card on a governance vote's page that shows the tally and offers Yes and No."
-  },
-  "topic.decision.votes.figure": {
-    "text": "{{yes}} of {{need}} yes",
-    "description": "The count beside the heading of the Votes card on a governance vote's page: how many people said yes and how many the rule needs."
-  },
-  "topic.decision.votes.note": {
-    "text": "Needs {{need}} yes votes. It applies when the vote passes.",
-    "description": "Line under the Votes card on an open governance vote's page, saying how many yes votes the rule needs and what happens then."
   },
   "topic.decision.outcome.applied": {
     "text": "Passed and applied. Voting has ended.",
@@ -7278,6 +7250,26 @@
   "topic.status.note.youAskedChanges": {
     "text": "You asked for changes. It goes live only if it still gets the yes votes it needs.",
     "description": "Sentence under \"Up for a vote\" in the status card over the reply box on a request's or a change's page, once the person reading has voted no (asked for changes)."
+  },
+  "topic.status.note.closeYes": {
+    "text": "You voted yes. Every request here closes once it has all the yes votes it needs.",
+    "description": "Sentence under \"Vote to close\" in the status card over the reply box on a request's page while a proposal to close the request is up for a vote, once the person reading has voted yes. \"Every request here\": a page can hold more than one request, and they close together."
+  },
+  "topic.status.note.closeNo": {
+    "text": "You voted no. It closes only if it still gets the yes votes it needs.",
+    "description": "Sentence under \"Vote to close\" in the status card over the reply box on a request's page while a proposal to close the request is up for a vote, once the person reading has voted no. \"It\" is the request."
+  },
+  "topic.status.note.decision": {
+    "text": "It takes effect once it has all the yes votes it needs.",
+    "description": "Sentence under \"Up for a vote\" in the status card over the reply box on the page of a vote that is not about a change (a rename, a new key, a new picture), before the person reading has voted. \"It\" is what the vote decides."
+  },
+  "topic.status.note.decisionYes": {
+    "text": "You voted yes. It takes effect once it has all the yes votes it needs.",
+    "description": "Sentence under \"Up for a vote\" in the status card over the reply box on the page of a vote that is not about a change (a rename, a new key, a new picture), once the person reading has voted yes. \"It\" is what the vote decides."
+  },
+  "topic.status.note.decisionNo": {
+    "text": "You voted no. It takes effect only if it still gets the yes votes it needs.",
+    "description": "Sentence under \"Up for a vote\" in the status card over the reply box on the page of a vote that is not about a change (a rename, a new key, a new picture), once the person reading has voted no. \"It\" is what the vote decides."
   },
   "topic.status.action.addDetail": {
     "text": "Add a detail",

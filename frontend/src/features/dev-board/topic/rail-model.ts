@@ -165,6 +165,25 @@ function nowStep(standing: WorkState, yours: boolean, track = false, ballot: Req
   });
 }
 
+/**
+ * 25 Dec 2026: an open vote to close the request, voted on by itself: the
+ * thread stands at that vote, as the head's pill and the status card say, not
+ * at whatever was or was not started before somebody asked to close it.
+ */
+function closeVoteStep(closing: NonNullable<RequestRailInput['closing']>): RailStep {
+  return step({
+    key: 'now:close-vote',
+    icon: STAGE_ICON.up_for_vote,
+    title: { id: 'project:topic.thread.pill.close' },
+    at: closing.at,
+    since: true,
+    now: true,
+    tone: lookOf('up_for_vote').tone,
+    note: closing.by ? { id: 'project:topic.thread.close.by', values: { by: closing.by } } : null,
+    noteTone: 'act',
+  });
+}
+
 export interface RequestRailInput {
   asker: string | null;
   askedAt: string | null;
@@ -183,6 +202,8 @@ export interface RequestRailInput {
   letters?: ReadonlyMap<number, string> | null;
   /** An open ballot between competing changes: how many, and its rule in a sentence (the last step's title and note). */
   ballot?: { count: number; about: Phrase | string } | null;
+  /** An open vote to close the request, voted on by itself (./thread-model.ts loneCloseVote): the last step. */
+  closing?: { by: string | null; at: string | null } | null;
   /**
    * The request's one change, when the card's foot is drawn in that change's
    * section: its events (built, its tests, its votes) and what a press opens
@@ -310,6 +331,7 @@ export function requestRail(input: RequestRailInput): RailStep[] {
     }
   }
   if (input.closed) steps.push(...closedSteps(input.closed, input.spunOut || null, !!input.github));
+  else if (input.closing) steps.push(closeVoteStep(input.closing));
   else if (standing) steps.push(nowStep(standing, input.yours !== false, !!input.track, input.ballot || null));
   return steps;
 }

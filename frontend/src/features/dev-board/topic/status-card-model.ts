@@ -177,10 +177,27 @@ export interface StatusInput {
    * under "Not started yet" in place of the card's own sentence.
    */
   own?: string | null;
+  /**
+   * 25 Dec 2026: the card is about a group decision's vote, not a change: a
+   * vote to close this request, or a decision's own page (./decision-vote.ts).
+   * Its vote is drawn as a change's is; only what it is called and what it
+   * does differ.
+   */
+  decision?: DecisionStanding | null;
   /** Who is looking: signed in, and a member of the project's community (null while unknown). */
   viewer: { signedIn: boolean; member: boolean | null };
   /** The actions this viewer can press now, by id: only these are offered. */
   can: Partial<Record<StatusActionId, boolean>>;
+}
+
+/** Where a group decision's vote stands, for the card (`StatusInput.decision`). */
+export interface DecisionStanding {
+  /** Closing the request the page is, or anything else the group decides. */
+  about: 'close' | 'other';
+  /** How it stands or ended (./governance-model.ts governanceOutcome). */
+  outcome: 'open' | 'applying' | 'applied' | 'refused' | 'withdrawn' | 'superseded';
+  /** It passed and is being carried out: what is happening, and what that waits on, in the page's own words. */
+  applying?: { title: string; sentence: string | null; busy: boolean } | null;
 }
 
 export interface StatusAction {
@@ -191,8 +208,8 @@ export interface StatusAction {
 export interface StatusView {
   key: StatusKey;
   icon: StatusIcon;
-  /** The state, in the row's own words. */
-  title: Phrase;
+  /** The state, in the row's own words (or the page's, for a decision being carried out). */
+  title: Phrase | string;
   /** A short fact said at the title's end ("Number 1 in line", "1 of 2 yes"), or null. */
   fact: Phrase | null;
   /** One sentence under the title (a phrase, or the page's own words), or null. */
@@ -486,6 +503,14 @@ export const EXPECTED: Readonly<Partial<Record<StatusKey, readonly StatusActionI
   stopped: ['next', 'tryAgain'],
 });
 
+/**
+ * 25 Dec 2026: the buttons while the card is about a group decision's vote:
+ * the vote first, as a change's, then, on a request being voted closed, what
+ * its page offers all the same until it is. Once the vote has ended there is
+ * nothing left to press.
+ */
+export const DECISION_ACTIONS: readonly StatusActionId[] = Object.freeze(['approve', 'takeBack', 'next', 'stop', 'ownAgent', 'readQuestion', 'readPlan'] as const);
+
 /** What a non-member may still press: everything that only reads or moves the page. */
 const READS: ReadonlySet<StatusActionId> = new Set<StatusActionId>(['readQuestion', 'readPlan', 'seeChecks', 'seeFailed', 'tryIt', 'openChange', 'seeMerge', 'openApp', 'watch']);
 
@@ -504,7 +529,7 @@ export function takesPart(id: StatusActionId): boolean {
  *   - A member gets each of the state's actions they can press now (`can`);
  *     the one the state expects of them is primary.
  */
-export function statusActions(key: StatusKey, input: Pick<StatusInput, 'viewer' | 'can' | 'myVote'> & { row?: WorkState | null }): StatusAction[] {
+export function statusActions(key: StatusKey, input: Pick<StatusInput, 'viewer' | 'can' | 'myVote' | 'decision'> & { row?: WorkState | null }): StatusAction[] {
   const { viewer, can } = input;
   if (!viewer.signedIn) return [];
   // Once they voted, Take back my vote stands where Approve and Ask for
@@ -515,7 +540,8 @@ export function statusActions(key: StatusKey, input: Pick<StatusInput, 'viewer' 
   // waitsForChoices). A question of the bot's is answered in the replies,
   // whatever plan waits beside it (#6219).
   const choices = key === 'question' && waitsForChoices(input.row);
-  const wanted = STATE_ACTIONS[key].filter((id) => {
+  const offered = !input.decision ? STATE_ACTIONS[key] : input.decision.outcome === 'open' ? DECISION_ACTIONS : [];
+  const wanted = offered.filter((id) => {
     if (voted && (id === 'approve' || id === 'askChanges')) return false;
     if (!voted && id === 'takeBack') return false;
     if (key === 'question' && (id === 'build' || id === 'changePlan') && !choices) return false;
@@ -550,8 +576,100 @@ function failedNext(actions: readonly StatusAction[]): FailedNext {
   return null;
 }
 
+/** The state a decision's vote draws as, and its icon where the state's own would be wrong. */
+const DECISION_STATES: Readonly<Record<DecisionStanding['outcome'], { key: StatusKey; icon?: StatusIcon }>> = Object.freeze({
+  open: { key: 'vote' },
+  applying: { key: 'goingLive', icon: 'working' },
+  applied: { key: 'closed', icon: 'done' },
+  refused: { key: 'closed' },
+  withdrawn: { key: 'closed' },
+  superseded: { key: 'closed' },
+});
+
+/** What a decision's vote is called while it is open, and what a vote on it does, by what it is about. */
+const DECISION_WORDS: Readonly<Record<DecisionStanding['about'], { title: string; open: string; yes: string; no: string }>> = Object.freeze({
+  close: Object.freeze({
+    title: 'project:topic.thread.pill.close',
+    open: 'project:topic.thread.close.note',
+    yes: 'project:topic.status.note.closeYes',
+    no: 'project:topic.status.note.closeNo',
+  }),
+  other: Object.freeze({
+    title: 'core:work.stage.upForVote',
+    open: 'project:topic.status.note.decision',
+    yes: 'project:topic.status.note.decisionYes',
+    no: 'project:topic.status.note.decisionNo',
+  }),
+});
+
+/** How a decision's vote ended, said as the card's title. */
+const DECISION_ENDINGS: Readonly<Record<DecisionStanding['about'], Readonly<Record<Exclude<DecisionStanding['outcome'], 'open'>, string>>>> = Object.freeze({
+  close: Object.freeze({
+    applying: 'project:topic.decision.outcome.applying',
+    applied: 'project:topic.thread.close.closedByVote',
+    refused: 'project:topic.thread.close.keptOpen',
+    withdrawn: 'project:topic.thread.close.keptOpen',
+    superseded: 'project:topic.thread.close.closedElsewhere',
+  }),
+  other: Object.freeze({
+    applying: 'project:topic.decision.outcome.applying',
+    applied: 'project:topic.decision.outcome.applied',
+    refused: 'project:topic.decision.outcome.refused',
+    withdrawn: 'project:topic.decision.outcome.withdrawn',
+    superseded: 'project:topic.decision.outcome.superseded',
+  }),
+});
+
+/**
+ * Pure: the vote, while this page may still cast one or take one back
+ * (`open`: the state offers it). Ask for changes casts no vote since #7681:
+ * it opens the chat with Homeroom bot, and is offered only beside a vote
+ * that can be cast.
+ */
+function voteOfCard(input: StatusInput, open: boolean): StatusVote | null {
+  if (!open || !(input.can.approve || input.can.takeBack)) return null;
+  return {
+    tally: input.tally && input.tally.needed > 0 ? { yes: Math.max(0, input.tally.yes), needed: input.tally.needed } : null,
+    waiting: input.waiting && input.waiting > 0 ? Math.floor(input.waiting) : null,
+    mine: input.myVote || null,
+  };
+}
+
+const detailOf = (input: StatusInput): string | null => (input.detail && input.detail.trim() ? input.detail.trim() : null);
+
+/**
+ * Pure: the card while it is about a group decision's vote. Its buttons, its
+ * tally, its icon and its vote are read as a change's are (`statusActions`,
+ * `statusFact`, `statusIcon`, `voteOfCard`); its words say what is decided,
+ * and it draws no five steps: a decision is never planned or built.
+ */
+function decisionView(input: StatusInput, decision: DecisionStanding): StatusView {
+  const { key, icon } = DECISION_STATES[decision.outcome];
+  const open = decision.outcome === 'open';
+  const words = DECISION_WORDS[decision.about];
+  const actions = statusActions(key, input);
+  const owed = open && !input.myVote && actions.some((a) => a.id === 'approve');
+  const applying = decision.outcome === 'applying' ? decision.applying || null : null;
+  const ending = open ? null : DECISION_ENDINGS[decision.about][decision.outcome as Exclude<DecisionStanding['outcome'], 'open'>];
+  return {
+    key,
+    icon: applying && !applying.busy ? 'idle' : icon || statusIcon(key, { owed }),
+    title: applying ? applying.title : { id: ending || words.title },
+    fact: input.tally && input.tally.needed > 0 ? statusFact('vote', { row: null, tally: input.tally }) : null,
+    sentence: applying ? applying.sentence
+      : open ? { id: input.myVote === 'yes' ? words.yes : input.myVote === 'no' ? words.no : words.open } : null,
+    detail: detailOf(input),
+    steps: null,
+    failed: false,
+    actions,
+    primary: actions.find((a) => a.primary)?.id || null,
+    vote: voteOfCard(input, open),
+  };
+}
+
 /** Pure: the card for one thread, whole. */
 export function statusView(input: StatusInput, sinceText: string | null = null): StatusView {
+  if (input.decision) return decisionView(input, input.decision);
   const key = statusKey(input);
   // 11 Dec 2026: a row the change's vote has overtaken says nothing more
   // (card-model.ts pastTheVote): its words, its line and its note are the
@@ -575,27 +693,18 @@ export function statusView(input: StatusInput, sinceText: string | null = null):
   const steps = key === 'notStarted' || key === 'closed' ? null
     : input.kind === 'change' || over ? (input.phase ? changeSteps(input.phase) : null)
       : requestSteps({ standing: row, changes: input.changes || [], closed: !!input.closed });
-  // The vote, while this page may still cast or take back one: the state
-  // offers the vote, and the page says the viewer's vote can be sent. (Ask
-  // for changes casts no vote since #7681: it opens the chat with Homeroom
-  // bot, and is offered only beside a vote that can be cast.)
-  const voteOpen = STATE_ACTIONS[key].includes('approve') && !!(input.can.approve || input.can.takeBack);
   return {
     key,
     icon: statusIcon(key, { owed, waits: rowSays && WAITING_LINES.has(code) }),
     title,
     fact: failure ? failedFact(row) : statusFact(key, said, sinceText),
     sentence: failure ? failedSentence(failure, { count: failingCount(row), next: failedNext(actions) }) : statusSentence(key, said),
-    detail: input.detail && input.detail.trim() ? input.detail.trim() : null,
+    detail: detailOf(input),
     steps,
     failed: FAILED.has(key),
     actions,
     primary: actions.find((a) => a.primary)?.id || null,
-    vote: voteOpen ? {
-      tally: input.tally && input.tally.needed > 0 ? { yes: Math.max(0, input.tally.yes), needed: input.tally.needed } : null,
-      waiting: input.waiting && input.waiting > 0 ? Math.floor(input.waiting) : null,
-      mine: input.myVote || null,
-    } : null,
+    vote: voteOfCard(input, STATE_ACTIONS[key].includes('approve')),
   };
 }
 

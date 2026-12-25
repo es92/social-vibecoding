@@ -150,7 +150,7 @@ test('a decision\'s head is the head card a request\'s and a change\'s are, its 
   assert.match(GOV, /import \{ ThreadExits, ThreadShowList \} from '\.\/thread-exits';/);
   const bar = GOV.slice(GOV.indexOf('export function GovernanceBar'), GOV.indexOf('/** What the vote does'));
   assert.match(bar, /<ThreadHeadCard\s+lead=\{<ThreadShowList \/>\}\s+tile=\{<ThreadBarTile \/>\}/);
-  assert.match(bar, /menu=\{g\.menuKey \? <CardMenuButton menuKey=\{g\.menuKey\}[^}]*\} \/> : null\}\s+exits=\{<ThreadExits \/>\}\s+\/>/, 'the discs come after ⋯ and end the head');
+  assert.match(bar, /menu=\{\(\s*<>\s*\{shortcut\}\s*\{g\.menuKey \? <CardMenuButton menuKey=\{g\.menuKey\}[^}]*\} \/> : null\}\s*<\/>\s*\)\}\s+exits=\{<ThreadExits \/>\}\s+\/>/, 'the discs come after ⋯ and end the head');
   assert.doesNotMatch(bar, /below=/, 'no five steps: a decision is never planned or built');
 });
 

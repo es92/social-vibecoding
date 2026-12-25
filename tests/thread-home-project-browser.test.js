@@ -62,7 +62,7 @@ async function openFromAllThreads(page, base, route) {
   assert.equal(await page.evaluate((r) => window.UsernodeReact.sidePanel.take(r), route), true);
 }
 
-test('from All workshop threads, a change built for a request opens the request\'s page at it, and a vote to close opens the request at its close card', { timeout: 300_000 }, async (t) => {
+test('from All workshop threads, a change built for a request opens the request\'s page at it, and a vote to close opens the request at its vote', { timeout: 300_000 }, async (t) => {
   if (!shellBuilt()) { t.skip('the shell is not built (npm run ensure:shell)'); return; }
   const { browser, skip } = await launch();
   if (skip) { t.skip(skip); return; }
@@ -104,13 +104,14 @@ test('from All workshop threads, a change built for a request opens the request\
         const t = window.AppView._devTopic;
         return !!t && t.kind === 'issue' && Number(t.id) === 900003;
       }, null, { timeout: 30_000 });
-      await page.waitForSelector(`${SEL} [data-change-gate="close"]`, { timeout: 30_000 });
+      // Its vote is the request's status card's (25 Dec 2026), as a change's is.
+      await page.waitForSelector(`${SEL} #gc-thread-status .dev-status-card [data-status-act="approve"]`, { timeout: 30_000 });
       const card = await page.evaluate((sel) => {
-        const el = document.querySelector(`${sel} [data-change-gate="close"]`);
+        const el = document.querySelector(`${sel} #gc-thread-status .dev-status-card`);
         const r = el.getBoundingClientRect();
         return { text: el.innerText, onScreen: r.top >= 0 && r.top < innerHeight };
       }, SEL);
-      assert.match(card.text, /every request here closes/, 'the request\'s close card, with its vote');
+      assert.match(card.text, /every request here closes/, 'the request\'s status card, with the vote to close it');
       assert.equal(card.onScreen, true, 'in view');
       assert.ok(log.includes(`/api/apps/alpha/governance/${CLOSE_ID}`), 'asked the row\'s project what the decision is');
       assert.deepEqual(errors, [], 'nothing throws');

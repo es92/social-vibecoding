@@ -2492,22 +2492,9 @@ function revisionChangedVoteResponse(res, headSha, message = null, epoch = null)
 // head_sha is still recorded. It no longer decides anything, but it is the
 // only record of which commit a person was looking at when they approved,
 // and that is worth keeping.
-// The longest line a vote may carry (#1688; src/workflow/rules/vote-reason.ts).
-const { VOTE_REASON_MAX } = require('../workflow/rules/vote-reason.ts');
-
-// The one-line reason on a vote, normalised: whitespace collapsed, empty
-// becomes null (no line), anything else trimmed. `{ error }` when the line is
-// not a string or runs past the cap — the caller answers 400 with it.
-function normalizeVoteReason(raw) {
-  if (raw == null) return { reason: null };
-  if (typeof raw !== 'string') return { error: 'Reason must be a string' };
-  const reason = raw.replace(/\s+/g, ' ').trim();
-  if (!reason) return { reason: null };
-  if (reason.length > VOTE_REASON_MAX) {
-    return { error: `Reason must be ${VOTE_REASON_MAX} characters or fewer` };
-  }
-  return { reason };
-}
+// What a vote's request is, and what it is refused for before it is
+// recorded, shared with a group decision's route (routes/issues.js).
+const { VOTE_REASON_MAX, normalizeVoteReason, readVote, voteRefusal, notUpForVote, voteLocked } = require('../services/vote-request');
 
 // The reason column on the upsert (#1688). A line that arrives replaces the
 // old one. When none arrives, the earlier line is KEPT if the person is
@@ -3588,15 +3575,9 @@ function voteRoutes(config) {
   // #2525: rate-limited because a CHANGED vote posts a system line into the
   // proposal's thread and notifies; flipping yes/no is the spam shape.
   router.post('/api/sessions/:id/vote', governanceVoteLimiter, requireMembership, async (req, res) => {
-    const { vote } = req.body;
-    if (!['yes', 'no'].includes(vote)) {
-      return res.status(400).json({ error: 'Vote must be "yes" or "no"' });
-    }
-    // #1688: the sentence behind the vote. Optional on a Yes; a No without
-    // one is refused further down, once the voter's earlier row is known.
-    const normalized = normalizeVoteReason(req.body?.reason);
-    if (normalized.error) return res.status(400).json({ error: normalized.error });
-    const reason = normalized.reason;
+    // #1688: `reason` is the sentence behind the vote, optional on either side.
+    const { vote, reason, error: badVote } = readVote(req.body);
+    if (badVote) return res.status(400).json({ error: badVote });
 
     try {
       // Accept votes on 'promoted' OR 'merging' sessions — once a merge
@@ -3619,19 +3600,12 @@ function voteRoutes(config) {
           [req.params.id]
         ).catch(() => ({ rows: [] }));
         const latest = latestRows[0] || null;
-        return res.status(404).json({
-          error: 'Promoted session not found',
-          code: 'not_up_for_vote',
-          ...(latest ? { status: latest.merged_at ? 'merged' : latest.status } : {}),
-        });
+        return res.status(404).json(notUpForVote('Promoted session not found',
+          latest && (latest.merged_at ? 'merged' : latest.status)));
       }
       const session = sessionRows[0];
-      // A private member does not vote on a public app (communities.js).
-      const privateRefusal = await communities.privateVoteRefusal(pool, session.app_id, req.user?.id);
-      if (privateRefusal) return res.status(403).json(privateRefusal);
-      // A public app's vote counts from a verified account (communities.js).
-      const identityRefusal = await communities.identityVoteRefusal(pool, session.app_id, req.user?.id);
-      if (identityRefusal) return res.status(403).json(identityRefusal);
+      const refusal = await voteRefusal(pool, session.app_id, req.user?.id);
+      if (refusal) return res.status(403).json(refusal);
 
       // #2782: the revision as the ROW has it — no GitHub round-trip. This
       // used to be a fresh reconcile, which meant a full `git fetch` of the
@@ -3749,11 +3723,8 @@ function voteRoutes(config) {
           [session.id]
         ).catch(() => ({ rows: [] }));
         const latest = latestRows[0] || null;
-        return res.status(409).json({
-          error: 'This proposal is no longer up for a vote.',
-          code: 'not_up_for_vote',
-          ...(latest ? { status: latest.merged_at ? 'merged' : latest.status } : {}),
-        });
+        return res.status(409).json(notUpForVote('This proposal is no longer up for a vote.',
+          latest && (latest.merged_at ? 'merged' : latest.status)));
       }
 
       // A vote revives a going-stale proposal: the proposal machine's review
@@ -4028,7 +3999,7 @@ function voteRoutes(config) {
       const result = await retractVote({ pool, sessionId, userId: req.user.id, expectedEpoch });
       if (!result.found) return res.status(404).json({ error: 'Session not found' });
       if (result.status !== 'promoted') {
-        return res.status(409).json({ error: VOTE_LOCKED_MESSAGE, code: 'vote_locked' });
+        return res.status(409).json(voteLocked(VOTE_LOCKED_MESSAGE));
       }
       const expected = parseExpectedEpoch(expectedEpoch);
       if (expected != null && expected !== result.epoch) {

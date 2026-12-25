@@ -113,24 +113,91 @@ export function votedSide(spec: ActionSpec | null | undefined): 'yes' | 'no' | n
 }
 
 /**
- * The side a saved vote (#5463, cards-store.ts voteSavedStore) gives this
- * change's vote specs, or null when none of them is that vote. The match is
- * `savedVoteFor`'s (workshop/workshop.tsx): the change's session id in
- * `castVote`'s first argument, at the epoch its third argument carries. A
- * governance vote (`castIssueVote`) never matches, and neither does a saved
- * vote at an epoch the row has moved past: the row asks again.
+ * WHAT CAN BE VOTED ON, as the screens name it (25 Dec 2026): a change
+ * (`castVote`) or a group decision (`castIssueVote`: closing a request, a
+ * rename, a key, …). A Yes and a No name the AppView method that casts them,
+ * and everything drawn round a vote reads the rest from this one table, so no
+ * control asks which of the two it is on. AppView keeps its half beside the
+ * vote itself (public/js/app-view.js `_VOTE_ON`), where one path casts and
+ * takes back both. tests/one-vote-path.test.js holds the two together.
+ */
+export interface VoteCall {
+  /** What is voted on, as AppView names it. */
+  on: 'change' | 'decision';
+  /** How many arguments the cast takes before its options bag. */
+  arity: number;
+  /** Which argument is the version the vote belongs to; null where there is none. */
+  epoch: number | null;
+  /** The AppView method that takes the vote back, with the cast's id and epoch. */
+  takeBack: string;
+  /** What approving it does, on a project that is just the viewer's. */
+  approveTitle: string;
+  /** The picker's line for a vote that is recorded and does not decide. */
+  advisory: string;
+}
+
+export const VOTE_CALLS: Readonly<Record<string, VoteCall>> = Object.freeze({
+  castVote: Object.freeze({
+    on: 'change', arity: 3, epoch: 2, takeBack: 'retractVote',
+    approveTitle: 'project:card.vote.title.approve', advisory: 'project:card.vote.picker.advisory',
+  }),
+  castIssueVote: Object.freeze({
+    on: 'decision', arity: 2, epoch: null, takeBack: 'retractIssueVote',
+    approveTitle: 'project:card.vote.title.approveDecision', advisory: 'project:card.vote.picker.advisoryDecision',
+  }),
+} as const);
+
+/** The table's row for a Yes or a No, or null when it is not a vote. */
+export function voteCallOf(spec: ActionSpec | null | undefined): VoteCall | null {
+  const fn = spec?.act?.fn;
+  return fn && Object.prototype.hasOwnProperty.call(VOTE_CALLS, fn) ? VOTE_CALLS[fn] : null;
+}
+
+/** A vote on its way, by what it is on: cards-store.ts voteSendingStore's key. */
+export function sendingKeyOf(spec: ActionSpec | null | undefined): string {
+  return `${spec?.act?.fn}:${String(spec?.act?.args?.[0] ?? '')}`;
+}
+
+/** Take the vote a Yes or a No would cast back: the call that does it, or null. */
+export function takeBackOf(spec: ActionSpec | null | undefined): ActionRef | null {
+  const call = voteCallOf(spec);
+  if (!call || !spec?.act) return null;
+  const args = spec.act.args || [];
+  return { fn: call.takeBack, args: call.epoch == null ? [args[0]] : [args[0], args[call.epoch] ?? null] };
+}
+
+/**
+ * A saved vote's key in cards-store.ts voteSavedStore: a change's session id
+ * alone, and `governance:<id>` for a decision, whose ids can be the same
+ * numbers.
+ */
+export function savedVoteKey(id: number | string, on: VoteCall['on'] = 'change'): string {
+  return on === 'decision' ? `governance:${id}` : String(id);
+}
+
+/**
+ * The side a saved vote (#5463, cards-store.ts voteSavedStore) gives these
+ * vote specs, or null when none of them is that vote. The match is
+ * `savedVoteFor`'s (workshop/workshop.tsx): the id in the cast's first
+ * argument, at the epoch the cast carries. A saved vote at an epoch the row
+ * has moved past never matches: the row asks again. Nor does one on a
+ * decision, which has no epoch: a waiting picture can be replaced and its
+ * votes cleared (#6601), and only the server's row says so. Its row carries
+ * the vote on its way meanwhile (AppView._overlayPendingVote).
  */
 export function savedSideFor(
   yes: ActionSpec | null | undefined,
   saved: Record<string, { vote: 'yes' | 'no'; epoch: number | null }> | null | undefined,
 ): 'yes' | 'no' | null {
-  if (!yes || !yes.act || yes.act.fn !== 'castVote' || !saved) return null;
-  const args = Array.isArray(yes.act.args) ? yes.act.args : [];
+  const call = voteCallOf(yes);
+  if (!call || call.epoch == null || !saved) return null;
+  const args = Array.isArray(yes!.act!.args) ? yes!.act!.args : [];
   const id = args[0];
   if (id == null) return null;
-  const entry = saved[String(id)];
+  const entry = saved[savedVoteKey(id as number | string, call.on)];
   if (!entry || (entry.vote !== 'yes' && entry.vote !== 'no')) return null;
-  const rowEpoch = typeof args[2] === 'number' ? args[2] : null;
+  const at = args[call.epoch];
+  const rowEpoch = typeof at === 'number' ? at : null;
   const savedEpoch = entry.epoch == null ? null : Number(entry.epoch);
   if (rowEpoch != null && savedEpoch != null && rowEpoch !== savedEpoch) return null;
   return entry.vote;

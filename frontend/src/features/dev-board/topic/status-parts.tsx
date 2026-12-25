@@ -7,6 +7,8 @@
  *     yours) opens the change's own vote picker on the yes side
  *     (../card/dev-card.tsx VoteButton `face`), from the same specs the vote
  *     panel draws its Vote from; Take back my vote is AppView.retractVote.
+ *     Both are `voteButtons`, which a group decision's vote is drawn from
+ *     too (./decision-vote.ts), so neither can be drawn another way.
  *   - Ask for changes opens the viewer's private chat with Homeroom bot about
  *     the change (AppView.askBotForChanges), the ⋯ row of that name, and
  *     casts no vote.
@@ -48,7 +50,7 @@ import { changeHref } from '../../../lib/change-href';
 import type { Standing } from '../../../lib/work-state';
 import { ActionButton, Preview, VoteButton, isVoteSpec } from '../card/dev-card';
 import type { ActionSpec, DevCardModel, PreviewSpec } from '../card/model';
-import { votedSide } from '../card/model';
+import { takeBackOf, votedSide } from '../card/model';
 import { changePhase, checksFailure, fixStanding, type ChangePhase, type ChecksFailure } from './card-model';
 import { askFix } from './failed-checks';
 import type { ChangeThreadView, FixChecksView } from './model';
@@ -57,18 +59,51 @@ import type { StatusButtons } from './status-card';
 import type { StatusActionId } from './status-card-model';
 import { threadApp } from './thread-app';
 
-export interface ChangeParts {
+/**
+ * A vote as the card takes it, whatever it is on: a change's, or a group
+ * decision's (closing a request, a rename, …). The Yes and the No name what
+ * casts them and what takes them back (../card/model.ts VOTE_CALLS).
+ */
+export interface VoteParts {
+  /** The vote's two specs, while it may be cast. */
+  yes: ActionSpec | null;
+  no: ActionSpec | null;
+  /** The viewer's own vote on it now. */
+  mine: 'yes' | 'no' | null;
+}
+
+/** Pure: which of the vote's two buttons it offers now. */
+export function voteCan({ yes, no, mine }: VoteParts): Partial<Record<StatusActionId, boolean>> {
+  return { approve: !!(yes && no), takeBack: !!(yes && mine) };
+}
+
+/** The vote's two buttons: Vote (or Approve), and Take back my vote. */
+export function voteButtons({ yes, no, mine }: VoteParts): StatusButtons {
+  const out: StatusButtons = {};
+  if (yes && no) {
+    // #7684: a group's vote reads Vote, the same word the change card's own
+    // Vote button uses; only a project that is just yours, where this Yes is
+    // the one it needs, reads Approve (dev-card.tsx's own rule).
+    const label = translate(yes.approve ? 'project:topic.status.action.approve' : 'project:topic.status.action.vote');
+    out.approve = {
+      label,
+      short: translate('project:card.vote.face.vote'),
+      // A place may draw it in words of its own (the head's "Vote"), 11 Dec 2026.
+      render: (cls: string, words?: string): ReactNode => <VoteButton yes={yes} no={no} face={{ side: 'yes', label: words || label, className: cls }} />,
+    };
+  }
+  const back = mine ? takeBackOf(yes) : null;
+  if (back) out.takeBack = { label: translate('project:topic.status.action.takeBack'), act: back.fn, run: () => call(back.fn, back.args || []) };
+  return out;
+}
+
+export interface ChangeParts extends VoteParts {
   id: number;
   number: number | null;
   phase: ChangePhase;
   fix: 'fixing' | 'stopped' | 'waiting';
   /** 11 Dec 2026: what its checks came to when they did not pass, as its Testing card says (./card-model.ts checksFailure). */
   failure: ChecksFailure | null;
-  /** The vote's two specs, while it may be cast (no update on its way). */
-  yes: ActionSpec | null;
-  no: ActionSpec | null;
-  /** The viewer's own vote, as the specs say it. */
-  mine: 'yes' | 'no' | null;
   /**
    * The private chat with Homeroom bot about this change
    * (AppView.askBotForChanges), when the viewer may ask it one: a change the
@@ -207,9 +242,8 @@ function call(fn: string, args: unknown[]): void {
 /** Pure: which of the card's change buttons this change offers now. */
 export function changeCan(parts: ChangeParts, { onRequestPage }: { onRequestPage: boolean }): Partial<Record<StatusActionId, boolean>> {
   return {
-    approve: !!(parts.yes && parts.no),
+    ...voteCan(parts),
     askChanges: !!(parts.yes && parts.no && parts.askBot),
-    takeBack: !!(parts.yes && parts.mine),
     tryIt: !!parts.preview || !!parts.previewBuilding,
     seeChecks: true,
     seeFailed: true,
@@ -240,23 +274,12 @@ function specButton(specs: readonly ActionSpec[]): StatusButtons[StatusActionId]
 /** The card's buttons for a change. `open` opens a step of its timeline over the card. */
 export function changeButtons(parts: ChangeParts, { slug, open }: { slug: string; open: (step: RailOpen) => void }): StatusButtons {
   const { yes, no } = parts;
-  // A place may draw it in words of its own (the head's "Vote"), 11 Dec 2026.
-  const vote = (side: 'yes' | 'no', label: string) => (yes && no
-    ? (cls: string, words?: string): ReactNode => <VoteButton yes={yes} no={no} face={{ side, label: words || label, className: cls }} />
-    : undefined);
   const out: StatusButtons = {
+    ...voteButtons(parts),
     seeChecks: { label: translate('project:topic.status.action.seeChecks'), run: () => open({ kind: 'checks', changeId: parts.id }) },
     seeFailed: { label: translate('project:topic.rail.seeFailed'), run: () => open({ kind: 'checks', changeId: parts.id }) },
     seeMerge: { label: translate('project:topic.status.action.seeMerge'), run: () => open({ kind: 'votes', changeId: parts.id }) },
   };
-  if (yes && no) {
-    // #7684: a group's vote reads Vote, the same word the change card's own
-    // Vote button uses; only a project that is just yours, where this Yes is
-    // the one the change needs, reads Approve (dev-card.tsx's own rule).
-    const oneTap = !!yes.approve && yes.act?.fn === 'castVote';
-    const label = translate(oneTap ? 'project:topic.status.action.approve' : 'project:topic.status.action.vote');
-    out.approve = { label, short: translate('project:card.vote.face.vote'), render: vote('yes', label) };
-  }
   if (yes && no && parts.askBot) {
     const ask = parts.askBot;
     out.askChanges = {
@@ -264,10 +287,6 @@ export function changeButtons(parts: ChangeParts, { slug, open }: { slug: string
       act: 'askBotForChanges',
       run: () => call('askBotForChanges', [parts.id, ask.title, parts.number]),
     };
-  }
-  if (yes && parts.mine) {
-    const args = yes.act?.args || [];
-    out.takeBack = { label: translate('project:topic.status.action.takeBack'), act: 'retractVote', run: () => call('retractVote', [args[0] ?? parts.id, args[2] ?? null]) };
   }
   if (parts.preview) {
     const p = parts.preview;

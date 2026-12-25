@@ -818,25 +818,33 @@ const GroupChat = {
   // live row of one of those changes lands there as well as in its own
   // thread. The page names its changes (request-head.tsx), by the key its
   // own thread is kept under; they stay named after it closes, so its kept
-  // copy stays current as every thread's does.
+  // copy stays current as every thread's does. 25 Dec 2026: and its votes to
+  // close (`closeIds`), whose vote lines the page reads as its changes'.
   _threadMembers: new Map(),
-  setThreadMembers(type, ref, sessionIds) {
+  setThreadMembers(type, ref, sessionIds, closeIds) {
     const key = GroupChat.threadKey(type, ref);
-    const ids = new Set((Array.isArray(sessionIds) ? sessionIds : [])
-      .map(Number).filter((n) => Number.isSafeInteger(n) && n > 0));
-    if (ids.size) GroupChat._threadMembers.set(key, ids);
+    const members = new Set();
+    for (const [kind, ids] of [['session', sessionIds], ['governance', closeIds]]) {
+      for (const id of Array.isArray(ids) ? ids.map(Number) : []) {
+        if (Number.isSafeInteger(id) && id > 0) members.add(`${kind}:${id}`);
+      }
+    }
+    if (members.size) GroupChat._threadMembers.set(key, members);
     else GroupChat._threadMembers.delete(key);
   },
   _intoRequestThreads(msg) {
-    if (!msg || !msg.thread || msg.thread.type !== 'session') return;
+    if (!msg || !msg.thread) return;
+    const written = msg.thread.type;
+    // Of a vote to close, only the votes cast on it (routes/chat.js).
+    if (written !== 'session' && !(written === 'governance' && msg.msgType === 'vote')) return;
     const ref = Number(msg.thread.ref);
-    for (const [key, ids] of GroupChat._threadMembers) {
-      if (!ids.has(ref)) continue;
+    for (const [key, members] of GroupChat._threadMembers) {
+      if (!members.has(`${written}:${ref}`)) continue;
       const at = key.indexOf(':');
       // The copy says where it was written (`thread_type`/`thread_ref`, as a
       // loaded row does) and which page holds it (`thread`).
       GroupChat._handleThreadIncoming({
-        ...msg, thread_type: 'session', thread_ref: ref,
+        ...msg, thread_type: written, thread_ref: ref,
         thread: { type: key.slice(0, at), ref: Number(key.slice(at + 1)) },
       });
     }
@@ -1227,9 +1235,12 @@ const GroupChat = {
     // change, and the change it is on (`changeOf`).
     const scopeType = msg.thread_type || (msg.thread && msg.thread.type) || null;
     const changeRow = !!(opts && opts.language === 'request') && scopeType === 'session';
+    // 25 Dec 2026: and a vote cast on the vote to close it (`closeOf`), read
+    // and drawn as a vote on one of its changes is.
+    const closeRow = isVote && !!(opts && opts.language === 'request') && scopeType === 'governance';
     // The general chat's two proposal events, or null — see _proposalEvent;
     // on a change page's Discussion, every notice as one (_threadEvent).
-    const event = (chat || changeRow) ? GroupChat._threadEvent(msg, kind) : GroupChat._proposalEvent(msg, kind);
+    const event = (chat || changeRow || closeRow) ? GroupChat._threadEvent(msg, kind) : GroupChat._proposalEvent(msg, kind);
     // Resolved ONCE for the vote facts below — the row's tint, its phase and
     // the event's link all read the same live PR out of AppView.voteState.
     // #1688: the Friday card names several proposals in its text, so the
@@ -1262,6 +1273,7 @@ const GroupChat = {
         : (opts && opts.language === 'request' && meta.aboutChange && Number(meta.aboutChange.sessionId))
           ? { changeOf: { sessionId: Number(meta.aboutChange.sessionId) } }
           : {}),
+      ...(closeRow ? { closeOf: { id: Number(msg.thread_type ? msg.thread_ref : msg.thread.ref) || null } } : {}),
       // #6421: on a request's page, a message written on another request of
       // the merged thread carries that request's number, drawn as "on #N".
       ...(opts && opts.language === 'request' && !changeRow && scopeType === 'issue' && opts.number != null
@@ -4187,11 +4199,15 @@ const GroupChat = {
     const base = { sessionId, prNumber, title: '', force: false, votes: '', here: true };
     if (kind === 'vote') {
       // routes/votes.js: "<who> voted yes on PR #N: <title>" or, with a
-      // reason, "<who> voted no: “<reason>”".
-      let m = /^(\S+) voted (yes|no)(?::\s*[“"]([\s\S]*?)[”"]|\s+on\b[\s\S]*)?$/.exec(text);
+      // reason, "<who> voted no: “<reason>”". On a vote to close a request
+      // (src/workflow/governance-proposal/machine.ts) the line names both,
+      // "<who> voted no on close proposal for request #N: “<reason>”", and
+      // one from before 25 Dec 2026 says up or down.
+      let m = /^(\S+) voted (yes|no|up|down) on close proposal for request #\S+?(?::\s*[“"]([\s\S]*)[”"])?$/.exec(text)
+        || /^(\S+) voted (yes|no)(?::\s*[“"]([\s\S]*?)[”"]|\s+on\b[\s\S]*)?$/.exec(text);
       if (m) {
         return {
-          ...base, type: 'vote', actor: m[1], vote: m[2], reason: m[3] || '',
+          ...base, type: 'vote', actor: m[1], vote: m[2] === 'up' ? 'yes' : m[2] === 'down' ? 'no' : m[2], reason: m[3] || '',
           // #7216: a No's reason handed to Homeroom bot is the voter's own
           // reply, and the vote row names it, so a request's page can join the
           // two back into one vote line (change-model.ts joinVoteReasons).

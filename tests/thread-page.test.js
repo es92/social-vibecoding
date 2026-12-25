@@ -178,11 +178,11 @@ test('competing changes are one ballot; a pick is votes, cast only where they ch
   assert.deepEqual(ballot.options.map((o) => o.id), [51, 52]);
   assert.equal(ballot.pick, 52, 'her Yes on one is her pick');
   assert.deepEqual(plain(ballotVotes(ballot, 51)), [
-    { kind: 'change', sessionId: 51, vote: 'yes', epoch: 2 }, { kind: 'change', sessionId: 52, vote: null, epoch: 0 },
+    { on: 'change', id: 51, vote: 'yes', epoch: 2 }, { on: 'change', id: 52, vote: null, epoch: 0 },
   ], 'Yes on the pick, the other Yes taken back rather than turned into a No');
   assert.deepEqual(plain(ballotVotes(ballot, 52)), [], 'nothing to cast for the pick already made');
   assert.deepEqual(plain(ballotVotes(ballot, 'neither')), [
-    { kind: 'change', sessionId: 51, vote: 'no', epoch: 2 }, { kind: 'change', sessionId: 52, vote: 'no', epoch: 0 },
+    { on: 'change', id: 51, vote: 'no', epoch: 2 }, { on: 'change', id: 52, vote: 'no', epoch: 0 },
   ]);
   assert.equal(ballotOf(payload([request, { ...a, myVote: 'no' }, { ...b, myVote: 'no' }])).pick, 'neither');
   assert.equal(message('project:topic.thread.ballot.neither'), 'Neither');
@@ -246,12 +246,12 @@ test('a change and a vote to close compete; Close it stands in for Neither', () 
   assert.equal(ballot.close.id, 5, 'one change and a close are a ballot');
   assert.equal(ballot.pick, 51);
   assert.deepEqual(plain(ballotVotes(ballot, 'close')), [
-    { kind: 'change', sessionId: 51, vote: 'no', epoch: 2 }, { kind: 'close', issueId: 5, vote: 'yes' },
+    { on: 'change', id: 51, vote: 'no', epoch: 2 }, { on: 'decision', id: 5, vote: 'yes', epoch: null },
   ], 'Close it is a No on every change and a Yes on the close');
   const closing = ballotOf(payload([request, { ...a, myVote: 'no' }, { ...vote, myVote: 'yes' }]));
   assert.equal(closing.pick, 'close');
   assert.deepEqual(plain(ballotVotes(closing, 51)), [
-    { kind: 'change', sessionId: 51, vote: 'yes', epoch: 2 }, { kind: 'close', issueId: 5, vote: null },
+    { on: 'change', id: 51, vote: 'yes', epoch: 2 }, { on: 'decision', id: 5, vote: null, epoch: null },
   ], 'a change picked takes the close\'s Yes back');
   assert.equal(ballotOf(payload([request, a, { ...vote, target: 12 }])), null,
     'a vote to close another request does not compete with this one\'s change');
@@ -265,9 +265,9 @@ test('your own change is not your pick on the ballot until you make it (proposin
   const theirs = { type: 'change', id: 52, number: 9, title: 'Theirs', status: 'promoted', state: 'review', replies: 0, epoch: 1, myVote: null, closes: [7] };
   const ballot = ballotOf(payload([request, mine, theirs]));
   assert.equal(ballot.pick, null, 'proposing it picked nothing (governance-rules.ts)');
-  assert.deepEqual(plain(ballotVotes(ballot, 51)), [{ kind: 'change', sessionId: 51, vote: 'yes', epoch: 2 }],
+  assert.deepEqual(plain(ballotVotes(ballot, 51)), [{ on: 'change', id: 51, vote: 'yes', epoch: 2 }],
     'picking your own casts its yes');
-  assert.deepEqual(plain(ballotVotes(ballot, 52)), [{ kind: 'change', sessionId: 52, vote: 'yes', epoch: 1 }],
+  assert.deepEqual(plain(ballotVotes(ballot, 52)), [{ on: 'change', id: 52, vote: 'yes', epoch: 1 }],
     'picking another needs no No on your own: it never counted');
   const chosen = ballotOf(payload([request, { ...mine, myVote: 'yes' }, theirs]));
   assert.equal(chosen.pick, 51, 'once you vote it, it is your pick');
@@ -377,7 +377,7 @@ test('the request\'s changes are drawn from their own pages\' reads, and the bal
   // 1 Nov 2026: folded under a ballot, without its own Vote (thread-one-page.test.js).
   assert.match(src, /<ChangeGates id=\{item\.id\} card=\{view\.card\} v=\{view\.v\} ballot=\{ballot\} closes=\{closesList\(item\)\} \/>/, 'its own page\'s two cards');
   assert.match(src, /changeDetailAsk\(\(event as CustomEvent\)\.detail, item\.id\)/, 'and it moves when its page would');
-  assert.match(src, /av\.castIssueVote\?\.\(v\.issueId, 'up', \{ reason: null \}\)/, 'a close is voted the platform\'s way');
+  assert.match(src, /av\.voteOn\?\.\(v, v\.vote, \{ reason: null \}\)/, 'a change and a close are voted the one way');
   const head = read('frontend/src/features/dev-board/topic/change-head.tsx');
   assert.match(head, /export const ChangeGates = forwardRef/);
   const items = read(ITEMS);
@@ -405,41 +405,38 @@ test('a break-up says what it does and when; its form needs two parts', () => {
 //
 // The Votes card used to show only what its slower re-read returned, so a
 // vote the server had already recorded kept reading "0 of 3 yes", with no
-// "You said yes" and both buttons still pressable, until a reload. The card
-// now applies the side castIssueVote answers with, and the rule that does it
-// is executed here; the re-read (which settles on the server's numbers) asks
-// for the current answer, and the side already chosen takes no second press.
+// word of it and the vote still offered, until a reload. A decision's page
+// draws its vote from its row with the vote on its way counted in, as a
+// change's does (decision-vote.ts over AppView._overlayPendingVote).
 
-const CHANGES = 'frontend/src/features/dev-board/topic/thread-changes.tsx';
-
-test('#6990: a saved vote moves the count by exactly one, and never the wrong way', () => {
-  const { applyVote } = loadTsx(CHANGES);
-  assert.deepEqual(applyVote(0, null, 3, 'yes'), { mine: 'yes', yes: 1 }, 'a Yes adds one and shows "You said yes"');
-  assert.deepEqual(applyVote(0, null, 3, 'no'), { mine: 'no', yes: 0 }, 'a No answers without counting a yes');
-  assert.deepEqual(applyVote(2, 'no', 3, 'yes'), { mine: 'yes', yes: 3 }, 'changing from No to Yes adds one');
-  assert.deepEqual(applyVote(2, 'yes', 3, 'no'), { mine: 'no', yes: 1 }, 'changing from Yes to No takes the yes back');
-  assert.deepEqual(applyVote(2, 'yes', 3, 'yes'), { mine: 'yes', yes: 2 }, 'the same side again does not count twice');
-  assert.deepEqual(applyVote(1, 'yes', 1, 'yes'), { mine: 'yes', yes: 1 }, 'a need of 1 stays 1 of 1');
-  assert.deepEqual(applyVote(1, 'yes', 3, null), { mine: null, yes: 0 }, 'a toggle-off clears the side and its yes');
+test('#6990: a vote on its way moves the count by exactly one, and never the wrong way', () => {
+  const { decisionVoteOf } = loadTsx('frontend/src/features/dev-board/topic/decision-vote.ts');
+  const av = require('./lib/app-view-vm').loadAppView();
+  const row = (up, mine, need = 3) => ({ id: 5, kind: 'close_issue', status: 'open', up_count: String(up), down_count: '0', my_vote: mine, votes_required: need, payload: { issueNumber: 7 } });
+  const shown = (r, vote) => {
+    if (vote !== undefined) av._pendingVotes.set('decision:5', { vote, token: {} });
+    const v = decisionVoteOf(r, av);
+    av._pendingVotes.clear();
+    return [v.mine, v.tally.yes, v.tally.needed];
+  };
+  assert.deepEqual(shown(row(0, null)), [null, 0, 3]);
+  assert.deepEqual(shown(row(0, null), 'yes'), ['yes', 1, 3], 'a Yes adds one');
+  assert.deepEqual(shown(row(0, null), 'no'), ['no', 0, 3], 'a No answers without counting a yes');
+  assert.deepEqual(shown(row(1, 'down'), 'yes'), ['yes', 2, 3], 'changing from No to Yes adds one');
+  assert.deepEqual(shown(row(2, 'up'), 'no'), ['no', 1, 3], 'changing from Yes to No takes the yes back');
+  assert.deepEqual(shown(row(2, 'up'), 'yes'), ['yes', 2, 3], 'the same side again does not count twice');
+  assert.deepEqual(shown(row(1, 'up'), null), [null, 0, 3], 'one taken back clears the side and its yes');
+  const r = row(0, null);
+  shown(r, 'yes');
+  assert.equal(r.my_vote, null, 'the row itself stays what the server said, for when the vote is refused');
 });
 
-test('#6990: both Votes cards apply the saved vote, lock the chosen side and re-read current', () => {
-  const src = read(CHANGES);
-  // The vote is cast by the change page's own Vote (VoteButton); the card
-  // hears what the server saved from the store castIssueVote publishes.
-  assert.match(src, /useDecisionVoteSaved\(close\.id, \(vote\) => \{/, 'the request\'s card keeps what the server saved');
-  assert.match(src, /useDecisionVoteSaved\(g\.id, \(vote\) => \{/, 'and so does a decision\'s');
-  assert.match(src, /const saved = useStoreState\(govVoteSavedStore\)\[String\(id\)\] \|\| null;/);
-  assert.match(src, /setApplied\(applyVote\(/, 'both apply it at once');
-  assert.match(src, /const mine = applied \? applied\.mine : row \? row\.myVote : close\.myVote \|\| null;/, 'the card reads the side from the applied vote first');
-  assert.match(src, /const yes = applied \? applied\.yes : row \? row\.yes : 0;/, 'and the count too');
-  // The chosen side is kept by the one picker: a decision's side already
-  // chosen is never sent again (the server would take it back).
-  const card = read('frontend/src/features/dev-board/card/dev-card.tsx');
-  assert.match(card, /const taken: 'yes' \| 'no' \| null = yes\.act\?\.fn === 'castIssueVote' \? mine : null;/);
-  assert.match(card, /if \(taken && side === taken\) \{ shut\(\); return; \}/, 'the chosen side sends nothing');
-  assert.match(card, /disabled=\{\(withLine && !yesOn && !noChoice\) \|\| \(!!taken && side === taken\)\}/, 'and its send is off');
+test('#6990: a decision\'s page re-reads past the saved copy after a vote, its own or another\'s', () => {
+  const src = read('frontend/src/features/dev-board/topic/decision-vote.ts');
   assert.match(src, /cache: 'no-cache'/, 'the re-read asks for the current answer, not a pre-vote copy');
-  assert.equal(src.match(/cache: 'no-cache'/g).length, 2, 'both re-reads');
-  assert.match(src, /if \(revision <= 0\) return undefined;/, 'a decision\'s first vote re-reads too');
+  assert.match(src, /window\.addEventListener\('decision-refresh', refresh\);/);
+  assert.match(read('public/js/app-view.js'), /new CustomEvent\('decision-refresh'/);
+  assert.match(read('public/js/app.js'), /AppView\._rereadDecision\?\.\(data\.issueId\)/, 'another member\'s vote');
+  // The vote a decision is still waiting on is held until that read lands.
+  assert.match(read('public/js/app-view.js'), /if \(what\.on === 'decision'\) reads\.push\(AppView\._rereadDecision\(what\.id\)\);\s+Promise\.all\(reads\)\.then\(held\.settle, held\.settle\);/);
 });

@@ -22,7 +22,7 @@
  */
 
 import { createStore } from '../../../lib/plain-store.js';
-import type { DevKanbanView, DevWorkshopView } from './model';
+import { savedVoteKey, type DevKanbanView, type DevWorkshopView } from './model';
 
 // `loading: true` is the honest initial value for both: nothing has been
 // fetched when the module loads. It is also why every view model app-view.js
@@ -65,8 +65,8 @@ export const aiEnabledStore = createStore<{ enabled: boolean }>({ enabled: true 
 
 /**
  * #3984: votes on their way, by `<fn>:<id>` (`castVote:12`,
- * `castIssueVote:5`), with the side sent. castVote and castIssueVote set it
- * once the vote is committed to (the line is in hand) and clear it when the
+ * `castIssueVote:5`; ./model.ts sendingKeyOf), with the side sent. AppView's
+ * one cast sets it once the vote is committed to (the line is in hand) and clear it when the
  * server answers, through the bridge's `publishVoteSending`, whichever
  * surface the vote came from. A card's Vote button reads "Sending…" and
  * takes no press while its vote is here.
@@ -84,18 +84,22 @@ export function publishVoteSending(key: string, side: 'yes' | 'no' | null): void
 }
 
 /**
- * #5463: a vote the server SAVED, by session id. castVote publishes it once,
- * from its ok branch only — never on a refusal, a network failure, an
+ * #5463: a vote the server SAVED, by ./model.ts savedVoteKey: a change's
+ * session id, or `governance:<id>` for a group decision (#6990; a store of
+ * its own until 25 Dec 2026). AppView's one cast publishes it once, from its
+ * ok branch only — never on a refusal, a network failure, an
  * `identity_required` retry or a cancelled No — so every Needs you surface
  * that did not cast the vote can mark its card anyway: the Communities feed's
  * kept store copy and its counts (features/workshop), and a board read from
  * before the vote (app-view.js `_overlayPendingVote` fills it from the page's
  * own record). A card voted elsewhere must read exactly like a card voted in
- * the feed, without waiting for the next read.
+ * the feed, without waiting for the next read; and the list, its counts and
+ * the sidebar badge let go of it together, instead of the badge leaving while
+ * the list still asks (Notifications.refresh drops the badge on its own).
  */
 export interface VoteSavedEntry {
   vote: 'yes' | 'no';
-  /** The approval epoch the vote was saved at; null when the row had none. */
+  /** The approval epoch the vote was saved at; null when it had none (a decision never has). */
   epoch: number | null;
   /** Rises with each publish, so a re-vote is seen even of the same side. */
   seq: number;
@@ -108,63 +112,17 @@ export const voteSavedStore = createStore<Record<string, VoteSavedEntry>>({});
 
 let voteSavedSeq = 0;
 
-/**
- * #6990: a group decision (a vote to close a request, or a decision's own
- * Votes card) the server SAVED, by governance id. `castIssueVote` publishes
- * it from its ok branch only, so Needs you drops the decision at the moment
- * its vote lands — the Communities page's list and counts, the project's own
- * Needs you, and the sidebar badge move together instead of the badge
- * leaving while the list still asks (Notifications.refresh drops the badge on
- * its own). It is separate from `voteSavedStore` because a governance row is
- * not a change vote: it has no approval epoch and its keys are
- * `governance:<id>`.
- */
-export interface GovVoteSavedEntry {
-  vote: 'yes' | 'no';
-  /** Rises with each publish, so a re-vote of the same side is seen too. */
-  seq: number;
-}
-
-export const govVoteSavedStore = createStore<Record<string, GovVoteSavedEntry>>({});
-
-let govVoteSavedSeq = 0;
-
-export function publishGovVoteSaved(issueId: number, vote: 'yes' | 'no' | null): void {
-  const id = Number(issueId);
-  if (!Number.isInteger(id) || id <= 0) return;
-  const key = String(id);
-  // A vote toggled off is owed again: no screen may keep showing it answered.
-  if (vote === null) {
-    govVoteSavedStore.set((cur: Record<string, GovVoteSavedEntry>) => {
-      if (!(key in cur)) return cur;
-      const next: Record<string, GovVoteSavedEntry> = { ...cur };
-      delete next[key];
-      return next;
-    });
-    return;
-  }
-  if (vote !== 'yes' && vote !== 'no') return;
-  govVoteSavedStore.set((cur: Record<string, GovVoteSavedEntry>) => {
-    const next: Record<string, GovVoteSavedEntry> = { ...cur };
-    // Re-add at the end, so "newest" is the map's own order.
-    delete next[key];
-    next[key] = { vote, seq: ++govVoteSavedSeq };
-    const keys = Object.keys(next);
-    for (const k of keys.slice(0, Math.max(0, keys.length - VOTE_SAVED_MAX))) delete next[k];
-    return next;
-  });
-}
-
-export function publishVoteSaved(sessionId: number, vote: 'yes' | 'no' | null, epoch: number | null): void {
-  const id = Number(sessionId);
-  if (!Number.isInteger(id) || id <= 0) return;
-  // A vote taken back (AppView.retractVote, the new Needs you's Undo): the
-  // change is owed again, so no screen may keep showing it as answered.
+export function publishVoteSaved(id: number, vote: 'yes' | 'no' | null, epoch: number | null, on: 'change' | 'decision' = 'change'): void {
+  const n = Number(id);
+  if (!Number.isInteger(n) || n <= 0) return;
+  const key = savedVoteKey(n, on);
+  // A vote taken back (the status card's Take back my vote, the new Needs
+  // you's Undo): it is owed again, so no screen may keep showing it answered.
   if (vote === null) {
     voteSavedStore.set((cur: Record<string, VoteSavedEntry>) => {
-      if (!(String(id) in cur)) return cur;
+      if (!(key in cur)) return cur;
       const next: Record<string, VoteSavedEntry> = { ...cur };
-      delete next[String(id)];
+      delete next[key];
       return next;
     });
     return;
@@ -174,8 +132,8 @@ export function publishVoteSaved(sessionId: number, vote: 'yes' | 'no' | null, e
   voteSavedStore.set((cur: Record<string, VoteSavedEntry>) => {
     const next: Record<string, VoteSavedEntry> = { ...cur };
     // Re-add at the end, so "newest" is the map's own order.
-    delete next[String(id)];
-    next[String(id)] = {
+    delete next[key];
+    next[key] = {
       vote,
       epoch: e == null || !Number.isFinite(e) ? null : e,
       seq: ++voteSavedSeq,
@@ -184,4 +142,23 @@ export function publishVoteSaved(sessionId: number, vote: 'yes' | 'no' | null, e
     for (const k of keys.slice(0, Math.max(0, keys.length - VOTE_SAVED_MAX))) delete next[k];
     return next;
   });
+}
+
+/**
+ * The votes saved since `after` (an entry's `seq`), oldest first, each by
+ * what it was on, with the newest seq to ask from next time: what a listener
+ * that answers each saved vote once reads.
+ */
+export function newlySavedVotes(saved: Record<string, VoteSavedEntry>, after: number): {
+  votes: Array<{ on: 'change' | 'decision'; id: number; epoch: number | null }>; seq: number;
+} {
+  const fresh = Object.entries(saved).filter(([, entry]) => entry && entry.seq > after)
+    .sort(([, a], [, b]) => a.seq - b.seq);
+  return {
+    votes: fresh.map(([key, entry]) => {
+      const decision = /^governance:(\d+)$/.exec(key);
+      return { on: decision ? 'decision' : 'change', id: Number(decision ? decision[1] : key), epoch: entry.epoch };
+    }),
+    seq: fresh.length ? fresh[fresh.length - 1][1].seq : after,
+  };
 }

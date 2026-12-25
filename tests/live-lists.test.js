@@ -80,13 +80,14 @@ test('a vote saved leaves Needs you: a change by its session, a decision by its 
 });
 
 test('only what was saved since the last look is new', () => {
-  const { newlySaved } = loadTsx(API);
-  const saved = { 4: { seq: 1 }, 9: { seq: 3 }, x: { seq: 4 } };
-  assert.deepEqual([...newlySaved(saved, 0).ids], [4, 9]);
-  assert.equal(newlySaved(saved, 0).seq, 4);
-  assert.deepEqual([...newlySaved(saved, 1).ids], [9]);
-  assert.deepEqual([...newlySaved(saved, 4).ids], []);
-  assert.equal(newlySaved({}, 7).seq, 7);
+  const { newlySavedVotes } = loadTsx('frontend/src/features/dev-board/card/cards-store.ts');
+  const saved = { 9: { seq: 3, epoch: 2 }, 4: { seq: 1, epoch: null }, 'governance:4': { seq: 4, epoch: null } };
+  const on = (after) => newlySavedVotes(saved, after).votes.map((v) => `${v.on}:${v.id}@${v.epoch}`);
+  assert.deepEqual(on(0), ['change:4@null', 'change:9@2', 'decision:4@null'], 'oldest first, each by what it was on');
+  assert.equal(newlySavedVotes(saved, 0).seq, 4);
+  assert.deepEqual(on(1), ['change:9@2', 'decision:4@null']);
+  assert.deepEqual(on(4), []);
+  assert.equal(newlySavedVotes({}, 7).seq, 7);
 });
 
 test('a vote on a project the list shows reads the list again once, after the burst', (t) => {
@@ -167,7 +168,7 @@ test('your own vote takes its row out at once, then reads; a vote taken back rea
   t.mock.timers.tick(api.GATHER_MS);
   assert.equal(reads, 1, 'and the read follows');
 
-  api.publishGovVoteSaved(12, 'no');
+  api.publishVoteSaved(12, 'no', null, 'decision');
   assert.deepEqual(answered[1], { sessions: [], decisions: [12] });
 
   t.mock.timers.tick(api.GAP_MS * 2);
@@ -208,7 +209,8 @@ test('the Workshop\'s List reads its lists again on the same pushes, past the ke
 });
 
 test('a saved vote drops the desk\'s kept lists and makes the next read go fresh once (#7510)', async () => {
-  // desk.ts subscribes to both saved-vote stores. A publish is newer than any
+  // desk.ts subscribes to the saved-vote store, which holds a change's votes
+  // and a group decision's alike (25 Dec 2026). A publish is newer than any
   // list the module kept, so the first read after it asks the server past the
   // kept copy and the service worker's saved one; the read after that may use
   // what it brought back.
@@ -221,11 +223,10 @@ test('a saved vote drops the desk\'s kept lists and makes the next read go fresh
       emit() { for (const fn of [...set]) fn(); },
     };
   };
-  const change = listeners();
-  const gov = listeners();
+  const saved = listeners();
   const desk = loadTsx('frontend/src/features/ai/desk.ts', {
     cache: false,
-    stubs: { '../dev-board/card/cards-store': { voteSavedStore: change, govVoteSavedStore: gov } },
+    stubs: { '../dev-board/card/cards-store': { voteSavedStore: saved } },
   });
   const hadFetch = global.fetch;
   const calls = [];
@@ -241,7 +242,7 @@ test('a saved vote drops the desk\'s kept lists and makes the next read go fresh
     await desk.readDesk(2000);
     assert.equal(calls.length, 2, 'inside KEEP_MS the kept copy answers');
 
-    change.emit();
+    saved.emit();
     await desk.readDesk(3000);
     assert.equal(calls.length, 4, 'the read after a saved vote skips the kept copy');
     assert.ok(calls.slice(2).every((c) => c.init && c.init.cache === 'no-cache'), 'and asks past the worker\'s saved copy');
@@ -249,9 +250,9 @@ test('a saved vote drops the desk\'s kept lists and makes the next read go fresh
     await desk.readDesk(4000);
     assert.equal(calls.length, 4, 'the fresh read is one-shot: what it brought back is kept again');
 
-    gov.emit();
+    saved.emit();
     await desk.readDesk(5000);
-    assert.equal(calls.length, 6, 'a saved group decision forgets the lists the same way');
+    assert.equal(calls.length, 6, 'and the next saved vote forgets them again');
   } finally {
     if (hadFetch === undefined) delete global.fetch; else global.fetch = hadFetch;
   }

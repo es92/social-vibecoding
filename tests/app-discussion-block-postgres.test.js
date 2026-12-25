@@ -69,7 +69,7 @@ test('app discussion history and inbox preview skip blocked authors', async (t) 
         is_headless boolean NOT NULL DEFAULT false, promoted_at timestamptz, status text,
         thread_id bigint, shared_at timestamptz);
       CREATE TABLE pr_votes (session_id int, user_id int);
-      CREATE TABLE issues (id int PRIMARY KEY, app_id int, created_by int);
+      CREATE TABLE issues (id int PRIMARY KEY, app_id int, created_by int, kind text);
       CREATE TABLE issue_votes (issue_id int, user_id int);
       CREATE TABLE app_chat_reads (app_id int, user_id int, last_read_message_id int NOT NULL,
         updated_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (app_id, user_id));

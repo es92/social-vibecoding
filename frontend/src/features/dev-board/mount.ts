@@ -55,11 +55,9 @@ import {
   cardNowStore,
   publishVoteSaved,
   publishVoteSending,
-  publishGovVoteSaved,
   devKanbanStore,
   devWorkshopStore,
   voteSavedStore,
-  govVoteSavedStore,
 } from './card/cards-store';
 import type { DevKanbanView, DevWorkshopView } from './card/model';import { DevWorkshop, withoutSavedVotes } from './workshop/workshop';
 import { openPrivateRequest } from './workshop/private-request-door';
@@ -132,10 +130,8 @@ export interface DevBoardBridge {
   publishAiEnabled(enabled: boolean): void;
   /** #3984: a vote on its way, by `<fn>:<id>`; null clears it (cards-store.ts). */
   publishVoteSending(key: string, side: 'yes' | 'no' | null): void;
-  /** #5463: a vote the server saved, by session id and epoch (cards-store.ts). */
-  publishVoteSaved(sessionId: number, vote: 'yes' | 'no' | null, epoch: number | null): void;
-  /** #6990: a group decision the server saved, by governance id (cards-store.ts). */
-  publishGovVoteSaved(issueId: number, vote: 'yes' | 'no' | null): void;
+  /** #5463, #6990: a vote the server saved on a change (the default) or a group decision, by its id and epoch (cards-store.ts). */
+  publishVoteSaved(id: number, vote: 'yes' | 'no' | null, epoch: number | null, on?: 'change' | 'decision'): void;
   /** Run four (13 Oct 2026): the next page of change `sessionId` opens at its Votes card (topic/votes-in-view.ts). */
   showVotes(sessionId: number): void;
   /** #6439: the next request's page opens at its vote to close it (topic/votes-in-view.ts). */
@@ -334,7 +330,7 @@ export const devBoardBridge: DevBoardBridge = {
     // list cannot bring the row back.
     devWorkshopStore.set({
       ...view,
-      queue: withoutSavedVotes(view.queue, voteSavedStore.get(), govVoteSavedStore.get()),
+      queue: withoutSavedVotes(view.queue, voteSavedStore.get()),
     });
   },
 
@@ -388,17 +384,15 @@ export const devBoardBridge: DevBoardBridge = {
     aiEnabledStore.set({ enabled });
   },
 
-  // #3984: a vote on its way (castVote / castIssueVote), for the Vote button.
+  // #3984: a vote on its way (AppView's one cast), for the Vote button.
   publishVoteSending,
 
   // #5463: a vote the server took, for every Needs you surface that did not
   // cast it — the Communities feed's kept copy and its counts, and a board
-  // read from before the vote (cards-store.ts voteSavedStore).
+  // read from before the vote (cards-store.ts voteSavedStore). #6990: a group
+  // decision's the same way, so Needs you and its counts let go of it with
+  // the sidebar's badge.
   publishVoteSaved,
-
-  // #6990: a group decision the server took, so Needs you and its counts let
-  // go of it with the sidebar's badge (cards-store.ts govVoteSavedStore).
-  publishGovVoteSaved,
 
   // A door that sends someone to vote: the change's page opens at its Votes card.
   showVotes: (sessionId: number) => askVotesInView(sessionId),

@@ -144,13 +144,14 @@ test('withLine false: the switch and the button only, and the send is never off'
 
 test('#2603: a governance vote takes the same panel, and its line lands in castIssueVote\'s third slot', () => {
   const fn = SRC.slice(SRC.indexOf('export function VoteButton('), SRC.indexOf('export function VotePicker('));
-  assert.match(fn, /const isVote = yes\.act\?\.fn === 'castVote' \|\| yes\.act\?\.fn === 'castIssueVote';/,
+  assert.match(fn, /const voteCall = voteCallOf\(yes\);\s+const isVote = !!voteCall;/,
     'the box is drawn for a governance vote too');
   // castVote(sessionId, vote, expectedEpoch, opts) vs
   // castIssueVote(issueId, vote, opts): padding both to three would put the
   // options bag where castIssueVote has no parameter at all.
-  assert.match(SRC, /const VOTE_ARITY: Record<string, number> = \{ castVote: 3, castIssueVote: 2 \};/);
-  assert.match(fn, /const positional = VOTE_ARITY\[a\.act\.fn\] \?\? 3;\s*while \(args\.length < positional\) args\.push\(null\);/,
+  const { VOTE_CALLS } = require('./lib/render-tsx').loadTsx('frontend/src/features/dev-board/card/model.ts');
+  assert.deepEqual([VOTE_CALLS.castVote.arity, VOTE_CALLS.castIssueVote.arity], [3, 2]);
+  assert.match(fn, /while \(args\.length < voteCall!?\.arity\) args\.push\(null\);/,
     'the slots are padded per function, so the bag always lands last');
   const gov = { key: 'yes', cls: 'gc-vote-btn gc-vote-btn-yes', title: 'Yes', label: 'Yes (1/2)', tally: '1/2', act: { fn: 'castIssueVote', args: [11, 'up'] } };
   const html = picker({ yes: gov, reasonId: 'dev-vote-reason-11', side: 'yes' });
@@ -184,7 +185,7 @@ test('VoteButton draws the panel once for both homes, opens on neither side, and
   assert.match(fn, /if \(side === null\) return;\s*const spec = side === 'yes' \? yes : no;\s*if \(!isVote\) \{ send\(spec, null\); return; \}/, 'a null side submits nothing; anything that is not a vote sends no reason');
   assert.match(fn, /if \(side === 'no'\) \{\s*if \(!noChoice\) return;\s*send\(no, composeNoReason\(/, 'a No is held back until an answer is picked');
   assert.match(fn, /send\(spec, trimmed \|\| null\);/, 'a Yes sends with its optional line, null for none');
-  assert.match(fn, /if \(!isVote\) \{ call\(a\.act\); return; \}/, 'anything that is not a vote is the spec\'s own call');
+  assert.match(fn, /if \(!voteCall\) \{ call\(a\.act\); return; \}/, 'anything that is not a vote is the spec\'s own call');
   assert.doesNotMatch(fn, /dev-vote-reason-box|dev-vote-opt|data-asking|setAsking/, 'the rows and the two-step are gone');
 });
 
@@ -216,8 +217,8 @@ test('on touch the kit sheet comes first; the action sheet and the prompt card a
 // sheet's approval row; No and a change of side are untouched.
 test('#7101: pressing Yes where the yes is recorded shows the note and sends nothing', () => {
   const fn = SRC.slice(SRC.indexOf('export function VoteButton('), SRC.indexOf('export function VotePicker('));
-  assert.match(fn, /const recordedYes = isVote && yes\.act\?\.fn === 'castVote' && mine === 'yes';/,
-    'a recorded yes is a castVote on the row, not a governance vote');
+  assert.match(fn, /const recordedYes = isVote && mine === 'yes';/,
+    'a recorded yes, whatever was voted on');
   assert.match(fn, /t\('project:card\.vote\.alreadyYes'\)/, 'the note the app shows');
   assert.match(fn, /const submit = \(\) => \{\s*if \(side === null\) return;\s*const spec = side === 'yes' \? yes : no;\s*if \(!isVote\) \{ send\(spec, null\); return; \}\s*if \(side === 'yes' && recordedYes\) \{ noteAlready\(\); return; \}/,
     'the picker\'s Vote yes takes the guard before it sends');
@@ -279,7 +280,7 @@ test('a test account\'s vote on an app a real person made says, in one line, tha
   // The flag rides the Yes spec from the /promoted row, as `prior` does.
   assert.match(SRC, /uncounted=\{!!yes\.uncounted\}/);
   const appView = fs.readFileSync(path.join(__dirname, '..', 'public/js/app-view.js'), 'utf8');
-  assert.match(appView, /pr\.my_vote_uncounted === true \? \{ uncounted: true \} : \{\}/);
+  assert.match(appView, /row\.my_vote_uncounted === true \? \{ uncounted: true \} : \{\}/);
   // #6236: the chat's legacy vote row, which carried the same line, is gone
   // with its renderer; the picker is the one place the line is drawn.
   assert.doesNotMatch(appView, /data-vote-uncounted=""/, 'no second renderer of the line');
@@ -300,7 +301,7 @@ test('an advisory vote says, in one line, that it does not decide; the test-acco
   // The flag rides the Yes spec from the /promoted row, as `uncounted` does.
   assert.match(SRC, /advisory=\{!!yes\.advisory\}/);
   const appView = fs.readFileSync(path.join(__dirname, '..', 'public/js/app-view.js'), 'utf8');
-  assert.match(appView, /pr\.my_vote_advisory === true \? \{ advisory: true \} : \{\}/);
+  assert.match(appView, /row\.my_vote_advisory === true \? \{ advisory: true \} : \{\}/);
   // #6236: the chat's legacy vote row, which carried the same line, is gone with its renderer.
   assert.doesNotMatch(appView, /data-vote-uncounted=""/, 'the picker is the one place the line is drawn');
   assert.equal(message('project:card.vote.picker.advisory'), 'Your vote is advisory: it’s recorded, but it doesn’t decide this change.');
@@ -331,17 +332,14 @@ test('#3984: castVote and castIssueVote set the mark once the vote is committed 
   assert.match(SRC, /if \(sending\) return;\n    if \(open \|\| sheetRef\.current\)/, 'nor does the picker open over it');
   assert.match(CSS, /\.dev-vote-btn\[aria-busy="true"\] \{ cursor: progress;/);
   const appView = fs.readFileSync(path.join(__dirname, '..', 'public/js/app-view.js'), 'utf8');
-  const body = (name) => appView.slice(appView.indexOf(`async ${name}(`), appView.indexOf('\n  },\n', appView.indexOf(`async ${name}(`)));
-  const vote = body('castVote');
-  assert.match(vote, /const key = `\$\{sessionId\}`;/, 'one vote in flight per change, whichever side');
-  assert.ok(vote.indexOf("_publishVoteSending(`castVote:${sessionId}`, vote)") > vote.indexOf('if (reason === false)'),
+  const at = appView.indexOf('  async _castOn(');
+  const vote = appView.slice(at, appView.indexOf('\n  },\n', at));
+  assert.match(vote, /const lock = what\.lock\(what\.id\);\s+if \(AppView\._voteInFlight\.has\(lock\)\) return false;/, 'one vote in flight for each, whichever side');
+  assert.ok(vote.indexOf('_publishVoteSending(`${what.cast}:${what.id}`, vote)') > vote.indexOf('if (reason === false'),
     'set after the line is in hand: a cancelled No never reads as sending');
   // A vote kept for the connection (#6127) keeps its mark until it is
   // answered (AppView._actionSent); every other ending clears it here.
-  assert.match(vote, /finally \{\s*AppView\._voteInFlight\.delete\(key\);[\s\S]*?if \(!queued\) AppView\._publishVoteSending\(`castVote:\$\{sessionId\}`, null\);/);
-  const issue = body('castIssueVote');
-  assert.match(issue, /_publishVoteSending\(`castIssueVote:\$\{issueId\}`, vote === 'down' \? 'no' : 'yes'\);\n    try \{/);
-  assert.match(issue, /finally \{\s*AppView\._voteInFlight\.delete\(key\);\s*AppView\._publishVoteSending\(`castIssueVote:\$\{issueId\}`, null\);/);
+  assert.match(vote, /finally \{\s*AppView\._voteInFlight\.delete\(lock\);[\s\S]*?if \(!queued\) AppView\._publishVoteSending\(`\$\{what\.cast\}:\$\{what\.id\}`, null\);/);
   assert.match(appView, /_publishVoteSending\(key, side\) \{\s*try \{ AppView\._reactDevBoard\(\)\?\.publishVoteSending\?\.\(key, side\); \}/);
   const mount = fs.readFileSync(path.join(__dirname, '..', 'frontend/src/features/dev-board/mount.ts'), 'utf8');
   assert.match(mount, /\n  publishVoteSending,\n/, 'the bridge publishes it');

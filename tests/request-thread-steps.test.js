@@ -99,7 +99,7 @@ test('the head card draws the private thread\'s step line under its title, green
   // 11 Dec 2026: off the row the timeline's last step reads (`headRow`:
   // ./rail-model.ts leadRow), so the head's steps, its pill and the timeline
   // agree once a change's votes are in.
-  assert.match(src, /holding \? null : requestSteps\(\{ standing: headRow, changes: layout\.changes, closed: !!r\.status\.closed \}\)/, 'not while the thread is still being read');
+  assert.match(src, /holding \? null : requestSteps\(\{ standing: headRow, changes: layout\.changes, closed: closedNow \}\)/, 'not while the thread is still being read');
   assert.match(src, /<RequestBar r=\{r\} pill=\{pill\} threadMenu=\{threadMenu\} title=\{shownTitle\} steps=\{steps\} shortcut=\{shortcut\} \/>/);
   // 10 Dec 2026: `inline` draws the same line with spans, for a held bar (a button).
   assert.match(read(LINE), /export function StepLine\(\{ change, inline = false \}: \{ change: Pick<ThreadChange, 'step' \| 'turn' \| 'busy'>; inline\?: boolean \}\)/);
@@ -146,9 +146,10 @@ test('where it stands is said once, in the status card, never again where the di
   const card = read(CARD);
   assert.doesNotMatch(card, /FootCopy|FootFloat|mirror/, 'no copy of the foot, and nothing folded into the head');
   // The hosts: the plan's post where a request's discussion ends, then the
-  // status card, the scroller's last child, on a request's and a change's page.
+  // status card, the scroller's last child, on a request's and a change's page
+  // (25 Dec 2026: and on a decision's, whose vote is cast there too).
   const shell = read('frontend/src/features/group-chat/thread-shell.tsx');
-  assert.match(shell, /<div id="gc-thread-messages" \/>[\s\S]{0,400}\{change \|\| decision \? null : <div id="gc-thread-next" className="dev-request-next" \/>\}[\s\S]{0,400}\{decision \? null : <div id="gc-thread-status" className="dev-thread-status" \/>\}\s*<\/ThreadPage>/);
+  assert.match(shell, /<div id="gc-thread-messages" \/>[\s\S]{0,400}\{change \|\| decision \? null : <div id="gc-thread-next" className="dev-request-next" \/>\}[\s\S]{0,400}<div id="gc-thread-status" className="dev-thread-status" \/>\s*<\/ThreadPage>/);
   const head = read(HEAD);
   assert.doesNotMatch(head, /mirror|mirrorOnly|seePlan|echo=/);
   assert.match(head, /\{statusHost \? createPortal\(<StatusCard view=\{status\} buttons=\{buttons\} places=\{places\} note=\{<PlanRefused ctl=\{planCtl\} \/>\} \/>, statusHost\) : null\}/);

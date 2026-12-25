@@ -705,17 +705,18 @@ function issueRes() {
 }
 
 // `existing` is the voter's current row, if any.
-async function castIssueVote(body, { existing = [], row } = {}) {
+async function castIssueVote(body, { existing = [], row, method = 'post' } = {}) {
   const pool = makeIssuePool([
     [/FROM issues i JOIN apps a ON a\.id = i\.app_id/, [GOV_ROW(row)]],
-    [/SELECT vote FROM issue_votes WHERE issue_id/, existing],
+    [/SELECT vote, reason FROM issue_votes WHERE issue_id/, existing],
     [/INSERT INTO issue_votes/, [{ id: 91 }]],
     [/DELETE FROM issue_votes/, []],
+    [/UPDATE issue_votes SET reason/, []],
   ]);
   const ctx = loadIssueVotes(pool);
   try {
     const res = issueRes();
-    await issueRouteHandler(ctx.router, '/api/issues/:id/vote')(
+    await issueRouteHandler(ctx.router, '/api/issues/:id/vote', method)(
       { params: { id: '61' }, user: { id: 3, username: 'evan' }, body }, res
     );
     return { ...ctx, pool, res };
@@ -730,7 +731,7 @@ test('issue vote: a No without a line is recorded with reason null', async () =>
   const insert = pool.issued(/INSERT INTO issue_votes/);
   assert.ok(insert, 'the row is written');
   assert.deepEqual(insert.params, [61, 3, 'down', null], 'no line stored as null');
-  assert.equal(systemMessages[0].content, 'evan voted down on issue: "Dark mode resets"',
+  assert.equal(systemMessages[0].content, 'evan voted no on issue: "Dark mode resets"',
     'the thread reads without a quote, as for a lineless up vote');
 });
 
@@ -746,7 +747,7 @@ test('issue vote: a No with a line is recorded, and the proposal\'s thread quote
   assert.deepEqual(insert.params, [61, 3, 'down', 'This one is still broken.'],
     'normalised by votes.js\'s normaliser, whitespace and all');
   assert.equal(systemMessages[0].content,
-    'evan voted down on issue: "Dark mode resets": “This one is still broken.”');
+    'evan voted no on issue: "Dark mode resets": “This one is still broken.”');
   assert.deepEqual(systemMessages[0].thread, { type: 'governance', ref: 61 });
 });
 
@@ -755,7 +756,7 @@ test('issue vote: a Yes needs no line, emits a durable action, and the thread re
   assert.equal(res.statusCode, 200);
   assert.deepEqual(pool.issued(/INSERT INTO issue_votes/).params, [61, 3, 'up', null],
     'no line: null, never the empty string');
-  assert.equal(systemMessages[0].content, 'evan voted up on issue: "Dark mode resets"');
+  assert.equal(systemMessages[0].content, 'evan voted yes on issue: "Dark mode resets"');
   assert.deepEqual(eventCalls, [{
     type: 'issue_vote_cast', userId: 3, appId: 9,
     metadata: { vote: 'up', issueId: 61, issueVoteId: 91 },
@@ -778,13 +779,44 @@ test('issue vote: a paragraph is refused by the shared cap, and nothing is writt
   assert.equal(wrongType.body.error, 'Reason must be a string');
 });
 
-test('issue vote: re-casting the same side still RETRACTS, and is never asked for a line', async () => {
+test('issue vote: an older tab re-casting the same side still RETRACTS, and is never asked for a line', async () => {
   const { res, pool, eventCalls } = await castIssueVote({ vote: 'down' }, { existing: [{ vote: 'down' }] });
   assert.equal(res.statusCode, 200);
   assert.deepEqual(res.body, { ok: true, toggled: true });
   assert.ok(pool.issued(/DELETE FROM issue_votes/), 'the vote is taken back');
   assert.equal(pool.issued(/INSERT INTO issue_votes/), undefined);
   assert.deepEqual(eventCalls, [], 'taking a vote back does not fabricate another cast');
+});
+
+// 25 Dec 2026: the shape a change's vote has. The same side again changes
+// nothing (or replaces its line), so a vote can be sent twice, and a DELETE
+// is what takes one back.
+test('issue vote: yes and no are the change\'s own words, and sending one twice is safe', async () => {
+  const cast = await castIssueVote({ vote: 'no', reason: 'Not yet.' });
+  assert.equal(cast.res.statusCode, 200);
+  assert.deepEqual(cast.pool.issued(/INSERT INTO issue_votes/).params, [61, 3, 'down', 'Not yet.'], 'stored as it always was');
+  assert.equal(cast.systemMessages[0].content, 'evan voted no on issue: "Dark mode resets": “Not yet.”');
+
+  const again = await castIssueVote({ vote: 'no', reason: 'Not yet.' }, { existing: [{ vote: 'down', reason: 'Not yet.' }] });
+  assert.deepEqual(again.res.body, { ok: true, unchanged: true });
+  assert.equal(again.pool.issued(/INSERT INTO|DELETE FROM|UPDATE issue_votes/), undefined, 'nothing is written');
+  assert.deepEqual([again.systemMessages, again.eventCalls], [[], []], 'and nothing is announced again');
+
+  const reworded = await castIssueVote({ vote: 'no', reason: 'We still use it.' }, { existing: [{ vote: 'down', reason: 'Not yet.' }] });
+  assert.deepEqual(reworded.res.body, { ok: true, unchanged: false, reasonUpdated: true });
+  assert.deepEqual(reworded.pool.issued(/UPDATE issue_votes SET reason/).params, [61, 3, 'We still use it.']);
+  assert.deepEqual(reworded.systemMessages, []);
+});
+
+test('issue vote: DELETE takes the vote back, once', async () => {
+  const back = await castIssueVote({}, { method: 'delete', existing: [{ vote: 'up', reason: null }] });
+  assert.equal(back.res.statusCode, 200);
+  assert.deepEqual(back.res.body, { ok: true, retracted: true, vote: 'yes' });
+  assert.ok(back.pool.issued(/DELETE FROM issue_votes/));
+  const none = await castIssueVote({}, { method: 'delete' });
+  assert.deepEqual(none.res.body, { ok: true, unchanged: true }, 'none to take back is an answer, not an error');
+  const ended = await castIssueVote({}, { method: 'delete', existing: [{ vote: 'up' }], row: { status: 'closed' } });
+  assert.deepEqual([ended.res.statusCode, ended.res.body.code], [409, 'vote_locked'], 'an ended vote stays as it is');
 });
 
 // #3410: the state check is about the vote, never about the issue's
@@ -801,6 +833,7 @@ test('issue vote: an open issue accepts the vote, and a settled one says it is n
   );
   assert.equal(settled.statusCode, 409);
   assert.equal(settled.body.error, 'Issue is not open');
+  assert.equal(settled.body.code, 'not_up_for_vote', 'so the client closes the vote, as a change\'s (#6101)');
   assert.equal(settledPool.issued(/INSERT INTO issue_votes/), undefined, 'nothing recorded');
   assert.notEqual(settled.body.error, 'Issue not found', 'the issue exists; it is settled');
 });
@@ -892,16 +925,16 @@ test('the browser sends the line, and re-reads the roster once the vote lands', 
   const fs = require('node:fs');
   const path = require('node:path');
   const view = fs.readFileSync(path.join(__dirname, '..', 'public/js/app-view.js'), 'utf8');
-  const at = view.indexOf('  async castIssueVote(issueId, vote, opts = null) {');
-  assert.ok(at > -1, 'castIssueVote takes an options bag');
+  const at = view.indexOf('  async _castOn(what, vote, expectedEpoch = null, opts = null) {');
+  assert.ok(at > -1, 'the one cast takes an options bag');
   const fn = view.slice(at, view.indexOf('\n  },\n', at));
-  assert.match(fn, /reason = await AppView\._awaitVoteReason\(vote === 'down' \? 'no' : 'yes', opts\);/,
-    '#6987: castVote\'s own resolver, bounded so a box that never opens cannot strand the vote');
-  assert.match(fn, /body: JSON\.stringify\(\{ vote, \.\.\.\(reason \? \{ reason \} : \{\}\) \}\)/);
+  assert.match(fn, /reason = await AppView\._awaitVoteReason\(vote, opts\);/,
+    '#6987: one resolver, bounded so a box that never opens cannot strand the vote');
+  assert.match(fn, /const body = \{ vote, [^\n]*\.\.\.\(reason \? \{ reason \} : \{\}\) \};/);
   assert.match(fn, /PlatformUI\.toast\(PlatformI18n\.errorText\(data\) \|\|/,
     'a refused vote says so in the server\'s words');
   assert.doesNotMatch(fn, /reason_required/, 'no No-specific refusal is read any more');
-  assert.match(fn, /AppView\._invalidateGovVoteRoster\(issueId\);/);
+  assert.match(view, /_voteAnswered\(what, data, rows\) \{\s+if \(what\.on === 'decision'\) \{\s+(?:\/\/[^\n]*\s+)*AppView\._invalidateGovVoteRoster\(what\.id\);/);
   // The roster is the governance twin of _loadVoteRoster, with the same
   // re-entry guard — publishing repaints, and a paint calls the loader. A
   // fresh read asked for meanwhile is queued behind it (#4177), not run.

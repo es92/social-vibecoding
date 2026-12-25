@@ -145,18 +145,19 @@ test('governance-proposal machine against the full PostgreSQL schema', { timeout
     // The same side again retracts, and needs no line.
     assert.equal((await vote(i, v1, 'down')).result, 'accepted');
     assert.equal((await pool.query('SELECT count(*)::int AS n FROM issue_votes WHERE issue_id = $1', [i.id])).rows[0].n, 0);
-    assert.deepEqual(await lines(i), [`${v1.username} voted down on close proposal for request #7`],
-      'the lineless No\'s line has no quote');
+    const said = (rest) => `${v1.username} ${rest} on close proposal for request #7`;
+    assert.deepEqual(await lines(i), [said('voted no'), said('took back their vote')],
+      'the lineless No\'s line has no quote, and the vote taken back says so');
     // A line is still accepted, and quoted.
     assert.equal((await vote(i, v1, 'down', 'not yet')).result, 'accepted');
     assert.equal((await vote(i, v1, 'down')).result, 'accepted', 'the same side again retracts');
     assert.equal((await pool.query('SELECT count(*)::int AS n FROM issue_votes WHERE issue_id = $1', [i.id])).rows[0].n, 0);
     assert.deepEqual(await lines(i), [
-      `${v1.username} voted down on close proposal for request #7`,
-      `${v1.username} voted down on close proposal for request #7: “not yet”`,
+      said('voted no'), said('took back their vote'),
+      `${said('voted no')}: “not yet”`, said('took back their vote'),
     ]);
     assert.ok(pushed.some((p) => p.kind === 'room' && p.routing.appId === a.id && p.data.type === 'chat'
-      && p.data.content === `${v1.username} voted down on close proposal for request #7: “not yet”` && p.data.thread.type === 'governance'),
+      && p.data.content === `${said('voted no')}: “not yet”` && p.data.thread.type === 'governance'),
     'the vote line, to the app\'s room');
     // The Workshop's board-change kick rides the vote's own push: every web
     // process that relays it re-places the cards (no post-commit notifier).
@@ -170,6 +171,44 @@ test('governance-proposal machine against the full PostgreSQL schema', { timeout
     const wrongActor = await send(i, 'VoteCast', { userId: v2.id, username: v2.username, vote: 'up' }, { actor: `user:${v1.id}` });
     await rt.drain();
     assert.equal((await event(wrongActor)).reason, 'not_the_voter');
+  });
+
+  // 25 Dec 2026: a decision is voted on as a change is. A vote says it is
+  // `exact`, and `vote` null takes one back.
+  await t.test('an exact vote: the same side again changes nothing or only its line, and null takes it back', async () => {
+    const a = await app({ approvals: 3 });
+    const [author, v1] = [await user(), await user()];
+    const i = await issue(a, author, 'close_issue', { issueNumber: 8, issueTitle: 'x' });
+    await file(i);
+    const cast = async (side, reason) => {
+      const id = await send(i, 'VoteCast', { userId: v1.id, username: v1.username, vote: side, exact: true, ...(reason ? { reason } : {}) }, { actor: `user:${v1.id}` });
+      await rt.drain();
+      return event(id);
+    };
+    const held = async () => (await pool.query('SELECT vote, reason FROM issue_votes WHERE issue_id = $1', [i.id])).rows;
+    assert.deepEqual((await cast(null)).reply, { unchanged: true }, 'nothing to take back');
+    assert.equal((await cast('up', 'so')).reply.result.upCount, 1);
+    assert.deepEqual((await cast('up', 'so')).reply, { unchanged: true }, 'sent twice, cast once');
+    assert.deepEqual((await cast('up')).reply, { unchanged: true }, 'and none keeps the line it has');
+    assert.deepEqual(await held(), [{ vote: 'up', reason: 'so' }]);
+    assert.deepEqual((await cast('up', 'and so')).reply, { reasonUpdated: true });
+    assert.deepEqual(await held(), [{ vote: 'up', reason: 'and so' }]);
+    assert.equal((await cast('down', 'not yet')).result, 'accepted', 'a change of mind');
+    assert.deepEqual(await held(), [{ vote: 'down', reason: 'not yet' }]);
+    assert.deepEqual((await cast(null)).reply, { toggled: true, was: 'down' });
+    assert.deepEqual(await held(), []);
+    assert.deepEqual((await inst(i)).data.evaluation.yes, 0);
+    const on = 'on close proposal for request #8';
+    assert.deepEqual(await lines(i), [
+      `${v1.username} voted yes ${on}: “so”`, `${v1.username} voted no ${on}: “not yet”`, `${v1.username} took back their vote ${on}`,
+    ], 'one line for each time the vote moved');
+    // Another person's event cannot take it back.
+    await cast('up');
+    const other = await user();
+    const wrong = await send(i, 'VoteCast', { userId: v1.id, username: v1.username, vote: null }, { actor: `user:${other.id}` });
+    await rt.drain();
+    assert.equal((await event(wrong)).reason, 'not_the_voter');
+    assert.equal((await held()).length, 1);
   });
 
   await t.test('G3/G13 each kind commits its change with the transition, and the projection follows', async () => {
@@ -876,7 +915,7 @@ test('governance-proposal machine against the full PostgreSQL schema', { timeout
       await new Promise((r) => setTimeout(r, 300));
       await legacy.query('COMMIT');
       await draining;
-      assert.deepEqual((await event(id)).reply, { toggled: true }, 'the second Up takes the vote back');
+      assert.deepEqual((await event(id)).reply, { toggled: true, was: 'up' }, 'the second Up takes the vote back');
     } finally { legacy.release(); }
     const s = await inst(i);
     assert.deepEqual([s.state, s.data.evaluation.yes], ['open', 1], 'still open, with one Yes');
@@ -914,7 +953,7 @@ test('governance-proposal machine against the full PostgreSQL schema', { timeout
     const first = await vote(i, v1, 'up');
     assert.deepEqual(first.reply.result, { applied: false, awaitingAdmin: false, upCount: 1, required: 2, active: 1,
       windowEndsAt: first.reply.result.windowEndsAt, waitingForWindow: false, checkingTarget: false });
-    assert.deepEqual((await vote(i, v1, 'up')).reply, { toggled: true }, 'the same vote again takes it back');
+    assert.deepEqual((await vote(i, v1, 'up')).reply, { toggled: true, was: 'up' }, 'the same vote again takes it back');
     await vote(i, v1, 'up');
     const deciding = await vote(i, v2, 'up');
     assert.deepEqual(deciding.reply.result, { applied: true, newName: 'Replied', illustration: null, upCount: 2, required: 2, active: 1 });

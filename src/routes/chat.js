@@ -665,8 +665,10 @@ function chatRoutes(config) {
       // merged), oldest first. 1 Nov 2026 (one page per thread): and what
       // was said and done on its changes, which have no page of their own
       // now, for every change this viewer may read (threads.js
-      // visibleChangeSql). A decision's own replies stay folded under its
-      // row on the page, so they are not read here.
+      // visibleChangeSql). 25 Dec 2026: and the votes cast on a vote to
+      // close it, as a change's are: a reason given with one was drawn
+      // nowhere. A decision's own replies stay folded under its row on the
+      // page, so they are not read here.
       if (thread.type === 'issue') {
         params.push(viewerId);
         const reader = params.length;
@@ -676,7 +678,10 @@ function chatRoutes(config) {
               AND EXISTS (SELECT 1 FROM chat_sessions s
                            WHERE s.id = m.thread_ref AND s.app_id = $1 AND s.thread_id = m.thread_id
                              AND s.is_headless = FALSE
-                             AND ${threadsService.visibleChangeSql('s', `$${reader}`)})))`;
+                             AND ${threadsService.visibleChangeSql('s', `$${reader}`)}))
+            OR (m.thread_type = 'governance' AND m.msg_type = 'vote' AND m.thread_id IS NOT NULL AND m.thread_id = ${own}
+              AND EXISTS (SELECT 1 FROM issues gi
+                           WHERE gi.id = m.thread_ref AND gi.app_id = $1 AND gi.kind = 'close_issue')))`;
         // #6229: a bot note written both on the request and on the change's
         // own thread is one note. The change's page IS this page now (1 Nov
         // 2026), so its copy is the twin of the request's and is not drawn:

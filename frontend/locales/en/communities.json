@@ -508,11 +508,11 @@
     "description": "Quiet button after the Yes and No buttons at the foot of a change's card in Needs you. It moves on to the next change at once without a vote; nothing is recorded and the change keeps waiting in Needs you. After a vote the same place shows Next. One word."
   },
   "review.vote.skipLabel": {
-    "text": "Skip this change for now",
+    "text": "Skip this one for now",
     "description": "Screen-reader name of the Skip button beside the Yes | No pair in Needs you. It moves on without a vote; the change keeps waiting in Needs you."
   },
   "review.vote.prevLabel": {
-    "text": "Go back to the previous change",
+    "text": "Go back to the previous one",
     "description": "Screen-reader name of the round step-back arrow at the start of the vote row of a change's card in Needs you, before Yes and No. It shows the change seen just before this one; it is greyed out on the first change of a run."
   },
   "review.back.label": {
@@ -619,8 +619,20 @@
     "text": "Made by {{name}}",
     "description": "Small line under a change's full description in Needs you, when it is open. {{name}} is the person who made the change."
   },
+  "review.desc.byClosing": {
+    "text": "{{name}} proposed closing it",
+    "description": "Small line under why a request should be closed, in Needs you, on the card of a vote to close a request. {{name}} is the person who proposed closing it; \"it\" is the request."
+  },
+  "review.desc.showClosing": {
+    "text": "Reason for closing it",
+    "description": "Accessible name of the round ⌄ button at the end of the top row of the card of a vote to close a request in Needs you (also said on the two-line reason): grows the reason, in place, into its full words, with who proposed closing it and ways to look closer. \"It\" is the request."
+  },
+  "review.desc.hideClosing": {
+    "text": "Hide the reason for closing it",
+    "description": "Accessible name of the same button while the reason for closing the request is open in full (Needs you): folds it back to two lines."
+  },
   "review.help.label": {
-    "text": "Help with this change",
+    "text": "More about this",
     "description": "Screen-reader name of the ways to look closer at a change (Try it, Discussion, Ask privately, its page) under its full description in Needs you."
   },
   "review.help.ask": {
@@ -639,16 +651,20 @@
     "text": "Open the change",
     "description": "Chip under a change's full description in Needs you that opens the change's own page."
   },
+  "review.help.openRequest": {
+    "text": "Open the request",
+    "description": "Chip and link on the card of a vote to close a request in Needs you: opens the page of the request the vote would close."
+  },
   "review.said.nextShort": {
     "text": "Next",
     "description": "Button in the vote sheet after voting (Needs you flow): moves sideways to the next change waiting on you. A small count in a ring follows it. Keep it one short word."
   },
   "review.said.nextLeft_one": {
-    "text": "Next change, 1 still waiting",
+    "text": "Next, 1 still waiting",
     "description": "Accessible name of the Next button in Needs you flow, when one change still waits besides the one on screen. The button shows that number in a ring that fills as the run is decided."
   },
   "review.said.nextLeft_other": {
-    "text": "Next change, {{count}} still waiting",
+    "text": "Next, {{count}} still waiting",
     "description": "Accessible name of the Next button in Needs you flow: {{count}} is how many changes still wait besides the one on screen, the number the button shows in a ring that fills as the run is decided."
   },
   "review.said.done": {
@@ -666,6 +682,10 @@
   "review.ask.inAiNote": {
     "text": "Ask Homeroom bot about this change in your private chat with it. The change comes with you, and only you see it.",
     "description": "Line at the top of the Ask privately sheet of a change waiting for the person's vote, above the Ask Homeroom bot button: questions about the change are asked in the person's private chat with Homeroom bot (the AI tab) now. \"AI\" is the tab's name."
+  },
+  "review.ask.inAiNoteClosing": {
+    "text": "Ask Homeroom bot about this request in your private chat with it. The request comes with you, and only you see it.",
+    "description": "Line at the top of the Ask privately sheet of a vote to close a request in Needs you, above the Ask Homeroom bot button: questions about the request are asked in the person's private chat with Homeroom bot."
   },
   "review.ask.earlier": {
     "text": "What you asked here before",

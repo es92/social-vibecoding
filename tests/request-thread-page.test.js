@@ -1062,13 +1062,13 @@ test('#6439 an ended vote to close says how it ended and keeps its replies', () 
   assert.doesNotMatch(closed, /<button[^>]*>Covered by #6438\./, 'and is plain text, not a link back to the old page');
   assert.match(view('kept'), /Kept open\./);
   assert.match(view('elsewhere'), /Ended: the request closed another way\./);
-  // While it is open, the bar carries the change page's one Vote, which
-  // opens the same picker and sends castIssueVote.
+  // While it is open it says who asked and why; its vote is in the request's
+  // status card, where a change's is (25 Dec 2026, tests/one-vote-path.test.js).
   const open = view(undefined, 'open');
-  assert.match(open, /data-change-gate="close" data-done="false"/);
-  assert.match(open, /<div class="dev-thread-foot" data-thread-foot="close"[\s\S]*class="dev-vote-btn dev-vote-btn-yes" data-vote-btn="yes" aria-haspopup="dialog"/,
-    'the viewer\'s Yes is the Vote\'s face');
-  assert.doesNotMatch(open, /data-close-vote=/, 'no Yes and No of its own');
+  assert.match(open, /evan proposed closing it/);
+  assert.match(open, /Covered by #6438\./);
+  assert.match(open, /data-thread-fold="close:40"/);
+  assert.doesNotMatch(open, /data-vote-btn=|data-close-vote=|dev-thread-foot/, 'no bar and no Vote of its own');
 });
 
 // T2.5 (19 Nov 2026): a person's own session on a request dropped the stored

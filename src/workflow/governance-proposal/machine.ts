@@ -19,7 +19,7 @@ import { appUpdate, boardMoved, chatLine, issueUpdate as issuePush } from '../pu
 import { GOVERNANCE_KINDS, readFacts } from './facts.ts';
 import type { Facts, Issue } from './facts.ts';
 import { evaluate, nextCheck, withVote } from './gate.ts';
-import type { Evaluation, Vote } from './gate.ts';
+import type { Evaluation, Vote, Voter } from './gate.ts';
 
 export const MACHINE = 'governance-proposal';
 export const issueKey = (issueId: number) => `issue:${issueId}`;
@@ -61,10 +61,13 @@ const person = (p: any) => ({ userId: int(p?.userId, 'userId'), username: String
 
 const EVENTS = {
   Filed: (p: any) => ({ issueId: int(p?.issueId, 'issueId') }),
+  // `vote` null takes the voter's vote back. `exact` says the same side again
+  // changes nothing, as on a change; without it (an event from before 25 Dec
+  // 2026, or a tab opened before then) it takes the vote back.
   VoteCast: (p: any) => {
-    if (p?.vote !== 'up' && p?.vote !== 'down') throw new Error('vote must be up or down');
+    if (p?.vote !== 'up' && p?.vote !== 'down' && p?.vote !== null) throw new Error('vote must be up, down or null');
     const reason = typeof p.reason === 'string' && p.reason.trim() ? p.reason.trim() : null;
-    return { ...person(p), vote: p.vote as Vote, reason };
+    return { ...person(p), vote: p.vote as Vote | null, reason, ...(p.exact === true ? { exact: true } : {}) };
   },
   Evaluate: () => ({}),
   AdminApply: person,
@@ -318,6 +321,16 @@ function apply(
   return close('applied', issue, event, ctx, audit, { writes, work, asked, push });
 }
 
+// What a VoteCast does to the voter's one vote: `cast` it (new, or the other
+// side), take it `back`, give it new words (`reason`), or nothing (`none`).
+type VoteMove = 'cast' | 'back' | 'reason' | 'none';
+function voteMove(voter: Voter, p: { vote: Vote | null; reason: string | null; exact?: boolean }): VoteMove {
+  if (p.vote === null) return voter.existing ? 'back' : 'none';
+  if (voter.existing !== p.vote) return 'cast';
+  if (!p.exact) return 'back';
+  return p.reason && p.reason !== voter.reason ? 'reason' : 'none';
+}
+
 type Timing = Required<Pick<MachineDeps, 'backstopMs' | 'targetCheckMs'>>;
 
 // A close proposal applies only once a target check finds the issue still
@@ -509,8 +522,9 @@ export function governanceProposal(deps: MachineDeps): Machine<GovState, Facts> 
     // featured-illustration change in place (Revise). 9: a community's votes
     // about its apps (community_app, app_link, app_connection), and
     // communityApps.make work. 10: a vote on the community's own name
-    // (community_name).
-    version: 10,
+    // (community_name). 11: a vote that says it is `exact`, a vote taken back
+    // (`vote` null), and a vote's new words (voteReason).
+    version: 11,
     events: EVENTS,
     create: ['Filed'],
     // What web appends: a proposal filed, a vote, a withdrawal, a replacement
@@ -560,13 +574,26 @@ export function governanceProposal(deps: MachineDeps): Machine<GovState, Facts> 
           // A No may carry its line; a lineless No is a vote like any other.
           to: (s, e, f, ctx) => {
             const issue = f.issue!;
-            const vote: Vote | null = f.voter!.existing === e.payload.vote ? null : e.payload.vote;
+            const move = voteMove(f.voter!, e.payload);
+            if (move === 'none') return decide(s as any, e, f, ctx, timing);
             const r = e.payload.reason;
+            if (move === 'reason') {
+              // The same vote with new words: the roster reads the row, and
+              // nothing is announced or counted again.
+              return decide(s as any, e, f, ctx, timing, f.gate!, {
+                writes: [{ type: 'voteReason', issueId: issue.id, userId: e.payload.userId, reason: r }],
+                push: [issueUpdate(issue, 'voted', { vote: e.payload.vote })],
+              });
+            }
+            const vote: Vote | null = move === 'back' ? null : e.payload.vote;
             // The vote, its events row and its thread line are one statement.
             const line = vote
-              ? chat(e, issue, `${e.payload.username} voted ${vote} on ${voteSubject(issue)}${r ? `: “${r}”` : ''}`, governanceThread(issue), 'vote')
+              ? chat(e, issue, `${e.payload.username} voted ${vote === 'up' ? 'yes' : 'no'} on ${voteSubject(issue)}${r ? `: “${r}”` : ''}`, governanceThread(issue), 'vote')
               : null;
             const writes: DomainWrite[] = [{ type: 'vote', issueId: issue.id, appId: issue.appId, userId: e.payload.userId, vote, reason: r, line }];
+            // The vote's own line stays in the thread, as a change's does;
+            // this one says it no longer stands.
+            if (!vote) writes.push(chat(e, issue, `${e.payload.username} took back their vote on ${voteSubject(issue)}`, governanceThread(issue)));
             // The Workshop re-places the board's cards. A vote cast is scored for
             // "Vote on a change" by the route once it is accepted (routes/issues.js),
             // as a vote on a request or a change is.
@@ -625,6 +652,9 @@ export function governanceProposal(deps: MachineDeps): Machine<GovState, Facts> 
     },
     writes: {
       vote: writeVote,
+      voteReason: async (tx, w) => {
+        await tx.query('UPDATE issue_votes SET reason = $3 WHERE issue_id = $1 AND user_id = $2', [w.issueId, w.userId, w.reason]);
+      },
       // #6601: the new record of a waiting picture change. The machine owns
       // the row's payload, so the route asks rather than writing it itself.
       revise: async (tx, w) => {
@@ -660,13 +690,17 @@ export function governanceProposal(deps: MachineDeps): Machine<GovState, Facts> 
         [data.issueId, JSON.stringify(data.audit), after.name === 'applied']);
     },
     // What the vote and admin-apply routes answer, recorded with the receipt
-    // so a retried request gets the answer it got the first time. A vote
-    // the same as the voter's existing one took it back (the facts say so);
-    // a vote on a row closed outside the machine recorded nothing.
+    // so a retried request gets the answer it got the first time. What a
+    // vote did to the voter's earlier one is read off the facts (voteMove):
+    // taken back, new words, or nothing. A vote on a row closed outside the
+    // machine recorded nothing.
     async reply(tx, event, after, ctx, facts): Promise<Json | undefined> {
       if (event.type !== 'VoteCast' && event.type !== 'AdminApply') return undefined;
-      if (event.type === 'VoteCast' && facts.issue?.status === 'open' && facts.voter?.existing === event.payload.vote) {
-        return { toggled: true };
+      if (event.type === 'VoteCast' && facts.issue?.status === 'open' && facts.voter) {
+        const move = voteMove(facts.voter, event.payload);
+        if (move === 'back') return { toggled: true, was: facts.voter.existing };
+        if (move === 'none') return { unchanged: true };
+        if (move === 'reason') return { reasonUpdated: true };
       }
       return { result: await kindResult(tx, after, facts) };
     },

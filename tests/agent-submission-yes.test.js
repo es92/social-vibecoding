@@ -107,7 +107,7 @@ test('on a ballot your own change is not your pick until you make it', () => {
   const ballot = ballotOf({ thread, items: [mine, theirs] });
   assert.equal(ballot.pick, null, 'proposing it picked nothing');
   assert.deepEqual(JSON.parse(JSON.stringify(ballotVotes(ballot, 51))), [
-    { kind: 'change', sessionId: 51, vote: 'yes', epoch: 1 },
+    { on: 'change', id: 51, vote: 'yes', epoch: 1 },
   ], 'choosing it casts the yes');
 });
 

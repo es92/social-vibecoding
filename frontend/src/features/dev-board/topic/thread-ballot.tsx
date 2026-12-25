@@ -7,10 +7,9 @@
  * close the thread competes with the changes, and Close it takes Neither's
  * place.
  *
- * A pick is ordinary votes, cast the platform's own way (AppView.castVote /
- * retractVote with each change's approval epoch, castIssueVote for the
- * close): each change keeps its own vote underneath, so a push to one clears
- * only its own.
+ * A pick is ordinary votes, cast the platform's own way (AppView.voteOn, with
+ * each change's approval epoch; the close's has none): each change keeps its
+ * own vote underneath, so a push to one clears only its own.
  */
 
 import type { ReactNode } from 'react';

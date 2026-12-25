@@ -370,7 +370,7 @@ test('the card\'s markup: icon, words, the private thread\'s step line, then its
 
 test('the pages draw it over the reply box, pass the shortcut to their heads, and always draw the pill', () => {
   const shell = read('frontend/src/features/group-chat/thread-shell.tsx');
-  assert.match(shell, /\{decision \? null : <div id="gc-thread-status" className="dev-thread-status" \/>\}\s*<\/ThreadPage>/, 'the scroller\'s last child, so new replies arrive above it');
+  assert.match(shell, /<div id="gc-thread-status" className="dev-thread-status" \/>\s*<\/ThreadPage>/, 'the scroller\'s last child, so new replies arrive above it');
   for (const file of ['request-head.tsx', 'change-head.tsx']) {
     const src = read(`${TOPIC}/${file}`);
     assert.match(src, /const statusHost = host\('gc-thread-status'\);/, file);
@@ -380,15 +380,18 @@ test('the pages draw it over the reply box, pass the shortcut to their heads, an
     assert.match(src, /const places = useActionPlaces\(status\);\s+const shortcut = <StatusHead buttons=\{buttons\} places=\{places\} \/>;/, file);
     assert.match(src, /\{shortcut\}\s*\{menuKey \? \(/, `${file}: the shortcut comes before the ⋯`);
   }
+  // 25 Dec 2026: and a decision's page, whose vote is cast in the same places.
+  const gov = read(`${TOPIC}/governance-head.tsx`);
+  assert.match(gov, /createPortal\(<StatusCard view=\{status\} buttons=\{buttons\} places=\{places\} \/>, statusHost\)/);
+  assert.match(gov, /shortcut=\{<StatusHead buttons=\{buttons\} places=\{places\} \/>\}/);
+  assert.match(gov, /<StatusVoteRow view=\{status\} buttons=\{buttons\} places=\{places\} \/>/);
   // The vote: the card's Approve opens the vote panel's own picker.
-  assert.match(read(`${TOPIC}/status-parts.tsx`), /\(cls: string, words\?: string\): ReactNode => <VoteButton yes=\{yes\} no=\{no\} face=\{\{ side, label: words \|\| label, className: cls \}\} \/>/);
+  assert.match(read(`${TOPIC}/status-parts.tsx`), /\(cls: string, words\?: string\): ReactNode => <VoteButton yes=\{yes\} no=\{no\} face=\{\{ side: 'yes', label: words \|\| label, className: cls \}\} \/>/);
   assert.match(read(CARD), /export function StatusHead\(/, 'the head\'s copy of the main action, in place of the shortcut');
   // #7684: a group's vote reads Vote, and only a one-person approval (a Yes
-  // whose act is castVote and whose spec approves) reads Approve.
+  // whose spec approves) reads Approve.
   assert.match(read(`${TOPIC}/status-parts.tsx`),
-    /const oneTap = !!yes\.approve && yes\.act\?\.fn === 'castVote';/);
-  assert.match(read(`${TOPIC}/status-parts.tsx`),
-    /translate\(oneTap \? 'project:topic\.status\.action\.approve' : 'project:topic\.status\.action\.vote'\)/);
+    /translate\(yes\.approve \? 'project:topic\.status\.action\.approve' : 'project:topic\.status\.action\.vote'\)/);
   assert.match(read('frontend/src/features/dev-board/card/dev-card.tsx'), /const startSide = \(\): 'yes' \| 'no' \| null => \(face \? face\.side : mine\);/);
   // #7681: Ask for changes is the ⋯ row's press (the private chat with
   // Homeroom bot), never the vote picker's No side.
@@ -463,8 +466,10 @@ test('a stored "Up for a vote" gives way once the change\'s votes are in, in the
   // change's phase, for its pill, its steps and its status card.
   const head = read(`${TOPIC}/request-head.tsx`);
   assert.match(head, /const headRow = useMemo\(\s*\(\) => \(lead && !r\.status\.closed \? leadRow\(standing, lead\.work \|\| null, lead\.id\) : standing\),/);
-  assert.match(head, /const pill = requestPill\(\s*layout, r\.status\.closed \? 'closed' : headRow, \(id, values\) => translate\(id, values\), headYours, leadPhase,\s*leadFailure \? failedTitle\(leadFailure\) : null,\s*\)/);
-  assert.match(head, /requestSteps\(\{ standing: headRow, changes: layout\.changes, closed: !!r\.status\.closed \}\)/);
+  assert.match(head, /const pill = requestPill\(\s*layout, closedNow \? 'closed' : headRow, \(id, values\) => translate\(id, values\), headYours, leadPhase,\s*leadFailure \? failedTitle\(leadFailure\) : null,\s*\)/);
+  assert.match(head, /requestSteps\(\{ standing: headRow, changes: layout\.changes, closed: closedNow \}\)/);
+  // Closed, or its vote to close passed here a moment ago (./decision-vote.ts).
+  assert.match(head, /const closedNow = !!r\.status\.closed \|\| !!closePassed;/);
   assert.match(head, /const status = statusView\(\{\s*kind: 'request',\s*\/\/[^\n]*\n\s*row: headRow,\s*yours: headYours,/);
 });
 

@@ -290,5 +290,9 @@ test('the card offers admins the force-apply row, and the kind is in the board f
   assert.ok(!vmenu.map((x) => x.label).includes('Admin merge'), 'a plain member gets no admin row');
   assert.equal(viewer._govApplyLabel('featured_illustration'), 'Updating illustration…');
   assert.match(APP_VIEW_SRC, /\|\| i\.kind === 'maintenance_campaign' \|\| i\.kind === 'featured_illustration' \|\| i\.kind === 'thread_move'\s+\|\| i\.kind === 'community_app' \|\| i\.kind === 'app_link' \|\| i\.kind === 'app_connection'\s+\|\| i\.kind === 'community_name'\);/);
-  assert.match(APP_VIEW_SRC, /data\?\.campaignStarted \|\| data\?\.illustrationChanged\s+\|\| data\?\.appAdded \|\| data\?\.linkTurnedOn \|\| data\?\.connectionAllowed \|\| data\?\.communityNamed \|\| null;/);
+  // What a deciding vote on it did is said to the voter, whichever kind it was.
+  const said = APP_VIEW_SRC.slice(APP_VIEW_SRC.indexOf('  _sayDecisionOutcome(row, data) {'));
+  for (const key of ['campaignStarted', 'illustrationChanged', 'appAdded', 'linkTurnedOn', 'connectionAllowed', 'communityNamed']) {
+    assert.match(said.slice(0, 700), new RegExp(`\\b${key}: '`), key);
+  }
 });

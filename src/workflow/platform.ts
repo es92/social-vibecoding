@@ -1587,24 +1587,39 @@ const RESULT_KEYS = new Map([
   ['community_name', 'communityNamed'],
 ]);
 
-// What the machine recorded as its answer (VoteCast, AdminApply): either
-// { toggled: true } or { result: <the per-kind result the client reads> }.
-const answer = (outcome: EventOutcome) => (outcome.reply || {}) as { toggled?: boolean; result?: Record<string, unknown> };
+// What the machine recorded as its answer (VoteCast, AdminApply): what the
+// vote did to an earlier one of theirs ({ toggled, was }, { unchanged },
+// { reasonUpdated }), or { result: <the per-kind result the client reads> }.
+const answer = (outcome: EventOutcome) => (outcome.reply || {}) as {
+  toggled?: boolean; was?: 'up' | 'down'; unchanged?: boolean; reasonUpdated?: boolean; result?: Record<string, unknown> };
 
+// A vote on a group decision, answered as a vote on a change is
+// (routes/votes.js): `vote` null takes it back, and `exact` says the same
+// side again changes nothing (services/vote-request.js; without it, it is
+// the older shape, which takes the vote back).
 export async function voteOnProposal(
   issue: { id: number; app_id: number; kind: string; status: string },
   user: { id: number; username: string },
-  vote: { vote: string; reason: string | null; requestKey?: string },
+  vote: { vote: 'up' | 'down' | null; reason: string | null; exact?: boolean; requestKey?: string },
 ): Promise<Reply> {
   const outcome = await appendFiled(issue, {
-    type: 'VoteCast', payload: { userId: user.id, username: user.username, vote: vote.vote, reason: vote.reason },
+    type: 'VoteCast', payload: { userId: user.id, username: user.username, vote: vote.vote, reason: vote.reason, ...(vote.exact ? { exact: true } : {}) },
   }, { requestKey: vote.requestKey || `vote:${user.id}:${randomUUID()}`, source: { kind: 'route', name: 'vote' }, actor: `user:${user.id}` });
-  // A closed row the machine never held: [main] decided it.
-  if (outcome.status === 'rejected' && outcome.reason === 'no_instance') return REJECTIONS.get('not_open')!;
+  // Ended since the voter's page was read (or a closed row the machine never
+  // held: [main] decided it).
+  if (outcome.status === 'rejected' && ['not_open', 'no_instance'].includes(outcome.reason || '')) {
+    return { status: 409, body: vote.vote
+      ? { error: 'Issue is not open', code: 'not_up_for_vote', status: 'closed' }
+      : { error: 'This vote has ended, so yours stays as it is.', code: 'vote_locked' } };
+  }
   const refused = failed(outcome);
   if (refused) return refused;
-  const { toggled, result } = answer(outcome);
-  if (toggled) return { status: 200, body: { ok: true, toggled: true } };
+  const { toggled, was, unchanged, reasonUpdated, result } = answer(outcome);
+  if (toggled) {
+    return { status: 200, body: vote.vote ? { ok: true, toggled: true } : { ok: true, retracted: true, vote: was === 'down' ? 'no' : 'yes' } };
+  }
+  if (unchanged) return { status: 200, body: { ok: true, unchanged: true } };
+  if (reasonUpdated) return { status: 200, body: { ok: true, unchanged: false, reasonUpdated: true } };
   return { status: 200, body: { ok: true, [RESULT_KEYS.get(issue.kind)!]: result ?? null } };
 }
 

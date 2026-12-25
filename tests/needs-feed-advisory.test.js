@@ -178,12 +178,13 @@ test('the reel carries the flags onto the row’s Yes, and the picker shows the 
 });
 
 // #6199: the run opens at the first change waiting on you, never on a
-// governance row. The reel's unseen-row resume went with the reel (#6276).
+// decision it does not ask for (25 Dec 2026: a vote to close a request is one
+// it does, model.ts votesHere). The reel's unseen-row resume went with the reel (#6276).
 test('the run opens at the first change waiting on you', () => {
   assert.match(
     FLOW,
-    /setIndex\(Math\.max\(0, shaped\.findIndex\(\(it\) => it\.kind !== 'governance'\)\)\)/,
-    'the run starts on its first change, never on a governance row',
+    /setIndex\(Math\.max\(0, shaped\.findIndex\(votesHere\)\)\)/,
+    'the run starts on its first change, never on a decision with a page of its own',
   );
   assert.doesNotMatch(FLOW, /firstUnseenIndex/, 'the reel’s unseen-row resume is gone with the reel');
 });

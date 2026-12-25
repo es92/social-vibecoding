@@ -958,17 +958,18 @@ SELECT t.number, t.kind,
 /**
  * Pure: one project's threads of the viewer's, as the board names its cards:
  * request numbers, change (session) ids and decision (governance issue) ids.
+ * 25 Dec 2026: a vote to close a request lives in that request's thread, not
+ * one of its own, and is named as that thread's changes are. Until then it
+ * was left out, so with Yours on the row of a vote to close went away once
+ * you had voted, where a change's moved to In progress.
  */
 function yoursOf(rows) {
   const requests = new Set();
   const sessions = new Set();
   const decisions = new Set();
   for (const row of rows || []) {
-    if (row.kind === 'decision') {
-      for (const id of row.issues || []) if (Number(id) > 0) decisions.add(Number(id));
-    } else if (row.number != null && Number(row.number) > 0) {
-      requests.add(Number(row.number));
-    }
+    if (row.kind !== 'decision' && row.number != null && Number(row.number) > 0) requests.add(Number(row.number));
+    for (const id of row.issues || []) if (Number(id) > 0) decisions.add(Number(id));
     for (const id of row.sessions || []) if (Number(id) > 0) sessions.add(Number(id));
   }
   return { requests: [...requests], sessions: [...sessions], decisions: [...decisions] };

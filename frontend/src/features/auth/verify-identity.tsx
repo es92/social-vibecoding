@@ -24,7 +24,7 @@
  * rule was switched on, and only those get the full AI budget. The vote
  * routes refuse anybody else with `identity_required`
  * (services/communities.js identityVoteRefusal), and the Vote buttons
- * (public/js/app-view.js castVote, castIssueVote) open this instead of a
+ * (public/js/app-view.js _castOn) open this instead of a
  * toast nobody can act on:
  *
  *   - the phone, when the server offers phone sign-in: #4080's add-a-phone

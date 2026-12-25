@@ -118,7 +118,15 @@ are in `AGENTS.md` ("Communities own projects"), which every session loads.
   a decision lead with the same head card and cards under it in either view
   (`topic/thread-head.tsx`; a decision's is `topic/governance-head.tsx`,
   15 Dec 2026), and a decision's ⋯ is its list card's rows under Copy link
-  (`AppView._govMenuRows`). In either view a thread
+  (`AppView._govMenuRows`). **One way to vote (25 Dec 2026):** a change, a
+  vote to close a request (on the request's page) and any other decision are
+  voted on in the same three places, the status card over the reply box, the
+  head and the description card (`topic/status-parts.tsx` `voteButtons`,
+  `topic/decision-vote.ts`), and cast and taken back by one path
+  (`AppView._castOn`, `_takeBackOn`). What differs is a row of `_VOTE_ON` and
+  of `card/model.ts` `VOTE_CALLS`; `tests/one-vote-path.test.js` fails when
+  either grows a path of its own. Needs you asks for a vote to close in its
+  run, after the changes; every other decision opens its page. In either view a thread
   in a panel is one column, the panel's width up to 880px, centred
   (`app.css`, ONE COLUMN, CENTRED). A thread that cannot be opened says so
   in its place in either view (`features/thread-host/thread-failed.tsx`):

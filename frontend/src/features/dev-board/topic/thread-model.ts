@@ -479,15 +479,32 @@ export function ballotOf(
   return { options, close, pick };
 }
 
-export type BallotVote =
-  | { kind: 'change'; sessionId: number; vote: 'yes' | 'no' | null; epoch: number | null }
-  | { kind: 'close'; issueId: number; vote: 'yes' | null };
+/** One vote a pick casts: what it is on, and the side it leaves there (null: taken back). */
+export interface BallotVote {
+  on: 'change' | 'decision';
+  id: number;
+  vote: 'yes' | 'no' | null;
+  /** The version of a change it is cast on. */
+  epoch: number | null;
+}
+
+/**
+ * The open vote to close the request `number`, when it is voted on by itself:
+ * no change up for a vote competes with it (`ballotOf`). The request's status
+ * card is then its one place to vote (./request-head.tsx), and its section
+ * draws no bar of its own (./thread-changes.tsx). Pure.
+ */
+export function loneCloseVote(payload: ThreadPayload | null, close: ThreadItem | null, number: number): ThreadItem | null {
+  if (!close || close.status !== 'open') return null;
+  const ballot = ballotOf(payload, [number]);
+  return ballot && ballot.close && ballot.close.id === close.id ? null : close;
+}
 
 /**
  * The votes a pick casts. A change: Yes on it, and its Yes taken back from
  * every other (a No would count against it). Neither, or Close it: No on
- * every change, and Close it is Yes on the close. Only what changes is cast;
- * a close's Yes is taken back by voting it again (the server's toggle). Pure.
+ * every change, and Close it is Yes on the close. Only what changes is cast.
+ * Pure.
  */
 export function ballotVotes(ballot: Ballot, pick: number | 'neither' | 'close'): BallotVote[] {
   const out: BallotVote[] = [];
@@ -498,12 +515,12 @@ export function ballotVotes(ballot: Ballot, pick: number | 'neither' | 'close'):
     else if (o.id === pick) want = 'yes';
     else want = now === 'yes' ? null : now;
     if (want === now) continue;
-    out.push({ kind: 'change', sessionId: o.id, vote: want, epoch: o.epoch ?? null });
+    out.push({ on: 'change', id: o.id, vote: want, epoch: o.epoch ?? null });
   }
   if (ballot.close) {
     const want = pick === 'close' ? 'yes' : null;
     const now = ballot.close.myVote === 'yes' ? 'yes' : null;
-    if (want !== now) out.push({ kind: 'close', issueId: ballot.close.id, vote: want });
+    if (want !== now) out.push({ on: 'decision', id: ballot.close.id, vote: want, epoch: null });
   }
   return out;
 }

@@ -239,7 +239,7 @@ test('#6595: claim, release and a decision vote re-read the view they were made 
   for (const [head, issue] of [
     ['  async markIssueInProgress(issueNumber) {', /App\._liveRefresh\('issue', null, \{ appSlug: slug, issueNumber \}\)/],
     ['  async clearIssueClaim(issueNumber, userId) {', /App\._liveRefresh\('issue', null, \{ appSlug: slug, issueNumber \}\)/],
-    ['  async castIssueVote(issueId, vote, opts = null) {', /App\._liveRefresh\('vote', null, \{ appSlug: [^\n]*issueNumber: targetN \}\)/],
+    ['  _rereadAfterVote(what, held) {', /App\._liveRefresh\('vote', null, \{ appSlug, issueNumber: \(row && row\.payload && row\.payload\.issueNumber\) \|\| null \}\)/],
   ]) {
     assert.match(fn(head), issue, head.trim());
   }

@@ -5,4 +5,4 @@
 export {
   GAP_MS, GATHER_MS, handleEvent, listenLive, movesLists, newlySaved, withoutVoted,
 } from '../../frontend/src/features/ai/live';
-export { publishGovVoteSaved, publishVoteSaved } from '../../frontend/src/features/dev-board/card/cards-store';
+export { publishVoteSaved } from '../../frontend/src/features/dev-board/card/cards-store';

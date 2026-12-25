@@ -1295,7 +1295,7 @@ export function RequestRows({ view }: { view: TranscriptView }) {
   // vote line above it as its note (change-model.ts requestVotePosts), rather
   // than words swallowed into the vote line or a plain unlabelled message.
   const stream = useMemo(
-    () => requestStream(requestVotePosts(foldRepeats(view.messages)).filter((m) => !m.changeOf || keptOnRequest(m))),
+    () => requestStream(requestVotePosts(foldRepeats(view.messages)).filter((m) => !(m.changeOf || m.closeOf) || keptOnRequest(m))),
     [view.messages],
   );
   // #6519: the newest comment, with its GitHub comments, under which the
@@ -1315,6 +1315,7 @@ export function RequestRows({ view }: { view: TranscriptView }) {
     if (msg.requestOf && Number(msg.requestOf.number)) {
       return t('project:topic.request.stream.onRequest', { number: msg.requestOf.number });
     }
+    if (msg.closeOf) return t('project:topic.request.stream.onClose');
     const id = msg.changeOf ? Number(msg.changeOf.sessionId) : 0;
     if (!id) return null;
     const n = changes.numbers[id];
@@ -1341,8 +1342,8 @@ export function RequestRows({ view }: { view: TranscriptView }) {
   };
   stream.rows.forEach((msg, i) => {
     const key = msg.id != null ? `m${msg.id}` : (msg.key ? `g${msg.key}` : `i${i}`);
-    if (msg.changeOf && msg.kind !== 'message') {
-      drawn.push(<ChangeEvent key={key} msg={msg} changeId={msg.changeOf.sessionId} tag={tagOf(msg)} />);
+    if ((msg.changeOf || msg.closeOf) && msg.kind !== 'message') {
+      drawn.push(<ChangeEvent key={key} msg={msg} changeId={msg.changeOf?.sessionId ?? null} tag={tagOf(msg)} />);
     } else if (msg.kind === 'message') {
       // A reply on a change is not run into one on the request: its tag is
       // on its own head.

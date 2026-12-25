@@ -167,11 +167,11 @@ test('a saved group decision answers its governance key, and the count falls', (
   assert.deepEqual(
     scope.owedLessSaved(['governance:4', 'proposal:9@2'], { 9: { epoch: 2 } }),
     ['governance:4'],
-    'the session store does not answer a group decision',
+    'a change\'s saved vote does not answer a group decision',
   );
-  cards.publishGovVoteSaved(4, 'yes');
+  cards.publishVoteSaved(4, 'yes', null, 'decision');
   assert.deepEqual(
-    scope.owedLessSaved(['governance:4', 'proposal:9@2'], { 9: { epoch: 2 } }),
+    scope.owedLessSaved(['governance:4', 'proposal:9@2'], { ...cards.voteSavedStore.get(), 9: { epoch: 2 } }),
     [],
     'its own saved vote does, by id',
   );
@@ -184,7 +184,7 @@ test('a saved group decision answers its governance key, and the count falls', (
   assert.equal(st().totalNeeds, 1);
   assert.equal(st().badgeNeeds, 1, 'the tab\'s badge falls with the list');
 
-  cards.publishGovVoteSaved(4, null);
+  cards.publishVoteSaved(4, null, null, 'decision');
   assert.equal(st().info.a.needs, 2, 'a toggle-off asks again');
 });
 

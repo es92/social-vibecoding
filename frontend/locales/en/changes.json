@@ -4339,14 +4339,6 @@
     "text": "closed by vote",
     "description": "Item on the small line under a settled governance proposal's title, when the time is not known: the group's vote closed it. Lower case, it follows other items."
   },
-  "governance.vote.yes": {
-    "text": "Yes ({{tally}})",
-    "description": "Button on a governance proposal's card: votes in favour. {{tally}} is the number of Yes votes so far, sometimes with a mark such as \"2✓\"."
-  },
-  "governance.vote.no": {
-    "text": "No ({{tally}})",
-    "description": "Button on a governance proposal's card: votes against. {{tally}} is the number of No votes so far, sometimes with a mark such as \"2✓\"."
-  },
   "governance.menu.adminMerge": {
     "text": "Admin merge",
     "description": "Row in the ⋯ menu of a governance proposal's card, shown to admins: carries out the decision now without waiting for the vote. \"merge\" is the verb used across Homeroom for an admin forcing a decision through."
@@ -7703,6 +7695,10 @@
     "text": "This change is no longer up for a vote.",
     "description": "Brief notice when a Yes or No was pressed on a change that left the vote after the list showing it was read: the vote was not counted because the change is no longer being decided."
   },
+  "vote.toast.decisionOver": {
+    "text": "This vote has already ended.",
+    "description": "Brief notice when a Yes or No was pressed on a vote that is not about a change (closing a request, a rename, a new key) after the vote had ended: the vote was not counted because it is no longer being decided."
+  },
   "vote.toast.undoFailedHttp": {
     "text": "Couldn't take your vote back. Try again in a moment.",
     "description": "Brief notice when the viewer pressed Undo after voting on a proposal and the server refused without giving a reason; their vote still stands. {{status}} is the HTTP status code, a number."
@@ -7750,14 +7746,6 @@
   "vote.toast.applyFailed": {
     "text": "The change didn't complete: {{error}}",
     "description": "Brief notice when a vote passed but applying the proposed change failed. {{error}} is the server's own reason."
-  },
-  "vote.toast.failed": {
-    "text": "Vote failed: {{error}}",
-    "description": "Brief notice when a vote on a request's proposal could not be sent. {{error}} is the technical reason."
-  },
-  "vote.toast.failedConnection": {
-    "text": "Vote failed: connection lost",
-    "description": "Brief notice when a vote on a request's proposal could not be sent and no reason is known."
   },
   "appUnavailable.message": {
     "text": "This app could not be loaded. Check your connection and try again.",
@@ -8666,6 +8654,10 @@
   "page.votes.note.mergeCountdown": {
     "text": "It goes live when the countdown ends, unless someone objects.",
     "description": "One sentence of the line under the figure on the Votes card of a change's page while a timer is running after which the change is applied to the running app."
+  },
+  "page.votes.note.decisionCountdown": {
+    "text": "It takes effect when the countdown ends, unless someone objects.",
+    "description": "One sentence of the line about an open vote that is not about a change (closing a request, a rename, a new key), in the status card of its page, while a timer is running after which what it decides is carried out."
   },
   "page.votes.note.rejectCountdown": {
     "text": "It will be set aside when the countdown ends, unless someone speaks up.",

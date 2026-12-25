@@ -1033,6 +1033,12 @@ close vote closes a request, the Homeroom bot's proposals for it (`bot.requestsC
 passed maintenance campaign is inserted by the apply's write, which starts the `campaign`
 machine with a message naming the row.
 
+A vote is `VoteCast`, and what it does to the voter's earlier one is decided under the lock
+(`voteMove`). With `exact` it is read as a change's vote is: the same side again changes
+nothing, or only its line, and `vote: null` takes it back. Without it (the `up` and `down` a
+tab opened before 25 Dec 2026 sends, `services/vote-request.js`) the same side again takes it
+back. A vote taken back leaves the line that said it was cast, and a second one.
+
 ### merge-queue
 
 An app's line of proposals in review (`src/workflow/merge-queue/`), and the one place that

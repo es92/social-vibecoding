@@ -192,6 +192,7 @@ test('governance routes through the workflow machine', { timeout: 120000 }, asyn
   await until(async () => (await instance(before))?.state === 'open', 'backfilled');
 
   const vote = handlerFor(router, 'post', '/api/issues/:id/vote');
+  const takeBack = handlerFor(router, 'delete', '/api/issues/:id/vote');
   const withdraw = handlerFor(router, 'post', '/api/issues/:id/close');
   const adminApply = handlerFor(router, 'post', '/api/issues/:id/admin-apply');
   const create = handlerFor(router, 'post', '/api/apps/:slug/issues');
@@ -209,7 +210,9 @@ test('governance routes through the workflow machine', { timeout: 120000 }, asyn
       'and its line, in the app\'s room');
     assert.ok(heard.some((e) => e.k === 'scoped' && e.d.type === 'issue_update' && e.d.action === 'closed' && e.d.issueId === before.id));
     const again = await call(vote, { params: { id: String(before.id) }, body: { vote: 'up' }, user: await user() });
-    assert.deepEqual([again.status, again.body.error], [409, 'Issue is not open']);
+    assert.deepEqual([again.status, again.body.error, again.body.code], [409, 'Issue is not open', 'not_up_for_vote']);
+    const late = await call(takeBack, { params: { id: String(before.id) }, body: {}, user: voter });
+    assert.deepEqual([late.status, late.body.code], [409, 'vote_locked'], 'an ended vote is not taken back');
   });
 
   await t.test('a No without a line is accepted; a flip and a toggle move it', async () => {
@@ -222,6 +225,29 @@ test('governance routes through the workflow machine', { timeout: 120000 }, asyn
     assert.equal(up.body.issueClosed.applied, false);
     const toggle = await call(vote, { params: { id: String(i.id) }, body: { vote: 'up' }, user: voter });
     assert.deepEqual(toggle.body, { ok: true, toggled: true });
+  });
+
+  // 25 Dec 2026: the request a change's vote is (services/vote-request.js).
+  // The two above are what a tab opened before then still sends.
+  await t.test('yes and no, sent twice or taken back, answer as a change\'s vote does', async () => {
+    const i = await issue('close_issue', { issueNumber: 41, issueTitle: 'y' });
+    await pool.query('UPDATE apps SET approvals_required = 5 WHERE id = $1', [app.id]);
+    const voter = await user();
+    const cast = (body) => call(vote, { params: { id: String(i.id) }, body, user: voter });
+    const back = () => call(takeBack, { params: { id: String(i.id) }, body: {}, user: voter });
+    assert.deepEqual((await back()).body, { ok: true, unchanged: true }, 'none to take back');
+    const no = await cast({ vote: 'no', reason: ' We still \n use it. ' });
+    assert.deepEqual([no.status, no.body.issueClosed.upCount], [200, 0]);
+    assert.deepEqual((await pool.query('SELECT vote, reason FROM issue_votes WHERE issue_id = $1', [i.id])).rows, [{ vote: 'down', reason: 'We still use it.' }]);
+    assert.deepEqual((await cast({ vote: 'no' })).body, { ok: true, unchanged: true });
+    assert.deepEqual((await cast({ vote: 'no', reason: 'Every week.' })).body, { ok: true, unchanged: false, reasonUpdated: true });
+    assert.deepEqual((await back()).body, { ok: true, retracted: true, vote: 'no' });
+    assert.equal((await pool.query('SELECT count(*)::int AS n FROM issue_votes WHERE issue_id = $1', [i.id])).rows[0].n, 0);
+    assert.equal((await cast({ vote: 'maybe' })).status, 400);
+    // An older tab's Yes, then this one's take-back: one vote, whoever sent it.
+    assert.equal((await cast({ vote: 'up' })).body.issueClosed.upCount, 1);
+    assert.deepEqual((await cast({ vote: 'yes' })).body, { ok: true, unchanged: true });
+    assert.deepEqual((await back()).body, { ok: true, retracted: true, vote: 'yes' });
   });
 
   await t.test('withdraw and admin apply go through the machine', async () => {

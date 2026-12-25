@@ -86,7 +86,7 @@ function body(src, start, end) {
 // The sidebar's badge is dropped by Notifications.refresh(), but the
 // Communities Needs you list kept the decision until a reload, so the two
 // disagreed. The feed now hears the same saved vote (cards-store.ts
-// govVoteSavedStore) and takes the item out with its counts.
+// voteSavedStore) and takes the item out with its counts.
 
 test('a saved group decision leaves the Communities Needs you feed at once', async () => {
   const cards = loadTsx('frontend/src/features/dev-board/card/cards-store.ts');
@@ -102,7 +102,7 @@ test('a saved group decision leaves the Communities Needs you feed at once', asy
     : { ok: true, json: async () => ({ counts: {} }) });
   try {
     screen.workshopStore.set({ open: true, feed });
-    cards.publishGovVoteSaved(9, 'yes');
+    cards.publishVoteSaved(9, 'yes', null, 'decision');
     assert.deepEqual(
       screen.workshopStore.get().feed.map((i) => i.id),
       [41],

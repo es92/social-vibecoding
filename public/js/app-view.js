@@ -6171,6 +6171,7 @@ const AppView = {
       const data = await res.json();
       const row = data.proposal || null;
       if (!row) return null;
+      AppView._overlayPendingVote(row, 'decision');
       AppView._topicGov = row;
       AppView._putCachedRow('gov', row);
       return row;
@@ -8759,10 +8760,8 @@ const AppView = {
     if (reached && ready && ready.yesNames && ready.yesNames.length) {
       note.push(AppView._saidYesLine(ready.yesNames));
     } else if (!reached) {
-      const approvers = ready && Number(ready.approvers) > 0 ? Number(ready.approvers) : 0;
-      const members = Number((AppView._proposalsCtx || {}).activeUsers) || 0;
-      if (approvers) note.push(PlatformI18n.t('changes:page.votes.note.anyApprover', { count: approvers }));
-      else if (members > 1) note.push(PlatformI18n.t('changes:page.votes.note.anyMember', { count: members }));
+      const who = AppView._whoVotesLine(item, ready);
+      if (who) note.push(who);
     }
     // A countdown or a contest says what happens next, in a few words.
     if (pill.key === 'merge_countdown') note.push(PlatformI18n.t('changes:page.votes.note.mergeCountdown'));
@@ -8825,6 +8824,19 @@ const AppView = {
     };
   },
 
+  // Who can give it the yes it still needs, or null when that is not known.
+  // A decision's row names how many people its rule counts (`electorate`,
+  // routes/issues.js); a change's approvers come with its roster, and its
+  // members with the board.
+  _whoVotesLine(item, ready) {
+    const counted = Number(item.electorate) || 0;
+    const invited = item.approval_policy === 'invited';
+    const approvers = (ready && Number(ready.approvers) > 0 ? Number(ready.approvers) : 0) || (invited ? counted : 0);
+    if (approvers) return PlatformI18n.t('changes:page.votes.note.anyApprover', { count: approvers });
+    const members = counted || Number((AppView._proposalsCtx || {}).activeUsers) || 0;
+    return members > 1 ? PlatformI18n.t('changes:page.votes.note.anyMember', { count: members }) : null;
+  },
+
   // #3800: what the Votes card says under its bar while a change is up for a
   // vote, each a whole line: the tally ("2 yes · 3 no · 4 waiting", a zero
   // left out), when a running countdown ends, and how the viewer stands.
@@ -8840,6 +8852,7 @@ const AppView = {
     // members. Unknown says nothing rather than a number that is not true.
     let electorate = 0;
     if (rule) electorate = Number(rule.electorate) || 0;
+    else if (Number(item.electorate) > 0) electorate = Number(item.electorate);
     else if (item.approval_policy === 'invited') electorate = ready ? Number(ready.approvers) || 0 : 0;
     else {
       const members = Number((AppView._proposalsCtx || {}).activeUsers) || 0;
@@ -12725,6 +12738,7 @@ const AppView = {
             || i.kind === 'maintenance_campaign' || i.kind === 'featured_illustration' || i.kind === 'thread_move'
             || i.kind === 'community_app' || i.kind === 'app_link' || i.kind === 'app_connection'
             || i.kind === 'community_name');
+        AppView._govProposals.forEach((g) => AppView._overlayPendingVote(g, 'decision'));
       }
       if (!keep(promotedData)) AppView._proposalsCtx = {
         majority,
@@ -19659,42 +19673,52 @@ const AppView = {
     const epoch = Number.isFinite(parseInt(pr.approval_epoch, 10))
       ? parseInt(pr.approval_epoch, 10) : null;
     const rev = epoch === null ? [] : [epoch];
-    const yesT = AppView._voteBtnTally(pr.qualified_yes_count, pr.yes_count, pr.approval_policy, 'yes');
-    const noT = AppView._voteBtnTally(pr.qualified_no_count, pr.no_count, pr.approval_policy, 'no');
+    return AppView._votePairSpecs(AppView._voteSubject('change', pr.id), pr, { rev });
+  },
+
+  // The Yes and the No of anything up for a vote, as the one vote control
+  // takes them (frontend/src/features/dev-board/card/dev-card.tsx
+  // VoteButton): a change's, and a group decision's, whose row is put in a
+  // change's words first (_decisionVoteRow). `rev` is what a change's vote
+  // names of the version it was drawn at; `busy` the words of an apply in
+  // flight, which switches both off.
+  _votePairSpecs(what, row, { rev = [], busy = null } = {}) {
+    const spec = (vote, label) => {
+      const t = AppView._voteBtnTally(row[`qualified_${vote}_count`], row[`${vote}_count`], row.approval_policy, vote);
+      return {
+        key: vote,
+        cls: `gc-vote-btn gc-vote-btn-${vote}${row.my_vote === vote ? ' gc-vote-active' : ''}`,
+        title: busy || t.tip,
+        label: PlatformI18n.t(label, { tally: t.label }),
+        // The count on its own: what draws it never reads it back out of the label.
+        tally: t.label,
+        act: { fn: what.cast, args: [what.id, what.side[vote], ...rev] },
+        ...(busy ? { disabled: true } : {}),
+      };
+    };
     // #1688: a vote of the viewer's on an EARLIER version of this proposal —
     // still on their row, no longer counted (see the /promoted subquery).
     // The button then asks "Still yes?" instead of "Vote".
-    const prior = pr.my_vote == null && (pr.my_prior_vote === 'yes' || pr.my_prior_vote === 'no')
-      ? { prior: pr.my_prior_vote } : {};
+    const prior = row.my_vote == null && (row.my_prior_vote === 'yes' || row.my_prior_vote === 'no')
+      ? { prior: row.my_prior_vote } : {};
     // Test accounts: the viewer's vote here is recorded but not counted
-    // (my_vote_uncounted on the /promoted row); the picker says so.
-    const uncounted = pr.my_vote_uncounted === true ? { uncounted: true } : {};
-    // #4747: the viewer is outside the people who decide this change (an
-    // invited project's non-approver, or outside every group the project's
-    // rules name), so their vote is recorded but advisory; the picker says
-    // so in one line.
-    const advisory = pr.my_vote_advisory === true ? { advisory: true } : {};
+    // (my_vote_uncounted on the row); the picker says so.
+    const uncounted = row.my_vote_uncounted === true ? { uncounted: true } : {};
+    // #4747: the viewer is outside the people who decide this (an invited
+    // project's non-approver, or outside every group the project's rules
+    // name), so their vote is recorded but advisory; the picker says so in
+    // one line.
+    const advisory = row.my_vote_advisory === true ? { advisory: true } : {};
     return [
       {
-        key: 'yes',
-        cls: `gc-vote-btn gc-vote-btn-yes${pr.my_vote === 'yes' ? ' gc-vote-active' : ''}`,
-        title: yesT.tip, label: PlatformI18n.t('changes:vote.button.yes', { tally: yesT.label }),
-        // The count on its own: what draws it never reads it back out of the label.
-        tally: yesT.label,
-        act: { fn: 'castVote', args: [pr.id, 'yes', ...rev] },
+        ...spec('yes', 'changes:vote.button.yes'),
         ...prior,
         ...AppView._voteSolo(),
-        ...(AppView._approveSolo(pr) ? { approve: true } : {}),
+        ...(AppView._approveSolo(row) ? { approve: true } : {}),
         ...uncounted,
         ...advisory,
       },
-      {
-        key: 'no',
-        cls: `gc-vote-btn gc-vote-btn-no${pr.my_vote === 'no' ? ' gc-vote-active' : ''}`,
-        title: noT.tip, label: PlatformI18n.t('changes:vote.button.no', { tally: noT.label }),
-        tally: noT.label,
-        act: { fn: 'castVote', args: [pr.id, 'no', ...rev] },
-      },
+      spec('no', 'changes:vote.button.no'),
     ];
   },
 
@@ -22761,6 +22785,56 @@ const AppView = {
     return menu;
   },
 
+  // A group decision's row in the words a change's row uses while it is up
+  // for a vote, so everything that reads a vote (the pill, the pair above,
+  // the facts, who can vote) reads both the same way.
+  _decisionVoteRow(issue) {
+    return {
+      ...issue,
+      status: 'promoted',
+      yes_count: parseInt(issue.up_count, 10) || 0,
+      no_count: parseInt(issue.down_count, 10) || 0,
+      my_vote: AppView._voteSideOf(issue, 'decision'),
+    };
+  },
+
+  // A group decision's vote as a page draws it (topic/decision-vote.ts): the
+  // status card over the reply box, the description card's row and the head,
+  // as a change's page does. `row` is the decision as its own read gives it
+  // (GET .../governance/:id). `facts` and `note` are a change's Votes card's,
+  // and `apply` says the vote passed and is being carried out.
+  _decisionVoteView(issue) {
+    if (!issue) return null;
+    const open = !issue.status || issue.status === 'open';
+    const row = AppView._decisionVoteRow(issue);
+    const pill = AppView.statusPillState(row, { kind: 'gov' }) || {};
+    const yes = Number(pill.yes) || 0;
+    const needed = Math.max(1, Number(pill.majority) || 1);
+    const apply = open ? AppView._govApplyState(issue) : null;
+    const canVote = open && !AppView._topicApp().readOnly;
+    const facts = open ? AppView._changeVoteFacts(row, pill, null, false) : [];
+    const note = [];
+    if (open && !apply) {
+      const who = yes < needed ? AppView._whoVotesLine(row, null) : null;
+      if (who) note.push(who);
+      if (pill.key === 'merge_countdown') note.push(PlatformI18n.t('changes:page.votes.note.decisionCountdown'));
+      else if (pill.key === 'contested') note.push(PlatformI18n.t('changes:page.votes.note.contested'));
+      if (pill.awaitsOtherYes) note.push(PlatformI18n.t('changes:page.votes.note.needsOtherYes'));
+    }
+    return {
+      id: Number(issue.id),
+      open,
+      pair: canVote ? AppView._votePairSpecs(AppView._voteSubject('decision', issue.id), row, { busy: apply && apply.busy ? apply.label : null }) : [],
+      mine: row.my_vote,
+      yes,
+      no: Number(pill.no) || 0,
+      needed,
+      facts,
+      note,
+      apply: apply ? { label: apply.label, title: apply.title || null, busy: !!apply.busy } : null,
+    };
+  },
+
   // One governance card (env-var change, or a legacy rename row still open
   // from before renames moved to dapp.json PRs) as a MODEL. Up/down
   // controls post to the existing /api/issues/:id/vote.
@@ -22819,23 +22893,7 @@ const AppView = {
         votes_required: (issue.payload && issue.payload.required != null)
           ? issue.payload.required : issue.votes_required,
       }
-      : {
-        status: 'promoted',
-        yes_count: upCount,
-        no_count: downCount,
-        my_vote: issue.my_vote,
-        votes_required: issue.votes_required,
-        merge_window_ends_at: issue.merge_window_ends_at,
-        reject_window_ends_at: issue.reject_window_ends_at,
-        rejection_armed: issue.rejection_armed,
-        contested: issue.contested,
-        // #695: qualifying (approver-only) tallies + policy so invited apps
-        // get the approver-only headline and the advisory suffix.
-        qualified_yes_count: issue.qualified_yes_count,
-        qualified_no_count: issue.qualified_no_count,
-        approval_policy: issue.approval_policy,
-        approvals_required: issue.approvals_required,
-      };
+      : AppView._decisionVoteRow(issue);
     const pillState = AppView.statusPillState(pillRow, { majority, kind: 'gov' });
     const pill = pillState && pillState.label ? { state: pillState, inline: noNav } : null;
 
@@ -22849,29 +22907,8 @@ const AppView = {
     // the server's toggle-off branch and silently retract the vote.
     const applyState = settled ? null : AppView._govApplyState(issue);
     const busy = !!(applyState && applyState.busy);
-    const upT = AppView._voteBtnTally(issue.qualified_yes_count, upCount, issue.approval_policy, 'yes');
-    const downT = AppView._voteBtnTally(issue.qualified_no_count, downCount, issue.approval_policy, 'no');
-    const actions = ro ? [] : [
-      {
-        key: 'yes',
-        cls: `gc-vote-btn gc-vote-btn-yes${issue.my_vote === 'up' ? ' gc-vote-active' : ''}`,
-        label: PlatformI18n.t('changes:governance.vote.yes', { tally: upT.label }),
-        tally: upT.label,
-        title: busy ? applyState.label : upT.tip,
-        disabled: busy,
-        act: { fn: 'castIssueVote', args: [issue.id, 'up'] },
-        ...AppView._voteSolo(),
-      },
-      {
-        key: 'no',
-        cls: `gc-vote-btn gc-vote-btn-no${issue.my_vote === 'down' ? ' gc-vote-active' : ''}`,
-        label: PlatformI18n.t('changes:governance.vote.no', { tally: downT.label }),
-        tally: downT.label,
-        title: busy ? applyState.label : downT.tip,
-        disabled: busy,
-        act: { fn: 'castIssueVote', args: [issue.id, 'down'] },
-      },
-    ];
+    const actions = ro ? [] : AppView._votePairSpecs(AppView._voteSubject('decision', issue.id),
+      AppView._decisionVoteRow(issue), { busy: busy ? applyState.label : null });
 
     // Admin merge, View campaign, Edit and Withdraw are the demoted rows,
     // the ones the vote's own page offers under Copy link too (15 Dec 2026).
@@ -28821,11 +28858,91 @@ const AppView = {
   VOTE_PROMPT_OPEN_MS: 1000,
   // The sentinel `_awaitVoteReason` resolves when the box never came up.
   _VOTE_PROMPT_UNOPENED: Object.freeze({ votePromptUnopened: true }),
-  // #2782: votes sent but not yet read back, by session id → { vote, token }.
+  // ── ONE VOTE, WHATEVER IT IS ON (25 Dec 2026) ────────────────────────
+  //
+  // A change and a group decision (closing a request, a rename, a key, a
+  // picture, …) are voted on by the same person with the same picker, so
+  // they run through the same code: `_castOn` casts, `_takeBackOn` takes
+  // back, `_holdVote` paints and holds. Until then a decision had a cast of
+  // its own, which had fallen behind the change's one fix at a time: it
+  // waited for the server before it showed anything, kept nothing for a
+  // read already in flight, lost a vote made offline, and had no way to
+  // take a vote back but sending it twice.
+  //
+  // What differs is DATA, and it is all here. A fix to voting goes in the
+  // shared functions; a new kind of thing to vote on is a row of this
+  // table. tests/one-vote-path.test.js fails when either grows its own path.
+  //
+  //   path     the address its votes are sent to
+  //   cast     the AppView method its Yes and No name, which also names a
+  //            vote on its way (`<cast>:<id>`, cards-store.ts voteSendingStore)
+  //   lock     its key in `_voteInFlight`: one request at a time for each
+  //   open     its row's `status` while it is up for a vote
+  //   side     Yes and No as its row's `my_vote` says them
+  //   count    its row's own count of each
+  //   epoch    whether its votes belong to a version of it, which the vote
+  //            names and the server checks (#2038); a decision has none
+  //   words    what the voter hears that names what they voted on
+  _VOTE_ON: Object.freeze({
+    change: Object.freeze({
+      path: (id) => `/api/sessions/${id}/vote`,
+      cast: 'castVote',
+      lock: (id) => `${id}`,
+      open: 'promoted',
+      side: Object.freeze({ yes: 'yes', no: 'no' }),
+      count: Object.freeze({ yes: 'yes_count', no: 'no_count' }),
+      epoch: true,
+      words: Object.freeze({ over: 'changes:vote.toast.noLongerUp' }),
+    }),
+    decision: Object.freeze({
+      path: (id) => `/api/issues/${id}/vote`,
+      cast: 'castIssueVote',
+      lock: (id) => `issue:${id}`,
+      open: 'open',
+      side: Object.freeze({ yes: 'up', no: 'down' }),
+      count: Object.freeze({ yes: 'up_count', no: 'down_count' }),
+      epoch: false,
+      words: Object.freeze({ over: 'changes:vote.toast.decisionOver' }),
+    }),
+  }),
+  // One thing to vote on: its row of the table above, with its id. `hold` is
+  // its key in the maps that remember votes. A change's is its session id
+  // alone, as it has always been; the two kinds' ids come from different
+  // tables and can be the same number.
+  _voteSubject(on, id) {
+    const n = Number(id);
+    return { ...AppView._VOTE_ON[on], on, id, hold: on === 'change' ? n : `${on}:${n}` };
+  },
+  // Every row this page holds of it, each once: the one its card and its
+  // page are drawn from (the board's lists, or the row a deep link loaded),
+  // and, for a change, the one a chat's inline vote card draws from.
+  // #5458: that is AppView.voteState (group-chat.js _resolvePr), which on
+  // Messages can hold a row the board's lists do not.
+  _voteRows(what) {
+    const rows = what.on === 'change'
+      ? [
+        AppView._findItem('proposal', what.id),
+        AppView.voteState && AppView.voteState.bySession ? AppView.voteState.bySession[String(what.id)] : null,
+      ]
+      : [
+        (AppView._govProposals || []).find((g) => Number(g.id) === Number(what.id)),
+        AppView._findItem('gov', what.id),
+      ];
+    return rows.filter((row, i) => !!row && rows.indexOf(row) === i);
+  },
+  // The viewer's own side on a row, as 'yes', 'no' or null, whichever words
+  // the row says it in.
+  _voteSideOf(row, on) {
+    const { side } = AppView._VOTE_ON[on];
+    const mine = row ? row.my_vote : null;
+    return mine === side.yes ? 'yes' : mine === side.no ? 'no' : null;
+  },
+  // #2782: votes sent but not yet read back, by `_voteSubject`'s `hold` →
+  // { vote, token }.
   // A dev-data load that was already in flight when the vote was cast answers
   // with the row as it stood before, and publishing that repainted the vote
   // away until the next refresh. Every load re-applies these to the rows it
-  // publishes; castVote drops its entry on a refusal, or once the refresh it
+  // publishes; the vote drops its entry on a refusal, or once the refresh it
   // started after the server answered has landed.
   _pendingVotes: new Map(),
   // The optimistic change to one cached row: the viewer's side and the raw
@@ -28834,32 +28951,32 @@ const AppView = {
   // so leaving it to the server kept the figure where it was until a reload);
   // casting still leaves the qualified counts to the server, because whether
   // this voter qualifies is the invited-approver roster's call. A null vote is
-  // a vote taken back (retractVote): the side it was on loses one and nothing
+  // a vote taken back (_takeBackOn): the side it was on loses one and nothing
   // gains.
-  _applyVoteToRow(row, vote) {
-    if (!row || row.my_vote === vote) return;
-    if (vote == null && row.my_vote == null) return;
+  _applyVoteToRow(row, vote, on = 'change') {
+    if (!row) return;
+    const { side, count } = AppView._VOTE_ON[on];
+    const was = AppView._voteSideOf(row, on);
+    const now = vote === 'yes' || vote === 'no' ? vote : null;
+    if (was === now) return;
     const bump = (key, by) => {
       if (row[key] == null) return;
       row[key] = Math.max(0, (parseInt(row[key], 10) || 0) + by);
     };
     const counted = row.my_vote_uncounted !== true && row.my_vote_advisory !== true;
-    if (row.my_vote === 'yes') bump('yes_count', -1);
-    if (row.my_vote === 'no') bump('no_count', -1);
-    if (vote === 'yes' || vote === 'no') bump(vote === 'yes' ? 'yes_count' : 'no_count', 1);
+    if (was) bump(count[was], -1);
+    if (now) bump(count[now], 1);
     // #6477: a counted vote taken back lowers the figure every screen draws,
     // on the spot. An uncounted or advisory one never raised it.
-    if (vote == null && counted) {
-      if (row.my_vote === 'yes') bump('qualified_yes_count', -1);
-      if (row.my_vote === 'no') bump('qualified_no_count', -1);
-    }
-    row.my_vote = vote == null ? null : vote;
+    if (was && !now && counted) bump(`qualified_${was}_count`, -1);
+    row.my_vote = now ? side[now] : null;
   },
-  _overlayPendingVote(row) {
+  _overlayPendingVote(row, on = 'change') {
     if (!row || row.status === 'merged') return;
-    const held = AppView._pendingVotes.get(Number(row.id));
+    const { hold, open, epoch } = AppView._voteSubject(on, row.id);
+    const held = AppView._pendingVotes.get(hold);
     if (held) {
-      AppView._applyVoteToRow(row, held.vote);
+      AppView._applyVoteToRow(row, held.vote, on);
       return;
     }
     // #5463: a vote this page saved earlier fills a row a later read drew
@@ -28868,27 +28985,65 @@ const AppView = {
     // row that is promoted and has no my_vote of its own is filled: the
     // server's word is never overridden, a newer epoch asks again, and
     // _applyVoteToRow returns early on an equal vote so it never counts twice.
-    if (row.my_vote || row.status !== 'promoted') return;
-    const own = AppView._ownVotes.get(Number(row.id));
+    // Without an epoch there is nothing to tell an old copy from votes the
+    // server cleared (#6601: a picture replaced while it waited), so a
+    // decision's row is left as the server sent it.
+    if (!epoch || row.my_vote || row.status !== open) return;
+    const own = AppView._ownVotes.get(hold);
     if (!own || (own.vote !== 'yes' && own.vote !== 'no')) return;
     const rowEpoch = row.approval_epoch == null ? null : Number(row.approval_epoch);
     const ownEpoch = own.epoch == null ? null : Number(own.epoch);
     if (rowEpoch != null && ownEpoch != null && rowEpoch !== ownEpoch) return;
-    AppView._applyVoteToRow(row, own.vote);
+    AppView._applyVoteToRow(row, own.vote, on);
   },
   // The board paints from `#dev-body`; an open proposal page is a sheet
   // over it with its own header, which that repaint never reached — so on the
   // page itself a Yes showed nothing until the round-trip and two refetches
-  // had finished. Both now repaint from the same cached row.
-  _repaintAfterVote(sessionId) {
+  // had finished. Both now repaint from the same cached row. A decision's
+  // row is drawn on its own page or, for a vote to close, on its request's.
+  _repaintAfterVote(what) {
     AppView._repaintDevBody();
     const t = AppView._devTopic;
-    if (t && (t.kind === 'proposal' || t.kind === 'session') && Number(t.id) === Number(sessionId)) {
-      AppView._renderTopicHead();
-    }
-    if (typeof GroupChat !== 'undefined' && GroupChat.refreshVoteControls) {
+    const shown = !!t && (what.on === 'change'
+      ? (t.kind === 'proposal' || t.kind === 'session') && Number(t.id) === Number(what.id)
+      : t.kind === 'issue' || (t.kind === 'gov' && Number(t.id) === Number(what.id)));
+    if (shown) AppView._renderTopicHead();
+    if (what.on === 'change' && typeof GroupChat !== 'undefined' && GroupChat.refreshVoteControls) {
       GroupChat.refreshVoteControls();
     }
+  },
+  // #1924, #2782: paint `vote` (null: taken back) on every row this page
+  // holds, before the request, and hold it over loads already in flight.
+  // The server is still the authority. `settle` lets go of the held vote
+  // once a read made after the answer has landed; `rollback` puts the rows
+  // back as they were, for an answer that was no.
+  _holdVote(what, vote) {
+    const keys = ['my_vote', what.count.yes, what.count.no, 'qualified_yes_count', 'qualified_no_count'];
+    const rows = AppView._voteRows(what);
+    const was = rows.map((row) => AppView._voteSideOf(row, what.on)).find(Boolean) || null;
+    const targets = rows.filter((row) => AppView._voteSideOf(row, what.on) !== vote)
+      .map((row) => ({ row, prev: Object.fromEntries(keys.filter((k) => k in row).map((k) => [k, row[k]])) }));
+    const token = {};
+    AppView._pendingVotes.set(what.hold, { vote, token });
+    if (targets.length) {
+      targets.forEach((t) => AppView._applyVoteToRow(t.row, vote, what.on));
+      AppView._repaintAfterVote(what);
+    }
+    const settle = () => {
+      const held = AppView._pendingVotes.get(what.hold);
+      if (held && held.token === token) AppView._pendingVotes.delete(what.hold);
+    };
+    const rollback = () => {
+      settle();
+      let restored = false;
+      targets.forEach((t) => {
+        if (AppView._voteSideOf(t.row, what.on) !== vote) return;
+        Object.assign(t.row, t.prev);
+        restored = true;
+      });
+      if (restored) AppView._repaintAfterVote(what);
+    };
+    return { rows, was, painted: targets.length > 0, settle, rollback };
   },
   // #2038: the epoch each proposal was last seen at, so a rejection can
   // re-arm the next click without waiting on a refetch to land. The old
@@ -28971,16 +29126,6 @@ const AppView = {
       clearTimeout(timer);
     }
   },
-  // QA 2026-09-24 Q3: resolves TRUE only when the server took the vote, and
-  // false for everything else — a cancelled No, a refusal, a network
-  // failure, or a second press while the first is still in flight. The
-  // Workshop's Needs-you deck marked its card "Voted no" before this ran,
-  // so cancelling the "What's not working for you?" prompt left a card
-  // saying you had voted when nothing was sent. It waits for this answer
-  // now. `opts.onSend` is called at the moment the vote is committed to
-  // (the line is in hand and the optimistic paint is about to happen), so
-  // a caller can show that it is on its way without claiming it landed.
-  // The onclick callers ignore the value, as they always have.
   // A vote the verified-identity rule refused (identity_required): open the
   // verify sheet and, once a phone is linked, cast it again. Runs after the
   // refused call has returned, so its in-flight guard is clear. False when
@@ -28992,34 +29137,74 @@ const AppView = {
     return true;
   },
 
-  async castVote(sessionId, vote, expectedEpoch = null, opts = null) {
-    // Guard against double-click / mashing: one in-flight vote per session.
+  // ── The four presses. Each names what is voted on and which way; the
+  // work is `_castOn` and `_takeBackOn`, for every kind alike.
+  castVote(sessionId, vote, expectedEpoch = null, opts = null) {
+    return AppView._castOn(AppView._voteSubject('change', sessionId), vote, expectedEpoch, opts);
+  },
+  retractVote(sessionId, expectedEpoch = null) {
+    return AppView._takeBackOn(AppView._voteSubject('change', sessionId), expectedEpoch);
+  },
+  // A group decision's side is said 'up' or 'down' by its card's Yes and No,
+  // as its row says it; 'yes' and 'no' are taken too.
+  castIssueVote(issueId, vote, opts = null) {
+    return AppView._castOn(AppView._voteSubject('decision', issueId),
+      vote === 'down' || vote === 'no' ? 'no' : 'yes', null, opts);
+  },
+  retractIssueVote(issueId) {
+    return AppView._takeBackOn(AppView._voteSubject('decision', issueId));
+  },
+
+  // The same, for a caller that has what is voted on as data (a ballot's
+  // pick, Needs you's Yes and No): `{ on: 'change' | 'decision', id, epoch }`
+  // and the side to leave there, null to take the vote back.
+  voteOn({ on, id, epoch = null }, vote, opts = null) {
+    const what = AppView._voteSubject(on, id);
+    return vote === 'yes' || vote === 'no' ? AppView._castOn(what, vote, epoch, opts) : AppView._takeBackOn(what, epoch);
+  },
+
+  // Cast `vote` ('yes' or 'no') on `what` (_voteSubject).
+  //
+  // QA 2026-09-24 Q3: resolves TRUE only when the server took the vote, and
+  // false for everything else — a cancelled No, a refusal, a network
+  // failure, or a second press while the first is still in flight. The
+  // Workshop's Needs-you deck marked its card "Voted no" before this ran,
+  // so cancelling the "What's not working for you?" prompt left a card
+  // saying you had voted when nothing was sent. It waits for this answer
+  // now. `opts.onSend` is called at the moment the vote is committed to
+  // (the line is in hand and the optimistic paint is about to happen), so
+  // a caller can show that it is on its way without claiming it landed.
+  // The onclick callers ignore the value, as they always have.
+  async _castOn(what, vote, expectedEpoch = null, opts = null) {
+    // Guard against double-click / mashing: one in-flight vote for each.
     // The server is idempotent on an unchanged vote, but blocking here
-    // avoids pointless round-trips and keeps the UI responsive. #3984: per
-    // session, not per side, so a No pressed while a Yes is on its way does
-    // not race it (and the "Sending…" mark is cleared by the one vote).
-    const key = `${sessionId}`;
-    if (AppView._voteInFlight.has(key)) return false;
-    AppView._voteInFlight.add(key);
+    // avoids pointless round-trips and keeps the UI responsive. #3984: for
+    // each thing, not for each side, so a No pressed while a Yes is on its
+    // way does not race it (and the "Sending…" mark is cleared by the one vote).
+    const lock = what.lock(what.id);
+    if (AppView._voteInFlight.has(lock)) return false;
+    AppView._voteInFlight.add(lock);
     // #1688: the line, before anything is painted — a cancelled No must
-    // leave the card exactly as it was.
+    // leave the card exactly as it was. #6987: the wait is bounded, so a box
+    // that never opens cannot strand the vote.
     let reason = null;
     try {
-      reason = await AppView._resolveVoteReason(vote, opts);
+      reason = await AppView._awaitVoteReason(vote, opts);
     } catch {
       reason = null;
     }
-    if (reason === false) {
-      AppView._voteInFlight.delete(key);
+    if (reason === false || reason === AppView._VOTE_PROMPT_UNOPENED) {
+      AppView._voteInFlight.delete(lock);
+      if (reason !== false) PlatformUI.toast(PlatformI18n.t('changes:vote.toast.notSentRetry'));
       return false;
     }
     const onSend = opts && typeof opts.onSend === 'function' ? opts.onSend : null;
     if (onSend) {
       try { onSend(vote); } catch { /* the caller's paint, never the vote's */ }
     }
-    // #3984: every Vote button for this change reads "Sending…" until the
-    // server answers (the finally below), whichever surface sent it.
-    AppView._publishVoteSending(`castVote:${sessionId}`, vote);
+    // #1010: whether this Yes is the one that decides a decision, asked of
+    // the row before the vote is painted on it.
+    const applying = what.on === 'decision' ? AppView._decidingVote(what, vote) : null;
     // #1924: the card leaves "Needs your vote" on the click, not after the
     // 1–2 s round-trip. The lane (and the Board's needs-vote filter, and the
     // card's own Yes/No highlight) all read `my_vote` off the cached row, so
@@ -29027,169 +29212,76 @@ const AppView = {
     // server is still the authority: a refused vote puts the old value back
     // and repaints, and every path ends in the usual refetch.
     //
-    // #2782: the row is looked up the way the proposal PAGE finds it (the
-    // board lists, then the on-demand row a deep link loads), the page's
-    // header is repainted beside the board, and the vote is held as pending
-    // so a load that was already in flight cannot paint it away.
-    const pr = AppView._findItem('proposal', sessionId);
-    // #5458: a chat's inline vote card draws from AppView.voteState
-    // (group-chat.js _resolvePr), not from the board lists _findItem
-    // searches. On Messages the lists can be empty or stale (their slug
-    // guard) and _findItem then answers null or a row voteState was never
-    // handed, so the card kept asking for a vote this page had saved.
-    // Apply the vote to the chat's row beside the board's — the same object
-    // counts once, so a tally is never bumped twice — and roll both back
-    // together.
-    const live = AppView.voteState && AppView.voteState.bySession
-      ? AppView.voteState.bySession[String(sessionId)] : null;
-    const targets = [];
-    if (pr && pr.my_vote !== vote) {
-      targets.push({ row: pr, prev: { my_vote: pr.my_vote, yes_count: pr.yes_count, no_count: pr.no_count } });
-    }
-    if (live && live !== pr && live.my_vote !== vote) {
-      targets.push({ row: live, prev: { my_vote: live.my_vote, yes_count: live.yes_count, no_count: live.no_count } });
-    }
-    const optimistic = targets.length > 0;
-    const token = {};
-    AppView._pendingVotes.set(Number(sessionId), { vote, token });
-    if (optimistic) {
-      targets.forEach((t) => AppView._applyVoteToRow(t.row, vote));
-      AppView._repaintAfterVote(sessionId);
-    }
-    const settle = () => {
-      const held = AppView._pendingVotes.get(Number(sessionId));
-      if (held && held.token === token) AppView._pendingVotes.delete(Number(sessionId));
-    };
-    const rollback = () => {
-      settle();
-      if (optimistic) {
-        let restored = false;
-        targets.forEach((t) => {
-          if (t.row.my_vote === vote) {
-            Object.assign(t.row, t.prev);
-            restored = true;
-          }
-        });
-        if (restored) AppView._repaintAfterVote(sessionId);
-      }
-    };
-    const known = AppView._seenEpoch.get(sessionId);
-    const epoch = known === undefined ? expectedEpoch : known;
-    const body = { vote, expectedEpoch: epoch, ...(reason ? { reason } : {}) };
+    // #2782: the row is looked up the way its PAGE finds it (the board
+    // lists, then the on-demand row a deep link loads), the page's header is
+    // repainted beside the board, and the vote is held as pending so a load
+    // that was already in flight cannot paint it away.
+    const held = AppView._holdVote(what, vote);
+    // #3984: every Vote button for it reads "Sending…" until the server
+    // answers (the finally below), whichever surface sent it.
+    AppView._publishVoteSending(`${what.cast}:${what.id}`, vote);
+    const epoch = AppView._voteEpoch(what, expectedEpoch);
+    const body = { vote, ...(what.epoch ? { expectedEpoch: epoch } : {}), ...(reason ? { reason } : {}) };
     let answered = false;
     let queued = false;
     try {
-      const res = await AppView._sendVote(sessionId, body);
+      const res = await AppView._sendVote(what, body);
       answered = true;
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
+        applying?.done();
         // #1924: the optimistic vote goes back before anything else — the
         // refetch below repaints from the server anyway, but the rollback is
         // what makes the card reappear the instant the server says no.
-        rollback();
-        // A rejection that names the current epoch lets the very next click
-        // land, rather than needing a refetch to have finished first.
-        if (Number.isFinite(parseInt(data.approvalEpoch, 10))) {
-          AppView._seenEpoch.set(sessionId, parseInt(data.approvalEpoch, 10));
-        }
-        // #6101: the change merged or left the vote after this page read it.
+        held.rollback();
+        AppView._learnVoteEpoch(what, data);
+        // #6101: it was decided or left the vote after this page read it.
         // The vote did not count, but there is nothing to put back: mark the
         // rows settled and repaint, so no Yes or No is left offering a vote
         // that can no longer be cast, then read the lists fresh.
         if (data.code === 'not_up_for_vote') {
-          const reported = typeof data.status === 'string' ? data.status : '';
-          const status = reported && reported !== 'promoted' && reported !== 'merging'
-            ? reported : 'closed';
-          const settledRows = targets.map((t) => t.row);
-          if (pr) settledRows.push(pr);
-          if (live) settledRows.push(live);
-          settledRows.forEach((r) => { if (r) r.status = status; });
-          AppView._repaintAfterVote(sessionId);
-          const refresh = AppView.refreshDevData('vote');
-          // As on the ok path: a chat mounted outside the dev tab re-reads
-          // its snapshot too, where refreshDevData does nothing.
-          const chatRead = typeof App !== 'undefined' && App.currentTab !== 'dev'
-            && typeof GroupChat !== 'undefined' && GroupChat.appSlug
-            ? AppView.loadVoteState(GroupChat.appSlug) : null;
-          void Promise.resolve(chatRead ? Promise.all([refresh, chatRead]) : refresh).catch(() => {});
+          const status = AppView._voteOver(what, held.rows, data);
           // The feed that drew this card hears it is over, so it can drop it
           // instead of restoring the pin this press added.
           const onSettled = opts && typeof opts.onSettled === 'function' ? opts.onSettled : null;
           if (onSettled) {
             try { onSettled(status); } catch { /* the caller's paint, never the vote's */ }
           }
-          PlatformUI.toast(PlatformI18n.t(status === 'merged'
-            ? 'changes:vote.toast.alreadyMerged' : 'changes:vote.toast.noLongerUp'));
+          PlatformUI.toast(PlatformI18n.t(status === 'merged' ? 'changes:vote.toast.alreadyMerged' : what.words.over));
           return false;
         }
         await AppView.refreshDevData('vote');
         // A public app's vote counts from a verified account: the sheet that
         // verifies, then the same vote again (features/auth/verify-identity.tsx).
         if (data.code === 'identity_required' && AppView._verifyThenVote(
-          () => AppView.castVote(sessionId, vote, expectedEpoch, opts))) return false;
+          () => AppView._castOn(what, vote, expectedEpoch, opts))) return false;
         PlatformUI.toast(PlatformI18n.errorText(data) || PlatformI18n.t('changes:vote.toast.failedHttp', { status: res.status }));
         return false;
       }
-      AppView._seenEpoch.delete(sessionId);
-      // A vote on this change kept from while offline is older than this one.
-      window.UsernodeReact?.actionOutbox?.drop?.(`vote:${sessionId}`);
-      // Its code did not come across from GitHub (services/code-missing.js):
-      // the vote is saved, and the voter hears it cannot go live yet. The
-      // server says so when it knows; the row's own flag says it otherwise.
-      if (data.codeMissing === true || AppView._codeMissing(pr) || AppView._codeMissing(live)) {
-        window.PlatformUI?.toast?.(PlatformI18n.t('changes:vote.toast.codeMissing'));
-      }
+      applying?.done();
+      AppView._forgetVoteEpoch(what);
+      // A vote on this kept from while offline is older than this one.
+      window.UsernodeReact?.actionOutbox?.drop?.(AppView._voteOutboxKey(what));
+      AppView._voteAnswered(what, data, held.rows);
       // A first version's App tab must not ask this voter for the Yes they
       // just gave (_noteOwnVote), and every Needs you surface this page did
       // not cast the vote on hears that it is saved (#5463) — the epoch that
       // went in the POST body rides on the saved-vote publication, so a card
       // at a newer epoch asks again.
-      AppView._noteOwnVote(sessionId, vote);
-      AppView._publishVoteSaved(sessionId, vote, epoch);
+      AppView._voteSaved(what, vote, epoch);
       // #7101: a board row whose lists were not current when the vote was
       // cast had no optimistic target, so nothing repainted and the row kept
       // the stale tally until the post-vote read. The saved vote already
       // settles the React row from the store; this lets the page header and
       // the chat's vote controls follow too, and applies the vote to a
       // cached row found now (an equal vote returns early, so never twice).
-      if (!optimistic) {
-        const settledRow = AppView._findItem('proposal', sessionId);
-        if (settledRow) AppView._applyVoteToRow(settledRow, vote);
-        // Only a change with NO cached row at all needs the paint: a row that
+      if (!held.painted) {
+        AppView._voteRows(what).slice(0, 1).forEach((row) => AppView._applyVoteToRow(row, vote, what.on));
+        // Only one with NO cached row at all needs the paint: a row that
         // already showed this vote has nothing to redraw (#1924).
-        if (!pr && !live) AppView._repaintAfterVote(sessionId);
+        if (!held.rows.length) AppView._repaintAfterVote(what);
       }
-      // The overlay stays until the post-vote read has landed: a load queued
-      // ahead of it still publishes the pre-vote row first. The read joins
-      // the burst the vote's own broadcast (vote_update) opens, so a vote
-      // costs one refresh rather than one for the POST and one for the
-      // event: the server broadcasts before it answers, so the two land
-      // within the window of each other.
-      // #5458: refreshDevData returns before doing anything outside the dev
-      // tab, so a chat mounted on Messages never re-read its snapshot and
-      // the settled counts on its card stayed the optimistic ones until
-      // opening the proposal page rewrote the row. #6109: the burst names
-      // the chat the vote came from (chatSlug), and its flush reads that
-      // chat's snapshot wherever it is mounted, so the vote costs one read
-      // and the settle waits for the burst alone.
-      const refresh = typeof App !== 'undefined' && App._liveRefresh
-        ? App._liveRefresh('vote', sessionId, {
-          appSlug: AppView.appData && AppView.appData.slug,
-          chatSlug: typeof GroupChat !== 'undefined' ? GroupChat.appSlug : null,
-        })
-        : AppView.refreshDevData('vote');
-      // The pending-vote overlay inside loadVoteState keeps the vote on a
-      // read that started before it landed, so the settle waits for the
-      // burst, which holds that read.
-      Promise.resolve(refresh).then(settle, settle);
-      // Only refresh notifications once the backend confirms the vote — the
-      // server clears this PR's nudge as a side effect, so re-pull to drop it
-      // from the unread badge. Never optimistic: skip on a non-ok response.
-      window.Notifications?.refresh?.();
-      // The vote now belongs in the Kudos My history tab (#5452): tell it,
-      // the same way the kudos give path does. Never optimistic — only on
-      // the server's yes.
-      window.Leaderboard?.invalidateHistory?.();
+      AppView._rereadAfterVote(what, held);
       return true;
     } catch {
       // Offline follow-up, 2 Nov 2026: a vote with no answer (offline, or a
@@ -29199,12 +29291,16 @@ const AppView = {
       // It stays on the card meanwhile, held as pending so no read paints
       // it away. Sending it twice is safe: the server answers a repeat
       // `unchanged`.
-      if (!answered && await AppView._queueVote(sessionId, body)) {
+      if (!answered && await AppView._queueVote(what, body)) {
         queued = true;
+        applying?.done();
         window.PlatformUI?.toast?.(PlatformI18n.t('changes:vote.toast.queued'));
         return true;
       }
-      rollback();
+      held.rollback();
+      // The server may well have carried a deciding vote out all the same, so
+      // its card parks on that rather than pretending nothing happened.
+      applying?.lost();
       // QA 2026-09-24 Q3: a vote that never reached the server used to put
       // the card back without a word, which read as the button doing
       // nothing. Say so, in the same place a refusal is said.
@@ -29212,14 +29308,193 @@ const AppView = {
       return false;
     }
     finally {
-      AppView._voteInFlight.delete(key);
-      // A kept vote stays "Sending…" on every Vote button for this change
-      // until it is answered (_actionSent): with the mark gone, a card that
-      // draws the vote only from the server's rows (the change page's Votes
-      // card) offered Vote again for a vote that was waiting to go (offline
-      // rerun, 2 Nov 2026).
-      if (!queued) AppView._publishVoteSending(`castVote:${sessionId}`, null);
+      AppView._voteInFlight.delete(lock);
+      // A kept vote stays "Sending…" on every Vote button for it until it is
+      // answered (_actionSent): with the mark gone, a card that draws the
+      // vote only from the server's rows (the change page's Votes card)
+      // offered Vote again for a vote that was waiting to go (offline rerun,
+      // 2 Nov 2026).
+      if (!queued) AppView._publishVoteSending(`${what.cast}:${what.id}`, null);
     }
+  },
+
+  // Take the viewer's vote on `what` back (DELETE to the address it was cast
+  // at): the status card's Take back my vote, the review flow's Undo, a
+  // ballot's changed pick. The cast's conventions, in reverse:
+  //   - one request for each at a time, shared with the cast (a vote and its
+  //     undo never race), false for a second press while one is out;
+  //   - the cached rows lose the vote at once (my_vote → null, its side's
+  //     count down one) and get it back if the server refuses or the request
+  //     never arrives, with a toast in the server's own words (`vote_locked`:
+  //     it is being merged or has left the vote) or the catalog's;
+  //   - the vote's own memories go with it (_pendingVotes holds the null so
+  //     a read already in flight cannot paint the vote back, _ownVotes and
+  //     the saved-vote publication are cleared), and the screens the cast
+  //     tells are told again.
+  // A 403 join_required is turned into the Join prompt by the fetch wrapper
+  // (frontend/src/lib/join-required.ts), as for a cast. Resolves TRUE only
+  // once the server confirmed the vote is gone, or that there was none to
+  // take back (`unchanged`); false for everything else.
+  async _takeBackOn(what, expectedEpoch = null) {
+    const lock = what.lock(what.id);
+    if (AppView._voteInFlight.has(lock)) return false;
+    AppView._voteInFlight.add(lock);
+    const held = AppView._holdVote(what, null);
+    // The side being taken back, for the "Sending…" mark every Vote button
+    // for it reads (#3984), whichever surface it is on.
+    if (held.was) AppView._publishVoteSending(`${what.cast}:${what.id}`, held.was);
+    try {
+      const epoch = AppView._voteEpoch(what, expectedEpoch);
+      const res = await fetch(what.path(what.id), {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(epoch == null ? {} : { expectedEpoch: epoch }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        held.rollback();
+        AppView._learnVoteEpoch(what, data);
+        await AppView.refreshDevData('vote');
+        PlatformUI.toast(PlatformI18n.errorText(data) || PlatformI18n.t('changes:vote.toast.undoFailedHttp', { status: res.status }));
+        return false;
+      }
+      AppView._forgetVoteEpoch(what);
+      // Nor is a vote kept from while offline to be sent after its undo.
+      window.UsernodeReact?.actionOutbox?.drop?.(AppView._voteOutboxKey(what));
+      if (what.on === 'decision') AppView._invalidateGovVoteRoster(what.id);
+      AppView._voteSaved(what, null, epoch);
+      AppView._rereadAfterVote(what, held);
+      return true;
+    } catch {
+      held.rollback();
+      window.PlatformUI?.toast?.(PlatformI18n.t('changes:vote.toast.undoNotSent'));
+      return false;
+    } finally {
+      AppView._voteInFlight.delete(lock);
+      AppView._publishVoteSending(`${what.cast}:${what.id}`, null);
+    }
+  },
+
+  // The epoch a vote on `what` is sent at: the one a refusal last named, else
+  // the one the card was drawn at. Null for what has none (_VOTE_ON).
+  _voteEpoch(what, expectedEpoch) {
+    if (!what.epoch) return null;
+    const known = AppView._seenEpoch.get(what.id);
+    return known === undefined ? expectedEpoch : known;
+  },
+  // A rejection that names the current epoch lets the very next click
+  // land, rather than needing a refetch to have finished first.
+  _learnVoteEpoch(what, data) {
+    if (what.epoch && Number.isFinite(parseInt(data.approvalEpoch, 10))) {
+      AppView._seenEpoch.set(what.id, parseInt(data.approvalEpoch, 10));
+    }
+  },
+  _forgetVoteEpoch(what) {
+    if (what.epoch) AppView._seenEpoch.delete(what.id);
+  },
+
+  // #6101: the server says it is no longer up for a vote. The rows say so
+  // at once, and everything that draws them reads again. Returns where it is
+  // now ('merged', 'closed', …).
+  _voteOver(what, rows, data) {
+    const reported = typeof data.status === 'string' ? data.status : '';
+    const status = reported && reported !== what.open && reported !== 'merging' ? reported : 'closed';
+    rows.forEach((row) => { row.status = status; });
+    AppView._repaintAfterVote(what);
+    const refresh = AppView.refreshDevData('vote');
+    // As on the ok path: a chat mounted outside the dev tab re-reads
+    // its snapshot too, where refreshDevData does nothing.
+    const chatRead = what.on === 'change' && typeof App !== 'undefined' && App.currentTab !== 'dev'
+      && typeof GroupChat !== 'undefined' && GroupChat.appSlug
+      ? AppView.loadVoteState(GroupChat.appSlug) : null;
+    if (what.on === 'decision') void AppView._rereadDecision(what.id);
+    void Promise.resolve(chatRead ? Promise.all([refresh, chatRead]) : refresh).catch(() => {});
+    return status;
+  },
+
+  // The server took a vote: what only its own kind has to say about it.
+  _voteAnswered(what, data, rows) {
+    if (what.on === 'decision') {
+      // The roster under the card is now a version behind.
+      AppView._invalidateGovVoteRoster(what.id);
+      AppView._sayDecisionOutcome(rows[0] || null, data);
+      return;
+    }
+    // Its code did not come across from GitHub (services/code-missing.js):
+    // the vote is saved, and the voter hears it cannot go live yet. The
+    // server says so when it knows; the row's own flag says it otherwise.
+    if (data.codeMissing === true || rows.some((row) => AppView._codeMissing(row))) {
+      window.PlatformUI?.toast?.(PlatformI18n.t('changes:vote.toast.codeMissing'));
+    }
+  },
+
+  // A saved vote (null: taken back), told to everything that keeps one.
+  _voteSaved(what, vote, epoch = null) {
+    if (what.on === 'change') AppView._noteOwnVote(what.id, vote);
+    AppView._publishVoteSaved(what.id, vote, epoch, what.on);
+  },
+
+  // Read everything the vote moved, and let go of the held vote once those
+  // reads have landed.
+  _rereadAfterVote(what, held) {
+    const appSlug = AppView.appData && AppView.appData.slug;
+    // The overlay stays until the post-vote read has landed: a load queued
+    // ahead of it still publishes the pre-vote row first. The read joins
+    // the burst the vote's own broadcast (vote_update) opens, so a vote
+    // costs one refresh rather than one for the POST and one for the
+    // event: the server broadcasts before it answers, so the two land
+    // within the window of each other.
+    // #5458: refreshDevData returns before doing anything outside the dev
+    // tab, so a chat mounted on Messages never re-read its snapshot and
+    // the settled counts on its card stayed the optimistic ones until
+    // opening the proposal page rewrote the row. #6109: the burst names
+    // the chat the vote came from (chatSlug), and its flush reads that
+    // chat's snapshot wherever it is mounted, so the vote costs one read
+    // and the settle waits for the burst alone.
+    // #6595: a decision's burst names the request it is about, so the view
+    // the vote came from re-reads itself at once: the side panel or the bot
+    // tab's column, where refreshDevData does nothing.
+    const row = held.rows[0] || null;
+    const burst = typeof App !== 'undefined' && App._liveRefresh ? (what.on === 'change'
+      ? App._liveRefresh('vote', what.id, {
+        appSlug,
+        chatSlug: typeof GroupChat !== 'undefined' ? GroupChat.appSlug : null,
+      })
+      : App._liveRefresh('vote', null, { appSlug, issueNumber: (row && row.payload && row.payload.issueNumber) || null })) : null;
+    const reads = [burst];
+    // A decision's board row is one of the board's lists, which the burst
+    // above names no row of; and the page drawing its vote reads it itself.
+    if (!burst || what.on === 'decision') reads.push(AppView.refreshDevData('vote'));
+    if (what.on === 'decision') reads.push(AppView._rereadDecision(what.id));
+    Promise.all(reads).then(held.settle, held.settle);
+    // Only refresh notifications once the backend confirms the vote — the
+    // server clears its nudge as a side effect, so re-pull to drop it from
+    // the unread badge. Never optimistic: skip on a non-ok response.
+    window.Notifications?.refresh?.();
+    // The vote now belongs in the Kudos My history tab (#5452): tell it,
+    // the same way the kudos give path does. Never optimistic — only on
+    // the server's yes.
+    window.Leaderboard?.invalidateHistory?.();
+  },
+
+  // A page drawing a decision's vote (topic/decision-vote.ts) reads its row
+  // again: after the viewer's own vote, and on another member's
+  // (App.handleIssueUpdate). Resolves once every page that heard has read it.
+  // The page names its voters too, which stayed a vote behind: the names were
+  // marked old, and nothing on that page asked for them again.
+  _rereadDecision(id) {
+    const reads = [];
+    const shown = AppView._devTopic;
+    if (AppView._govVoteRoster[id] && shown && (shown.kind === 'issue' || (shown.kind === 'gov' && Number(shown.id) === Number(id)))) {
+      AppView._invalidateGovVoteRoster(id);
+      reads.push(AppView._loadGovVoteRoster(Number(id), { fresh: true }));
+    }
+    if (typeof CustomEvent === 'function' && typeof window.dispatchEvent === 'function') {
+      window.dispatchEvent(new CustomEvent('decision-refresh', {
+        detail: { id: Number(id), wait: (read) => reads.push(read) },
+      }));
+    }
+    return Promise.all(reads);
   },
 
   // How long a vote waits for its answer before it counts as none. Writes
@@ -29228,11 +29503,11 @@ const AppView = {
   // "Sending…" (offline test, 2 Nov 2026).
   VOTE_SEND_TIMEOUT_MS: 15000,
 
-  async _sendVote(sessionId, body) {
+  async _sendVote(what, body) {
     const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
     const timer = ctrl ? setTimeout(() => ctrl.abort(), AppView.VOTE_SEND_TIMEOUT_MS) : null;
     try {
-      return await fetch(`/api/sessions/${sessionId}/vote`, {
+      return await fetch(what.path(what.id), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
@@ -29243,21 +29518,31 @@ const AppView = {
     }
   },
 
+  // The key a vote kept while offline is under: `vote:<session id>` for a
+  // change, as it has always been, and `vote:decision:<id>`.
+  _voteOutboxKey(what) {
+    return `vote:${what.hold}`;
+  },
+  _voteSubjectOf(key) {
+    const m = /^vote:(?:(decision):)?([1-9]\d{0,14})$/.exec(String(key || ''));
+    return m ? AppView._voteSubject(m[1] || 'change', Number(m[2])) : null;
+  },
+
   // Keep a vote that had no answer, to send when the connection is back.
   // False when it could not be kept (no storage, nobody signed in): the
   // caller says it was not sent, as before.
-  async _queueVote(sessionId, body) {
+  async _queueVote(what, body) {
     const outbox = window.UsernodeReact?.actionOutbox;
     if (!outbox || typeof outbox.queue !== 'function') return false;
     try {
-      return await outbox.queue({ key: `vote:${sessionId}`, kind: 'vote', url: `/api/sessions/${sessionId}/vote`, body });
+      return await outbox.queue({ key: AppView._voteOutboxKey(what), kind: 'vote', url: what.path(what.id), body });
     } catch {
       return false;
     }
   },
 
   // A vote kept while offline was answered (frontend/src/lib/action-outbox.ts
-  // ACTION_OUTBOX_EVENT): what castVote does with an answer, late. Sent, it
+  // ACTION_OUTBOX_EVENT): what a cast does with an answer, late. Sent, it
   // is saved everywhere a saved vote is heard of; refused (the change moved
   // on to a new revision meanwhile, the voter left the project), the card
   // asks again and the voter is told, in the server's words when it has
@@ -29267,136 +29552,32 @@ const AppView = {
   _actionSent(detail) {
     const record = detail && detail.record;
     if (!record || record.kind !== 'vote' || !record.body) return;
-    const sessionId = Number(String(record.key).slice('vote:'.length));
-    if (!Number.isSafeInteger(sessionId) || sessionId <= 0) return;
+    const what = AppView._voteSubjectOf(record.key);
+    if (!what) return;
     const vote = record.body.vote;
+    const mark = `${what.cast}:${what.id}`;
     if (detail.outcome === 'queued') {
-      if (vote === 'yes' || vote === 'no') AppView._publishVoteSending(`castVote:${sessionId}`, vote);
+      if (vote === 'yes' || vote === 'no') AppView._publishVoteSending(mark, vote);
       return;
     }
-    AppView._publishVoteSending(`castVote:${sessionId}`, null);
-    const held = AppView._pendingVotes.get(sessionId);
-    if (held && held.vote === vote) AppView._pendingVotes.delete(sessionId);
+    AppView._publishVoteSending(mark, null);
+    const held = AppView._pendingVotes.get(what.hold);
+    if (held && held.vote === vote) AppView._pendingVotes.delete(what.hold);
     const data = detail.data || {};
     if (detail.outcome === 'sent') {
-      AppView._seenEpoch.delete(sessionId);
-      AppView._seenEpoch.delete(String(sessionId));
-      AppView._noteOwnVote(sessionId, vote);
-      AppView._publishVoteSaved(sessionId, vote, record.body.expectedEpoch);
+      AppView._forgetVoteEpoch(what);
+      if (what.epoch) AppView._seenEpoch.delete(String(what.id));
+      AppView._voteSaved(what, vote, record.body.expectedEpoch);
       window.Notifications?.refresh?.();
       window.Leaderboard?.invalidateHistory?.();
       window.PlatformUI?.toast?.(PlatformI18n.t('changes:vote.toast.queuedSent'));
     } else {
-      if (Number.isFinite(parseInt(data.approvalEpoch, 10))) {
-        AppView._seenEpoch.set(sessionId, parseInt(data.approvalEpoch, 10));
-      }
+      AppView._learnVoteEpoch(what, data);
       window.PlatformUI?.toast?.(PlatformI18n.errorText(data) || PlatformI18n.t('changes:vote.toast.queuedRefused'));
     }
     AppView.refreshDevData('vote');
+    if (what.on === 'decision') void AppView._rereadDecision(what.id);
     if (typeof GroupChat !== 'undefined' && GroupChat.appSlug) AppView.loadVoteState(GroupChat.appSlug);
-  },
-
-  // The review flow's Undo: take the viewer's vote on a change back
-  // (DELETE /api/sessions/:id/vote). castVote's conventions, in reverse:
-  //   - one request per change at a time, shared with castVote (a vote and
-  //     its undo never race), false for a second press while one is out;
-  //   - the cached rows (the board's and the chat's) lose the vote at once
-  //     (my_vote → null, its side's count down one) and get it back if the
-  //     server refuses or the request never arrives, with a toast in the
-  //     server's own words (`vote_locked`: it is being merged or has left
-  //     the vote) or the catalog's;
-  //   - the vote's own memories go with it (_pendingVotes holds the null so
-  //     a read already in flight cannot paint the vote back, _ownVotes and
-  //     the saved-vote publication are cleared), and the screens castVote
-  //     tells are told again.
-  // A 403 join_required is turned into the Join prompt by the fetch wrapper
-  // (frontend/src/lib/join-required.ts), as for castVote. Resolves TRUE only
-  // once the server confirmed the vote is gone, or that there was none to
-  // take back (`unchanged`); false for everything else.
-  async retractVote(sessionId, expectedEpoch = null) {
-    const key = `${sessionId}`;
-    if (AppView._voteInFlight.has(key)) return false;
-    AppView._voteInFlight.add(key);
-    const pr = AppView._findItem('proposal', sessionId);
-    const live = AppView.voteState && AppView.voteState.bySession
-      ? AppView.voteState.bySession[String(sessionId)] : null;
-    const targets = [];
-    if (pr && pr.my_vote) {
-      targets.push({ row: pr, prev: { my_vote: pr.my_vote, yes_count: pr.yes_count, no_count: pr.no_count, qualified_yes_count: pr.qualified_yes_count, qualified_no_count: pr.qualified_no_count } });
-    }
-    if (live && live !== pr && live.my_vote) {
-      targets.push({ row: live, prev: { my_vote: live.my_vote, yes_count: live.yes_count, no_count: live.no_count, qualified_yes_count: live.qualified_yes_count, qualified_no_count: live.qualified_no_count } });
-    }
-    // The side being taken back, for the "Sending…" mark every Vote button
-    // for this change reads (#3984), whichever surface it is on.
-    const side = targets.length ? targets[0].prev.my_vote : null;
-    if (side === 'yes' || side === 'no') AppView._publishVoteSending(`castVote:${sessionId}`, side);
-    const optimistic = targets.length > 0;
-    const token = {};
-    AppView._pendingVotes.set(Number(sessionId), { vote: null, token });
-    if (optimistic) {
-      targets.forEach((t) => AppView._applyVoteToRow(t.row, null));
-      AppView._repaintAfterVote(sessionId);
-    }
-    const settle = () => {
-      const held = AppView._pendingVotes.get(Number(sessionId));
-      if (held && held.token === token) AppView._pendingVotes.delete(Number(sessionId));
-    };
-    const rollback = () => {
-      settle();
-      if (!optimistic) return;
-      let restored = false;
-      targets.forEach((t) => {
-        if (t.row.my_vote == null) {
-          Object.assign(t.row, t.prev);
-          restored = true;
-        }
-      });
-      if (restored) AppView._repaintAfterVote(sessionId);
-    };
-    try {
-      const known = AppView._seenEpoch.get(sessionId);
-      const epoch = known === undefined ? expectedEpoch : known;
-      const res = await fetch(`/api/sessions/${sessionId}/vote`, {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(epoch == null ? {} : { expectedEpoch: epoch }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        rollback();
-        if (Number.isFinite(parseInt(data.approvalEpoch, 10))) {
-          AppView._seenEpoch.set(sessionId, parseInt(data.approvalEpoch, 10));
-        }
-        await AppView.refreshDevData('vote');
-        PlatformUI.toast(PlatformI18n.errorText(data) || PlatformI18n.t('changes:vote.toast.undoFailedHttp', { status: res.status }));
-        return false;
-      }
-      AppView._seenEpoch.delete(sessionId);
-      // Nor is a vote kept from while offline to be sent after its undo.
-      window.UsernodeReact?.actionOutbox?.drop?.(`vote:${sessionId}`);
-      AppView._noteOwnVote(sessionId, null);
-      AppView._publishVoteSaved(sessionId, null, epoch);
-      // #6109: the burst reads the chat's snapshot for this vote wherever it
-      // is mounted (chatSlug), so the undo does not read it a second time.
-      const refresh = typeof App !== 'undefined' && App._liveRefresh
-        ? App._liveRefresh('vote', sessionId, {
-          appSlug: AppView.appData && AppView.appData.slug,
-          chatSlug: typeof GroupChat !== 'undefined' ? GroupChat.appSlug : null,
-        })
-        : AppView.refreshDevData('vote');
-      Promise.resolve(refresh).then(settle, settle);
-      window.Notifications?.refresh?.();
-      window.Leaderboard?.invalidateHistory?.();
-      return true;
-    } catch {
-      rollback();
-      window.PlatformUI?.toast?.(PlatformI18n.t('changes:vote.toast.undoNotSent'));
-      return false;
-    } finally {
-      AppView._voteInFlight.delete(key);
-      AppView._publishVoteSending(`castVote:${sessionId}`, null);
-    }
   },
 
   // #3984: a vote on its way, for the card's Vote button (cards-store.ts
@@ -29409,198 +29590,82 @@ const AppView = {
   // surface that did not cast it — the Communities feed's kept copy and its
   // counts, and a board read from before the vote (cards-store.ts
   // voteSavedStore). `epoch` is the one sent in the POST body, so a card a
-  // newer epoch leaves at asks again. Paint only, as _publishVoteSending.
-  _publishVoteSaved(sessionId, vote, epoch) {
+  // newer epoch leaves at asks again. #6990: a group decision's is published
+  // the same way (`on`), so its row leaves with the sidebar's badge. Paint
+  // only, as _publishVoteSending.
+  _publishVoteSaved(id, vote, epoch, on = 'change') {
+    const what = AppView._voteSubject(on, id);
+    const n = Number(id);
+    if (!Number.isInteger(n) || n <= 0) return;
     // The epoch the POST carried is recorded beside the vote itself: the
     // overlay fills a later pre-vote row only while the row has not moved
     // past the epoch this page voted at.
-    const id = Number(sessionId);
-    const own = AppView._ownVotes.get(id);
+    const own = AppView._ownVotes.get(what.hold);
     if (own && own.epoch == null && epoch != null) own.epoch = Number(epoch);
     try {
-      AppView._reactDevBoard()?.publishVoteSaved?.(id, vote, epoch == null ? null : Number(epoch));
+      AppView._reactDevBoard()?.publishVoteSaved?.(n, vote, epoch == null ? null : Number(epoch), on);
     } catch { /* paint only */ }
   },
 
-  // #6990: a GROUP DECISION the server SAVED, published once so every Needs
-  // you surface lets go of it with the sidebar's badge, and so the Votes
-  // card that cast it can show the vote before its slower re-read lands
-  // (cards-store.ts govVoteSavedStore). Paint only, as _publishVoteSaved.
-  _publishGovVoteSaved(issueId, vote) {
-    const id = Number(issueId);
-    if (!Number.isInteger(id) || id <= 0) return;
-    const side = vote === 'yes' || vote === 'no' ? vote : null;
-    try {
-      AppView._reactDevBoard()?.publishGovVoteSaved?.(id, side);
-    } catch { /* paint only */ }
-  },
-
-  // Vote on a governance proposal (env-var change, close-issue, rename,
-  // maintenance campaign).
-  //
-  // #1010: a DECIDING up-vote makes this request run the whole apply
-  // server-side, so the fetch stays open for seconds. Three things follow
-  // from that, all of which this used to get wrong:
-  //   - the row needs an in-progress state for the whole round-trip
-  //     (_beginGovApply, painted BEFORE the await);
-  //   - a second click must not land, because "same side again" is the
-  //     server's toggle-OFF branch — an impatient double-click on Yes used
-  //     to retract the vote that had just decided the proposal;
-  //   - the outcome must be reported. This swallowed every non-ok response
-  //     (including the 409 you get when someone else decided it first) and
-  //     every exception, so a failed vote looked exactly like a successful one.
-  //
-  // #2603: it carries the same line a PR vote does. `opts.reason` follows
-  // castVote's contract exactly — a string is the line, null sends none
-  // without asking, an absent key asks first — and the issue vocabulary
-  // ('up'/'down') is mapped to the roster's ('yes'/'no') for the wording.
-  async castIssueVote(issueId, vote, opts = null) {
-    const key = `issue:${issueId}`;
-    if (AppView._voteInFlight.has(key)) return false;
-    AppView._voteInFlight.add(key);
-
-    // Asked BEFORE anything is painted, so a cancelled No leaves the card
-    // exactly as it was — the same ordering castVote uses. #6987: the wait is
-    // bounded, so a box that never opens cannot strand the vote.
-    let reason = null;
-    try {
-      reason = await AppView._awaitVoteReason(vote === 'down' ? 'no' : 'yes', opts);
-    } catch {
-      reason = null;
-    }
-    if (reason === AppView._VOTE_PROMPT_UNOPENED) {
-      AppView._voteInFlight.delete(key);
-      PlatformUI.toast(PlatformI18n.t('changes:vote.toast.notSentRetry'));
-      return false;
-    }
-    if (reason === false) {
-      AppView._voteInFlight.delete(key);
-      return false;
-    }
-    const issue = (AppView._govProposals || []).find((g) => g.id === issueId);
-    const kind = issue ? issue.kind : null;
-    const targetN = (issue && issue.payload && issue.payload.issueNumber) || null;
-    // Only the deciding vote gets the spinner: an ordinary vote resolves in
-    // well under a second, and a spinner there would be noise.
-    const deciding = AppView._govVoteWouldDecide(issue, vote);
-    if (deciding) AppView._beginGovApply(issue, vote);
-
+  // #1010: a DECIDING up-vote on a decision (closing a request, a key, a
+  // rename, …) makes its request run the whole apply server-side, so the
+  // fetch stays open for seconds: the card says what is being carried out
+  // for the whole round-trip (_beginGovApply, painted BEFORE the await).
+  // Only the deciding vote gets the spinner: an ordinary vote resolves in
+  // well under a second, and a spinner there would be noise. Null for any
+  // other vote; else `done` for an answer, and `lost` when none came, since
+  // the server may well have carried it out.
+  _decidingVote(what, vote) {
+    const row = AppView._voteRows(what)[0] || null;
+    if (!AppView._govVoteWouldDecide(row, what.side[vote])) return null;
+    AppView._beginGovApply(row, what.side[vote]);
     let settled = false;
-    const finish = (phase, error) => {
+    const end = (phase) => {
       if (settled) return;
       settled = true;
-      if (deciding) AppView._endGovApply(issueId, phase, error);
+      AppView._endGovApply(what.id, phase);
     };
+    return { done: () => end(), lost: () => end('failed') };
+  },
 
-    // #3984: as castVote, cleared in the finally below.
-    AppView._publishVoteSending(`castIssueVote:${issueId}`, vote === 'down' ? 'no' : 'yes');
-    try {
-      const res = await fetch(`/api/issues/${issueId}/vote`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ vote, ...(reason ? { reason } : {}) }),
-      });
-      const data = await res.json().catch(() => ({}));
-
-      if (!res.ok) {
-        // 409 "Issue is not open" is the common one: someone else's vote
-        // decided it between this card rendering and the click landing.
-        finish();
-        // A public app's vote counts from a verified account (castVote).
-        if (data.code === 'identity_required' && AppView._verifyThenVote(
-          () => AppView.castIssueVote(issueId, vote, opts))) {
-          AppView.refreshDevData('vote');
-          return false;
-        }
-        // #2603: the server's own words when it refuses this vote.
-        PlatformUI.toast(PlatformI18n.errorText(data) || PlatformI18n.t('changes:vote.toast.failedHttp', { status: res.status }));
-        AppView.refreshDevData('vote');
-        return false;
-      }
-
-      // The roster under the card is now a version behind.
-      AppView._invalidateGovVoteRoster(issueId);
-
-      // If a rename proposal just crossed the threshold, the WS app_update
-      // event will refresh state for everyone; we just reload the panel.
-      if (data?.renamed?.applied) {
-        // Optimistic local update; the WS handler will re-sync.
-        if (AppView.appData) AppView.appData.name = data.renamed.newName;
-      }
-
-      // Report what the apply actually did. `outcome` is whichever of the
-      // four per-kind result objects this row produced (all share the
-      // { applied, superseded, awaitingAdmin, error, … } shape).
-      const outcome = data?.issueClosed || data?.secretChanged
-        || data?.renamed || data?.campaignStarted || data?.illustrationChanged
-        || data?.appAdded || data?.linkTurnedOn || data?.connectionAllowed || data?.communityNamed || null;
-      finish();
-      if (outcome && outcome.applied) {
-        if (kind === 'close_issue') {
-          PlatformUI.toast(PlatformI18n.t('changes:vote.toast.issueClosed', { number: outcome.issueNumber || targetN || '?' }));
-        } else if (kind === 'featured_illustration') {
-          PlatformUI.toast(outcome.illustration
-            ? PlatformI18n.t('changes:vote.toast.illustrationChanged')
-            : PlatformI18n.t('changes:vote.toast.illustrationRemoved'));
-        } else if (kind === 'community_app') {
-          PlatformUI.toast(PlatformI18n.t('changes:vote.toast.appAdded'));
-        } else if (kind === 'app_link') {
-          PlatformUI.toast(PlatformI18n.t('changes:vote.toast.linkOn'));
-        } else if (kind === 'app_connection') {
-          PlatformUI.toast(PlatformI18n.t('changes:vote.toast.connectionOn'));
-        } else if (kind === 'community_name') {
-          PlatformUI.toast(PlatformI18n.t('changes:vote.toast.communityNamed'));
-        }
-      } else if (outcome && outcome.superseded) {
-        // Not an error: the guard found the target already closed and
-        // retired the proposal instead of applying it.
-        PlatformUI.toast(
-          PlatformI18n.t('changes:vote.toast.issueAlreadyClosed', { number: targetN || '?' })
-        );
-      } else if (outcome && outcome.awaitingAdmin) {
-        PlatformUI.toast(PlatformI18n.t('changes:vote.toast.awaitingAdmin'));
-      } else if (outcome && outcome.error) {
-        PlatformUI.toast(PlatformI18n.t('changes:vote.toast.applyFailed', { error: outcome.error }));
-      }
-      // Anything else (vote recorded, gate not met yet, toggled off) needs no
-      // toast — the refreshed card's tally / countdown pill says it all.
-
-      // #6990: the vote the server saved, published before the reads start:
-      // the card that cast it shows it at once, and Needs you (its list and
-      // its counts) lets go of the decision with the sidebar badge. A
-      // same-side vote is the server's toggle-off, so it publishes none.
-      const savedVote = data && data.toggled ? null : (vote === 'down' ? 'no' : 'yes');
-      AppView._publishGovVoteSaved(issueId, savedVote);
-
-      AppView.refreshDevData('vote');
-      // #6595: the view this vote came from re-reads itself at once — the
-      // side panel or the bot tab's column, where refreshDevData does
-      // nothing, and the request's thread beside the row. The burst gathers
-      // this with the vote_update broadcast, so the board still reads once.
-      if (typeof App !== 'undefined' && App._liveRefresh) {
-        App._liveRefresh('vote', null, { appSlug: AppView.appData && AppView.appData.slug, issueNumber: targetN });
-      }
-      // Voting clears this proposal's nudge server-side; re-pull so the
-      // unread badge drops it. Never optimistic — only on an ok response.
-      window.Notifications?.refresh?.();
-      // As castVote (#5452): the vote reaches the Kudos history as soon as
-      // the server saved it.
-      window.Leaderboard?.invalidateHistory?.();
-      // #6987: truthy only once the server took the vote, as castVote
-      // answers. #6990: the object carries the side the server saved (null
-      // when it toggled the same side off), so the card applies it at once.
-      return { ok: true, vote: savedVote };
-    } catch (err) {
-      // Network/abort: the server-side apply may well have completed, so
-      // park on the failure copy rather than pretending nothing happened.
-      finish('failed', err && err.message);
-      PlatformUI.toast((err && err.message)
-        ? PlatformI18n.t('changes:vote.toast.failed', { error: _plainErrorText(err) })
-        : PlatformI18n.t('changes:vote.toast.failedConnection'));
-      return false;
-    } finally {
-      AppView._voteInFlight.delete(key);
-      AppView._publishVoteSending(`castIssueVote:${issueId}`, null);
+  // What a decision's apply did, said once to the person whose vote decided
+  // it. The server names the result by its kind; each has the same shape
+  // ({ applied, superseded, awaitingAdmin, error, … }).
+  _sayDecisionOutcome(row, data) {
+    const kinds = {
+      issueClosed: 'close_issue', secretChanged: 'secret_change', renamed: 'rename', campaignStarted: 'maintenance_campaign',
+      illustrationChanged: 'featured_illustration', appAdded: 'community_app', linkTurnedOn: 'app_link',
+      connectionAllowed: 'app_connection', communityNamed: 'community_name',
+    };
+    const key = Object.keys(kinds).find((k) => data && data[k]);
+    // Nothing decided (the vote is recorded and the gate is not met yet)
+    // needs no toast — the refreshed card's tally / countdown says it all.
+    if (!key) return;
+    const outcome = data[key];
+    const target = outcome.issueNumber || (row && row.payload && row.payload.issueNumber) || '?';
+    // If a rename proposal just crossed the threshold, the WS app_update
+    // event will refresh state for everyone; we just reload the panel.
+    // Optimistic local update; the WS handler will re-sync.
+    if (key === 'renamed' && outcome.applied && AppView.appData) AppView.appData.name = outcome.newName;
+    if (outcome.applied) {
+      const said = {
+        close_issue: () => PlatformI18n.t('changes:vote.toast.issueClosed', { number: target }),
+        featured_illustration: () => PlatformI18n.t(outcome.illustration
+          ? 'changes:vote.toast.illustrationChanged' : 'changes:vote.toast.illustrationRemoved'),
+        community_app: () => PlatformI18n.t('changes:vote.toast.appAdded'),
+        app_link: () => PlatformI18n.t('changes:vote.toast.linkOn'),
+        app_connection: () => PlatformI18n.t('changes:vote.toast.connectionOn'),
+        community_name: () => PlatformI18n.t('changes:vote.toast.communityNamed'),
+      }[kinds[key]];
+      if (said) PlatformUI.toast(said());
+    } else if (outcome.superseded) {
+      // Not an error: the guard found the target already closed and
+      // retired the proposal instead of applying it.
+      PlatformUI.toast(PlatformI18n.t('changes:vote.toast.issueAlreadyClosed', { number: target }));
+    } else if (outcome.awaitingAdmin) {
+      PlatformUI.toast(PlatformI18n.t('changes:vote.toast.awaitingAdmin'));
+    } else if (outcome.error) {
+      PlatformUI.toast(PlatformI18n.t('changes:vote.toast.applyFailed', { error: outcome.error }));
     }
   },
 

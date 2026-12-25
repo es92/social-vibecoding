@@ -17,12 +17,12 @@ const { loadTsx, renderToHtml, createElement } = require('./lib/render-tsx');
 const read = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
 
 test('the vote routes refuse an unverified vote on a public app, after the private-member refusal', () => {
-  const votes = read('src/routes/votes.js');
-  const sessionVote = votes.slice(votes.indexOf("router.post('/api/sessions/:id/vote'"));
-  assert.match(sessionVote, /if \(privateRefusal\) return res\.status\(403\)\.json\(privateRefusal\);\s+\/\/ A public app's vote counts from a verified account \(communities\.js\)\.\s+const identityRefusal = await communities\.identityVoteRefusal\(pool, session\.app_id, req\.user\?\.id\);\s+if \(identityRefusal\) return res\.status\(403\)\.json\(identityRefusal\);/);
-  const issues = read('src/routes/issues.js');
-  const issueVote = issues.slice(issues.indexOf("router.post('/api/issues/:id/vote'"));
-  assert.match(issueVote, /if \(privateRefusal\) return res\.status\(403\)\.json\(privateRefusal\);\s+\/\/ A public app's vote counts from a verified account \(communities\.js\)\.\s+const identityRefusal = await communities\.identityVoteRefusal\(pool, issue\.app_id, req\.user\?\.id\);\s+if \(identityRefusal\) return res\.status\(403\)\.json\(identityRefusal\);/);
+  // Both routes ask the one refusal (tests/private-member-shell.test.js pins where).
+  const shared = read('src/services/vote-request.js');
+  assert.match(shared, /return \(await communities\.privateVoteRefusal\(pool, appId, userId\)\)\s+\|\| \(await communities\.identityVoteRefusal\(pool, appId, userId\)\)\s+\|\| null;/);
+  for (const file of ['src/routes/votes.js', 'src/routes/issues.js']) {
+    assert.doesNotMatch(read(file), /identityVoteRefusal|privateVoteRefusal/, `${file} has no check of its own`);
+  }
 });
 
 test('identityVoteRefusal asks the schema, and says what verifies', async () => {
@@ -43,10 +43,8 @@ test('identityVoteRefusal asks the schema, and says what verifies', async () => 
 test('the Vote buttons open the verify sheet on identity_required, and vote again once verified', () => {
   const src = read('public/js/app-view.js');
   assert.match(src, /_verifyThenVote\(again\) \{\s+const ask = window\.UsernodeReact\?\.verifyIdentity\?\.ask;\s+if \(typeof ask !== 'function'\) return false;\s+void Promise\.resolve\(ask\(\)\)\.then\(\(verified\) => \{ if \(verified\) again\(\); \}\);\s+return true;\s+\},/);
-  const castVote = src.slice(src.indexOf('async castVote('), src.indexOf('async castIssueVote('));
-  assert.match(castVote, /await AppView\.refreshDevData\('vote'\);\s+\/\/ A public app's vote[^\n]*\n[^\n]*\n\s+if \(data\.code === 'identity_required' && AppView\._verifyThenVote\(\s+\(\) => AppView\.castVote\(sessionId, vote, expectedEpoch, opts\)\)\) return false;/);
-  const castIssueVote = src.slice(src.indexOf('async castIssueVote('));
-  assert.match(castIssueVote, /finish\(\);\s+\/\/ A public app's vote counts from a verified account \(castVote\)\.\s+if \(data\.code === 'identity_required' && AppView\._verifyThenVote\(\s+\(\) => AppView\.castIssueVote\(issueId, vote, opts\)\)\) \{\s+AppView\.refreshDevData\('vote'\);\s+return false;\s+\}/);
+  const cast = src.slice(src.indexOf('async _castOn('), src.indexOf('async _takeBackOn('));
+  assert.match(cast, /await AppView\.refreshDevData\('vote'\);\s+\/\/ A public app's vote[^\n]*\n[^\n]*\n\s+if \(data\.code === 'identity_required' && AppView\._verifyThenVote\(\s+\(\) => AppView\._castOn\(what, vote, expectedEpoch, opts\)\)\) return false;/);
   // The bridge is published at module scope, imported by the entry.
   assert.match(read('frontend/src/main.tsx'), /\nimport '\.\/features\/auth\/verify-identity';/);
   assert.match(read('frontend/src/features/auth/verify-identity.tsx'), /bridge\.verifyIdentity = \{ ask: askToVerifyIdentity,/);

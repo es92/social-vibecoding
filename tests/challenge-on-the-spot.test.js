@@ -401,16 +401,17 @@ test('every vote door counts the vote before it answers', () => {
     'on a real vote only, behind the same gate as every other side effect');
 
   const issues = read('src/routes/issues.js');
-  const issueRoute = issues.slice(issues.indexOf("router.post('/api/issues/:id/vote'"));
-  const issueBody = issueRoute.slice(0, issueRoute.indexOf('router.', 10));
+  const issueRoute = issues.slice(issues.indexOf('const voteOnIssue = async (req, res, '));
+  const issueBody = issueRoute.slice(0, issueRoute.indexOf("router.delete('/api/issues/:id/vote'"));
+  assert.match(issueBody, /router\.post\('\/api\/issues\/:id\/vote'[^\n]*\{[\s\S]*return voteOnIssue\(req, res, asked\);/);
   assert.match(issues, /require\('\.\.\/services\/topochain\/challenge-scorer'\)/);
-  assert.match(issueBody, /pushIssueUpdate\(\{ action: 'voted', appSlug: issue\.app_slug, appId: issue\.app_id, issueId: issue\.id, vote \}\);\s*(?:\/\/[^\n]*\n\s*)*await challengeScorer\.scoreOnVote\(pool, config\);/,
+  assert.match(issueBody, /pushIssueUpdate\(\{ action: 'voted', appSlug: issue\.app_slug, appId: issue\.app_id, issueId: issue\.id, vote: side \}\);\s*(?:\/\/[^\n]*\n\s*)*await challengeScorer\.scoreOnVote\(pool, config\);/,
     'a request vote: after the broadcast, before the apply');
-  assert.ok(issueBody.lastIndexOf('scoreOnVote') > issueBody.indexOf('return res.json({ ok: true, toggled: true });'),
+  assert.ok(issueBody.lastIndexOf('scoreOnVote') > issueBody.indexOf('{ ok: true, retracted: true, vote: '),
     'taking a vote back is not casting one');
   // A governance vote is the governance machine's: the route credits it
   // once the machine accepted it, never a take-back or one still pending.
-  assert.match(issueBody, /if \(reply\.status === 200 && reply\.body\?\.ok && !reply\.body\.toggled\) await challengeScorer\.scoreOnVote\(pool, config\);\s*return res\.status\(reply\.status\)\.json\(reply\.body\);/,
+  assert.match(issueBody, /const \{ ok, toggled, retracted, unchanged \} = reply\.body \|\| \{\};\s*if \(reply\.status === 200 && ok && !toggled && !retracted && unchanged === undefined\) \{\s*await challengeScorer\.scoreOnVote\(pool, config\);\s*\}\s*return res\.status\(reply\.status\)\.json\(reply\.body\);/,
     'a governance vote: credited before the voter is answered, a cast only');
 });
 

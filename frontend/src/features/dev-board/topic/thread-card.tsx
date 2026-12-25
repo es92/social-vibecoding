@@ -59,7 +59,9 @@ export const ThreadCardContext = createContext<{
   /**
    * 10 Dec 2026: a request's page, the change its status card speaks for
    * (its one change, with no vote to close it open), which therefore draws
-   * no vote panel of its own. Null when the card speaks for none.
+   * no vote panel of its own. Null when the card speaks for none: more than
+   * one change, or a vote to close, which the card is about instead
+   * (./thread-model.ts loneCloseVote).
    */
   carded?: number | null;
 }>({ card: false, page: '' });

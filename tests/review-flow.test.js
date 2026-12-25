@@ -379,16 +379,41 @@ test('the strip is pictograms: an outline per screen, a bar on every place it ch
 });
 // ── 3. The vote ──────────────────────────────────────────────────────────
 
-test('votes go through castVote with the epoch, with the line written for either answer; a vote taken back goes through retractVote', () => {
+test('votes go through the one vote path with the epoch, with the line written for either answer, and so does one taken back', () => {
   const src = read('frontend/src/features/review-flow/review-flow.tsx');
-  assert.match(src, /callAppView\('castVote', item\.id, v, item\.epoch, opts\)/);
+  assert.match(src, /callAppView\('voteOn', target, v, opts\)/);
+  assert.deepEqual(model.voteTarget({ kind: 'proposal', id: 7, epoch: 3 }), { on: 'change', id: 7, epoch: 3 });
+  assert.deepEqual(model.voteTarget({ kind: 'governance', id: 7, epoch: null }), { on: 'decision', id: 7, epoch: null });
   // A Yes carries its line as the change page's vote does (dev-card.tsx send(spec, trimmed || null)).
   assert.match(src, /reason: reason \|\| null,/);
-  assert.match(src, /callAppView\('retractVote', item\.id, item\.epoch\)/);
-  assert.match(src, /onAnswered\?\.\(item\.id, item\.epoch\)/);
-  assert.match(src, /onRetracted\?\.\(item\.id\)/);
+  assert.match(src, /callAppView\('voteOn', target, null\)/);
+  assert.match(src, /onAnswered\?\.\(target\)/);
+  assert.match(src, /onRetracted\?\.\(target\)/);
   assert.equal(sheet.NO_LINE_MAX, 280, 'the server\'s VOTE_REASON_MAX');
   assert.match(read('frontend/src/features/dev-board/card/dev-card.tsx'), /send\(spec, trimmed \|\| null\);/, 'the change page sends a Yes\'s line the same way');
+});
+
+test('25 Dec 2026: a vote to close a request is asked for in the run, after the changes; every other decision keeps its page', () => {
+  const shape = () => null;
+  const items = model.orderForReview(model.toReviewItems([
+    feedItem({ kind: 'governance', id: 24, title: 'Close request #7', number: null, epoch: null, shots: null, summary: 'stored words', decision: { kind: 'close_issue', issueNumber: 7, reason: 'The search page covers it.' } }),
+    feedItem({ kind: 'governance', id: 25, title: 'Rename it', number: null, epoch: null, shots: null, decision: { kind: 'rename', newName: 'B' } }),
+    feedItem({ id: 41, shots: null }),
+  ], shape));
+  assert.deepEqual(items.map((it) => [it.key, model.votesHere(it)]), [['proposal:41', true], ['governance:24', true], ['governance:25', false]]);
+  const close = items[1];
+  assert.equal(close.summary, 'The search page covers it.', 'it says why, in the words of whoever proposed it');
+  assert.equal(model.itemHref(close), '#app/homeroom/dev/issues/7', 'and its page is the request it would close');
+  assert.equal(model.nextIndex(items, 0), 1, 'Next goes on to it');
+  assert.equal(model.nextIndex(items, 1, { 'proposal:41': 'yes' }), -1, 'and never to the rename');
+  assert.deepEqual(model.trailIndex(items, ['governance:24']), { index: 1, rest: [] }, 'Back comes back to it');
+  const html = sheetHtml({ item: close });
+  assert.match(html, /data-rf-vote="yes"/);
+  assert.match(html, /data-rf-vote="no"/);
+  // Nothing to try, and the words are about the request.
+  const flow = read('frontend/src/features/review-flow/review-flow.tsx');
+  assert.equal(flow.match(/\{item\.request \? null : <button type="button" className="rf-help-(?:chip|row)" data-rf-help="try"/g).length, 2);
+  for (const id of ['review.desc.byClosing', 'review.desc.showClosing', 'review.desc.hideClosing', 'review.help.openRequest', 'review.ask.inAiNoteClosing']) assert.ok(message(`communities:${id}`));
 });
 
 test('the page lives in the pane, so leaving the place unmounts it with the pane', () => {
@@ -507,7 +532,7 @@ test('the end is done only when everything had your vote; skipped changes wait a
   assert.match(end, /onClick=\{again\} data-rf-again="">\{t\('communities:review\.end\.again', \{ count: waiting\.length \}\)\}/);
   assert.match(end, /className="rf-end-back" onClick=\{onDone\}/, 'and a quiet way back');
   // Looking again clears the skips and starts from the first change waiting.
-  assert.match(src, /const again = \(\) => \{\s*const first = run\.findIndex\(\(it\) => it\.kind !== 'governance' && !votes\[it\.key\]\);[\s\S]*?setSkipped\(\{\}\);\s*setIndex\(first\);\s*setDone\(false\);/);
+  assert.match(src, /const again = \(\) => \{\s*const first = run\.findIndex\(\(it\) => votesHere\(it\) && !votes\[it\.key\]\);[\s\S]*?setSkipped\(\{\}\);\s*setIndex\(first\);\s*setDone\(false\);/);
   assert.equal(message('communities:review.end.throughAll'), "You've been through them all");
   assert.equal(message('communities:review.end.again_other'), 'Look at the {{count}} again');
 });
@@ -553,7 +578,7 @@ test('#6919: the previous change is a round arrow at the start of the vote row, 
   assert.match(vs, /<StepBackIcon /);
   assert.match(flow, /onPrev=\{goBack\}\s+hasPrev=\{hasPrev\}/);
   assert.doesNotMatch(flow, /data-rf-prev/, 'gone from the top row');
-  assert.equal(message('communities:review.vote.prevLabel'), 'Go back to the previous change');
+  assert.equal(message('communities:review.vote.prevLabel'), 'Go back to the previous one');
   // Pressable with a change behind it, at rest and once voted; gone while a panel is open.
   const first = sheetHtml({});
   assert.match(first, /data-rf-prev="" disabled=""/, 'greyed out on the first change');
@@ -574,7 +599,7 @@ test('#6919: back then forward returns to the same change', () => {
   const run = [a, g, b, c];
   assert.deepEqual(model.trailIndex(run, ['a', 'b']), { index: 2, rest: ['a'] }, 'the last change still in the run');
   assert.deepEqual(model.trailIndex(run, ['a', 'gone']), { index: 0, rest: [] }, 'a change that left the run is passed over');
-  assert.deepEqual(model.trailIndex(run, ['g']), { index: -1, rest: [] }, 'a group decision is never shown in the run');
+  assert.deepEqual(model.trailIndex(run, ['g']), { index: -1, rest: [] }, 'a decision with a page of its own is never shown in the run');
   assert.deepEqual(model.trailIndex(run, []), { index: -1, rest: [] }, 'nothing behind: nothing to go back to');
 
   const flow = read('frontend/src/features/review-flow/review-flow.tsx');
@@ -602,8 +627,8 @@ test('help is under the change opened in full, as chips: Try it, Discussion, Ask
   const order = ['data-rf-help="try" onClick', 'data-rf-help="talk" onClick', 'data-rf-help="askq" onClick', 'data-rf-help="open" href'].map((k) => details.indexOf(k));
   assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), 'in that order');
   for (const to of ['askq', 'talk', 'try']) assert.match(details, new RegExp(`data-rf-help="${to}" onClick=\\{help\\('${to}'\\)\\}`));
-  assert.match(details, /<a className="rf-help-chip" data-rf-help="open" href=\{changeHref\(item\.app\.slug, item\.id, item\.number\)\}>/);
-  assert.match(details, /t\('communities:review\.desc\.by', \{ name: item\.author \}\)/, 'who made it, above them');
+  assert.match(details, /<a className="rf-help-chip" data-rf-help="open" href=\{itemHref\(item\)\}>/);
+  assert.match(details, /t\(item\.request \? 'communities:review\.desc\.byClosing' : 'communities:review\.desc\.by', \{ name: item\.author \}\)/, 'who made it, above them');
   // #7045 noted Needs you as the origin of a change opened from it, for the
   // topic page's back; that origin went with the topic sub-view in stage 7 of
   // one thread host. Back from the change's address is Needs you.

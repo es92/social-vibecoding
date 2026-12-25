@@ -70,7 +70,6 @@ import { GroupedList, ListRow } from '@/components/ui/grouped-list';
 import { ArrowTopRightOnSquareIcon, ChatIcon, CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, PlayIcon, SparklesIcon } from '@/components/ui/icons';
 
 import { useMessages } from '../../lib/i18n/react';
-import { changeHref } from '../../lib/change-href';
 import { watch } from '../../lib/live-reads';
 import { usePageDark } from '../../lib/page-theme';
 import { pushIsFor } from '../../lib/work-state';
@@ -83,8 +82,8 @@ import { CompareSlider } from './compare';
 import { Illustration } from './illustrations';
 import { readInks, useInks } from './ink';
 import {
-  composeSheet, glyphBars, groundInMode, nextIndex, openPlace, orderForReview, pageItems, pictoMarks, screenLine, takeRead, toReviewItems, trailIndex,
-  type AreaKind, type BenefitKind, type DecisionKind, type GlyphBar, type Ink, type PageKind, type Placement, type ReviewItem, type SheetPlate,
+  composeSheet, glyphBars, groundInMode, itemHref, nextIndex, openPlace, orderForReview, pageItems, pictoMarks, screenLine, takeRead, toReviewItems, trailIndex, voteTarget, votesHere,
+  type AreaKind, type BenefitKind, type DecisionKind, type GlyphBar, type Ink, type PageKind, type Placement, type ReviewItem, type SheetPlate, type VoteTarget,
 } from './model';
 import { VoteSheet, panelOpen, sheetOpen, type SheetState, type Vote } from './vote-sheet';
 import { dirSign } from '../../lib/i18n/direction';
@@ -340,17 +339,18 @@ function Details({ item, onHelp }: { item: ReviewItem; onHelp?: (to: SheetState)
   const help = (to: SheetState) => () => onHelp?.(to);
   return (
     <div className="rf-details" data-rf-details="">
-      {item.author ? <p className="rf-desc-by">{t('communities:review.desc.by', { name: item.author })}</p> : null}
+      {item.author ? <p className="rf-desc-by">{t(item.request ? 'communities:review.desc.byClosing' : 'communities:review.desc.by', { name: item.author })}</p> : null}
       <nav
         className="rf-help-chips"
         aria-label={t('communities:review.help.label')}
         data-rf-desc-help=""
       >
-        <button type="button" className="rf-help-chip" data-rf-help="try" onClick={help('try')}><PlayIcon aria-hidden="true" width={16} height={16} /><span>{t('communities:review.help.try')}</span></button>
+        {/* A vote to close a request has nothing to try. */}
+        {item.request ? null : <button type="button" className="rf-help-chip" data-rf-help="try" onClick={help('try')}><PlayIcon aria-hidden="true" width={16} height={16} /><span>{t('communities:review.help.try')}</span></button>}
         <button type="button" className="rf-help-chip" data-rf-help="talk" onClick={help('talk')}><ChatIcon aria-hidden="true" width={16} height={16} /><span>{t('communities:review.help.talk')}</span></button>
         <button type="button" className="rf-help-chip" data-rf-help="askq" onClick={help('askq')}><SparklesIcon aria-hidden="true" width={16} height={16} /><span>{t('communities:review.help.ask')}</span></button>
         {item.app ? (
-          <a className="rf-help-chip" data-rf-help="open" href={changeHref(item.app.slug, item.id, item.number)}><ArrowTopRightOnSquareIcon aria-hidden="true" width={16} height={16} /><span>{t('communities:review.help.open')}</span></a>
+          <a className="rf-help-chip" data-rf-help="open" href={itemHref(item)}><ArrowTopRightOnSquareIcon aria-hidden="true" width={16} height={16} /><span>{t(item.request ? 'communities:review.help.openRequest' : 'communities:review.help.open')}</span></a>
         ) : null}
       </nav>
     </div>
@@ -582,7 +582,7 @@ function ChangeBody({ item, seed, arrive, still = null, onView, about = true, op
         {onToggle && !open ? (
           <button type="button" className="rf-summary" onClick={onToggle} aria-expanded={false} aria-controls="rf-about" data-rf-more="">
             <span className="rf-claim">{text}</span>
-            <span className="sr-only">{t('communities:review.desc.show')}</span>
+            <span className="sr-only">{t(item.request ? 'communities:review.desc.showClosing' : 'communities:review.desc.show')}</span>
           </button>
         ) : (
           <div className="rf-summary"><p className="rf-claim">{text}</p></div>
@@ -688,14 +688,14 @@ export function ReviewFlow({ items, error, capped, onDone, doneLabel, onAnswered
    * project's, which already names the community and the place.
    */
   header?: 'communities' | 'project';
-  onAnswered?: (id: number, epoch: number | null) => void;
-  onRetracted?: (id: number) => void;
+  onAnswered?: (target: VoteTarget) => void;
+  onRetracted?: (target: VoteTarget) => void;
   /**
    * #6101: a vote refused because the change is not up for a vote any more
    * (it merged while this run was open). The controller drops it from every
    * copy of the feed and reads again.
    */
-  onSettled?: (id: number) => void;
+  onSettled?: (target: VoteTarget) => void;
 }) {
   const t = useMessages('communities');
   const anchorRef = useRef<HTMLDivElement>(null);
@@ -756,7 +756,7 @@ export function ReviewFlow({ items, error, capped, onDone, doneLabel, onAnswered
     if (!shaped) return;
     if (!list) {
       setList(shaped);
-      setIndex(Math.max(0, shaped.findIndex((it) => it.kind !== 'governance')));
+      setIndex(Math.max(0, shaped.findIndex(votesHere)));
       return;
     }
     // A LATER READ ADDS, AND NOTHING ELSE (model.ts takeRead). A vote that
@@ -792,7 +792,7 @@ export function ReviewFlow({ items, error, capped, onDone, doneLabel, onAnswered
   // vote-type chips that narrowed it are gone, Dec 2026).
   const run = list || [];
   const passed = useMemo(() => ({ ...skipped, ...votes }), [skipped, votes]);
-  const item = run[index] && run[index].kind !== 'governance' ? run[index] : null;
+  const item = run[index] && votesHere(run[index]) ? run[index] : null;
   const leaving = from ? run[from.index] : null;
   // #6919: a change left behind, and a change ahead (where Next goes first).
   const prev = trailIndex(run, behind);
@@ -954,9 +954,10 @@ export function ReviewFlow({ items, error, capped, onDone, doneLabel, onAnswered
   const vote = async (v: Vote, reason?: string): Promise<boolean> => {
     if (!item) return false;
     const key = item.key;
+    const target = voteTarget(item);
     setVotes((cur) => ({ ...cur, [key]: v }));
     setSheet('voted');
-    // #6101: castVote calls this when the refusal means the change is no
+    // #6101: the vote calls this when the refusal means the change is no
     // longer up for a vote, so the run drops it instead of asking again.
     let settled = false;
     // The line goes with either answer (a No's always leads with its
@@ -968,28 +969,29 @@ export function ReviewFlow({ items, error, capped, onDone, doneLabel, onAnswered
     };
     let ok = false;
     try {
-      ok = (await callAppView('castVote', item.id, v, item.epoch, opts)) === true;
+      ok = (await callAppView('voteOn', target, v, opts)) === true;
     } catch { ok = false; }
     if (!ok) {
       setVotes((cur) => { const copy = { ...cur }; delete copy[key]; return copy; });
       setSheet('ask');
-      if (settled) onSettled?.(item.id);
+      if (settled) onSettled?.(target);
       return false;
     }
-    onAnswered?.(item.id, item.epoch);
+    onAnswered?.(target);
     return true;
   };
   const undo = async (): Promise<boolean> => {
     if (!item) return false;
     const key = item.key;
+    const target = voteTarget(item);
     let ok = false;
     try {
-      ok = (await callAppView('retractVote', item.id, item.epoch)) === true;
+      ok = (await callAppView('voteOn', target, null)) === true;
     } catch { ok = false; }
     if (!ok) return false;
     setVotes((cur) => { const copy = { ...cur }; delete copy[key]; return copy; });
     setSheet('ask');
-    onRetracted?.(item.id);
+    onRetracted?.(target);
     return true;
   };
 
@@ -1005,7 +1007,7 @@ export function ReviewFlow({ items, error, capped, onDone, doneLabel, onAnswered
   const finishAll = () => { stop(); setDone(true); };
   // From the end: the skipped changes again, from the first one waiting.
   const again = () => {
-    const first = run.findIndex((it) => it.kind !== 'governance' && !votes[it.key]);
+    const first = run.findIndex((it) => votesHere(it) && !votes[it.key]);
     if (first < 0) return;
     setSkipped({});
     setIndex(first);
@@ -1057,7 +1059,7 @@ export function ReviewFlow({ items, error, capped, onDone, doneLabel, onAnswered
   useEffect(() => { if (nextItem) readInks(nextItem.screens); }, [nextItem]);
   // How far the run is: the changes still waiting after this one (Next's
   // number, and the Communities badge's), and where this one stands in it.
-  const changes = run.filter((it) => it.kind !== 'governance');
+  const changes = run.filter(votesHere);
   const after = item ? changes.filter((it) => it.key !== item.key && !passed[it.key]).length : 0;
   const position = item ? changes.findIndex((it) => it.key === item.key) + 1 : 0;
   // The card's back says where it goes: Home from Needs you, the project from
@@ -1118,7 +1120,7 @@ export function ReviewFlow({ items, error, capped, onDone, doneLabel, onAnswered
     // List those rather than say nothing is waiting. A feed that also holds
     // a change is about to open on it once the run is fixed, so until then it
     // keeps the frame it drew before.
-    const pagesOnly = list !== null || !shaped?.some((it) => it.kind !== 'governance');
+    const pagesOnly = list !== null || !shaped?.some(votesHere);
     if (onPage.length && pagesOnly) {
       return (
         <div ref={anchorRef} className="rf-run" data-review-flow="" data-needs-pages={onPage.length}>
@@ -1195,7 +1197,9 @@ export function ReviewFlow({ items, error, capped, onDone, doneLabel, onAnswered
             className="rf-round rf-bar-toggle"
             aria-expanded={desc}
             aria-controls="rf-about"
-            aria-label={desc ? t('communities:review.desc.hide') : t('communities:review.desc.show')}
+            aria-label={item.request
+              ? (desc ? t('communities:review.desc.hideClosing') : t('communities:review.desc.showClosing'))
+              : (desc ? t('communities:review.desc.hide') : t('communities:review.desc.show'))}
             onClick={toggleDesc}
             data-rf-desc-toggle=""
           >
@@ -1210,18 +1214,18 @@ export function ReviewFlow({ items, error, capped, onDone, doneLabel, onAnswered
             <div className="rf-desc-dim" onClick={() => setSheet(votes[item.key] ? 'voted' : 'ask')} />
             <div className="rf-desc" id="rf-desc" data-rf-desc="">
               <p className="rf-desc-text">{item.summary || item.line}</p>
-              {item.author ? <p className="rf-desc-by">{t('communities:review.desc.by', { name: item.author })}</p> : null}
+              {item.author ? <p className="rf-desc-by">{t(item.request ? 'communities:review.desc.byClosing' : 'communities:review.desc.by', { name: item.author })}</p> : null}
               <div
                 className="rf-desc-foot"
               >
                 {item.app ? (
-                  <a className="rf-desc-go" href={changeHref(item.app.slug, item.id, item.number)}>{t('communities:review.more.open')}</a>
+                  <a className="rf-desc-go" href={itemHref(item)}>{t(item.request ? 'communities:review.help.openRequest' : 'communities:review.more.open')}</a>
                 ) : null}
               </div>
               <nav className="rf-desc-help" aria-label={t('communities:review.help.label')} data-rf-desc-help="">
                 <button type="button" className="rf-help-row" data-rf-help="askq" onClick={() => help('askq')}><SparklesIcon aria-hidden="true" width={20} height={20} /><span>{t('communities:review.help.ask')}</span><ChevronRightIcon aria-hidden="true" width={18} height={18} /></button>
                 <button type="button" className="rf-help-row" data-rf-help="talk" onClick={() => help('talk')}><ChatIcon aria-hidden="true" width={20} height={20} /><span>{t('communities:review.help.talk')}</span><ChevronRightIcon aria-hidden="true" width={18} height={18} /></button>
-                <button type="button" className="rf-help-row" data-rf-help="try" onClick={() => help('try')}><PlayIcon aria-hidden="true" width={20} height={20} /><span>{t('communities:review.help.try')}</span><ChevronRightIcon aria-hidden="true" width={18} height={18} /></button>
+                {item.request ? null : <button type="button" className="rf-help-row" data-rf-help="try" onClick={() => help('try')}><PlayIcon aria-hidden="true" width={20} height={20} /><span>{t('communities:review.help.try')}</span><ChevronRightIcon aria-hidden="true" width={18} height={18} /></button>}
               </nav>
             </div>
           </div>

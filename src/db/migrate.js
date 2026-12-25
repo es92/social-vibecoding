@@ -2935,6 +2935,13 @@ async function seedStagingCloseVote(pool) {
     await tx.query(
       `INSERT INTO app_approvers (app_id, user_id, status) VALUES ($1, $2, 'member')
        ON CONFLICT (app_id, user_id) DO NOTHING`, [app.id, member.id]);
+    // 25 Dec 2026: and one of its collaborators. The project is built by
+    // invitation (`collab_visibility 'members'`), so without the row her Yes
+    // was refused (`collab_required`) and no shot could show it cast or
+    // taken back.
+    await tx.query(
+      `INSERT INTO app_collaborators (app_id, user_id, status) VALUES ($1, $2, 'member')
+       ON CONFLICT (app_id, user_id) DO NOTHING`, [app.id, member.id]);
     const number = 9160;
     const title = 'Staging demo: a request with a vote to close';
     await tx.query(

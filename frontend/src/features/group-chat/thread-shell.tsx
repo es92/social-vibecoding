@@ -196,7 +196,8 @@ function useThreadDrop(props: ThreadShellProps) {
  *   * `#gc-thread-rail` — "How it got here", inside the scroller between the
  *     root post and the replies (a request's and a change's page only).
  *   * `#gc-thread-status` — the status card, the scroller's last child, over
- *     the reply box (a request's and a change's page only; 10 Dec 2026).
+ *     the reply box (10 Dec 2026; a decision's page since 25 Dec 2026, when
+ *     its vote moved there as a change's had).
  *
  * Messages' tokens (`--messages-surface` and the rest) are defined on
  * `.dev-request` in app.css, as they are on `.messages-layout`.
@@ -286,9 +287,10 @@ function RequestShell(props: ThreadShellProps) {
           post (dev-board/topic/request-plan.tsx PlanPost portals into it). */}
       {change || decision ? null : <div id="gc-thread-next" className="dev-request-next" />}
       {/* 10 Dec 2026: the status card, the last thing in the thread, over
-          the reply box (dev-board/topic/status-card.tsx; the request's and
-          the change's heads portal into it). New replies arrive above it. */}
-      {decision ? null : <div id="gc-thread-status" className="dev-thread-status" />}
+          the reply box (dev-board/topic/status-card.tsx; the request's, the
+          change's and the decision's heads portal into it). New replies
+          arrive above it. */}
+      <div id="gc-thread-status" className="dev-thread-status" />
     </ThreadPage>
   );
 }

@@ -37,6 +37,7 @@ const challengeScorer = require('../services/topochain/challenge-scorer');
 // is ESM loaded through type stripping, and server.js starts it.
 const workflow = () => require('../workflow/platform.ts');
 const { isGovernanceKind } = require('../services/governance-kinds');
+const voteRequest = require('../services/vote-request');
 
 // #2089: the board search's server half. Shorter queries are not asked
 // (the browser applies the same floor); the hit list is capped because the
@@ -97,6 +98,23 @@ function governanceOutcome(proposal) {
     return 'applying';
   }
   return 'open';
+}
+
+// What a decision's row says of its reader's vote and of who may give one,
+// as a change's row does (routes/votes.js): `electorate`, how many people its
+// rule counts, and `my_vote_advisory`, when this reader is not one of them
+// (#4747). `flagged` is a secret change, which its own rule decides.
+function voterFields(governanceSvc, gov, electorate, rulesCtx, flagged, row, userId) {
+  return {
+    electorate: electorate.active,
+    my_vote_advisory: !!userId && row.my_vote_uncounted !== true
+      && !governanceSvc.viewerDecides(gov, {
+        approverIds: electorate.approverIds,
+        facts: rulesCtx ? rulesCtx.facts : null,
+        explicitApproval: flagged,
+        explicitReason: flagged ? 'secrets' : null,
+      }, userId),
+  };
 }
 
 // An issue id from the path, or null when it is not a positive integer that
@@ -1354,6 +1372,7 @@ function issueRoutes(config) {
            (SELECT COUNT(*) FROM issue_votes WHERE issue_id = i.id AND vote = 'up' AND counts_toward_outcome(user_id, i.app_id)) as up_count,
            (SELECT COUNT(*) FROM issue_votes WHERE issue_id = i.id AND vote = 'down' AND counts_toward_outcome(user_id, i.app_id)) as down_count,
            (SELECT vote FROM issue_votes WHERE issue_id = i.id AND user_id = $2) as my_vote,
+           (SELECT NOT counts_toward_outcome($2::int, $1::int)) as my_vote_uncounted,
            -- The member floor: a secret-change request carries a value, so
            -- it needs an up vote from someone other than its author.
            CASE WHEN i.kind = 'secret_change' THEN
@@ -1444,6 +1463,7 @@ function issueRoutes(config) {
           ...(flagged ? governanceSvc.explicitApprovalRowFields({
             requires_explicit_approval: true, explicit_approval_reason: secretReason,
           }, gate) : {}),
+          ...voterFields(governanceSvc, gov, electorate, rulesCtx, flagged, r, req.user?.id || null),
         };
         if (withGate.kind !== 'secret_change' || !withGate.payload) return withGate;
         const { valueEnc, ...rest } = withGate.payload;
@@ -1523,6 +1543,7 @@ function issueRoutes(config) {
            (SELECT COUNT(*) FROM issue_votes WHERE issue_id = i.id AND vote = 'up' AND counts_toward_outcome(user_id, i.app_id)) as up_count,
            (SELECT COUNT(*) FROM issue_votes WHERE issue_id = i.id AND vote = 'down' AND counts_toward_outcome(user_id, i.app_id)) as down_count,
            (SELECT vote FROM issue_votes WHERE issue_id = i.id AND user_id = $3) as my_vote,
+           (SELECT NOT counts_toward_outcome($3::int, $1::int)) as my_vote_uncounted,
            -- The member floor, as the list reads it.
            CASE WHEN i.kind = 'secret_change' THEN
              (SELECT COUNT(*)::int FROM issue_votes
@@ -1562,6 +1583,9 @@ function issueRoutes(config) {
         // Same flag as the list: a secret-change request needs a Yes from
         // another member and never applies on a timer.
         const flagged = row.kind === 'secret_change';
+        // #4666: who voted, on a project with rules of its own.
+        const rulesCtx = gov.rules
+          ? await governanceSvc.rulesContext(pool, appId, gov, 'issue', [row.id]) : null;
         const gate = governanceSvc.computeGate(
           gov, electorate.active, q.yes, q.no, row.created_at, null,
           {
@@ -1572,11 +1596,7 @@ function issueRoutes(config) {
                 memberCount: await governanceSvc.communityMemberCount(pool, appId),
               }
               : {}),
-            // #4666: who voted, on a project with rules of its own.
-            ...(gov.rules ? governanceSvc.rulesGateOpts(
-              await governanceSvc.rulesContext(pool, appId, gov, 'issue', [row.id]),
-              row.id, row.created_by ?? null, flagged ? 'secrets' : null
-            ) : {}),
+            ...(rulesCtx ? governanceSvc.rulesGateOpts(rulesCtx, row.id, row.created_by ?? null, flagged ? 'secrets' : null) : {}),
           }
         );
         proposal = {
@@ -1593,6 +1613,7 @@ function issueRoutes(config) {
             requires_explicit_approval: true,
             explicit_approval_reason: explicitApprovalCopy.secretChangeReason(!!gatedApp.self_hosted),
           }, gate) : {}),
+          ...voterFields(governanceSvc, gov, electorate, rulesCtx, flagged, row, userId),
         };
         // Never leak a secret_change's ciphertext, exactly as the list does.
         if (proposal.kind === 'secret_change' && proposal.payload) {
@@ -2371,29 +2392,22 @@ function issueRoutes(config) {
     }
   });
 
-  // Vote on an issue. A governance proposal's vote goes to the governance
-  // machine, which records it and applies the proposal when the vote decides
-  // it; a request's vote is recorded here.
+  // Vote on an issue, and take that vote back. A governance proposal's vote
+  // goes to the governance machine, which records it and applies the
+  // proposal when the vote decides it; a request's vote is recorded here.
+  //
+  // The request is the one a change's vote is (services/vote-request.js):
+  // `{ vote: 'yes' | 'no', reason? }`, the same side again changes nothing,
+  // and a DELETE takes it back. `{ vote: 'up' | 'down' }`, which a tab opened
+  // before 25 Dec 2026 still sends, takes the same side back when it is sent
+  // again, as it did then.
+  //
   // #2525: same bucket as proposal votes — a changed issue vote posts a
   // system line into the issue's thread, so flipping is the spam shape.
-  //
-  // #2603: a governance vote carries the same one line a proposal vote does.
-  // The rules are votes.js's, reused rather than restated: the same
-  // normaliser, the same 280-character cap, required on a No and optional on
-  // a Yes. Lazily required, matching the direction this module already uses
-  // for './votes' (see the demo close rows in the by-id handler above).
-  router.post('/api/issues/:id/vote', governanceVoteLimiter, communities.requireIssueMembership(pool), async (req, res) => {
-    const { vote } = req.body;
-    if (!['up', 'down'].includes(vote)) {
-      return res.status(400).json({ error: 'Vote must be "up" or "down"' });
-    }
-    const votesModule = require('./votes');
-    const normalized = votesModule.normalizeVoteReason(req.body?.reason);
-    if (normalized.error) return res.status(400).json({ error: normalized.error });
-    const reason = normalized.reason;
-
+  const voteOnIssue = async (req, res, { vote, reason, toggles }) => {
     const issueId = positiveIssueId(req.params.id);
     if (!issueId) return res.status(404).json({ error: 'Issue not found' });
+    const side = vote === 'yes' ? 'up' : vote === 'no' ? 'down' : null;
 
     try {
       // Join to apps so we have the slug for the WS broadcast below;
@@ -2407,12 +2421,10 @@ function issueRoutes(config) {
       );
       if (!issueRows.length) return res.status(404).json({ error: 'Issue not found' });
       const issue = issueRows[0];
-      // A private member does not vote on a public app (communities.js).
-      const privateRefusal = await communities.privateVoteRefusal(pool, issue.app_id, req.user?.id);
-      if (privateRefusal) return res.status(403).json(privateRefusal);
-      // A public app's vote counts from a verified account (communities.js).
-      const identityRefusal = await communities.identityVoteRefusal(pool, issue.app_id, req.user?.id);
-      if (identityRefusal) return res.status(403).json(identityRefusal);
+      // Taking a vote back is never refused here, as a change's is not: these
+      // decide whose vote may COUNT, and that only ever removes one.
+      const refusal = side ? await voteRequest.voteRefusal(pool, issue.app_id, req.user?.id) : null;
+      if (refusal) return res.status(403).json(refusal);
 
       // A vote can be the transition that decrypts and applies a proposed
       // secret value. api:access deliberately excludes credential management,
@@ -2421,57 +2433,79 @@ function issueRoutes(config) {
         return res.status(403).json({ error: 'credential_management_not_available_via_cli' });
       }
 
-      // The governance machine records the vote, decides the toggle and the
-      // No's line under its lock, and applies when the vote decides it.
+      // The governance machine records the vote, decides what the same side
+      // again means and applies when the vote decides it, under its lock.
       if (isGovernanceKind(issue.kind)) {
         const reply = await workflow().voteOnProposal(issue, req.user,
-          { vote, reason, requestKey: req.get('Idempotency-Key') || undefined });
+          { vote: side, reason, exact: !toggles, requestKey: req.get('Idempotency-Key') || undefined });
         // "Vote on a change" counts it now, as a vote on a request or a
         // change does below (challengeScorer.scoreOnVote, idempotent: a
         // replayed vote credits nothing twice). Not a retraction, not one
-        // still pending. A lost one is credited at the rule's next pass.
-        if (reply.status === 200 && reply.body?.ok && !reply.body.toggled) await challengeScorer.scoreOnVote(pool, config);
+        // that changed nothing, not one still pending. A lost one is
+        // credited at the rule's next pass.
+        const { ok, toggled, retracted, unchanged } = reply.body || {};
+        if (reply.status === 200 && ok && !toggled && !retracted && unchanged === undefined) {
+          await challengeScorer.scoreOnVote(pool, config);
+        }
         return res.status(reply.status).json(reply.body);
       }
 
       if (issue.status !== 'open') {
-        return res.status(409).json({ error: 'Issue is not open' });
+        return res.status(409).json(side
+          ? voteRequest.notUpForVote('Issue is not open', 'closed')
+          : voteRequest.voteLocked('This vote has ended, so yours stays as it is.'));
       }
 
-      // Toggle off when re-voting the same direction.
-      const { rows: existing } = await pool.query(
-        'SELECT vote FROM issue_votes WHERE issue_id = $1 AND user_id = $2',
+      const { rows: [existing] } = await pool.query(
+        'SELECT vote, reason FROM issue_votes WHERE issue_id = $1 AND user_id = $2',
         [issue.id, req.user.id]
       );
+      const same = !!existing && existing.vote === side;
 
-      if (existing.length && existing[0].vote === vote) {
+      // Taken back: asked for, or the older shape's same side again.
+      if (!side || (same && toggles)) {
+        if (!existing) return res.json({ ok: true, unchanged: true });
         await pool.query(
           'DELETE FROM issue_votes WHERE issue_id = $1 AND user_id = $2',
           [issue.id, req.user.id]
         );
         pushIssueUpdate({ action: 'voted', appSlug: issue.app_slug, appId: issue.app_id, issueId: issue.id, toggled: true });
-        return res.json({ ok: true, toggled: true });
+        return res.json(side
+          ? { ok: true, toggled: true }
+          : { ok: true, retracted: true, vote: existing.vote === 'down' ? 'no' : 'yes' });
+      }
+
+      // The same side again, as a change's (routes/votes.js recordVote): new
+      // words replace the line and nothing is announced; none keep it.
+      if (same) {
+        if (!reason || reason === existing.reason) return res.json({ ok: true, unchanged: true });
+        await pool.query(
+          'UPDATE issue_votes SET reason = $3 WHERE issue_id = $1 AND user_id = $2',
+          [issue.id, req.user.id, reason]
+        );
+        pushIssueUpdate({ action: 'voted', appSlug: issue.app_slug, appId: issue.app_id, issueId: issue.id, vote: side });
+        return res.json({ ok: true, unchanged: false, reasonUpdated: true });
       }
 
       // A flip REPLACES the line rather than keeping it: the old sentence
-      // argued for the side this vote just left. (votes.js keeps an earlier
-      // line on a same-side re-cast; here that click is the toggle above.)
+      // argued for the side this vote just left.
       const { rows: recordedVotes = [] } = await pool.query(
         `INSERT INTO issue_votes (issue_id, user_id, vote, reason) VALUES ($1, $2, $3, $4)
          ON CONFLICT (issue_id, user_id) DO UPDATE
            SET vote = EXCLUDED.vote, reason = EXCLUDED.reason, created_at = NOW()
          RETURNING id`,
-        [issue.id, req.user.id, vote, reason]
+        [issue.id, req.user.id, side, reason]
       );
 
       // issue_votes is a current-state row: a flip moves its timestamp and a
-      // same-side click deletes it. Also send each real cast to the best-effort
-      // append-only action log, so a successfully captured day survives that.
+      // vote taken back deletes it. Also send each real cast to the
+      // best-effort append-only action log, so a successfully captured day
+      // survives that.
       events.record(pool, {
         type: events.EVENT_TYPES.ISSUE_VOTE_CAST,
         userId: req.user.id,
         appId: issue.app_id,
-        metadata: { vote, issueId: issue.id, issueVoteId: recordedVotes[0]?.id || null },
+        metadata: { vote: side, issueId: issue.id, issueVoteId: recordedVotes[0]?.id || null },
       });
 
       const voteSubject = `issue: "${issue.title}"`;
@@ -2488,7 +2522,7 @@ function issueRoutes(config) {
         { type: 'governance', ref: issue.id }
       );
 
-      pushIssueUpdate({ action: 'voted', appSlug: issue.app_slug, appId: issue.app_id, issueId: issue.id, vote });
+      pushIssueUpdate({ action: 'voted', appSlug: issue.app_slug, appId: issue.app_id, issueId: issue.id, vote: side });
 
       // "Vote on a change" counts a vote on a request too, now rather than
       // on the rule's next pass (#3569; challengeScorer.scoreOnVote). After
@@ -2502,7 +2536,14 @@ function issueRoutes(config) {
       log.error('issues', 'Vote failed', { message: err.message });
       res.status(500).json({ error: 'Internal server error' });
     }
+  };
+  router.post('/api/issues/:id/vote', governanceVoteLimiter, communities.requireIssueMembership(pool), async (req, res) => {
+    const asked = voteRequest.readVote(req.body, { decision: true });
+    if (asked.error) return res.status(400).json({ error: asked.error });
+    return voteOnIssue(req, res, asked);
   });
+  router.delete('/api/issues/:id/vote', governanceVoteLimiter, communities.requireIssueMembership(pool), (req, res) => (
+    voteOnIssue(req, res, { vote: null, reason: null, toggles: false })));
 
   // ----------------------------------------------------------------
   // GET /api/apps/:slug/github-issues

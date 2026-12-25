@@ -409,7 +409,7 @@ test('a vote the server takes publishes voteSaved once, with the epoch it sent',
   const h = savedHarness();
   const ok = await h.AppView.castVote(7, 'yes', 3, { reason: null });
   assert.equal(ok, true);
-  assert.deepEqual(h.saved, [[7, 'yes', 3]], 'the epoch that went in the POST body');
+  assert.deepEqual(h.saved, [[7, 'yes', 3, 'change']], 'the epoch that went in the POST body, and what it was on');
   assert.equal(h.AppView._ownVotes.get(7).epoch, 3, 'the page keeps the epoch it voted at');
   assert.equal(h.AppView._ownVotes.get(7).vote, 'yes');
 });

@@ -166,6 +166,8 @@ function loadIssues({ row = null, gatedApp = { id: 1, slug: 'demo' }, staging = 
     // the row, through the real field builder.
     communityMemberCount: async () => 3,
     explicitApprovalRowFields: realGovernance.explicitApprovalRowFields,
+    // Whether the reader's own vote decides it, as a change's row says.
+    viewerDecides: realGovernance.viewerDecides,
     computeGate: (gov, active, yes, no, openedAt, now, opts = {}) => ({
       memberFloor: opts.explicitApproval ? { applies: true, otherYes: opts.otherYes || 0, met: false } : null,
       required: 2,

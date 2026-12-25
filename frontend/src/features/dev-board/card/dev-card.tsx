@@ -80,7 +80,7 @@ import type {
   TitleEditTarget,
   TitleSpec,
 } from './model';
-import { pillWithSavedVote, savedSideFor, shownPill, votedSide } from './model';
+import { pillWithSavedVote, savedSideFor, sendingKeyOf, shownPill, voteCallOf, votedSide } from './model';
 
 /** Layout-timed on the client; a no-op under the server renderer, warning-free. */
 const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
@@ -621,8 +621,9 @@ export const BADGE_MAX = 4;
  * chosen on open, the line box under it once a side is picked, and Cancel
  * beside one button that reads "Vote", then "Vote yes" or "Vote no" with the
  * switch. A viewer who already voted opens on their side. The two sides are the SAME two
- * ActionSpecs the pills were (`castVote` / `castIssueVote`, with the
- * reviewed revision in their args), so the server's head-revision guard and
+ * ActionSpecs the pills were (./model.ts VOTE_CALLS: a change's `castVote`,
+ * with the reviewed revision in its args, or a group decision's
+ * `castIssueVote`), so the server's head-revision guard and
  * the tally in each label are untouched. A Yes is two taps (pick Yes, then
  * send), and the box appears once a side is picked: optional on a Yes and
  * required on a No.
@@ -649,15 +650,6 @@ export const BADGE_MAX = 4;
  * No with the same line a group's does; on a change Homeroom bot built, that
  * line goes on to the bot (routes/votes.js), whoever's No it is.
  */
-/**
- * How many POSITIONAL arguments sit before the options bag, per vote call.
- * `castVote(sessionId, vote, expectedEpoch, opts)` takes three;
- * `castIssueVote(issueId, vote, opts)` takes two. The card models leave
- * trailing slots out, so `send` pads to this count and appends the bag —
- * a single constant here would put the line in the epoch's place.
- */
-const VOTE_ARITY: Record<string, number> = { castVote: 3, castIssueVote: 2 };
-
 /** The most a reason may hold (the server's VOTE_REASON_MAX). */
 const REASON_MAX = 280;
 
@@ -745,7 +737,7 @@ export function VoteButton({ yes, no, face = null }: { yes: ActionSpec; no: Acti
   // B7, #3977: a change on a project that is just the viewer's, whose Yes is
   // the one it needs. Nobody to vote with, so it is worded as approving it,
   // but the gesture is a group's: this button opens the same picker.
-  const approve = !!yes.approve && yes.act?.fn === 'castVote';
+  const approve = !!yes.approve;
   // #1688: the viewer's Yes was on an EARLIER version of the proposal. The
   // face asks "Still yes?", the switch reads "Still yes" / "Not this time",
   // and a Yes sent without a line keeps the earlier one — the server carries
@@ -757,15 +749,14 @@ export function VoteButton({ yes, no, face = null }: { yes: ActionSpec; no: Acti
   const reasonId = `dev-vote-reason-${String(yes.act?.args?.[0] ?? 'x')}`;
   // #2603: a governance vote carries a line too — every proposal the group
   // votes on does. Anything else demoted into this button (there is nothing
-  // today) keeps the plain panel and the spec's own call.
-  const isVote = yes.act?.fn === 'castVote' || yes.act?.fn === 'castIssueVote';
-  // #6990: a decision's vote (a vote to close a request, a governance vote)
-  // keeps the side already chosen: the server takes the same side back when
-  // it is sent again, so the picker sends nothing for it.
-  const taken: 'yes' | 'no' | null = yes.act?.fn === 'castIssueVote' ? mine : null;
+  // today) keeps the plain panel and the spec's own call. What differs
+  // between a change's vote and a decision's is this row of ./model.ts
+  // VOTE_CALLS: nothing here asks which of the two it is.
+  const voteCall = voteCallOf(yes);
+  const isVote = !!voteCall;
   // #3984: this vote on its way (cards-store.ts voteSendingStore), from this
   // button or any other surface: the card, the change's page, a notification.
-  const sendKey = `${yes.act?.fn}:${String(yes.act?.args?.[0] ?? '')}`;
+  const sendKey = sendingKeyOf(yes);
   const sendingAll = useStoreState(voteSendingStore);
   const sending = isVote ? (sendingAll[sendKey] || null) : null;
   const startSide = (): 'yes' | 'no' | null => (face ? face.side : mine);
@@ -785,7 +776,7 @@ export function VoteButton({ yes, no, face = null }: { yes: ActionSpec; no: Acti
   // #7101: a Yes already on the row (or just saved) is not asked for twice.
   // Pressing Yes again says it is recorded and sends nothing; No and a change
   // of side go through as they always have.
-  const recordedYes = isVote && yes.act?.fn === 'castVote' && mine === 'yes';
+  const recordedYes = isVote && mine === 'yes';
   const noteAlready = () => {
     shut();
     (window as any).PlatformUI?.toast?.(t('project:card.vote.alreadyYes'));
@@ -794,7 +785,7 @@ export function VoteButton({ yes, no, face = null }: { yes: ActionSpec; no: Acti
   // castIssueVote(issueId, vote, { reason }): a string is the line to send,
   // null sends none without asking. Slots the model left out are filled in
   // so the options bag always lands LAST — which is why the count is read
-  // per function (VOTE_ARITY) rather than fixed at castVote's three.
+  // per call (VOTE_CALLS' `arity`) rather than fixed at castVote's three.
   //
   // #3984: a vote already on its way is not sent again.
   const send = (a: ActionSpec, reason: string | null) => {
@@ -810,11 +801,10 @@ export function VoteButton({ yes, no, face = null }: { yes: ActionSpec; no: Acti
     shut();
     if (btn?.isConnected) btn.focus({ preventScroll: true });
     if (!a.act) return;
-    if (!isVote) { call(a.act); return; }
+    if (!voteCall) { call(a.act); return; }
     if (voteSendingStore.get()[sendKey]) return;
     const args = [...(a.act.args || [])];
-    const positional = VOTE_ARITY[a.act.fn] ?? 3;
-    while (args.length < positional) args.push(null);
+    while (args.length < voteCall.arity) args.push(null);
     call({ fn: a.act.fn, args: [...args, { reason }] });
   };
   // The fallback's rows are the native action sheet's, and the line is then
@@ -824,7 +814,6 @@ export function VoteButton({ yes, no, face = null }: { yes: ActionSpec; no: Acti
   const pickTouch = (a: ActionSpec) => {
     if (a === yes && recordedYes) { noteAlready(); return; }
     shut();
-    if (taken && a === (taken === 'yes' ? yes : no)) return;
     call(a.act);
   };
   // The touch picker: a kit bottom sheet holding the same panel. The element
@@ -940,7 +929,7 @@ export function VoteButton({ yes, no, face = null }: { yes: ActionSpec; no: Acti
   const title = disabled && yes.title ? yes.title : approve
     ? (approved
       ? t('project:card.vote.title.approved')
-      : (mine === 'no' ? t('project:card.vote.title.notApproved') : t('project:card.vote.title.approve')))
+      : (mine === 'no' ? t('project:card.vote.title.notApproved') : t(voteCall?.approveTitle || 'project:card.vote.title.approve')))
     : mine
       ? (mine === 'yes' ? t('project:card.vote.title.votedYes') : t('project:card.vote.title.votedNo'))
       : prior === 'yes'
@@ -970,7 +959,6 @@ export function VoteButton({ yes, no, face = null }: { yes: ActionSpec; no: Acti
     const spec = side === 'yes' ? yes : no;
     if (!isVote) { send(spec, null); return; }
     if (side === 'yes' && recordedYes) { noteAlready(); return; }
-    if (taken && side === taken) { shut(); return; }
     if (side === 'no') {
       if (!noChoice) return;
       send(no, composeNoReason(whyTexts(t)[noChoice], line,
@@ -1003,7 +991,6 @@ export function VoteButton({ yes, no, face = null }: { yes: ActionSpec; no: Acti
       withLine={isVote}
       solo={!!yes.solo}
       approve={approve}
-      taken={taken}
       onSide={setSide}
       onLine={setLine}
       onNoChoice={setNoChoice}
@@ -1103,7 +1090,7 @@ export function VoteButton({ yes, no, face = null }: { yes: ActionSpec; no: Acti
  * `VoteButton`.
  */
 export function VotePicker({
-  yes, no, prior, uncounted = false, advisory = false, side, line, noChoice = null, reasonId, boxRef, tally, withLine, solo, approve = false, taken = null, onSide, onLine, onNoChoice, onBoxKey, onCancel, onSend,
+  yes, no, prior, uncounted = false, advisory = false, side, line, noChoice = null, reasonId, boxRef, tally, withLine, solo, approve = false, onSide, onLine, onNoChoice, onBoxKey, onCancel, onSend,
 }: {
   yes: ActionSpec;
   no: ActionSpec;
@@ -1123,8 +1110,6 @@ export function VotePicker({
   solo?: boolean;
   /** B7, #3977: the Yes is the viewer's approval (`ActionSpec.approve`). */
   approve?: boolean;
-  /** #6990: a decision's side the viewer already chose, which is not sent again. */
-  taken?: 'yes' | 'no' | null;
   onSide: (side: 'yes' | 'no') => void;
   onLine: (line: string) => void;
   onNoChoice: (choice: NoChoice) => void;
@@ -1161,7 +1146,7 @@ export function VotePicker({
       <div className="dev-vote-switch-label" id={headId}>{approve ? t('project:card.vote.picker.headApproval') : t('project:card.vote.picker.headVote')}</div>
       {(uncounted || advisory) ? (
         <p className="dev-vote-uncounted" data-vote-uncounted="">
-          {uncounted ? t('project:card.vote.picker.uncounted') : t('project:card.vote.picker.advisory')}
+          {uncounted ? t('project:card.vote.picker.uncounted') : t(voteCallOf(yes)?.advisory || 'project:card.vote.picker.advisory')}
         </p>
       ) : null}
       <div className="dev-vote-switch" role="group" aria-labelledby={headId}>
@@ -1235,9 +1220,8 @@ export function VotePicker({
         <button
           type="button"
           className={`dev-vote-reason-send dev-vote-reason-send-${side}`}
-          // The line is optional on a Yes. A No needs its answer first. A
-          // decision's side already chosen is kept, not sent again.
-          disabled={(withLine && !yesOn && !noChoice) || (!!taken && side === taken)}
+          // The line is optional on a Yes. A No needs its answer first.
+          disabled={withLine && !yesOn && !noChoice}
           onMouseDown={(event) => event.preventDefault()}
           onClick={onSend}
         >

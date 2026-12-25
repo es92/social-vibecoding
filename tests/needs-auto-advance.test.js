@@ -31,7 +31,7 @@ test('a saved vote keeps the change on screen; Next is the move', () => {
   // and returns true. It does not call goTo or goNext: the page waits for
   // the viewer's next press.
   const saved = slice(FLOW, 'const vote = async', 'const undo = async');
-  assert.match(saved, /onAnswered\?\.\(item\.id, item\.epoch\);\s*\n\s*return true;/,
+  assert.match(saved, /onAnswered\?\.\(target\);\s*\n\s*return true;/,
     'the saved vote is reported and returns, without a move');
   assert.ok(!/goTo\(|goNext\(/.test(saved), 'a saved vote never advances on its own');
   // The sheet's one control is Skip before a vote and Next after it.
@@ -54,7 +54,7 @@ test('Skip records nothing: it marks the change passed over and turns the page',
     'the change is marked passed over, not voted on');
   assert.match(skip, /goTo\(nextIndex\(run, index, now\)\);/,
     'and the flow moves on with that mark');
-  assert.ok(!/castVote|retractVote/.test(skip), 'Skip never reaches the vote API');
+  assert.ok(!/voteOn/.test(skip), 'Skip never reaches the vote API');
 });
 
 test('one move is in flight at a time, and it is released when it lands', () => {

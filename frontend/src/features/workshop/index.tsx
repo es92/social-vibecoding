@@ -49,7 +49,7 @@ import { useVisibilityHiddenClass } from '../../lib/visibility-store';
 import { voteMoved, withoutClosedVote } from '../../lib/work-state';
 import { WORK_CHANGED_EVENT } from '../messages/bot-shared';
 import {
-  govVoteSavedStore,
+  newlySavedVotes,
   publishVoteSaved,
   voteSavedStore,
 } from '../dev-board/card/cards-store';
@@ -129,9 +129,9 @@ export function WorkshopScreen() {
                 error={state.feedError}
                 capped={state.feedCapped}
                 onDone={leaveNeeds}
-                onAnswered={(id, epoch) => workshopController.answered(id, epoch)}
-                onRetracted={(id) => workshopController.retracted(id)}
-                onSettled={(id) => workshopController.settled(id)}
+                onAnswered={({ on, id, epoch }) => (on === 'decision' ? workshopController.answeredGov(id) : workshopController.answered(id, epoch))}
+                onRetracted={({ on, id }) => workshopController.retracted(id, on)}
+                onSettled={({ on, id }) => (on === 'decision' ? workshopController.answeredGov(id) : workshopController.settled(id))}
               />
             ) : null}
           </div>
@@ -310,10 +310,11 @@ export const workshopController = {
   /**
    * A vote taken back (the review flow's Undo, DELETE /api/sessions/:id/vote):
    * the change is owed again, so it may come back into every read, and the
-   * counts and the feed are read again quietly.
+   * counts and the feed are read again quietly. So is a vote to close.
    */
-  retracted(id: number) {
-    for (const key of [...answeredVotes]) {
+  retracted(id: number, on: 'change' | 'decision' = 'change') {
+    if (on === 'decision') answeredVotes.delete(answeredGovKey(id));
+    else for (const key of [...answeredVotes]) {
       if (Number(key.slice('proposal:'.length, key.indexOf('@'))) === id) answeredVotes.delete(key);
     }
     void this.refreshNeeds();
@@ -341,8 +342,8 @@ export const workshopController = {
     void this.refreshNeeds();
   },
   /**
-   * #6990: a group decision's vote the server SAVED (a vote to close, a
-   * decision's Votes card). Its row leaves the feed at once, as a change
+   * #6990: a group decision's vote the server SAVED (a vote to close, in the
+   * feed or on its page, or any other decision's). Its row leaves the feed at once, as a change
    * vote does through `answered`, and the counts are read again — so the
    * list and the sidebar badge stop asking together, instead of the badge
    * leaving while the list still shows the item.
@@ -444,30 +445,15 @@ if (typeof window !== 'undefined') {
  */
 let savedVoteSeqSeen = 0;
 voteSavedStore.subscribe(() => {
-  const saved = voteSavedStore.get();
-  let seen = savedVoteSeqSeen;
-  for (const [id, entry] of Object.entries(saved)) {
-    if (!entry || entry.seq <= seen) continue;
-    seen = entry.seq;
-    workshopController.answered(Number(id), entry.epoch);
+  const now = newlySavedVotes(voteSavedStore.get(), savedVoteSeqSeen);
+  savedVoteSeqSeen = now.seq;
+  for (const { on, id, epoch } of now.votes) {
+    // #6990: a group decision's row leaves the feed the same way, and its
+    // counts are read again, so the list and the sidebar badge drop it
+    // together.
+    if (on === 'decision') workshopController.answeredGov(id);
+    else workshopController.answered(id, epoch);
   }
-  savedVoteSeqSeen = seen;
-});
-
-// #6990: a group decision the server saved (cards-store.ts
-// govVoteSavedStore), shown or not — the same pattern as the change votes
-// above. Its row leaves the Communities Needs you feed and its counts are
-// read again, so the list and the sidebar badge drop it together.
-let govVoteSeqSeen = 0;
-govVoteSavedStore.subscribe(() => {
-  const saved = govVoteSavedStore.get();
-  let seen = govVoteSeqSeen;
-  for (const [id, entry] of Object.entries(saved)) {
-    if (!entry || entry.seq <= seen) continue;
-    seen = entry.seq;
-    workshopController.answeredGov(Number(id));
-  }
-  govVoteSeqSeen = seen;
 });
 
 // 11 Nov 2026 (one model): a change whose vote a `work_state` push says

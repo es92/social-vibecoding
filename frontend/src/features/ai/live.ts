@@ -22,7 +22,7 @@
  *   - Homeroom bot started or finished work for you (WORK_CHANGED_EVENT,
  *     which app.js also sends when its socket reconnects);
  *   - you voted, or took a vote back, anywhere on this page (the board's
- *     voteSavedStore / govVoteSavedStore, published as the server saves
+ *     voteSavedStore, published as the server saves
  *     it): the row is taken out of Needs you at once (`voted`, YOUR VOTE
  *     below), and the read follows;
  *   - the chat with the bot had a message: a private thread is listed
@@ -62,7 +62,7 @@
 
 import { useEffect, useRef } from 'react';
 
-import { govVoteSavedStore, voteSavedStore } from '../dev-board/card/cards-store';
+import { newlySavedVotes, voteSavedStore } from '../dev-board/card/cards-store';
 import { watch } from '../../lib/live-reads';
 import { isWorkStatePush, type WorkStatePush } from '../../lib/work-state';
 import { WORK_CHANGED_EVENT } from '../messages/bot-shared';
@@ -143,44 +143,19 @@ export function withoutVoted<T extends { kind: string; id: number }>(needs: T[] 
   return left.length === needs.length ? needs : left;
 }
 
-interface SavedEntry { seq: number }
-
-/**
- * Pure: the votes saved since `seen` (each entry's `seq` rises with every
- * save), and the highest seq now. A vote taken back leaves the map, which
- * is no new entry: the read the caller asks for brings its row back.
- */
-export function newlySaved(saved: Record<string, SavedEntry | undefined>, seen: number): { ids: Set<number>; seq: number } {
-  const ids = new Set<number>();
-  let seq = seen;
-  for (const [key, entry] of Object.entries(saved || {})) {
-    if (!entry || !(entry.seq > seen)) continue;
-    const id = Number(key);
-    if (Number.isInteger(id) && id > 0) ids.add(id);
-    if (entry.seq > seq) seq = entry.seq;
-  }
-  return { ids, seq };
-}
-
 /**
  * Every vote this page saves from now on, to `listener`, with what it
  * answered. Returns the function that stops it. A take-back calls it with
  * nothing answered, so the caller still reads again.
  */
 export function onVoteSaved(listener: (voted: Voted) => void): () => void {
-  let seenChange = newlySaved(voteSavedStore.get(), 0).seq;
-  let seenDecision = newlySaved(govVoteSavedStore.get(), 0).seq;
-  const offChange = voteSavedStore.subscribe(() => {
-    const now = newlySaved(voteSavedStore.get(), seenChange);
-    seenChange = now.seq;
-    listener({ sessions: now.ids, decisions: new Set() });
+  let seen = newlySavedVotes(voteSavedStore.get(), 0).seq;
+  return voteSavedStore.subscribe(() => {
+    const now = newlySavedVotes(voteSavedStore.get(), seen);
+    seen = now.seq;
+    const ids = (on: 'change' | 'decision') => new Set(now.votes.filter((v) => v.on === on).map((v) => v.id));
+    listener({ sessions: ids('change'), decisions: ids('decision') });
   });
-  const offDecision = govVoteSavedStore.subscribe(() => {
-    const now = newlySaved(govVoteSavedStore.get(), seenDecision);
-    seenDecision = now.seq;
-    listener({ sessions: new Set(), decisions: now.ids });
-  });
-  return () => { offChange(); offDecision(); };
 }
 
 /** Pure: whether a read lib/live-reads.ts corrects is one of the lists'. */

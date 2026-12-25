@@ -161,7 +161,7 @@ test('#3977: Approve opens the picker a group\'s vote opens, and reads Approved 
   // words, so the board's row (work-row.tsx) and the change page
   // (change-head.tsx, its Votes card), which both draw VoteButton, open the picker alike.
   const fn = CARD_SRC.slice(CARD_SRC.indexOf('export function VoteButton('), CARD_SRC.indexOf('export function VotePicker('));
-  assert.match(fn, /const approve = !!yes\.approve && yes\.act\?\.fn === 'castVote';/);
+  assert.match(fn, /const approve = !!yes\.approve;/);
   assert.equal((fn.match(/<button\b/g) || []).length, 1, 'no second, one-tap button');
   assert.match(fn, /onClick=\{toggle\}/, 'the press opens the picker (popover on desktop, sheet on touch)');
   assert.doesNotMatch(fn, /send\(yes, null\); \}\}/, 'the one tap is gone');
@@ -223,7 +223,7 @@ test('#3977: a solo Don\'t approve sends its note the way a group\'s No sends it
   // #5809: a No is sent as the answer it picked, then the line.
   const fn = CARD_SRC.slice(CARD_SRC.indexOf('export function VoteButton('), CARD_SRC.indexOf('export function VotePicker('));
   assert.match(fn, /const spec = side === 'yes' \? yes : no;/);
-  assert.match(fn, /const isVote = yes\.act\?\.fn === 'castVote' \|\| yes\.act\?\.fn === 'castIssueVote';/, 'castVote: the line goes with it');
+  assert.match(fn, /const voteCall = voteCallOf\(yes\);\s+const isVote = !!voteCall;/, 'a vote, whatever it is on: the line goes with it');
   assert.match(fn, /if \(!isVote\) \{ send\(spec, null\); return; \}/);
   assert.match(fn, /if \(side === 'no'\) \{\s*if \(!noChoice\) return;\s*send\(no, composeNoReason\(whyTexts\(t\)\[noChoice\], line,/,
     'a No sends its answer and its line, approval or not');

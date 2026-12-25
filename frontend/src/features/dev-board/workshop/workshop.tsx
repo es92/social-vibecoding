@@ -72,11 +72,11 @@ import { gridStore } from '../../home/grid-store';
 import { homePinsStore, setHomePin } from '../../home/home-pins-store';
 import { useSidebarRows } from '../../nav/sidebar-rows';
 import type { StagedObject } from '../../messages/types';
-import { devKanbanStore, devWorkshopStore, govVoteSavedStore, voteSavedStore } from '../card/cards-store';
+import { devKanbanStore, devWorkshopStore, voteSavedStore } from '../card/cards-store';
 import { DevActionsRow, DevPlusMenu } from '../actions-row';
 import { useDevActions } from '../actions-store';
 import { callAppView } from '../card/fold';
-import type { DevCardModel, DevKanbanView, DevWorkshopView, ListRow, WorkshopTheme } from '../card/model';
+import { savedVoteKey, type DevCardModel, type DevKanbanView, type DevWorkshopView, type ListRow, type WorkshopTheme } from '../card/model';
 import { CardSkeleton } from '../card/skeleton';
 import { useWorkshopGroup } from './group-mode-store';
 import { communityScopeStore, describe as describeCommunity, describeApps, openSwitcher } from '../../workshop/community-scope';
@@ -1000,10 +1000,10 @@ export const PRIVATE_PAGE = '@private';
  * row, or null when none of them is the same vote. It matches the way
  * `needsRowKey` names a row: a vote addressed to a change (`askAbout.kind`
  * `'proposal'`, the session id in `ref`) at the epoch its Yes act carries
- * (castVote's third argument). A governance row — a group decision — never
- * matches, and neither does a change at a NEWER epoch than the vote: the
- * card moved under the vote and asks again. Where either side has no epoch
- * the id alone decides, as the seen record does (needs-seen.ts).
+ * (castVote's third argument), or to a group decision (`'gov'`, #6990) by its
+ * id, which has no epoch. A change at a NEWER epoch than the vote never
+ * matches: the card moved under the vote and asks again. Where either side
+ * has no epoch the id alone decides, as the seen record does (needs-seen.ts).
  */
 export function savedVoteFor(
   row: {
@@ -1013,12 +1013,14 @@ export function savedVoteFor(
   } | null | undefined,
   saved: Record<string, { vote: 'yes' | 'no'; epoch: number | null }> | null | undefined,
 ): 'yes' | 'no' | null {
-  if (!row || row.kind !== 'vote' || !row.askAbout || row.askAbout.kind !== 'proposal') return null;
-  if (row.askAbout.ref == null || !saved) return null;
-  const entry = saved[String(row.askAbout.ref)];
+  if (!row || row.kind !== 'vote' || !row.askAbout || row.askAbout.ref == null || !saved) return null;
+  const { kind, ref } = row.askAbout;
+  const decision = kind === 'gov' || kind === 'governance';
+  if (!decision && kind !== 'proposal') return null;
+  const entry = saved[savedVoteKey(ref, decision ? 'decision' : 'change')];
   if (!entry || (entry.vote !== 'yes' && entry.vote !== 'no')) return null;
   const args = row.yes && row.yes.act && Array.isArray(row.yes.act.args) ? row.yes.act.args : [];
-  const rowEpoch = typeof args[2] === 'number' ? args[2] : null;
+  const rowEpoch = !decision && typeof args[2] === 'number' ? args[2] : null;
   const savedEpoch = entry.epoch == null ? null : Number(entry.epoch);
   if (rowEpoch != null && savedEpoch != null && rowEpoch !== savedEpoch) return null;
   return entry.vote;
@@ -1029,37 +1031,18 @@ export function savedVoteFor(
  * already answers taken out — the one pure rule both places that strip it
  * use, the module-level listener over `devWorkshopStore` below and mount.ts
  * `publishWorkshop` at the door. The match is `savedVoteFor`'s own: a row at
- * a newer epoch than the vote stays and asks again, and a governance row — a
- * group decision — always stays. Pure and cheap: the SAME array comes back
- * when nothing matches, so a store with no saved vote to strip republishes
- * nothing.
+ * a newer epoch than the vote stays and asks again. Pure and cheap: the SAME
+ * array comes back when nothing matches, so a store with no saved vote to
+ * strip republishes nothing.
  */
 export function withoutSavedVotes(
   queue: DevWorkshopView['queue'] | null | undefined,
   saved: Record<string, { vote: 'yes' | 'no'; epoch: number | null }> | null | undefined,
-  govSaved?: Record<string, { vote: 'yes' | 'no' }> | null,
 ): DevWorkshopView['queue'] {
   const rows = queue || [];
-  const govKeys = govSaved ? Object.keys(govSaved) : [];
-  if ((!saved || Object.keys(saved).length === 0) && govKeys.length === 0) return rows;
-  let out: DevWorkshopView['queue'] | null = null;
-  for (let idx = 0; idx < rows.length; idx++) {
-    // #6990: a group decision whose own vote was just saved — the same
-    // `askAbout.kind` needs-reel.tsx writes ('gov') — is answered too, and
-    // goes with the badge instead of waiting for the next read.
-    const row = rows[idx];
-    const ref = row && row.askAbout;
-    const refKind = ref ? String(ref.kind) : '';
-    const govAnswered = !!(govSaved && row && row.kind === 'vote' && ref
-      && (refKind === 'gov' || refKind === 'governance')
-      && govSaved[String(ref.ref)]);
-    if (!govAnswered && !savedVoteFor(row, saved)) {
-      if (out) out.push(row);
-      continue;
-    }
-    if (!out) out = rows.slice(0, idx);
-  }
-  return out || rows;
+  if (!saved || Object.keys(saved).length === 0) return rows;
+  const left = rows.filter((row) => !savedVoteFor(row, saved));
+  return left.length === rows.length ? rows : left;
 }
 
 // #5466: the project page's own copy of the queue hears a saved vote the way
@@ -1079,15 +1062,11 @@ export function withoutSavedVotes(
 function stripSavedQueue() {
   const cur = devWorkshopStore.get();
   if (!cur.queue) return; // nothing published yet: nothing kept to strip
-  const queue = withoutSavedVotes(cur.queue, voteSavedStore.get(), govVoteSavedStore.get());
+  const queue = withoutSavedVotes(cur.queue, voteSavedStore.get());
   if (queue === cur.queue) return;
   devWorkshopStore.set({ queue });
 }
 voteSavedStore.subscribe(stripSavedQueue);
-// #6990: a group decision's saved vote (cards-store.ts govVoteSavedStore)
-// strips its own row the same way, so the project's For you, its places
-// count and its Needs you deck agree with the sidebar badge at once.
-govVoteSavedStore.subscribe(stripSavedQueue);
 
 
 /**

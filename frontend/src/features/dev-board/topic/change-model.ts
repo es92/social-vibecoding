@@ -138,7 +138,7 @@ export function changeReplyCount(rows: TranscriptMessage[]): number {
  * page keeps, in the thread's one discussion: every person's reply, and of
  * what happened to the change only a plan posted, the ask for approval, the
  * preview being ready (with Try it), a vote with a written reason, and its
- * going live. A vote with no reason is the Votes card's to count, and a
+ * going live. Of the vote to close it, likewise, a vote with a reason. A vote with no reason is the Votes card's to count, and a
  * notice is its cards' to say.
  */
 export function keptOnRequest(msg: TranscriptMessage): boolean {
@@ -209,10 +209,17 @@ function voteReasonPost(vote: TranscriptMessage, reason: string): TranscriptMess
     flash: false,
     voteNote: false,
     voteReasonPost: true,
-    // #7221: the note above names the change, so this post is not tagged with
-    // it again; it shows only its time.
+    // #7221: the note above names what was voted on, so this post is not
+    // tagged with it again; it shows only its time.
     changeOf: null,
+    closeOf: null,
   };
+}
+
+/** What a row of a request's page was voted on: one of its changes, or (25 Dec 2026) the vote to close it. Null for any other row. */
+function votedOn(row: TranscriptMessage): string | null {
+  if (row.changeOf?.sessionId) return `change:${row.changeOf.sessionId}`;
+  return row.closeOf?.id ? `close:${row.closeOf.id}` : null;
 }
 
 /**
@@ -282,8 +289,7 @@ export function requestVotePosts(rows: TranscriptMessage[]): TranscriptMessage[]
       return;
     }
     const ev = row.event;
-    const sessionId = row.changeOf?.sessionId;
-    if (row.kind !== 'message' && sessionId && ev && ev.type === 'vote' && ev.actor) {
+    if (row.kind !== 'message' && votedOn(row) && ev && ev.type === 'vote' && ev.actor) {
       const reason = String(ev.reason || '').trim();
       if (reason) {
         out.push(voteNoteOf(row), voteReasonPost(row, reason));

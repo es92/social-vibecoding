@@ -32,37 +32,24 @@ function appViewMethod(view, head) {
   return view.slice(at, view.indexOf('\n  },\n', at));
 }
 
-test('castVote tells the Kudos history, only after the server took the vote', () => {
-  const fn = appViewMethod(
-    read('public/js/app-view.js'),
-    '  async castVote(sessionId, vote, expectedEpoch = null, opts = null) {',
-  );
-  assert.match(fn, /window\.Leaderboard\?\.invalidateHistory\?\.\(\);/);
-  assert.doesNotMatch(fn, /profileProposals/, 'the Your work screen is gone');
-  const refused = fn.indexOf('return false;', fn.indexOf('if (!res.ok)'));
-  const ordinary = fn.indexOf('Leaderboard?.invalidateHistory', fn.indexOf('await AppView.refreshDevData(\'vote\');'));
-  assert.ok(ordinary > refused, 'an ordinary refusal returns before it');
-  // The network catch is the function's last one; the reason resolver's own
-  // try/catch sits ahead of the vote and must not be mistaken for it.
-  const caught = fn.lastIndexOf('} catch {');
-  assert.ok(caught > -1 && ordinary < caught, 'and never in the catch: a vote that did not reach the server lists nothing');
-});
-
-test('castIssueVote does the same, only on an ok response', () => {
-  const fn = appViewMethod(
-    read('public/js/app-view.js'),
-    '  async castIssueVote(issueId, vote, opts = null) {',
-  );
-  assert.match(fn, /window\.Leaderboard\?\.invalidateHistory\?\.\(\);/);
-  // #6595: the view the vote was cast from re-reads at once, in the same
-  // gathered burst as its broadcast.
-  assert.match(fn, /App\._liveRefresh\('vote', null, \{ appSlug: [^\n]*issueNumber: targetN \}\)/);
-  const refused = fn.indexOf('PlatformUI.toast(PlatformI18n.errorText(data) ||');
-  const called = fn.indexOf('Leaderboard?.invalidateHistory');
-  const caught = fn.indexOf('} catch (err) {');
-  assert.ok(refused > -1, 'the refusal branch is found');
-  assert.ok(called > refused, 'never on a refused vote');
-  assert.ok(caught > -1 && called < caught, 'and never in the catch');
+// One path for a change's vote and a group decision's (25 Dec 2026).
+test('a vote tells the Kudos history, only after the server took it, whatever it is on', () => {
+  const view = read('public/js/app-view.js');
+  const after = appViewMethod(view, '  _rereadAfterVote(what, held) {');
+  assert.match(after, /window\.Leaderboard\?\.invalidateHistory\?\.\(\);/);
+  assert.doesNotMatch(after, /profileProposals/, 'the Your work screen is gone');
+  for (const head of ['  async _castOn(what, vote, expectedEpoch = null, opts = null) {', '  async _takeBackOn(what, expectedEpoch = null) {']) {
+    const fn = appViewMethod(view, head);
+    const told = fn.indexOf('AppView._rereadAfterVote(what, held);');
+    const refused = fn.lastIndexOf('return false;', told);
+    assert.ok(told > refused && refused > fn.indexOf('if (!res.ok)'), 'an ordinary refusal returns before it');
+    // The network catch is the function's last one; the reason resolver's own
+    // try/catch sits ahead of the vote and must not be mistaken for it.
+    assert.ok(told < fn.lastIndexOf('} catch {'), 'and never in the catch: a vote that did not reach the server lists nothing');
+  }
+  // #6595: the view a decision's vote was cast from re-reads at once, in the
+  // same gathered burst as its broadcast.
+  assert.match(after, /App\._liveRefresh\('vote', null, \{ appSlug, issueNumber: /);
 });
 
 test('approveChange tells the Kudos history under response.ok, through the window bridge', () => {

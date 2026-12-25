@@ -33,6 +33,7 @@ export interface GateInputs {
 export interface Voter {
   userId: number;
   existing: Vote | null;
+  reason: string | null;       // the line their vote carries
   qualifies: boolean;          // counts toward the gate (approver, not a test account)
   isAdmin: boolean;            // full admin: an Up satisfies a locked app
 }

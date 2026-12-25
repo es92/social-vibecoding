@@ -18,13 +18,19 @@
  *     panel, ×. Its rows are the card menu's (`AppView._govDecisionMenu`:
  *     Copy link, then the rows the vote's card in the list offers), so the
  *     disc carries `data-card-menu`. A decision draws no five steps under
- *     it: it is never planned or built, and its Votes card says where the
- *     vote stands and how it ended.
+ *     it: it is never planned or built, and its status card says where the
+ *     vote stands and how it ended. Before ⋯, the page's main action or how
+ *     the viewer voted, as a change's head has it (./status-card.tsx
+ *     StatusHead).
+ *   - `#gc-thread-status`: the status card over the reply box, which is where
+ *     a decision is voted on (25 Dec 2026), as a change is: the same card,
+ *     the same buttons, the same one yellow Vote (./decision-vote.ts).
  *
  * Then the root post, the card a request's and a change's page show under
  * the head (`.dev-thread-card`): the vote's title, what it does in plain
- * words, who proposed it and when, and its Votes card (`./thread-changes.tsx`
- * GovVote) with the votes cast under it in the voters' own words. The
+ * words, who proposed it and when, the vote again while the status card is
+ * out of view (`./status-card.tsx` StatusVoteRow), and the votes cast under
+ * it in the voters' own words. The
  * replies follow in `#gc-thread-messages`, the proposal's own governance
  * thread.
  *
@@ -47,7 +53,11 @@ import { ThreadBarTile, threadProjectName } from './thread-card';
 import { ThreadRootPost } from './thread-root';
 import { ThreadExits, ThreadShowList } from './thread-exits';
 import { governanceView, outcomeLine, type GovernanceView } from './governance-model';
-import { GovVote } from './thread-changes';
+import { useActionPlaces } from './action-places';
+import { decisionStatus, useDecisionVote } from './decision-vote';
+import { StatusCard, StatusHead, StatusVoteRow, joinButton, useStatusViewer, type StatusButtons } from './status-card';
+import { statusView } from './status-card-model';
+import { voteButtons } from './status-parts';
 import { threadApp } from './thread-app';
 
 function host(id: string): Element | null {
@@ -66,7 +76,7 @@ function endedPill(g: GovernanceView, t: (id: string) => string): StatusPillStat
 }
 
 /** The sheet's header: what kind of vote this is and its number, its status, and ⋯. */
-export function GovernanceBar({ g }: { g: GovernanceView }): ReactNode {
+export function GovernanceBar({ g, shortcut = null }: { g: GovernanceView; shortcut?: ReactNode }): ReactNode {
   const t = useMessages('project');
   const pill = g.votes.open ? (g.pill as StatusPillState | null) : endedPill(g, translate);
   const project = threadProjectName();
@@ -82,7 +92,12 @@ export function GovernanceBar({ g }: { g: GovernanceView }): ReactNode {
       )}
       title={<div className="messages-thread-name line-clamp-2 dev-request-bar-title" data-gov-bar-title={g.id}>{g.title}</div>}
       sub={project ? <div className="messages-thread-sub">{project}</div> : null}
-      menu={g.menuKey ? <CardMenuButton menuKey={g.menuKey} label={t('project:topic.decision.bar.more')} /> : null}
+      menu={(
+        <>
+          {shortcut}
+          {g.menuKey ? <CardMenuButton menuKey={g.menuKey} label={t('project:topic.decision.bar.more')} /> : null}
+        </>
+      )}
       exits={<ThreadExits />}
     />
   );
@@ -246,13 +261,36 @@ function viewOf(row: any): GovernanceView {
  * caller that already has it (the tests).
  */
 export function GovernanceHead({ row, view = null }: { row: any; view?: GovernanceView | null }): ReactNode {
-  const g = view || viewOf(row);
+  const slug = threadApp().slug || '';
+  // 25 Dec 2026: the vote is where a change's is: in the status card over the
+  // reply box, in the head, and in this card's foot, drawn from one view by
+  // the change's own pieces (./decision-vote.ts). The rest of the page (the
+  // head's pill, its ⋯, how it ended) is drawn from the row that vote was
+  // read from, so the two never say different counts.
+  const vote = useDecisionVote(slug || null, Number(view ? view.id : row && row.id) || null, { seed: row });
+  const g = view || viewOf(vote ? vote.row : row);
   const t = useMessages('project');
   const bar = host('gc-thread-bar');
   const who = g.by || t('project:topic.thread.page.someone');
+  const statusHost = host('gc-thread-status');
+  const viewer = useStatusViewer(slug);
+  const standing = vote ? decisionStatus(vote, 'other') : null;
+  const status = statusView({
+    kind: 'change',
+    row: null,
+    decision: { about: 'other', outcome: g.votes.outcome },
+    tally: { yes: g.votes.yes, needed: g.votes.need },
+    myVote: g.votes.mine,
+    ...(standing || {}),
+    viewer: { signedIn: viewer.signedIn, member: viewer.member },
+    can: { join: viewer.canJoin, ...(standing ? standing.can : {}) },
+  });
+  const buttons: StatusButtons = { ...(vote ? voteButtons(vote) : {}), join: joinButton(slug, t('core:join.prompt.join')) };
+  const places = useActionPlaces(status);
   return (
     <>
-      {bar ? createPortal(<GovernanceBar g={g} />, bar) : null}
+      {bar ? createPortal(<GovernanceBar g={g} shortcut={<StatusHead buttons={buttons} places={places} />} />, bar) : null}
+      {statusHost ? createPortal(<StatusCard view={status} buttons={buttons} places={places} />, statusHost) : null}
       <ThreadRootPost className="dev-thread-card" attrs={{ 'data-gov-root': g.id, 'data-thread-card': 'decision' }} author={who}>
         <div className="messages-message-head">
           <span className="messages-message-author">{who}</span>
@@ -266,7 +304,9 @@ export function GovernanceHead({ row, view = null }: { row: any; view?: Governan
           <span>{t('project:topic.decision.card.proposedBy', { name: who })}</span>
           {g.atText ? <time dateTime={g.at || undefined}>{g.atText}</time> : null}
         </p>
-        <GovVote g={g} />
+        <div data-gov-vote={g.id} data-gov-outcome={vote ? vote.outcome : g.votes.outcome}>
+          <StatusVoteRow view={status} buttons={buttons} places={places} />
+        </div>
         {g.roster ? <div className="dev-topic-roster"><Roster r={g.roster} /></div> : null}
       </ThreadRootPost>
     </>

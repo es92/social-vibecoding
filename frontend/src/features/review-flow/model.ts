@@ -14,7 +14,8 @@
 
 // Type only: the reel imports the project screen, which imports this flow.
 import type { NeedsFeedItem } from '../workshop/needs-reel';
-import { changeFromFeed, cleanTitle, type ChangeModel } from '../dev-board/card/change';
+import { changeFromFeed, cleanTitle, plainSummary, type ChangeModel } from '../dev-board/card/change';
+import { changeHref } from '../../lib/change-href';
 
 export type Box = { x: number; y: number; w: number; h: number };
 export type Region = {
@@ -89,6 +90,31 @@ export interface ReviewItem extends ChangeModel {
    * every other item.
    */
   request: number | null;
+}
+
+/**
+ * Whether the run asks for its vote here: a change, or (25 Dec 2026) a vote
+ * to close a request, which is cast, taken back and skipped as a change's
+ * is. Every other group decision opens its own page (`pageItems`). Pure.
+ */
+export function votesHere(item: Pick<ReviewItem, 'kind' | 'request'>): boolean {
+  return item.kind !== 'governance' || !!item.request;
+}
+
+/** What an item's vote is on, as AppView's one vote path takes it (public/js/app-view.js voteOn). Pure. */
+export interface VoteTarget { on: 'change' | 'decision'; id: number; epoch: number | null }
+
+export function voteTarget(item: Pick<ReviewItem, 'kind' | 'id' | 'epoch'>): VoteTarget {
+  return item.kind === 'governance'
+    ? { on: 'decision', id: item.id, epoch: null }
+    : { on: 'change', id: item.id, epoch: item.epoch };
+}
+
+/** The page an item's vote is read on: the change's own, or the request a vote would close. Pure. */
+export function itemHref(item: Pick<ReviewItem, 'app' | 'id' | 'number' | 'request'>): string {
+  return item.request
+    ? `#app/${encodeURIComponent(item.app.slug)}/dev/issues/${item.request}`
+    : changeHref(item.app.slug, item.id, item.number);
 }
 
 /**
@@ -265,7 +291,11 @@ export function toReviewItems(
       benefit?: { kind?: string; area?: string; before?: string; after?: string } | null;
     };
     const claim = Array.isArray(shots.claims) && shots.claims[0] ? shots.claims[0].claim || '' : '';
-    const facts = changeFromFeed(item);
+    const closing = closeRequestOf(item);
+    const read = changeFromFeed(item);
+    // A vote to close a request is about why: its proposer's own reason.
+    const why = closing ? plainSummary((item.decision as { reason?: string | null } | undefined)?.reason) : '';
+    const facts = why ? { ...read, summary: why } : read;
     const { summary } = facts;
     const words = `${item.title || ''} ${summary}`;
     // The title shot's own still: the run's crop of the first change (the
@@ -308,13 +338,14 @@ export function toReviewItems(
       picture,
       line: changeLine(claim, summary),
       claims: (Array.isArray(shots.claims) ? shots.claims : []).map((c) => changeLine(c && c.claim, '')),
-      request: closeRequestOf(item),
+      request: closing,
     };
   });
 }
 
 /**
- * The feed's items the run cannot draw: a group decision, competing changes
+ * The feed's items the run cannot draw: a group decision (but a vote to close
+ * a request, which the run asks for, `votesHere`), competing changes
  * for one request, and a question Homeroom bot asked. Each is decided on its
  * own page, so Needs you lists them with a way there instead of skipping them
  * (#6344). `t` is the caller's translator, so this stays pure.
@@ -585,8 +616,8 @@ export function takeRead(run: RunStanding, read: ReviewItem[]): { list: ReviewIt
   const list = growRun(run.list, read);
   if (list === run.list) return { list, open: null };
   const here = run.list[run.index];
-  if (!run.done && !!here && here.kind !== 'governance') return { list, open: null };
-  const first = list.findIndex((it) => it.kind !== 'governance' && !run.votes[it.key] && !run.skipped[it.key]);
+  if (!run.done && !!here && votesHere(here)) return { list, open: null };
+  const first = list.findIndex((it) => votesHere(it) && !run.votes[it.key] && !run.skipped[it.key]);
   return { list, open: first >= 0 ? first : null };
 }
 
@@ -602,14 +633,14 @@ export function largestRegion(screen: ReviewScreen): Box | null {
 
 /**
  * The next change after `index` that still has no vote, wrapping round once
- * to the ones behind you; -1 when every other one has a vote from you. Group
- * decisions are skipped: they open their own page and none is voted on here.
+ * to the ones behind you; -1 when every other one has a vote from you. The
+ * group decisions the run does not ask for are skipped (`votesHere`).
  */
 export function nextIndex(items: ReviewItem[], index: number, votes: Record<string, unknown> = {}): number {
   for (let step = 1; step < items.length; step++) {
     const i = (index + step) % items.length;
     const it = items[i];
-    if (!it || it.kind === 'governance' || votes[it.key]) continue;
+    if (!it || !votesHere(it) || votes[it.key]) continue;
     return i;
   }
   return -1;
@@ -618,7 +649,7 @@ export function nextIndex(items: ReviewItem[], index: number, votes: Record<stri
 /**
  * The change a trail of keys leads back to: `keys` is the run's changes in
  * the order they were shown, and the last of them that is still in `run`
- * (and is not a group decision) is the one. Returns its index in `run`, and
+ * (and is voted on here) is the one. Returns its index in `run`, and
  * the keys that were not used, so going on again passes over what it
  * skipped. Nothing left gives -1.
  */
@@ -628,7 +659,7 @@ export function trailIndex(run: ReviewItem[], keys: string[]): { index: number; 
     const key = rest[rest.length - 1];
     rest = rest.slice(0, -1);
     const i = run.findIndex((it) => it.key === key);
-    if (i >= 0 && run[i].kind !== 'governance') return { index: i, rest };
+    if (i >= 0 && votesHere(run[i])) return { index: i, rest };
   }
   return { index: -1, rest: [] };
 }

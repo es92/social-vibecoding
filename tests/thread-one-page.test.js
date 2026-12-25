@@ -63,8 +63,8 @@ test('D3: the stream tags a change\'s rows with it, and keeps a reply on it apar
   const src = read('frontend/src/features/group-chat/transcript.tsx');
   const rows = src.slice(src.indexOf('export function RequestRows('), src.indexOf('#4455: something that happened to a change'));
   // #7216: a vote's reason is the voter's own post, noted with the vote line.
-  assert.match(rows, /requestStream\(requestVotePosts\(foldRepeats\(view\.messages\)\)\.filter\(\(m\) => !m\.changeOf \|\| keptOnRequest\(m\)\)\)/);
-  assert.match(rows, /<ChangeEvent key=\{key\} msg=\{msg\} changeId=\{msg\.changeOf\.sessionId\} tag=\{tagOf\(msg\)\} \/>/);
+  assert.match(rows, /requestStream\(requestVotePosts\(foldRepeats\(view\.messages\)\)\.filter\(\(m\) => !\(m\.changeOf \|\| m\.closeOf\) \|\| keptOnRequest\(m\)\)\)/);
+  assert.match(rows, /<ChangeEvent key=\{key\} msg=\{msg\} changeId=\{msg\.changeOf\?\.sessionId \?\? null\} tag=\{tagOf\(msg\)\} \/>/);
   // #6236: a post about one of the request's changes also gets the See the
   // vote line (seeVote) instead of the vote card. #7221: the reason post right
   // under its vote's note takes no tag, because the note names the change.
@@ -83,7 +83,7 @@ test('D3: the stream tags a change\'s rows with it, and keeps a reply on it apar
   publishRequestChanges(10, [{ id: 91, number: 6063, title: 'Dark mode' }, { id: 92, number: null }]);
   const head = read(`${TOPIC}/request-head.tsx`);
   assert.match(head, /publishRequestChanges\(r\.number, layout\.changes\);/);
-  assert.match(head, /GroupChat\?\.setThreadMembers\?\.\('issue', r\.number, layout\.changes\.map\(\(c\) => c\.id\)\)/);
+  assert.match(head, /GroupChat\?\.setThreadMembers\?\.\('issue', r\.number, layout\.changes\.map\(\(c\) => c\.id\), closeKey/);
 });
 
 function groupChat() {
@@ -135,6 +135,36 @@ test('D3: a row of one of its changes reads as that change\'s, and a live one re
   assert.equal(gc._threadState('issue', 10).messages.length, 1, 'a row already held is not added twice');
   gc.setThreadMembers('issue', 10, []);
   assert.equal(gc._threadMembers.size, 0);
+});
+
+test('25 Dec 2026: a vote cast on closing the request reads in its discussion as a vote on one of its changes does', () => {
+  const gc = groupChat();
+  const { keptOnRequest, requestVotePosts, changeLine } = loadTsx(`${TOPIC}/change-model.ts`);
+  const plain = (v) => JSON.parse(JSON.stringify(v));
+  const line = (content, extra = {}) => gc._messageView({ id: 8, content, msg_type: 'vote', created_at: '2026-12-25T10:00:00Z', thread_type: 'governance', thread_ref: 5, ...extra }, { language: 'request' });
+  const no = line('maya voted no on close proposal for request #10: “Not yet: we still use it”');
+  assert.deepEqual(plain(no.closeOf), { id: 5 });
+  assert.equal(no.changeOf, undefined);
+  assert.deepEqual([no.event.type, no.event.actor, no.event.vote, no.event.reason], ['vote', 'maya', 'no', 'Not yet: we still use it']);
+  // One from before 25 Dec 2026, when the line said up or down.
+  const old = line('dewi voted up on close proposal for request #10: “Covered elsewhere.”');
+  assert.deepEqual([old.event.vote, old.event.reason], ['yes', 'Covered elsewhere.']);
+  // The voter's own post under the change page's vote line; without a reason, none.
+  const posts = requestVotePosts([no]);
+  assert.deepEqual(posts.map((m) => [m.kind, m.voteNote === true, m.kind === 'message' ? m.text : changeLine(m).id]), [
+    ['vote', true, 'project:topic.change.line.votedNo'], ['message', false, 'Not yet: we still use it'],
+  ]);
+  assert.equal(keptOnRequest(line('maya voted yes on close proposal for request #10')), false, 'a bare vote is the tally\'s to count, as a change\'s is');
+  assert.equal(message('project:topic.request.stream.onClose'), 'on closing it');
+
+  // A live one lands there too; a reply on the vote stays folded under it.
+  gc.setThreadMembers('issue', 10, [91], [5]);
+  gc._intoRequestThreads({ type: 'chat', id: 50, content: 'maya voted no on close proposal for request #10: “x”', msgType: 'vote', thread: { type: 'governance', ref: 5 } });
+  gc._intoRequestThreads({ type: 'chat', id: 51, userId: 3, username: 'maya', content: 'A reply', msgType: 'message', thread: { type: 'governance', ref: 5 } });
+  gc._intoRequestThreads({ type: 'chat', id: 52, content: 'maya voted no on close proposal for request #9: “x”', msgType: 'vote', thread: { type: 'governance', ref: 6 } });
+  assert.deepEqual(plain(gc._threadState('issue', 10).messages.map((m) => m.id)), [50]);
+  // And the server reads exactly those.
+  assert.match(read('src/routes/chat.js'), /m\.thread_type = 'governance' AND m\.msg_type = 'vote'[\s\S]{0,300}gi\.kind = 'close_issue'/);
 });
 
 test('D1: a change\'s line has its pill and its own ⋯, and its title is no door', () => {
@@ -618,7 +648,7 @@ test('D2: a change built for a request lands on the request\'s page, at it; one 
   assert.ok(panel.indexOf('_draftHomeOf') < panel.indexOf('_requestHomeOf'), 'the draft home is read first');
   assert.match(panel, /if \(home\) return AppView\._openChangeOnRequest\(home, id\);/, 'the Workshop\'s side panel');
   const changes = read(`${TOPIC}/thread-changes.tsx`);
-  assert.match(changes, /if \(!card \|\| !takeVotesInView\(id\)\) return;/, 'the change\'s section takes the ask');
+  assert.match(changes, /if \(!card \|\| !takeVotesInView\(key\)\) return;/, 'the change\'s section takes the ask');
 });
 
 // 7 Dec 2026 (bug 03): a change from the Workshop's Done list opened its
@@ -632,13 +662,13 @@ test('bug 03: a change that went in opens its request at the top; one up for a v
   const changes = read(`${TOPIC}/thread-changes.tsx`);
   // 10 Dec 2026: and whether the request's status card speaks for it, where
   // its vote is cast (`carded`, one place to vote).
-  assert.match(changes, /useInView\(item\.id, !!view \|\| item\.state === 'underway', box, item\.state === 'merged', undefined, carded\);/,
+  assert.match(changes, /useVoteInView\(item\.id, !!view \|\| item\.state === 'underway', box, \{ settled: item\.state === 'merged', carded \}\);/,
     'the section says whether its change went in');
-  const hook = changes.slice(changes.indexOf('function useInView('), changes.indexOf('/** "#6159, #6210'));
-  assert.match(hook, /const show = \(\) => \{\s+if \(settled\) \{ takeVotesInView\(id\); return; \}/,
+  const hook = changes.slice(changes.indexOf('function useVoteInView('), changes.indexOf('/** "#6159, #6210'));
+  assert.match(hook, /const show = \(\) => \{\s+if \(settled\) \{ takeVotesInView\(key\); return; \}/,
     'a change that went in takes its door\'s ask before any card is looked for');
   assert.ok(hook.indexOf('if (settled)') < hook.indexOf('holdVotesInView(card)'), 'and holds nothing');
-  assert.match(hook, /\}, \[id, ready, settled, target, carded\]\);/);
+  assert.match(hook, /\}, \[key, ready, settled, carded\]\);/);
   // The request's head holds the top unless a hold of the card took over
   // (votes-in-view.ts, one hold per scroller: tests/change-votes-in-view.test.js).
   const head = read(`${TOPIC}/request-head.tsx`);

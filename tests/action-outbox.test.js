@@ -326,25 +326,29 @@ test('the shell sends on the connection coming back, and clears on sign-out', ()
 
 test('a vote with no answer is kept and stays on the card; one answered another way drops it', () => {
   const src = read('public/js/app-view.js');
-  const cast = src.slice(src.indexOf('  async castVote('), src.indexOf('  VOTE_SEND_TIMEOUT_MS:'));
-  assert.match(cast, /const res = await AppView\._sendVote\(sessionId, body\);\s+answered = true;/);
-  assert.match(cast, /if \(!answered && await AppView\._queueVote\(sessionId, body\)\) \{\s+queued = true;\s+window\.PlatformUI\?\.toast\?\.\(PlatformI18n\.t\('changes:vote\.toast\.queued'\)\);\s+return true;\s+\}\s+rollback\(\);/,
+  const cast = src.slice(src.indexOf('  async _castOn('), src.indexOf('  async _takeBackOn('));
+  assert.match(cast, /const res = await AppView\._sendVote\(what, body\);\s+answered = true;/);
+  assert.match(cast, /if \(!answered && await AppView\._queueVote\(what, body\)\) \{\s+queued = true;\s+applying\?\.done\(\);\s+window\.PlatformUI\?\.toast\?\.\(PlatformI18n\.t\('changes:vote\.toast\.queued'\)\);\s+return true;\s+\}\s+held\.rollback\(\);/,
     'no rollback, no settle: the pending vote holds the card');
-  assert.match(cast, /window\.UsernodeReact\?\.actionOutbox\?\.drop\?\.\(`vote:\$\{sessionId\}`\);/, 'a vote that landed drops the older kept one');
+  assert.match(cast, /window\.UsernodeReact\?\.actionOutbox\?\.drop\?\.\(AppView\._voteOutboxKey\(what\)\);/, 'a vote that landed drops the older kept one');
   // Offline rerun, 2 Nov 2026: a kept vote keeps its "Sending…" mark, or the
   // change page's Votes card offered Vote again for a vote waiting to go.
-  assert.match(cast, /queued = true;\s+window\.PlatformUI\?\.toast\?\.\(PlatformI18n\.t\('changes:vote\.toast\.queued'\)\);/);
-  assert.match(cast, /if \(!queued\) AppView\._publishVoteSending\(`castVote:\$\{sessionId\}`, null\);/);
-  const undo = src.slice(src.indexOf('  async retractVote('), src.indexOf('  async retractVote(') + 6000);
-  assert.match(undo, /window\.UsernodeReact\?\.actionOutbox\?\.drop\?\.\(`vote:\$\{sessionId\}`\);/, 'so does an undo');
+  assert.match(cast, /if \(!queued\) AppView\._publishVoteSending\(`\$\{what\.cast\}:\$\{what\.id\}`, null\);/);
+  const undo = src.slice(src.indexOf('  async _takeBackOn('), src.indexOf('  async _takeBackOn(') + 6000);
+  assert.match(undo, /window\.UsernodeReact\?\.actionOutbox\?\.drop\?\.\(AppView\._voteOutboxKey\(what\)\);/, 'so does an undo');
+  // A change's key is the one it has always had, so a vote kept by an older
+  // page is still known when the connection is back.
+  const av = require('./lib/app-view-vm').loadAppView();
+  assert.equal(av._voteOutboxKey(av._voteSubject('change', 7)), 'vote:7');
+  assert.equal(av._voteOutboxKey(av._voteSubject('decision', 7)), 'vote:decision:7');
   // The send has a limit: on a network that passes nothing it waited for minutes.
   assert.match(src, /VOTE_SEND_TIMEOUT_MS: 15000,/);
   assert.match(src, /setTimeout\(\(\) => ctrl\.abort\(\), AppView\.VOTE_SEND_TIMEOUT_MS\)/);
   // How it went, late.
   assert.match(src, /window\.addEventListener\('usernode:action-outbox', \(event\) => AppView\._actionSent\(event\.detail\)\);/);
   const late = src.slice(src.indexOf('  _actionSent(detail) {'), src.indexOf('  _actionSent(detail) {') + 2400);
-  assert.match(late, /AppView\._publishVoteSaved\(sessionId, vote, record\.body\.expectedEpoch\);/);
-  assert.match(late, /if \(detail\.outcome === 'queued'\) \{\s+if \(vote === 'yes' \|\| vote === 'no'\) AppView\._publishVoteSending\(`castVote:\$\{sessionId\}`, vote\);\s+return;\s+\}\s+AppView\._publishVoteSending\(`castVote:\$\{sessionId\}`, null\);/,
+  assert.match(late, /AppView\._voteSaved\(what, vote, record\.body\.expectedEpoch\);/);
+  assert.match(late, /const mark = `\$\{what\.cast\}:\$\{what\.id\}`;\s+if \(detail\.outcome === 'queued'\) \{\s+if \(vote === 'yes' \|\| vote === 'no'\) AppView\._publishVoteSending\(mark, vote\);\s+return;\s+\}\s+AppView\._publishVoteSending\(mark, null\);/,
     'a waiting vote shows as on its way; an answered one, sent or refused, clears it');
   assert.match(late, /PlatformI18n\.t\('changes:vote\.toast\.queuedSent'\)/);
   assert.match(late, /PlatformI18n\.errorText\(data\) \|\| PlatformI18n\.t\('changes:vote\.toast\.queuedRefused'\)/);

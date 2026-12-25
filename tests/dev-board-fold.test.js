@@ -1703,7 +1703,11 @@ test('no declared check asks for the cards open; the board’s checks read its r
   // a template's page says goes well with it. Four different pages, none of
   // which another check opens, so none folds into another. 618 leaves 262
   // slots.
-  checkCap.assertPinned(DAPP.tests.length, 618);
+  // 618 → 619: +1, a vote to close a request in the status card over the
+  // reply box (25 Dec 2026). No check opens a request with one open, so there
+  // is none to fold it into; a decision's own page folded into its picture's
+  // check. 619 leaves 261 of 880.
+  checkCap.assertPinned(DAPP.tests.length, 619);
   // Every selector fits the runner's cap (app-manifest.js
   // MAX_TEST_SELECTOR_LEN): a longer one is cut mid-token and fails on every
   // build with "was not found".

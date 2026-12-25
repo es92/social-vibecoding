@@ -470,6 +470,8 @@ export interface TranscriptMessage {
    * page (change-model.ts `voteReasonPost`) that deliberately carries none.
    */
   changeOf?: { sessionId: number | null } | null;
+  /** 25 Dec 2026: on a request's page, a vote cast on the vote to close it, by that vote's id: drawn as `changeOf`'s votes are. */
+  closeOf?: { id: number | null } | null;
   /**
    * #7216: on a request's page, a vote row drawn as the note above the post
    * that carries the voter's reason ("evan voted no"), not as a line of its

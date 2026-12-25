@@ -18,7 +18,7 @@
  *   whoever made it, and Send yes. Send casts the Yes with the line as its
  *   reason, the way the change page's vote sends its added line
  *   (dev-board/card/dev-card.tsx `send(spec, trimmed || null)`): one
- *   `AppView.castVote` with `reason`, so the server keeps it beside the vote.
+ *   `AppView.voteOn` with `reason`, so the server keeps it beside the vote.
  * - No: "No. What's not working for you?", the four short answers (one is
  *   picked), the same optional line and Send no. The No is sent only with an
  *   answer, which leads its reason ("It does not work: …"), as on the change
@@ -26,7 +26,7 @@
  *
  * Cancel puts the row back with nothing cast. Once a vote is in, the row
  * shows it: your answer carries its mark, a tap on it takes the vote back
- * (DELETE /api/sessions/:id/vote through `AppView.retractVote`), a tap on the
+ * (DELETE /api/sessions/:id/vote through `AppView.voteOn`), a tap on the
  * other answer opens that answer's panel, and Skip's place becomes Next
  * change, or Done on the last one, with how many still wait.
  *
@@ -37,7 +37,7 @@
  * (⌄); each is a sheet over the card, with the card dimmed under it. The row
  * stays where it is under the dim, so nothing moves when the sheet goes.
  *
- * Votes go through the platform's own `AppView.castVote`, with the approval
+ * Votes go through the platform's own `AppView.voteOn`, with the approval
  * epoch the server checks, so every other screen hears about them the usual
  * way.
  */
@@ -48,12 +48,11 @@ import { CheckIcon, ChevronLeftIcon, SparklesIcon, StepBackIcon, XIcon } from '@
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 import { useMessages } from '../../lib/i18n/react';
-import { changeHref } from '../../lib/change-href';
 import { capCount } from '../../lib/count-cap';
 import { callAppView } from '../dev-board/card/fold';
 import { FeedThread } from '../dev-board/card/feed-thread';
 import { openBot } from '../messages/store';
-import type { ReviewItem } from './model';
+import { itemHref, type ReviewItem } from './model';
 
 /**
  * #6019: Discussion is the thread's. A change built for a request talks on
@@ -212,7 +211,7 @@ export function VoteSheet({ item, vote, state, setState, onVote, onUndo, onNext,
   useEffect(() => {
     if (state !== 'askq' || asks.length) return undefined;
     let live = true;
-    const qs = `kind=proposal&ref=${encodeURIComponent(String(item.id))}`;
+    const qs = `kind=${item.kind === 'governance' ? 'gov' : 'proposal'}&ref=${encodeURIComponent(String(item.id))}`;
     fetch(`/api/apps/${encodeURIComponent(item.app.slug)}/workshop/ask/thread?${qs}`, {
       credentials: 'same-origin', headers: { accept: 'application/json' },
     })
@@ -313,7 +312,7 @@ export function VoteSheet({ item, vote, state, setState, onVote, onUndo, onNext,
   const placeholder = item.author
     ? t('communities:review.note.placeholder', { name: item.author })
     : t('communities:review.note.placeholderNoName');
-  const href = item.app ? changeHref(item.app.slug, item.id, item.number) : '';
+  const href = item.app ? itemHref(item) : '';
 
   let restBody: ReactNode;
   if (panelOpen(state)) {
@@ -439,7 +438,7 @@ export function VoteSheet({ item, vote, state, setState, onVote, onUndo, onNext,
       <>
         {sub(t('communities:review.help.ask'))}
         <div className="rf-body">
-          <p className="rf-note">{t('communities:review.ask.inAiNote')}</p>
+          <p className="rf-note">{t(item.request ? 'communities:review.ask.inAiNoteClosing' : 'communities:review.ask.inAiNote')}</p>
           {asks.length ? <p className="rf-note">{t('communities:review.ask.earlier')}</p> : null}
           {asks.map((m, i) => (m.who === 'you'
             ? <div key={i} className="rf-me">{m.text}</div>

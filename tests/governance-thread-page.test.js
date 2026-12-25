@@ -16,6 +16,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { loadTsx, renderComponent } = require('./lib/render-tsx');
+const { loadAppView } = require('./lib/app-view-vm');
 const { message } = require('./lib/platform-i18n');
 
 const MODEL = 'frontend/src/features/dev-board/topic/governance-model.ts';
@@ -63,6 +64,19 @@ test('a governance vote is drawn in the request page’s sheet, named as a decis
   assert.match(html, /class="messages-composer messages-composer-thread chat-composer-bar platform-safe-bar"/, 'the replies composer');
 });
 
+// The status card over the reply box, as the page draws it for `r`
+// (governance-head.tsx): the vote is read by AppView, as a change's is.
+function statusCard(r, { outcome = 'open', stubs } = {}) {
+  const at = 'frontend/src/features/dev-board/topic';
+  const { decisionVoteOf, decisionStatus } = loadTsx(`${at}/decision-vote.ts`);
+  const { voteButtons } = loadTsx(`${at}/status-parts.tsx`, stubs ? { stubs, cache: false } : undefined);
+  const { statusView } = loadTsx(`${at}/status-card-model.ts`);
+  const vote = decisionVoteOf(r, loadAppView());
+  assert.equal(vote.outcome, outcome);
+  const status = statusView({ kind: 'change', row: null, ...decisionStatus(vote, 'other'), viewer: { signedIn: true, member: true } });
+  return renderComponent(`${at}/status-card.tsx`, 'StatusCard', { view: status, buttons: voteButtons(vote) });
+}
+
 test('each kind says what it does in its own words, with its number in the bar', () => {
   const cases = [
     ['rename', row({}), 'project:topic.decision.bar.rename', 'rename', /From <strong>Plant Tracker<\/strong> to <strong>Garden Notes<\/strong>\./],
@@ -100,12 +114,12 @@ test('each kind says what it does in its own words, with its number in the bar',
     assert.match(head, new RegExp(`<article class="messages-message dev-request-root dev-thread-card" data-gov-root="${r.id}" data-thread-card="decision">`), `${kind}: the vote is the root post, the page's card`);
     assert.ok(head.toLowerCase().includes(`<p class="dev-thread-by" data-thread-by="proposer"><span>${message('project:topic.decision.card.proposedBy', { name: 'mira' })}</span><time datetime="2026-11-06t09:00:00z">nov 6</time></p>`.toLowerCase()), `${kind}: who proposed it, and when`);
     assert.match(head, contentMatch, `${kind}: the root post says what it does`);
-    assert.match(head, new RegExp(`data-gov-vote="${r.id}"`), `${kind}: its Votes card`);
-    assert.match(head, /data-done="false"/, `${kind}: an open vote offers one`);
-    // The change page's bar and its one Vote, which opens the same picker.
-    assert.match(head, /<div class="dev-thread-foot" data-thread-foot="decision"/, `${kind}: the change page's bar`);
-    assert.match(head, /class="dev-vote-btn" data-vote-btn="open" aria-haspopup="dialog"/, `${kind}: with its Vote`);
-    assert.doesNotMatch(head, /data-close-vote/, `${kind}: and no Yes and No of its own`);
+    assert.match(head, new RegExp(`data-gov-vote="${r.id}" data-gov-outcome="open"`), `${kind}: where its vote stands`);
+    assert.doesNotMatch(head, /data-close-vote|dev-thread-foot/, `${kind}: and no bar of its own`);
+    // Its vote is the status card's, as a change's is.
+    const card = statusCard(r);
+    assert.match(card, /data-status-card="vote"/, `${kind}: up for a vote`);
+    assert.match(card, /data-status-act="approve" data-status-primary=""><button type="button" class="dev-request-primary"[^>]*aria-haspopup="dialog"/, `${kind}: with the one Vote, which opens the same picker`);
   }
 });
 
@@ -124,7 +138,7 @@ test('a secret change names its key and never its value, whatever the row carrie
 test('a vote that has ended says how, and offers no vote', () => {
   const endings = [
     ['applied', { payload: { oldName: 'Plant Tracker', newName: 'Garden Notes', appliedAt: '2026-11-06T10:00:00Z', appliedBy: 'group-vote' } }, /Passed and applied/],
-    ['applying', { merge_window_ends_at: '2026-11-06T09:00:00Z', up_count: 3 }, /It is being applied now/],
+    ['applying', { merge_window_ends_at: '2026-11-06T09:00:00Z', up_count: 3 }, /The vote passed, but the change hasn(?:'|&#x27;)t gone through yet/],
     ['refused', { payload: { newName: 'Garden Notes', appliedAt: '2026-11-06T10:00:00Z', appliedBy: 'refused:checks' } }, /Rejected/],
     ['withdrawn', { payload: { newName: 'Garden Notes', withdrawnAt: '2026-11-06T10:00:00Z' } }, /Withdrawn/],
     ['superseded', { payload: { newName: 'Garden Notes', supersededAt: '2026-11-06T10:00:00Z' } }, /No longer needed/],
@@ -136,38 +150,36 @@ test('a vote that has ended says how, and offers no vote', () => {
     assert.equal(v.votes.open, false, `${outcome}: not counting`);
     const head = renderComponent(HEAD, 'GovernanceHead', { row: r, view: v });
     assert.match(head, new RegExp(`data-gov-outcome="${outcome}"`), `${outcome}: the card says which ending`);
-    assert.match(head, /data-done="true"/, `${outcome}: done`);
-    assert.doesNotMatch(head, /data-vote-btn/, `${outcome}: no vote to cast`);
-    assert.doesNotMatch(head, /Waiting for votes/i, `${outcome}: never says it is waiting after it ended`);
-    assert.match(head, line, `${outcome}: the ending in words`);
+    const card = statusCard(r, { outcome });
+    assert.doesNotMatch(card, /data-vote-btn|data-status-act/, `${outcome}: no vote to cast`);
+    assert.doesNotMatch(card, /Waiting for votes|Up for a vote/i, `${outcome}: never says it is waiting after it ended`);
+    assert.match(card, line, `${outcome}: the ending in words`);
   }
 });
 
 test('the Votes card shows the tally, the votes needed and the viewer’s own vote', () => {
   const v = view(row({ up_count: 2, votes_required: 3, my_vote: 'up' }));
   assert.deepEqual(v.votes, { yes: 2, no: 0, need: 3, mine: 'yes', open: true, outcome: 'open' });
-  const head = renderComponent(HEAD, 'GovernanceHead', { row: row({ up_count: 2, votes_required: 3, my_vote: 'up' }), view: v });
-  assert.match(head, /2 of 3 yes/, 'the tally and the votes the rule needs');
-  // The viewer's own Yes is the Vote's face; #6990: the picker keeps that
-  // side (dev-card.tsx `taken`), so it is never sent again and taken back.
-  assert.match(head, /class="dev-vote-btn dev-vote-btn-yes" data-vote-btn="yes"/, 'the viewer’s own Yes');
-  assert.match(head, /You said yes\./, 'said in words under the tally');
+  const card = statusCard(row({ up_count: 2, votes_required: 3, my_vote: 'up' }));
+  assert.match(card, /<span class="dev-status-fact">2 of 3 yes<\/span>/, 'the tally and the votes the rule needs');
+  assert.match(card, /You voted yes\. It takes effect once it has all the yes votes it needs\./, 'the viewer’s own Yes, in words');
+  assert.match(card, /data-act="retractIssueVote" data-status-act="takeBack"[^>]*>Take back my vote</, 'and the way to take it back');
+  assert.doesNotMatch(card, /data-status-act="approve"/, 'in place of the Vote, as on a change');
 });
 
 // #6987: the same "Sending…" state the change page's Vote has, on a
 // decision's own page, from the store castIssueVote publishes.
 test('#6987: a vote on its way reads "Sending…" on the decision\'s Vote', () => {
   const cards = loadTsx('frontend/src/features/dev-board/card/cards-store.ts');
+  const stubs = { '../card/cards-store': cards, './cards-store': cards };
   const r = row({});
   cards.voteSendingStore.set({ [`castIssueVote:${r.id}`]: 'yes' });
   try {
-    const head = renderComponent(HEAD, 'GovernanceHead', { row: r, view: view(r) }, { stubs: { '../card/cards-store': cards, './cards-store': cards } });
-    assert.match(head, /data-vote-btn="open"[^>]*aria-busy="true"[^>]*>Sending…<\/button>/, 'the Vote says it is on its way');
+    assert.match(statusCard(r, { stubs }), /aria-busy="true"[^>]*>Sending…<\/button>/, 'the Vote says it is on its way');
   } finally {
     cards.voteSendingStore.set(() => ({}));
   }
-  const plain = renderComponent(HEAD, 'GovernanceHead', { row: r, view: view(r) }, { stubs: { '../card/cards-store': cards, './cards-store': cards } });
-  assert.doesNotMatch(plain, /Sending…/, 'nothing on its way: Yes and No as before');
+  assert.doesNotMatch(statusCard(r, { stubs }), /Sending…/, 'nothing on its way: the Vote as before');
 });
 
 test('a reopen vote and a thread move are drawn on the page they are about', () => {
@@ -178,24 +190,6 @@ test('a reopen vote and a thread move are drawn on the page they are about', () 
   assert.equal(reopen.content.kind, 'close');
   assert.equal(reopen.content.number, 12, 'the request it would bring back');
 });
-
-// #6990: a vote cast on a decision's Votes card used to leave the card
-// unchanged until a reload. Its re-read returned while `sent` was null, so
-// the FIRST vote never re-read at all; it now runs on every vote, asks for
-// the current answer, and the card shows the saved side meanwhile.
-test('#6990: a decision\'s Votes card shows the vote it just saved, then re-reads', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'frontend/src/features/dev-board/topic/thread-changes.tsx'), 'utf8');
-  assert.match(src, /if \(revision <= 0\) return undefined;/, 'the first vote re-reads (the `if (!sent)` regression)');
-  // The Vote sends it (castIssueVote, through the one picker); the card hears
-  // what the server saved from the store castIssueVote publishes.
-  assert.match(src, /useDecisionVoteSaved\(g\.id, \(vote\) => \{[\s\S]*?setApplied\(applyVote\(/,
-    'the saved vote is applied before the re-read lands');
-  assert.match(src, /const votes = applied \? \{ \.\.\.base, mine: applied\.mine, yes: applied\.yes \} : base;/,
-    'the figure, bar and said-yes line read the applied vote');
-  assert.match(src, /setApplied\(null\);/, 'and the re-read settles what the card shows');
-  assert.match(src, /cache: 'no-cache'/, 'the re-read asks for the current answer');
-});
-
 
 // #7052 lined a decision's Discussion card up with the post above it on the
 // standard look's widened full page. That rule matched the full page alone

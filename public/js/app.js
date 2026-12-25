@@ -4212,6 +4212,9 @@ const App = {
   // or closes an issue / governance proposal so everyone sees it live.
   handleIssueUpdate(data) {
     App._liveRefresh('issue', null, { appSlug: data.appSlug, issueNumber: data.issueNumber });
+    // Another member's vote on a decision, or its end: a page drawing that
+    // vote reads its tally again, as a change's page does on a vote_update.
+    if (data.issueId != null && typeof AppView !== 'undefined') void AppView._rereadDecision?.(data.issueId);
   },
 
   // The Workshop's grouping for the open app moved server-side (cards

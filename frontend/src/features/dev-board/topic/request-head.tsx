@@ -69,13 +69,14 @@ import { StatusCard, StatusHead, StatusVoteRow, bringIntoThread, goToStatus, joi
 import { useActionPlaces } from './action-places';
 import { statusView } from './status-card-model';
 import { failedChecks, failedTitle } from './card-model';
-import { changeButtons, changeCan, mayStop, stopButton } from './status-parts';
+import { changeButtons, changeCan, mayStop, stopButton, voteButtons } from './status-parts';
+import { closePassedStatus, decisionStatus, useClosePassed, useDecisionVote } from './decision-vote';
 import { shortDate } from '../../../lib/timestamp';
 import { StepLayer, ThreadBarTile, ThreadCardContext, ThreadFoot, ThreadKicker, WordsBy, threadProjectName } from './thread-card';
 import { ThreadExits, ThreadShowList } from './thread-exits';
 import { ThreadItems, pageSlug, useThreadPayload } from './thread-items';
 import { ThreadChanges, ChangeSectionSkeleton, letterOf } from './thread-changes';
-import { ballotOf, requestPill, threadLayout, type ThreadHere } from './thread-model';
+import { ballotOf, loneCloseVote, requestPill, threadLayout, type ThreadHere } from './thread-model';
 import { ThreadRail } from './thread-rail';
 import { rereadOnChangeNews } from './change-detail-refresh';
 import { CardMenuButton } from './thread-menu-host';
@@ -718,6 +719,14 @@ export function RequestHead({ r }: { r: RequestView }): ReactNode {
   const parts = useParts(`request:${r.number}`);
   const lone = layout.changes.length === 1 && !(layout.close && layout.close.status === 'open');
   const leadParts = lone && parts && parts.id === layout.changes[0].id ? parts : null;
+  // 25 Dec 2026: an open vote to close it, voted on by itself, is what the
+  // page is about until it ends: the head, the description card and the
+  // status card offer that vote as they offer a change's (./decision-vote.ts).
+  const closing = r.status.closed ? null : loneCloseVote(threadRead.data, layout.close, r.number);
+  const closeVote = useDecisionVote(slug, closing ? closing.id : null, { onChanged: threadRead.reread });
+  // Passed here a moment ago, and the request is still being closed.
+  const closePassed = useClosePassed(layout.close, !!r.status.closed);
+  const closedNow = !!r.status.closed || !!closePassed;
   // 11 Dec 2026 (the head said "Up for a vote" over a timeline that said
   // Approved): the head's pill, its five steps and the status card read the
   // row the timeline's last step reads (./rail-model.ts leadRow: the
@@ -742,7 +751,7 @@ export function RequestHead({ r }: { r: RequestView }): ReactNode {
   // nothing in its thread, nobody has started on it (the status card says
   // the same).
   const pill = requestPill(
-    layout, r.status.closed ? 'closed' : headRow, (id, values) => translate(id, values), headYours, leadPhase,
+    layout, closedNow ? 'closed' : headRow, (id, values) => translate(id, values), headYours, leadPhase,
     leadFailure ? failedTitle(leadFailure) : null,
   ) || (holding ? null : {
     tier: 1, yes: 0, no: 0, majority: 1, advisory: 0, lock: false, key: 'not_started', label: translate('core:work.stage.notStarted'), tone: 'neutral',
@@ -751,20 +760,22 @@ export function RequestHead({ r }: { r: RequestView }): ReactNode {
   // standing and the thread's changes (./request-steps.ts). Not while the
   // thread is still being read: its changes may move the line.
   const steps = useMemo(
-    () => (holding ? null : requestSteps({ standing: headRow, changes: layout.changes, closed: !!r.status.closed })),
-    [holding, headRow, layout.changes, r.status.closed],
+    () => (holding ? null : requestSteps({ standing: headRow, changes: layout.changes, closed: closedNow })),
+    [holding, headRow, layout.changes, closedNow],
   );
   // A plan a change in the thread was built from goes with that change.
   const { plans } = useMemo(() => plansByChange(specs, layout.changes), [specs, layout.changes]);
   // 1 Nov 2026 (one page per thread): its changes' replies are in its one
   // discussion. The stream tags each with its change, and the chat hears
-  // their live rows for this page too (GroupChat.setThreadMembers).
+  // their live rows for this page too (GroupChat.setThreadMembers), and the
+  // votes cast on closing it.
+  const closeKey = (threadRead.data?.items || []).filter((i) => i.type === 'close').map((i) => i.id).join(',');
   const changeKey = layout.changes.map((c) => `${c.id}:${c.number ?? ''}:${c.state ?? ''}`).join(',');
   useEffect(() => {
     if (!threadRead.data) return;
     publishRequestChanges(r.number, layout.changes);
-    (window as any).GroupChat?.setThreadMembers?.('issue', r.number, layout.changes.map((c) => c.id));
-  }, [r.number, changeKey, !!threadRead.data]);
+    (window as any).GroupChat?.setThreadMembers?.('issue', r.number, layout.changes.map((c) => c.id), closeKey ? closeKey.split(',').map(Number) : []);
+  }, [r.number, changeKey, closeKey, !!threadRead.data]);
   // #6139: the pill and the line say whether a change underway has finished.
   const underwayKey = layout.changes.filter((c) => c.state === 'underway').map((c) => c.id).join(',');
   useEffect(() => rereadOnChangeNews(window, layout.changes, threadRead.reread, (window as any).SessionState), [underwayKey]);
@@ -821,13 +832,14 @@ export function RequestHead({ r }: { r: RequestView }): ReactNode {
     track: !!track,
     letters,
     ballot: ballotNow,
-    lead: r.status.closed ? null : lead,
+    closing: closing ? { by: closing.by || null, at: closing.at || null } : null,
+    lead: closedNow ? null : lead,
     // 1 Dec 2026: a closed request's timeline ends at Closed, as its pill
     // does, then names each change that went on in its own thread.
-    closed: r.status.closed ? { how: r.status.closedHow || 'plain', at: r.status.closedAt || null } : null,
+    closed: r.status.closed ? { how: r.status.closedHow || 'plain', at: r.status.closedAt || null } : closePassed ? { how: 'vote', at: null } : null,
     spunOut: threadRead.data?.spunOut || null,
     github: projectChangesOnGithub(),
-  }), [r.asker, r.askedAt, r.bodyMarkdown, r.standing, r.status.closed, r.status.closedHow, r.status.closedAt, specs, layout.changes, standing, track, letters, ballotNow, lead, threadRead.data?.spunOut]);
+  }), [r.asker, r.askedAt, r.bodyMarkdown, r.standing, r.status.closed, r.status.closedHow, r.status.closedAt, specs, layout.changes, standing, track, letters, ballotNow, closing, closedNow, lead, threadRead.data?.spunOut]);
   // The page draws the card the thread design agreed (./thread-card.tsx),
   // and a step of the timeline opens over it.
   const page = `request:${r.number}`;
@@ -905,6 +917,7 @@ export function RequestHead({ r }: { r: RequestView }): ReactNode {
   const box = typeof document !== 'undefined' && !!document.getElementById('gc-thread-input');
   const stopSession = track && track.busy && track.sessionId ? track.sessionId : null;
   const watchable = trackShown;
+  const closeStatus = closing ? decisionStatus(closeVote, 'close', closing.myVote || null) : closePassed ? closePassedStatus(closePassed) : null;
   const status = statusView({
     kind: 'request',
     // The row the head and the timeline read (`headRow`, above).
@@ -926,6 +939,8 @@ export function RequestHead({ r }: { r: RequestView }): ReactNode {
     // What its one change's vote panel said that the card's words do not.
     // 18 Dec 2026: or that a visitor sent it and a member's word starts it.
     detail: leadParts?.detail || r.status.visitorNote || null,
+    // The vote to close it, while that is what is voted on here.
+    ...(closeStatus || {}),
     viewer: { signedIn: viewer.signedIn, member: viewer.member },
     can: {
       join: viewer.canJoin,
@@ -945,10 +960,12 @@ export function RequestHead({ r }: { r: RequestView }): ReactNode {
       // Watch it work: Homeroom bot's progress card, while it is the
       // timeline's layer (no change in the thread yet).
       watch: watchable,
+      ...(closeStatus ? closeStatus.can : {}),
     },
   }, leadParts?.liveAt ? shortDate(leadParts.liveAt) : null);
   const buttons: StatusButtons = {
     ...(leadParts ? changeButtons(leadParts, { slug: appSlug, open: openRail }) : {}),
+    ...(closeVote ? voteButtons(closeVote) : {}),
     join: joinButton(appSlug, translate('core:join.prompt.join')),
     addDetail: { label: t('project:topic.status.action.addDetail'), run: () => focusReplyBox() },
     readQuestion: question ? {

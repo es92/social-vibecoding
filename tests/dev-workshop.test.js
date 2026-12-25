@@ -2053,17 +2053,13 @@ test('#5466: the project deck and its publish drop a saved vote\'s row', () => {
   // The strip is one shared rule, used by the listener over the kept queue
   // (which fires whichever tab the viewer is on) and by the publish.
   assert.match(WORKSHOP, /export function withoutSavedVotes\(/);
-  // #6990: the same listener also hears a group decision's saved vote
-  // (govVoteSavedStore), so both stores go through the one strip.
-  assert.match(WORKSHOP,
-    /voteSavedStore\.subscribe\(stripSavedQueue\);[\s\S]*?govVoteSavedStore\.subscribe\(stripSavedQueue\);/,
+  // #6990: the same store holds a group decision's saved vote (25 Dec 2026).
+  assert.match(WORKSHOP, /voteSavedStore\.subscribe\(stripSavedQueue\);/,
     'the kept queue hears a vote cast anywhere, through the same rule');
-  assert.match(WORKSHOP,
-    /withoutSavedVotes\(cur\.queue, voteSavedStore\.get\(\), govVoteSavedStore\.get\(\)\)/,
-    'the strip takes both saved-vote maps');
+  assert.match(WORKSHOP, /withoutSavedVotes\(cur\.queue, voteSavedStore\.get\(\)\)/);
   const MOUNT = read('frontend/src/features/dev-board/mount.ts');
   assert.match(MOUNT, /import \{ DevWorkshop, withoutSavedVotes \} from '\.\/workshop\/workshop';/);
-  assert.match(MOUNT, /withoutSavedVotes\(view\.queue, voteSavedStore\.get\(\), govVoteSavedStore\.get\(\)\)/,
+  assert.match(MOUNT, /withoutSavedVotes\(view\.queue, voteSavedStore\.get\(\)\)/,
     'a publish runs the queue through the strip at the door');
 });
 
@@ -4754,10 +4750,10 @@ test('#6098: the request\'s ballot keeps the button that was pressed focused, an
   assert.match(src, /if \(active && active !== document\.body\) return;/, 'only where focus was actually lost');
   assert.match(src, /focus\(\{ preventScroll: true \}\)/, 'and the page does not scroll under it');
   assert.match(src, /refocusAfterVote\(box\.current, 'ballot-option', from, wasFocused\)/);
-  // The vote to close and a decision's vote are the change page's Vote
-  // (VoteButton), which takes focus back itself after the picker sends.
-  assert.doesNotMatch(src, /data-close-vote/, 'no Yes and No of their own');
-  assert.equal((src.match(/<VoteButton yes=\{specs\.yes\} no=\{specs\.no\} \/>/g) || []).length, 2);
+  // The vote to close and a decision's vote are the change page's own
+  // (./status-parts.tsx voteButtons), whose Vote (VoteButton) takes focus
+  // back itself after the picker sends; this section draws none (25 Dec 2026).
+  assert.doesNotMatch(src, /data-close-vote|<VoteButton/, 'no Yes and No of their own');
 });
 
 // ── #6987: a vote that never got sent says so ─────────────────────────
@@ -4772,18 +4768,18 @@ test('#6987: a vote to close and a decision\'s vote say "Sending…" through the
   // They are the change page's Vote (VoteButton), which reads the sending
   // store by its call and the decision's id (`castIssueVote:<id>`), as the
   // change page's own does for `castVote:<id>`.
-  const src = read('frontend/src/features/dev-board/topic/thread-changes.tsx');
-  assert.match(src, /act: \{ fn: 'castIssueVote', args: \[id, 'up'\] \}/);
-  assert.match(CARD_TSX, /const sendKey = `\$\{yes\.act\?\.fn\}:\$\{String\(yes\.act\?\.args\?\.\[0\] \?\? ''\)\}`;/);
+  const { sendingKeyOf } = loadTsx('frontend/src/features/dev-board/card/model.ts');
+  const AppView = makeAppView();
+  const [yes, no] = AppView._decisionVoteView({ id: 5, kind: 'close_issue', status: 'open', up_count: 0, down_count: 0, votes_required: 2, payload: { issueNumber: 3 } }).pair;
+  assert.equal(sendingKeyOf(yes), 'castIssueVote:5');
+  assert.equal(sendingKeyOf(no), 'castIssueVote:5', 'one mark for both sides');
+  assert.match(CARD_TSX, /const sendKey = sendingKeyOf\(yes\);/);
   assert.match(CARD_TSX, /\{sending \? t\('project:card\.vote\.sending'\) : face \? face\.label : \(/, 'the face says it is on its way');
-  assert.doesNotMatch(src, /disabled=\{busy\}/, 'never switched off mid-vote, so focus stays');
 });
 
 test('#6987: castIssueVote answers only when the server took the vote', async () => {
   const ok = makeAppView({ globals: { PlatformUI: { toast: () => {} } } });
-  // #6990: an ok answer now carries the side it saved, so the Votes card can
-  // show it before its re-read; it is still truthy for #6987's callers.
-  assert.deepEqual(plain(await ok.castIssueVote(5, 'up', { reason: null })), { ok: true, vote: 'yes' });
+  assert.equal(await ok.castIssueVote(5, 'up', { reason: null }), true);
 
   const refused = makeAppView({
     fetch: async () => ({ ok: false, status: 409, json: async () => ({ code: 'issue_not_open' }) }),
@@ -4812,27 +4808,27 @@ test('#6987: castIssueVote answers only when the server took the vote', async ()
   assert.equal(await slow.castIssueVote(5, 'up', { reason: null }), false, 'the in-flight guard answers false');
   for (let i = 0; i < 20 && !release; i += 1) await new Promise((resolve) => setImmediate(resolve));
   release();
-  assert.deepEqual(plain(await first), { ok: true, vote: 'yes' }, 'and the vote that was out still resolves its side');
+  assert.equal(await first, true, 'and the vote that was out still resolves');
 });
 
 // #6990: the vote the server saved is published before the page's reads, so
 // the Votes card shows it at once and Needs you lets go of the decision with
-// the sidebar badge. A same-side vote is the server's toggle-off: no side.
-test('#6990: castIssueVote publishes the side it saved, and none for a toggle-off', async () => {
+// the sidebar badge, as a change's is. One taken back leaves no side.
+test('#6990: castIssueVote publishes the side it saved, and retractIssueVote none', async () => {
   const calls = [];
-  const bridge = { publishGovVoteSaved: (id, vote) => calls.push([id, vote]) };
+  const bridge = { publishVoteSaved: (id, vote, epoch, on) => calls.push([on, id, vote]) };
   const answered = (data) => makeAppView({
     fetch: async () => ({ ok: true, json: async () => data }),
     globals: { PlatformUI: { toast: () => {} }, UsernodeReact: { devBoard: bridge } },
   });
-  assert.deepEqual(plain(await answered({}).castIssueVote(5, 'up', { reason: null })), { ok: true, vote: 'yes' });
-  assert.deepEqual(plain(await answered({ toggled: true }).castIssueVote(5, 'down', { reason: null })), { ok: true, vote: null });
+  assert.equal(await answered({}).castIssueVote(5, 'up', { reason: null }), true);
+  assert.equal(await answered({ retracted: true, vote: 'yes' }).retractIssueVote(5), true);
   const refused = makeAppView({
     fetch: async () => ({ ok: false, status: 409, json: async () => ({ code: 'issue_not_open' }) }),
     globals: { PlatformUI: { toast: () => {} }, UsernodeReact: { devBoard: bridge } },
   });
   assert.equal(await refused.castIssueVote(5, 'up', { reason: null }), false, 'a refusal publishes nothing');
-  assert.deepEqual(calls, [[5, 'yes'], [5, null]], 'only the answers the server took, with the side it saved');
+  assert.deepEqual(calls, [['decision', 5, 'yes'], ['decision', 5, null]], 'only the answers the server took, with the side it saved');
 });
 
 test('#6987: a line box that never opens toasts "Vote not sent. Try again." and frees the next tap', async () => {
@@ -4846,7 +4842,7 @@ test('#6987: a line box that never opens toasts "Vote not sent. Try again." and 
   assert.equal(AppView._voteInFlight.has('issue:9'), false, 'the vote is not left in flight');
   // The next tap is accepted, and its box's answer is what sends it.
   const answered = makeAppView({ globals: { PlatformUI: { prompt: async () => 'because', toast: () => {} } }, fetch: async () => ({ ok: true, json: async () => ({}) }) });
-  assert.deepEqual(plain(await answered.castIssueVote(9, 'up')), { ok: true, vote: 'yes' });
+  assert.equal(await answered.castIssueVote(9, 'up'), true);
 });
 
 test('#6987: a line box that is open at the check is left alone to be answered', async () => {
@@ -4865,7 +4861,7 @@ test('#6987: a line box that is open at the check is left alone to be answered',
     },
   });
   AppView.VOTE_PROMPT_OPEN_MS = 5;
-  assert.deepEqual(plain(await AppView.castIssueVote(5, 'up')), { ok: true, vote: 'yes' }, 'the box\'s own answer sends the vote');
+  assert.equal(await AppView.castIssueVote(5, 'up'), true, 'the box\'s own answer sends the vote');
   assert.equal(toasts.length, 0, 'and no "not sent" notice: reading it longer is not a failure');
 });
 

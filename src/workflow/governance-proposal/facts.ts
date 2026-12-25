@@ -49,7 +49,7 @@ function parseRepo(url: string | null): Issue['app']['repo'] {
 }
 
 // One vote on the proposal, as the facts read it.
-interface VoteRow { userId: number; vote: string; counts: boolean; admin: boolean }
+interface VoteRow { userId: number; vote: string; reason: string | null; counts: boolean; admin: boolean }
 
 // The issue, and its app as far as naming it goes. The row is locked:
 // anything else that writes it (a row closed before the machine enrolled
@@ -106,7 +106,7 @@ async function readOpen(tx: Tx, issue: Issue, voterId: number | null) {
             (SELECT COUNT(*)::int FROM community_members cm WHERE cm.community_id = a.community_id) AS all_members,
             COALESCE((SELECT array_agg(ad.user_id) FROM app_admins ad WHERE ad.app_id = a.id), '{}') AS admin_ids,
             (SELECT COALESCE(json_agg(json_build_object(
-                      'userId', v.user_id, 'vote', v.vote,
+                      'userId', v.user_id, 'vote', v.vote, 'reason', v.reason,
                       'counts', counts_toward_issue_outcome(v.user_id, v.issue_id),
                       'admin', COALESCE(vu.is_admin AND NOT vu.admin_readonly, FALSE))), '[]'::json)
                FROM issue_votes v JOIN users vu ON vu.id = v.user_id
@@ -182,10 +182,12 @@ async function readGate(tx: Tx, issue: Issue, v: any): Promise<{ gate: GateInput
 }
 
 function voterOf(r: any, userId: number, approverIds: number[] | null): Voter {
-  const existing = (r.votes as VoteRow[]).find((v) => v.userId === userId)?.vote;
+  const own = (r.votes as VoteRow[]).find((v) => v.userId === userId);
+  const existing = own?.vote;
   return {
     userId,
     existing: (existing === 'up' || existing === 'down') ? existing as Vote : null,
+    reason: own?.reason || null,
     qualifies: !!r.voter_counts && (approverIds === null || approverIds.includes(userId)),
     isAdmin: !!r.voter_admin,
   };

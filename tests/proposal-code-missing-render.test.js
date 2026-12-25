@@ -132,9 +132,10 @@ test('no yes puts it live, and a vote on it says it cannot go live yet', () => {
     'one Yes short, as it stands');
   assert.equal(AppView._yesPutsItLive(PR()), false, 'until its code is back');
   // castVote: the server says so when it knows, the row's own flag otherwise.
-  const cast = APP_VIEW_SRC.slice(APP_VIEW_SRC.indexOf('  async castVote('), APP_VIEW_SRC.indexOf('  async retractVote('));
-  assert.match(cast, /if \(data\.codeMissing === true \|\| AppView\._codeMissing\(pr\) \|\| AppView\._codeMissing\(live\)\) \{\s*window\.PlatformUI\?\.toast\?\.\(PlatformI18n\.t\('changes:vote\.toast\.codeMissing'\)\);/);
-  assert.ok(cast.indexOf("'changes:vote.toast.codeMissing'") > cast.indexOf('if (!res.ok)'), 'only once the vote is saved');
+  const answered = APP_VIEW_SRC.slice(APP_VIEW_SRC.indexOf('  _voteAnswered(what, data, rows) {'));
+  assert.match(answered, /if \(data\.codeMissing === true \|\| rows\.some\(\(row\) => AppView\._codeMissing\(row\)\)\) \{\s*window\.PlatformUI\?\.toast\?\.\(PlatformI18n\.t\('changes:vote\.toast\.codeMissing'\)\);/);
+  const cast = APP_VIEW_SRC.slice(APP_VIEW_SRC.indexOf('  async _castOn('), APP_VIEW_SRC.indexOf('  async _takeBackOn('));
+  assert.ok(cast.indexOf('AppView._voteAnswered(what, data, held.rows);') > cast.indexOf('if (!res.ok)'), 'only once the vote is saved');
 });
 
 test('the Workshop row says it as its red tag, with the sentence as its tooltip', () => {

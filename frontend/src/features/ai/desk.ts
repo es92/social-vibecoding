@@ -24,7 +24,7 @@
 
 import { useEffect, useState } from 'react';
 
-import { govVoteSavedStore, voteSavedStore } from '../dev-board/card/cards-store';
+import { voteSavedStore } from '../dev-board/card/cards-store';
 import { FRESH } from '../../lib/live-reads';
 import { withVoteTitles } from '../../lib/vote-title';
 import { threadListPaths } from './tally';
@@ -176,17 +176,16 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
 }
 
 /**
- * #7510: a vote the server saved (cards-store.ts voteSavedStore /
- * govVoteSavedStore) is newer than any list this module keeps. Drop the kept
- * copy and make the next read past the service worker's saved one, as the
- * Workshop's own stripSavedQueue does for its queue.
+ * #7510: a vote the server saved (cards-store.ts voteSavedStore) is newer than
+ * any list this module keeps. Drop the kept copy and make the next read past
+ * the service worker's saved one, as the Workshop's own stripSavedQueue does
+ * for its queue.
  */
 function forgetForSavedVote(): void {
   forgetDesk();
   freshNext = true;
 }
 voteSavedStore.subscribe(forgetForSavedVote);
-govVoteSavedStore.subscribe(forgetForSavedVote);
 
 /** One project's Your work, for a row: read after mount, again when the project changes. */
 export function useDesk(slug: string | null | undefined): DeskSummary {

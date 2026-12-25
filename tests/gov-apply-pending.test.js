@@ -415,7 +415,8 @@ test('a thrown fetch parks the failure copy on the card', async () => {
 
   await h.AppView.castIssueVote(61, 'up');
 
-  assert.match(h.toasts[0], /Vote failed: offline/);
+  // In the words a change's vote uses for the same thing (25 Dec 2026).
+  assert.equal(h.toasts[0], message('changes:vote.toast.notSent'));
   // The server-side apply may well have completed, so the card must not
   // pretend nothing happened.
   const state = h.AppView._govApplyState(PROPOSAL());

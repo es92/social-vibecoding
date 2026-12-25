@@ -135,10 +135,13 @@ test('the change page takes its ask when it draws the Votes card, or hears one w
   // A request's one change, which its status card speaks for, the same.
   const changes = read('frontend/src/features/dev-board/topic/thread-changes.tsx');
   assert.match(changes, /const status = carded \? el\?\.closest\('\.dev-request'\)\?\.querySelector<HTMLElement>\('#gc-thread-status \.dev-status-card'\) \|\| null : null;/);
-  assert.match(changes, /useInView\(item\.id, !!view \|\| item\.state === 'underway', box, item\.state === 'merged', undefined, carded\);/);
+  assert.match(changes, /useVoteInView\(item\.id, !!view \|\| item\.state === 'underway', box, \{ settled: item\.state === 'merged', carded \}\);/);
   assert.match(head, /const off = onVotesAsked\(show\);\n\s+return \(\) => \{ off\(\); release\?\.\(\); \};\n\s+\}, \[id\]\);/);
   assert.match(head, /<ChangeGates ref=\{pair\} id=\{id\} card=\{card\} v=\{v\} \/>/);
   assert.match(head, /<div\s+ref=\{setPair\}\s+className="dev-change-pair"/, 'the pair the ref is on leads with Votes');
+  // And a vote to close it, which the same status card speaks for while it
+  // is open (25 Dec 2026).
+  assert.match(changes, /useVoteInView\(`close:\$\{close\.id\}`, true, box, \{ carded: !done \}\);/);
   // Legacy doors reach it through the dev board's bridge.
   const mount = read('frontend/src/features/dev-board/mount.ts');
   assert.match(mount, /showVotes: \(sessionId: number\) => askVotesInView\(sessionId\),/);
