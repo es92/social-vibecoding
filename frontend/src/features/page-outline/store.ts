@@ -27,24 +27,52 @@ const READY: Record<PageOutline, string> = {
   plain: '',
 };
 
-/**
- * How often the page underneath is looked at. Not every frame: reading a box
- * makes the browser lay the whole page out there and then, and on a slow
- * phone that held back the very page being waited for.
- */
 const LOOK_MS = 60;
+/** Asks the browser for boxes there and then: only on a tap, never while a page loads. */
 const drawn = (selector: string) => Array.from(document.querySelectorAll(selector)).some((el) => el.getClientRects().length > 0);
 
 let watching = 0;
 let until = 0;
 let settling = 0;
+/*
+ * Whether the page is up is told by a ResizeObserver, after the browser's own
+ * layout. Reading its box from a timer made the browser style the whole page
+ * again each time, which on a slowed processor held the page back by 0.7 s.
+ */
+let boxes: ResizeObserver | null = null;
+let seen = new WeakSet<Element>();
+let up = false;
+function startLooking(): void {
+  if (settling) window.clearTimeout(settling);
+  settling = 0;
+  boxes?.disconnect();
+  boxes = null;
+  seen = new WeakSet<Element>();
+  up = false;
+}
+function lookFor(selector: string): void {
+  boxes ||= new ResizeObserver((entries) => {
+    if (up || !entries.some((e) => e.borderBoxSize?.[0]?.inlineSize > 0)) return;
+    up = true;
+    const root = document.documentElement;
+    // The hub's ask (Get the app) is decided a few frames after the banner is
+    // drawn; the outline stays over them, so the hub is shown once, whole.
+    if (root.getAttribute(ATTR) === 'hub') { settling = window.setTimeout(dropPageOutline, 120); return; }
+    dropPageOutline();
+  });
+  for (const el of Array.from(document.querySelectorAll(selector))) {
+    if (seen.has(el)) continue;
+    seen.add(el);
+    boxes.observe(el);
+  }
+}
 function watch(): void {
   watching = 0;
-  const root = document.documentElement;
-  const now = root.getAttribute(ATTR) as PageOutline | null;
+  const now = document.documentElement.getAttribute(ATTR) as PageOutline | null;
   if (!now) return;
   // 'plain' only keeps Home's placeholder off the first paint; app.js's boot
   // step has shown the page's own root by the time this runs.
+  if (now === 'plain' || performance.now() > until) { dropPageOutline(); return; }
   if (now === 'app') {
     const frame = document.querySelector<HTMLIFrameElement>('#app-frame-host iframe:not([data-outline-heard])');
     if (frame && frame.getAttribute('src')) {
@@ -52,18 +80,14 @@ function watch(): void {
       frame.addEventListener('load', () => frame.setAttribute('data-outline-loaded', ''), { once: true });
     }
   }
-  const here = now === 'plain' || drawn(READY[now]);
-  // The hub's ask (Get the app) is decided a few frames after the banner is
-  // drawn; the outline stays over them, so the hub is shown once, whole.
-  if (here && now === 'hub' && !settling) settling = performance.now();
-  const up = here && (now !== 'hub' || performance.now() - settling > 120);
-  if (up || performance.now() > until) { dropPageOutline(); return; }
+  if (!up) lookFor(READY[now]);
   watching = window.setTimeout(watch, LOOK_MS);
 }
 
 export function dropPageOutline(): void {
   const root = document.documentElement;
-  settling = 0;
+  startLooking();
+  if (!root.hasAttribute(ATTR)) return;
   root.removeAttribute(ATTR);
   root.removeAttribute('data-page-root');
   root.removeAttribute('data-page-outline-bare');
@@ -83,6 +107,7 @@ export function showPageOutline(outline: PageOutline, named: { name?: string | n
     root.style.setProperty('--community-tint', named.color);
     root.setAttribute('data-community-tint', '');
   }
+  startLooking();
   root.setAttribute(ATTR, outline);
   until = performance.now() + OUTLINE_MS;
   if (!watching) watching = window.setTimeout(watch, LOOK_MS);
