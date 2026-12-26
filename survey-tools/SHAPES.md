@@ -929,6 +929,195 @@ review-n-foot:
 | app | window | all | `left:calc(var(--po-rail) + 8px);right:12px;top:56px;bottom:12px` | 20px | card | yes |
 | opening | app | all | `inset:0` |  |  |  |
 
+## in the page: review
+
+| region | inside | window | box | radius | ground | border |
+|---|---|---|---|---|---|---|
+| review-p | window | phone | `left:4px;right:4px;top:59px;bottom:calc(69px + env(safe-area-inset-bottom, 0px))` | 16px | card | yes |
+| review-p-pic | review-p | phone | `left:16px;right:16px;top:188px;bottom:80px` | 16px | soft |  |
+| review-p-foot | review-p | phone | `left:16px;right:16px;bottom:16px;height:48px` |  |  |  |
+| review-mid | window | wide | `left:calc(var(--po-rail) + 28px);right:28px;top:81px;bottom:16px;max-width:1072px;margin-inline:auto` |  |  |  |
+| review | review-mid | wide | `left:0;right:352px;top:0;bottom:0` | 16px | card | yes |
+| review-pic | review | wide | `left:16px;right:16px;top:130px;bottom:80px` | 16px | soft |  |
+| review-foot | review | wide | `left:16px;right:16px;bottom:16px;height:48px` |  |  |  |
+| review-words | review-mid | wide | `right:0;width:340px;top:0;height:378px` | 16px | card | yes |
+| review-n | window | notWide | `left:var(--po-rail);right:0;top:81px;bottom:16px;width:520px;margin-inline:auto` | 16px | card | yes |
+| review-n-pic | review-n | notWide | `left:16px;right:16px;top:188px;bottom:80px` | 16px | soft |  |
+| review-n-foot | review-n | notWide | `left:16px;right:16px;bottom:16px;height:48px` |  |  |  |
+
+review-p:
+- x 16, y 28, w 150, h 11, rad 5.5, soft
+- r 16, y 16, w 36, h 36, rad 18, faint (outlined pill)
+- x 16, y 73, w 88%, h 14, rad 5, bar
+- x 16, y 96, w 64%, h 14, rad 5, bar
+- x 16, y 135, w 86%, h 11, rad 5.5, soft
+- x 16, y 156, w 78%, h 11, rad 5.5, soft
+
+review-p-foot:
+- x 0, y 5, w 38, h 38, rad 19, faint (outlined pill)
+- x 14.5%, y 0, w 31.5%, h 48, rad 24, bar
+- x 49%, y 0, w 31%, h 48, rad 24, faint (outlined pill)
+- r 14, y 18, w 34, h 12, rad 6, soft
+
+review:
+- x 16, y 16, w 36, h 36, rad 18, faint (outlined pill)
+- x 62, y 24, w 148, h 11, rad 5.5, soft
+- x 16, y 72, w 92%, h 15, rad 5, bar
+- x 16, y 95, w 20%, h 15, rad 5, bar
+
+review-foot:
+- x 0, y 2, w 44, h 44, rad 22, faint (outlined pill)
+- x 52, y 0, w 38%, h 48, rad 24, bar
+- x 49%, y 0, w 38%, h 48, rad 24, faint (outlined pill)
+- r 15, y 18, w 34, h 12, rad 6, soft
+
+review-words:
+- x 16, y 20, w 88%, h 10, rad 5, bar
+- x 16, y 40, w 80%, h 10, rad 5, bar
+- x 16, y 60, w 84%, h 10, rad 5, bar
+- x 16, y 80, w 50%, h 10, rad 5, bar
+- x 16, y 162, w 90%, h 36, rad 18, faint (outlined pill)
+- x 16, y 228, w 30, h 30, rad 8, bar, 3x every 48
+- x 58, y 237, w 110, h 12, rad 6, bar, 3x every 48
+
+review-n:
+- x 16, y 16, w 36, h 36, rad 18, faint (outlined pill)
+- x 62, y 24, w 148, h 11, rad 5.5, soft
+- x 16, y 72, w 92%, h 15, rad 5, bar
+- x 16, y 95, w 20%, h 15, rad 5, bar
+- x 16, y 132, w 90%, h 11, rad 5.5, soft
+- x 16, y 154, w 80%, h 11, rad 5.5, soft
+
+review-n-foot:
+- x 0, y 2, w 44, h 44, rad 22, faint (outlined pill)
+- x 52, y 0, w 38%, h 48, rad 24, bar
+- x 49%, y 0, w 38%, h 48, rad 24, faint (outlined pill)
+- r 15, y 18, w 34, h 12, rad 6, soft
+
+## in the page: reply
+
+| region | inside | window | box | radius | ground | border |
+|---|---|---|---|---|---|---|
+| reply-p-head | window | phone | `left:16px;right:16px;top:61px;height:68px` | 20px | card | yes |
+| reply-p | window | phone | `left:16px;right:16px;top:139px;bottom:calc(68px + env(safe-area-inset-bottom, 0px))` | 20px | card | yes |
+| reply-p-box | reply-p | phone | `left:12px;right:12px;bottom:12px;height:44px` | 22px | card | yes |
+
+reply-p-head:
+- x 14, y 17, w 62, h 15, rad 5, bar
+- x 14, y 43, w 172, h 11, rad 5.5, soft
+
+reply-p:
+- x 15, y 12, w 32, h 32, rad 16, bar
+- x 60, y 16, w 170, h 11, rad 5.5, soft
+- x 58, y 37, w 250, h 82, rad 16, soft
+- c 0, y 134, w 50, h 9, rad 4.5, soft
+- x 15, y 158, w 32, h 32, rad 16, bar
+- x 60, y 162, w 170, h 11, rad 5.5, soft
+- x 58, y 183, w 250, h 60, rad 16, soft
+- x 62, y 251, w 246, h 82, rad 16, soft
+
+reply-p-box:
+- x 13, y 13, w 18, h 18, rad 9, soft
+- x 48, y 17, w 110, h 10, rad 5, soft
+- r 4, y 4, w 36, h 36, rad 18, faint (outlined pill)
+
+## in the page: needs
+
+| region | inside | window | box | radius | ground | border |
+|---|---|---|---|---|---|---|
+| needs-head | window | desk | `left:calc(var(--po-rail) + 52px);width:200px;top:94px;height:12px` |  |  |  |
+| needs-list | window | desk | `left:calc(var(--po-rail) + 52px);right:52px;top:116px;bottom:0` | 20px 20px 0 0 | card | yes |
+
+needs-head:
+- x 0, y 0, w 160, h 11, rad 5.5, soft
+
+needs-list:
+- x 16, y 21, w 26, h 26, rad 8, bar, 11x every 68
+- x 58, y 17, w 360, h 12, rad 6, bar, 11x every 68
+- x 58, y 40, w 270, h 10, rad 5, soft, 11x every 68
+- r 16, y 28, w 12, h 12, rad 4, soft, 11x every 68
+- x 58, y 68, w 100%, h 1, rad 0.5, line, 11x every 68
+
+## in the page: you
+
+| region | inside | window | box | radius | ground | border |
+|---|---|---|---|---|---|---|
+| you | window | wide | `left:var(--po-rail);right:0;top:0;bottom:0` |  |  |  |
+| you-1 | you | wide | `left:36px;width:360px;top:387px;height:134px` | 20px | card | yes |
+| you-2 | you | wide | `left:36px;width:360px;top:572px;height:216px` | 20px | card | yes |
+| you-3 | you | wide | `left:438px;right:32px;top:461px;height:421px` | 20px | card | yes |
+| you-m | window | notWide | `left:calc(var(--po-rail) + 24px);right:24px;top:40px;bottom:0` |  |  |  |
+
+you:
+- x 60, y 104, w 192, h 192, rad 96, bar
+- x 280, y 119, w 280, h 32, rad 7, bar
+- x 280, y 175, w 330, h 32, rad 7, bar
+- x 280, y 226, w 170, h 13, rad 6.5, bar
+- x 280, y 259, w 384, h 12, rad 6, soft
+- x 280, y 283, w 418, h 12, rad 6, soft
+- x 280, y 340, w 330, h 10, rad 5, soft
+- r 163, y 120, w 148, h 44, rad 22, bar
+- r 50, y 134, w 86, h 15, rad 7.5, soft
+- r 272, y 321, w 30, h 18, rad 5, bar
+- r 266, y 349, w 42, h 10, rad 5, soft
+- r 102, y 321, w 30, h 18, rad 5, bar
+- r 84, y 349, w 64, h 10, rad 5, soft
+- x 446, y 401, w 63, h 14, rad 7, soft
+- x 554, y 401, w 66, h 14, rad 7, soft
+- x 664, y 401, w 70, h 14, rad 7, soft
+- x 779, y 401, w 42, h 14, rad 7, soft
+- x 865, y 401, w 60, h 14, rad 7, soft
+- x 438, y 436, w 54%, h 1, rad 0.5, line
+- x 52, y 541, w 104, h 16, rad 5, bar
+
+you-1:
+- x 16, y 18, w 38, h 38, rad 19, bar
+- x 66, y 21, w 130, h 12, rad 6, bar
+- x 66, y 44, w 70, h 10, rad 5, soft
+- x 16, y 84, w 150, h 12, rad 6, bar
+- x 16, y 106, w 230, h 10, rad 5, soft
+
+you-2:
+- x 16, y 14, w 44, h 44, rad 16, bar, 3x every 72
+- x 76, y 20, w 100, h 12, rad 6, bar, 3x every 72
+- x 76, y 42, w 170, h 10, rad 5, soft, 3x every 72
+
+you-3:
+- x 20, y 26, w 120, h 18, rad 6, bar
+- x 7.5%, y 78, w 28, h 20, rad 5, bar
+- x 5.5%, y 112, w 52, h 10, rad 5, soft
+- x 30.9%, y 78, w 28, h 20, rad 5, bar
+- x 28.9%, y 112, w 52, h 10, rad 5, soft
+- x 54.3%, y 78, w 28, h 20, rad 5, bar
+- x 52.3%, y 112, w 52, h 10, rad 5, soft
+- x 77.69999999999999%, y 78, w 28, h 20, rad 5, bar
+- x 75.69999999999999%, y 112, w 52, h 10, rad 5, soft
+- x 20, y 160, w 100, h 12, rad 6, bar
+- x 20, y 240, w 92%, h 1, rad 0.5, line
+- x 20, y 298, w 130, h 12, rad 6, soft
+
+you-m:
+- x 28, y 40, w 176, h 176, rad 88, bar
+- x 232, y 52, w 260, h 32, rad 7, bar
+- x 232, y 108, w 300, h 32, rad 7, bar
+- x 232, y 160, w 170, h 13, rad 6.5, bar
+- x 232, y 194, w 50%, h 12, rad 6, soft
+- x 232, y 218, w 46%, h 12, rad 6, soft
+
+## in the page: person
+
+| region | inside | window | box | radius | ground | border |
+|---|---|---|---|---|---|---|
+| person | window | desk | `left:var(--po-rail);right:0;width:min(672px, calc(100% - var(--po-rail) - 32px));margin-inline:auto;top:68px;height:214px` | 20px | card | yes |
+| person-band | person | desk | `left:0;right:0;top:0;height:80px` | 20px 20px 0 0 | soft |  |
+
+person:
+- x 20, y 100, w 80, h 80, rad 40, bar
+- x 116, y 105, w 240, h 18, rad 6, bar
+- x 116, y 133, w 170, h 11, rad 5.5, soft
+- r 20, y 100, w 82, h 34, rad 17, bar
+- x 116, y 160, w 91, h 34, rad 17, faint (outlined pill)
+
 ## What depends on the data
 
 - Thread, change, decision: the head is 25px shorter when the title is one line (the title's second bar goes, everything under it moves up 25). The table draws two lines for a change and a request, one for a decision.

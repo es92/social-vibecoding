@@ -1,0 +1,4 @@
+const {chromium}=require('playwright');const createProxy=require('./proxy');const fs=require('fs');
+(async()=>{const T=3000;const b=await chromium.launch({args:['--ignore-certificate-errors']});const px=await createProxy(T);const o='https://localhost:'+px.port;const st=JSON.parse(fs.readFileSync('../state'+T+'/member.json'));st.origins.forEach(x=>{x.origin=o});
+const go=async(w,to,u,name)=>{const c=await b.newContext({viewport:{width:w,height:800},storageState:st,serviceWorkers:'block',ignoreHTTPSErrors:true});const p=await c.newPage();await p.goto(o+u);await p.waitForTimeout(6000);for(const t of to){await p.setViewportSize({width:t,height:800});await p.waitForTimeout(1500)}fs.mkdirSync('../w2/'+name,{recursive:true});await p.screenshot({path:'../w2/'+name+'/final.png'});await c.close()};
+await go(1920,[1280],'/','narrower');await go(1280,[],'/','direct');await go(1024,[1280],'/','wider');await go(1100,[],'/#settings','settings1100');await b.close();px.close()})()
