@@ -4,7 +4,7 @@
 // test:changed: when frontend/src/features/messages/private-thread-bar.tsx (noteRowTitle)
 // test:changed: when frontend/src/features/messages/store.ts (loadingThread, thread)
 // test:changed: when frontend/src/features/ai/index.tsx (the row that opens a private thread)
-// test:changed: when public/css/app.css (the message row's own classes)
+// test:changed: when public/css/app.css (where a message row's parts stand)
 
 // WHAT MESSAGES DRAWS WHILE IT READS (26 Dec 2026; the survey of loading
 // placeholders, rows 9, 12 and 19), in Chromium.
@@ -14,6 +14,9 @@
 // "No replies yet" before anything had been read. A private thread with
 // Homeroom bot was called "Thread" until it was read, though the row that
 // opened it had just said its name.
+//
+// The shapes are one picture on one element, not rows: drawn as rows, their
+// styles made the messages come later on a slow phone.
 //
 // Each case holds the answers back, checks what stands in their place, lets
 // them go and checks that nothing moved. The conversations are made up here
@@ -105,19 +108,48 @@ function parts(page, reply = false) {
     if (!pane) return null;
     const box = (el) => { if (!seen(el)) return null; const r = el.getBoundingClientRect(); return { top: Math.round(r.top), height: Math.round(r.height) }; };
     const scroller = [...pane.querySelectorAll('.messages-thread-scroll')].find(seen);
-    const last = [...scroller.querySelectorAll('.messages-message')].filter(seen).at(-1);
+    const last = [...scroller.querySelectorAll('[id^="messages-message-"]')].filter(seen).at(-1);
+    const loading = [...scroller.querySelectorAll('[data-messages-loading]')].filter(seen);
     return {
       name: pane.querySelector('.messages-thread-name')?.textContent.replace(/\u200b/g, '').trim() ?? null,
       head: box(scroller).top,
       box: box(pane.querySelector('.messages-composer-card')),
       scrolls: scroller.scrollHeight > scroller.clientHeight + 1,
       lastEnds: last ? Math.round(last.getBoundingClientRect().bottom) : null,
-      shapes: scroller.querySelectorAll('[data-messages-loading] .messages-message').length,
+      // One bubble to a message, in the picture the element is masked with.
+      shapes: loading.reduce((n, el) => n + (decodeURIComponent(getComputedStyle(el).maskImage).match(/rx=\\?"16/g) || []).length, 0),
+      inside: loading.reduce((n, el) => n + el.childElementCount, 0),
       rows: scroller.querySelectorAll('[id^="messages-message-"]').length,
       spinner: !!scroller.querySelector('.messages-spinner'),
       text: scroller.innerText.replace(/[\s\u200b]+/g, ' ').trim(),
     };
   }, reply);
+}
+
+/** Where the shapes in the transcript end on the page, as painted. */
+async function paintedEnd(page) {
+  const clip = await page.evaluate(() => {
+    const r = [...document.querySelectorAll('.messages-thread-pane [data-messages-loading]')].find((el) => el.getClientRects().length).getBoundingClientRect();
+    return { x: r.left, y: r.top, width: r.width, height: r.height };
+  });
+  const png = (await page.screenshot({ clip, animations: 'disabled' })).toString('base64');
+  const row = await page.evaluate(async (data) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${data}`;
+    await img.decode();
+    const canvas = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height });
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0);
+    const { data: px } = ctx.getImageData(0, 0, img.width, img.height);
+    const grey = (x, y) => px[(y * img.width + x) * 4] < 245;
+    for (let y = img.height - 1; y >= 0; y -= 1) {
+      let n = 0;
+      for (let x = 0; x < img.width; x += 1) n += grey(x, y) ? 1 : 0;
+      if (n > 40) return y + 1;
+    }
+    return null;
+  }, png);
+  return row === null ? null : Math.round(clip.y + row);
 }
 
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what}: ${a} then ${b}`);
@@ -176,6 +208,9 @@ test('a conversation opened by a link draws messages from the bottom up, and its
     const before = await parts(page);
     assert.equal(before.spinner, false, `${where}: no spinner`);
     assert.ok(before.shapes >= 8, `${where}: a page of messages, ${before.shapes} shapes`);
+    assert.equal(before.inside, 0, `${where}: as one element`);
+    const painted = await paintedEnd(page);
+    assert.ok(painted, `${where}: and they are painted`);
     assert.equal(before.scrolls, false, `${where}: nothing to scroll while it loads`);
     assert.ok(before.box, `${where}: the box has its room`);
     assert.equal(before.text, message('messages:thread.loading'), `${where}: said once, to a screen reader`);
@@ -189,7 +224,8 @@ test('a conversation opened by a link draws messages from the bottom up, and its
     near(before.head, after.head, 1, `${where}: the head's end`);
     near(before.box.top, after.box.top, 1, `${where}: the box's top`);
     near(before.box.height, after.box.height, 1, `${where}: the box's height`);
-    near(before.lastEnds, after.lastEnds, 4, `${where}: where the newest message ends`);
+    // A row goes on 7px under its words.
+    near(painted + 7, after.lastEnds, 4, `${where}: where the newest message ends`);
   });
 });
 
