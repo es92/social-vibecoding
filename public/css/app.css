@@ -42203,28 +42203,45 @@ html:root body #dev-body #dev-workshop#dev-workshop .dev-ws[data-ws-tab="all"][d
    in the prerendered document, it has no height. Show more's height (30px,
    or its line at the largest text) follows where there was one.
 
-   The bars are a mask over the current colour, three rows to a picture: the
-   glyph, the title over the small line, the word at the end; and the name,
-   for three lines. The picture is drawn left to right, so it is turned
-   round where the page reads the other way. */
+   THE BARS ARE GRADIENTS that repeat down the element: the glyph, the word
+   at the end, the title in three lengths by turns, the small line; and the
+   name, for three lines. Each is two, one 2px in from its ends and one 2px
+   in from its top and foot, which rounds its corners. They are not an SVG
+   picture, as they were for a day: the browser makes a document of its own
+   for each, and the first real row came about 45ms later for it on a phone
+   with its processor slowed four times. They are placed from the left, so
+   the element is turned round where the page reads the other way. */
 .dev-ws[data-ws-view="list"] .needs-wait {
   --wait-two: max(46px, calc(1.1875rem + 1.0625rem + 12px));
   --wait-three: calc(1.1875rem + 1.0625rem + 30px);
-  --wait-bars: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Csvg y='0' height='33.33%25'%3E%3Crect x='0' y='50%25' width='16' height='16' rx='4' transform='translate(10 -8)'/%3E%3Crect x='0' y='100%25' width='58%25' height='12' rx='4' transform='translate(38 -39.5)'/%3E%3Crect x='0' y='100%25' width='24%25' height='10' rx='4' transform='translate(38 -18.5)' opacity='.7'/%3E%3Crect x='100%25' y='50%25' width='32' height='12' rx='4' transform='translate(-40 -6)' opacity='.7'/%3E%3C/svg%3E%3Csvg y='33.33%25' height='33.33%25'%3E%3Crect x='0' y='50%25' width='16' height='16' rx='4' transform='translate(10 -8)'/%3E%3Crect x='0' y='100%25' width='44%25' height='12' rx='4' transform='translate(38 -39.5)'/%3E%3Crect x='0' y='100%25' width='30%25' height='10' rx='4' transform='translate(38 -18.5)' opacity='.7'/%3E%3Crect x='100%25' y='50%25' width='32' height='12' rx='4' transform='translate(-40 -6)' opacity='.7'/%3E%3C/svg%3E%3Csvg y='66.67%25' height='33.33%25'%3E%3Crect x='0' y='50%25' width='16' height='16' rx='4' transform='translate(10 -8)'/%3E%3Crect x='0' y='100%25' width='52%25' height='12' rx='4' transform='translate(38 -39.5)'/%3E%3Crect x='0' y='100%25' width='19%25' height='10' rx='4' transform='translate(38 -18.5)' opacity='.7'/%3E%3Crect x='100%25' y='50%25' width='32' height='12' rx='4' transform='translate(-40 -6)' opacity='.7'/%3E%3C/svg%3E%3C/svg%3E");
-  --wait-names: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Csvg y='0' height='33.33%25'%3E%3Crect x='0' y='0' width='30%25' height='11' rx='4' transform='translate(38 8.5)'/%3E%3C/svg%3E%3Csvg y='33.33%25' height='33.33%25'%3E%3Crect x='0' y='0' width='38%25' height='11' rx='4' transform='translate(38 8.5)'/%3E%3C/svg%3E%3Csvg y='66.67%25' height='33.33%25'%3E%3Crect x='0' y='0' width='26%25' height='11' rx='4' transform='translate(38 8.5)'/%3E%3C/svg%3E%3C/svg%3E");
+  --wait-soft: color-mix(in srgb, currentColor 70%, var(--ws-panel));
   padding-block-end: calc(var(--needs-more, 0) * max(30px, 1.171875rem));
 }
 .dev-ws[data-ws-view="list"] .needs-wait::before,
 .dev-ws[data-ws-view="list"] .needs-wait::after {
-  content: ""; display: block; height: calc(var(--wait-count) * var(--wait-row)); background: currentColor;
-  -webkit-mask: var(--wait-bars) 0 0 / 100% calc(3 * var(--wait-row)) repeat-y;
-  mask: var(--wait-bars) 0 0 / 100% calc(3 * var(--wait-row)) repeat-y;
+  --wait-row: var(--wait-two);
+  --wait-three-rows: calc(3 * var(--wait-row));
+  --wait-bars:
+    linear-gradient(transparent calc(50% - 8px), currentColor 0 calc(50% + 8px), transparent 0) 12px 0 / 12px var(--wait-row) repeat-y,
+    linear-gradient(transparent calc(50% - 6px), currentColor 0 calc(50% + 6px), transparent 0) 10px 0 / 16px var(--wait-row) repeat-y,
+    linear-gradient(transparent calc(50% - 6px), var(--wait-soft) 0 calc(50% + 6px), transparent 0) calc(100% - 10px) 0 / 28px var(--wait-row) repeat-y,
+    linear-gradient(transparent calc(50% - 4px), var(--wait-soft) 0 calc(50% + 4px), transparent 0) calc(100% - 8px) 0 / 32px var(--wait-row) repeat-y,
+    linear-gradient(transparent calc(var(--wait-row) - 39.5px), currentColor 0 calc(var(--wait-row) - 27.5px), transparent 0) 40px 0 / calc(58% - 4px) var(--wait-three-rows) repeat-y,
+    linear-gradient(transparent calc(var(--wait-row) - 37.5px), currentColor 0 calc(var(--wait-row) - 29.5px), transparent 0) 38px 0 / 58% var(--wait-three-rows) repeat-y,
+    linear-gradient(transparent calc(2 * var(--wait-row) - 39.5px), currentColor 0 calc(2 * var(--wait-row) - 27.5px), transparent 0) 40px 0 / calc(44% - 4px) var(--wait-three-rows) repeat-y,
+    linear-gradient(transparent calc(2 * var(--wait-row) - 37.5px), currentColor 0 calc(2 * var(--wait-row) - 29.5px), transparent 0) 38px 0 / 44% var(--wait-three-rows) repeat-y,
+    linear-gradient(transparent calc(3 * var(--wait-row) - 39.5px), currentColor 0 calc(3 * var(--wait-row) - 27.5px), transparent 0) 40px 0 / calc(52% - 4px) var(--wait-three-rows) repeat-y,
+    linear-gradient(transparent calc(3 * var(--wait-row) - 37.5px), currentColor 0 calc(3 * var(--wait-row) - 29.5px), transparent 0) 38px 0 / 52% var(--wait-three-rows) repeat-y,
+    linear-gradient(transparent calc(var(--wait-row) - 18.5px), var(--wait-soft) 0 calc(var(--wait-row) - 8.5px), transparent 0) 40px 0 / calc(24% - 4px) var(--wait-row) repeat-y,
+    linear-gradient(transparent calc(var(--wait-row) - 16.5px), var(--wait-soft) 0 calc(var(--wait-row) - 10.5px), transparent 0) 38px 0 / 24% var(--wait-row) repeat-y;
+  content: ""; display: block; height: calc(var(--needs-two, 0) * var(--wait-row)); background: var(--wait-bars);
 }
-.dev-ws[data-ws-view="list"] .needs-wait::before { --wait-count: var(--needs-two, 0); --wait-row: var(--wait-two); }
 .dev-ws[data-ws-view="list"] .needs-wait::after {
-  --wait-count: var(--needs-three, 0); --wait-row: var(--wait-three);
-  -webkit-mask-image: var(--wait-bars), var(--wait-names);
-  mask-image: var(--wait-bars), var(--wait-names);
+  --wait-row: var(--wait-three);
+  height: calc(var(--needs-three, 0) * var(--wait-row));
+  background: var(--wait-bars),
+    linear-gradient(transparent 8.5px, currentColor 0 19.5px, transparent 0) 40px 0 / calc(32% - 4px) var(--wait-row) repeat-y,
+    linear-gradient(transparent 10.5px, currentColor 0 17.5px, transparent 0) 38px 0 / 32% var(--wait-row) repeat-y;
 }
 [dir="rtl"] .dev-ws[data-ws-view="list"] .needs-wait { transform: scaleX(-1); }
 @media (min-width: 768px) {
