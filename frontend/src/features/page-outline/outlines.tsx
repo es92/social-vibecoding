@@ -21,7 +21,7 @@ import { useMessages } from '../../lib/i18n/react';
 import { NewLineButton } from '../ai/new-chat-button';
 import { HubOutline } from '../dev-board/workshop/hub-outline';
 import { ShapeView } from './shape-view';
-import { RAIL, SHAPES } from './shapes';
+import { RAIL, SHAPES, IN_PAGE } from './shapes';
 
 const BAR = 'inline-block max-w-full rounded bg-zinc-200 align-top dark:bg-zinc-800';
 const SOFT = 'inline-block max-w-full rounded bg-zinc-200/70 align-top dark:bg-zinc-800/70';
@@ -156,7 +156,7 @@ function ConversationOutline(): ReactNode {
 /** Needs you, across projects: its heading and rows. */
 export function NeedsOutline(): ReactNode {
   return (
-    <div className="max-w-2xl mx-auto" data-needs-outline="">
+    <div data-needs-outline=""><PageShape page="needs" /><div className="max-w-2xl mx-auto po-phone">
       <div className="pt-5" />
       <div className="px-3">
         <div className="text-xs font-bold uppercase tracking-[0.06em] px-4 pb-2 pt-6">{line('w-40', true)}</div>
@@ -171,22 +171,18 @@ export function NeedsOutline(): ReactNode {
           ))}
         </GroupedList>
       </div>
-    </div>
+    </div></div>
   );
 }
 
-/** One project's Needs you: the first decision's page. */
+/** One project's Needs you: the first decision's page, at every width (./shapes.ts). */
 export function ReviewOutline(): ReactNode {
-  return (
-    <div className="rf-page rf-page-outline" data-review-outline="">
-      <div className="rf-top"><p className="rf-top-where">{line('w-40', true)}</p></div>
-      <div className="rf-page-body">
-        <h2 className="rf-title">{line('w-full')}<br />{line('w-2/3')}</h2>
-        <div className="rf-about">{line('w-full', true)}<br />{line('w-4/5', true)}</div>
-        <span className="block min-h-0 flex-1 rounded-2xl bg-zinc-200/70 dark:bg-zinc-800/70" />
-      </div>
-    </div>
-  );
+  return <PageShape page="review" />;
+}
+
+/** A page's shape in the page's own place on the window (./shapes.ts IN_PAGE). */
+export function PageShape({ page }: { page: keyof typeof IN_PAGE }): ReactNode {
+  return <div className="po-page" aria-hidden="true" data-page-shape={page}><ShapeView regions={IN_PAGE[page]} /></div>;
 }
 
 /** Settings: its groups are the same for everybody. */
@@ -228,6 +224,7 @@ export function PageOutlines(): ReactNode {
         <div data-outline="review"><ReviewOutline /></div>
         <div data-outline="needs"><NeedsOutline /></div>
         <div data-outline="conversation"><ConversationOutline /></div>
+        <div data-outline="reply"><PageShape page="reply" /></div>
         <div data-outline="settings"><SettingsOutline /></div>
         <div data-outline="app"><div className="app-outline"><span className="app-outline-tile" /><b className="app-outline-name" /><small className="app-outline-says" /></div></div>
       </div>

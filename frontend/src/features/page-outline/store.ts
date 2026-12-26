@@ -107,7 +107,7 @@ export function dropPageOutline(): void {
 
 export function showPageOutline(outline: PageOutline, named: { name?: string | null; place?: string | null; color?: string | null; bare?: boolean } = {}): void {
   if (!window.matchMedia('(min-width: 768px)').matches) {
-    if (outline === 'messages' || outline === 'reply') return;
+    if (outline === 'messages') return;
     if (outline === 'decision') outline = 'thread';
   }
   if (outline !== 'plain' && drawn(readyFor(outline))) return;

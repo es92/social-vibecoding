@@ -57,6 +57,9 @@ export interface Reserve {
   heroStarted?: number;
   /** #platform-rail-communities: the desktop sidebar's community rows. */
   railCommunities?: number;
+  railRows?: number;
+  homeIcons?: number;
+  heroNamed?: number;
 }
 
 /** `<width>x<height>|<text size>`: what decides how tall these draw. */
@@ -116,12 +119,17 @@ export function measure(doc: Document = document): Reserve {
     out.homeApps = heightOf(doc.getElementById('home-apps-section'));
     out.heroButtons = doc.querySelector('[data-home-hero-actions]')?.childElementCount || 0;
     const begun = doc.getElementById('home-started-section');
+    out.homeIcons = doc.querySelector('#app-list .tile-skeleton') ? 0 : 1;
     out.heroStarted = shown(begun) ? heightOf(begun) : 0;
     out.homeDiscover = heightOf(doc.getElementById('home-discover-section'));
     out.homeChallenges = heightOf(doc.getElementById('home-challenges-section'));
   }
   const rail = doc.getElementById('platform-rail-communities');
   if (shown(rail) && rail!.childElementCount > 1) out.railCommunities = heightOf(rail);
+  // PROTOTYPE: how many rows the sidebar's Recents had, pinned ones included.
+  out.railRows = doc.querySelectorAll('#platform-rail-pinned > .platform-rail-row, #platform-rail-communities > .platform-rail-row').length;
+  const said = doc.querySelector('[data-home-hero-title]')?.textContent || '';
+  if (said) out.heroNamed = said.includes(',') ? 1 : 0;
   return out;
 }
 

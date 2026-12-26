@@ -12,6 +12,8 @@ x from the left, r from the right, c from the middle; y from the top, b from the
 
 ## Windows
 
+- `phone`: `(max-width: 767.98px)`
+- `desk`: `(min-width: 768px)`
 - `beside`: `(min-width: 784px)`
 - `over`: `(min-width: 768px) and (max-width: 783.98px)`
 - `large`: `(min-width: 1024px)`

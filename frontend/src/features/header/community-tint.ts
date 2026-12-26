@@ -89,7 +89,7 @@ export function barColorSource(t: { slug: string | null; iconUrl?: string | null
 }
 
 /** How long a reload's remembered colour waits for the app view before the bar is blue again. */
-const BOOT_GRACE_MS = 1500;
+const BOOT_GRACE_MS = 10_000; // PROTOTYPE: was 1500, which a slowed start passes: the bar went blue and back.
 
 export function useCommunityHeaderTint(): string | null {
   const { slug, name, communityName, iconUrl, iconEmoji, iconColor, pending } = useStoreState(improveStore) as {
@@ -155,6 +155,9 @@ export function useCommunityHeaderTint(): string | null {
     if (tint) {
       root.style.setProperty('--community-tint', tint);
       root.setAttribute('data-community-tint', '');
+    } else if (/^(thread|change|decision|hub|workshop|review|app)$/.test(root.getAttribute('data-page-outline') || '')) {
+      // PROTOTYPE: the page's placeholder is up in the colour this device kept.
+      return;
     } else {
       root.style.removeProperty('--community-tint');
       root.removeAttribute('data-community-tint');

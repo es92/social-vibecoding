@@ -30,6 +30,7 @@ import { PLANE_CARD } from '@/components/ui/grouped-list';
 import { CheckIcon, PencilSquareIcon, SignOutIcon } from '@/components/ui/icons';
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton';
 import { useMessages } from '../../lib/i18n/react';
+import { PageShape } from '../page-outline/outlines';
 import { useStoreState } from '../../lib/use-store-state';
 import { AppsLoadError } from '../apps/load-error';
 import {
@@ -382,7 +383,8 @@ function OwnProfileOutline(): ReactNode {
   const t = useMessages('profile');
   return (
     <SkeletonGroup label={t('profile:screen.loading')}>
-      <div data-own-profile-outline="" className="relative" style={{ minHeight: 700 }}>
+      <PageShape page="you" />
+      <div data-own-profile-outline="" className="relative po-phone" style={{ minHeight: 700 }}>
         <span className="absolute start-0 top-1 h-[84px] w-[84px] rounded-full bg-zinc-200 dark:bg-zinc-800" />
         <div style={{ paddingInlineStart: 103, paddingTop: 2 }}>
           <div className="text-[23px] leading-7"><span className={`${PB} w-48`}>{nb}</span></div>
@@ -405,7 +407,8 @@ function PersonOutline(): ReactNode {
   const t = useMessages('profile');
   return (
     <SkeletonGroup label={t('profile:screen.loading')}>
-      <div className={`${PLANE_CARD} overflow-hidden`} data-person-outline="">
+      <PageShape page="person" />
+      <div className={`${PLANE_CARD} overflow-hidden po-phone`} data-person-outline="">
         <div className="h-[86px] bg-zinc-200/70 dark:bg-zinc-800/70" />
         <div className="flex gap-4 p-5">
           <span className="h-20 w-20 shrink-0 rounded-full bg-zinc-200 dark:bg-zinc-800" />

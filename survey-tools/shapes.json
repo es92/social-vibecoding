@@ -7,6 +7,8 @@
   "--po-reply-list": "Messages' list beside a conversation and its reply thread: 0; 380px from 1600"
  },
  "when": {
+  "phone": "(max-width: 767.98px)",
+  "desk": "(min-width: 768px)",
   "beside": "(min-width: 784px)",
   "over": "(min-width: 768px) and (max-width: 783.98px)",
   "large": "(min-width: 1024px)",

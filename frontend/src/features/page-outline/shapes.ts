@@ -33,6 +33,8 @@ export type Region = {
 
 /** The windows a region is drawn in. The same names are app.css's `.po-w-*`. */
 export const WHEN = {
+  phone: '(max-width: 767.98px)',
+  desk: '(min-width: 768px)',
   /** The list beside the thread: from 784 (64px sidebar + 20 + 700). */
   beside: '(min-width: 784px)',
   /** The thread over the list. */
@@ -269,6 +271,43 @@ const REVIEW: Region[] = [
   { id: 'review-n-foot', in: 'review-n', when: 'notWide', box: 'left:16px;right:16px;bottom:16px;height:48px', bars: REVIEW_FOOT },
 ];
 
+/** The same on a phone: a card 4px from the window's edges, its picture, and the row of answers. */
+const REVIEW_PHONE: Region[] = [
+  { id: 'review-p', when: 'phone', box: 'left:4px;right:4px;top:59px;bottom:calc(69px + env(safe-area-inset-bottom, 0px))', radius: '16px', ground: 'card', line: true, bars: [
+    { x: 16, y: 28, w: 150, h: 11, t: 0.7 }, { r: 16, y: 16, w: 36, h: 36, t: 0.35 }, { x: 16, y: 73, w: '88%', h: 14, rad: 5 }, { x: 16, y: 96, w: '64%', h: 14, rad: 5 }, { x: 16, y: 135, w: '86%', h: 11, t: 0.7 }, { x: 16, y: 156, w: '78%', h: 11, t: 0.7 },
+  ] },
+  { id: 'review-p-pic', in: 'review-p', when: 'phone', box: 'left:16px;right:16px;top:188px;bottom:80px', radius: '16px', ground: 'soft' },
+  { id: 'review-p-foot', in: 'review-p', when: 'phone', box: 'left:16px;right:16px;bottom:16px;height:48px', bars: [{ x: 0, y: 5, w: 38, h: 38, t: 0.35 }, { x: '14.5%', y: 0, w: '31.5%', h: 48 }, { x: '49%', y: 0, w: '31%', h: 48, t: 0.35 }, { r: 14, y: 18, w: 34, h: 12, t: 0.7 }] },
+];
+/** A reply thread on a phone: its head, "Thread" and where it is, is a card; the messages and the box are the second. */
+const REPLY_PHONE: Region[] = [
+  { id: 'reply-p-head', when: 'phone', box: 'left:16px;right:16px;top:61px;height:68px', radius: '20px', ground: 'card', line: true, bars: [{ x: 14, y: 17, w: 62, h: 15, rad: 5 }, { x: 14, y: 43, w: 172, h: 11, t: 0.7 }] },
+  { id: 'reply-p', when: 'phone', box: 'left:16px;right:16px;top:139px;bottom:calc(68px + env(safe-area-inset-bottom, 0px))', radius: '20px', ground: 'card', line: true, bars: [
+    { x: 15, y: 12, w: 32, h: 32 }, { x: 60, y: 16, w: 170, h: 11, t: 0.7 }, { x: 58, y: 37, w: 250, h: 82, rad: 16, t: 0.7 },
+    { c: 0, y: 134, w: 50, h: 9, t: 0.7 },
+    { x: 15, y: 158, w: 32, h: 32 }, { x: 60, y: 162, w: 170, h: 11, t: 0.7 }, { x: 58, y: 183, w: 250, h: 60, rad: 16, t: 0.7 }, { x: 62, y: 251, w: 246, h: 82, rad: 16, t: 0.7 },
+  ] },
+  { id: 'reply-p-box', in: 'reply-p', when: 'phone', box: 'left:12px;right:12px;bottom:12px;height:44px', radius: '22px', ground: 'card', line: true, bars: [{ x: 13, y: 13, w: 18, h: 18, t: 0.7 }, { x: 48, y: 17, w: 110, h: 10, t: 0.7 }, { r: 4, y: 4, w: 36, h: 36, t: 0.35 }] },
+];
+/** Your own page at 1280 and wider: a face of 192px beside the name, two columns under it. Narrower, its head and one column. */
+const YOU: Region[] = [
+  { id: 'you', when: 'wide', box: 'left:var(--po-rail);right:0;top:0;bottom:0;max-width:1036px;margin-inline:auto', bars: [
+    { x: 60, y: 104, w: 192, h: 192 }, { x: 280, y: 119, w: 280, h: 32, rad: 7 }, { x: 280, y: 175, w: 330, h: 32, rad: 7 }, { x: 280, y: 226, w: 170, h: 13 }, { x: 280, y: 259, w: 384, h: 12, t: 0.7 }, { x: 280, y: 283, w: 418, h: 12, t: 0.7 }, { x: 280, y: 340, w: 330, h: 10, t: 0.7 },
+    { x: 725, y: 120, w: 148, h: 44 }, { x: 900, y: 134, w: 86, h: 15, t: 0.7 }, { x: 734, y: 321, w: 30, h: 18, rad: 5 }, { x: 728, y: 349, w: 42, h: 10, t: 0.7 }, { x: 904, y: 321, w: 30, h: 18, rad: 5 }, { x: 888, y: 349, w: 64, h: 10, t: 0.7 },
+    { x: 446, y: 401, w: 63, h: 14, t: 0.7 }, { x: 554, y: 401, w: 66, h: 14, t: 0.7 }, { x: 664, y: 401, w: 70, h: 14, t: 0.7 }, { x: 779, y: 401, w: 42, h: 14, t: 0.7 }, { x: 865, y: 401, w: 60, h: 14, t: 0.7 }, { x: 438, y: 436, w: 566, h: 1, t: 'line' },
+    { x: 52, y: 541, w: 104, h: 16, rad: 5 },
+  ] },
+  { id: 'you-1', in: 'you', when: 'wide', box: 'left:36px;width:360px;top:387px;height:134px', radius: '20px', ground: 'card', line: true, bars: [{ x: 16, y: 18, w: 38, h: 38 }, { x: 66, y: 21, w: 130, h: 12 }, { x: 66, y: 44, w: 70, h: 10, t: 0.7 }, { x: 16, y: 84, w: 150, h: 12 }, { x: 16, y: 106, w: 230, h: 10, t: 0.7 }] },
+  { id: 'you-2', in: 'you', when: 'wide', box: 'left:36px;width:360px;top:572px;height:216px', radius: '20px', ground: 'card', line: true, bars: [{ times: 3, dy: 72, of: [{ x: 16, y: 14, w: 44, h: 44, rad: 16 }, { x: 76, y: 20, w: 100, h: 12 }, { x: 76, y: 42, w: 170, h: 10, t: 0.7 }] }] },
+  { id: 'you-3', in: 'you', when: 'wide', box: 'left:438px;right:32px;top:461px;height:421px', radius: '20px', ground: 'card', line: true, bars: [{ x: 20, y: 26, w: 120, h: 18, rad: 6 }, ...[0, 1, 2, 3].flatMap((i): Bar[] => [{ x: `${7.5 + i * 23.4}%`, y: 78, w: 28, h: 20, rad: 5 }, { x: `${5.5 + i * 23.4}%`, y: 112, w: 52, h: 10, t: 0.7 }]), { x: 20, y: 160, w: 100, h: 12 }, { x: 20, y: 240, w: '92%', h: 1, t: 'line' }, { x: 20, y: 298, w: 130, h: 12, t: 0.7 }] },
+  { id: 'you-m', when: 'notWide', box: 'left:calc(var(--po-rail) + 24px);right:24px;top:40px;bottom:0', bars: [{ x: 28, y: 40, w: 176, h: 176 }, { x: 232, y: 52, w: 260, h: 32, rad: 7 }, { x: 232, y: 108, w: 300, h: 32, rad: 7 }, { x: 232, y: 160, w: 170, h: 13 }, { x: 232, y: 194, w: '50%', h: 12, t: 0.7 }, { x: 232, y: 218, w: '46%', h: 12, t: 0.7 }] },
+];
+/** Somebody else's page: one card, 672px at most, centred in the page. */
+const PERSON: Region[] = [
+  { id: 'person', when: 'desk', box: 'left:var(--po-rail);right:0;width:min(672px, calc(100% - var(--po-rail) - 32px));margin-inline:auto;top:68px;height:214px', radius: '20px', ground: 'card', line: true, bars: [{ x: 20, y: 100, w: 80, h: 80 }, { x: 116, y: 105, w: 240, h: 18, rad: 6 }, { x: 116, y: 133, w: 170, h: 11, t: 0.7 }, { r: 20, y: 100, w: 82, h: 34 }, { x: 116, y: 160, w: 91, h: 34, t: 0.35 }] },
+  { id: 'person-band', in: 'person', when: 'desk', box: 'left:0;right:0;top:0;height:80px', radius: '20px 20px 0 0', ground: 'soft' },
+];
+
 const APP: Region[] = [{ id: 'app', box: CARD, radius: '20px', ground: 'card', line: true }, { id: 'opening', in: 'app', box: 'inset:0', text: 'opening' }];
 
 /** The sidebar, only until the browser has read the real one (about 0.15s with the processor slowed 4 times). */
@@ -292,3 +331,12 @@ export const SHAPES: Record<string, Region[]> = {
   review: REVIEW,
   app: APP,
 };
+
+/** Drawn inside the running app, in the page's own place (`PageShape`), and for a phone. */
+export const IN_PAGE = {
+  review: [...REVIEW_PHONE, ...REVIEW],
+  reply: REPLY_PHONE,
+  needs: NEEDS.map((r) => ({ ...r, when: 'desk' as const })),
+  you: YOU,
+  person: PERSON,
+} satisfies Record<string, Region[]>;

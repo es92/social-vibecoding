@@ -51,7 +51,7 @@ async function run(browser,c){
 async function step(pg,s){
   if(s.wait)return pg.waitForTimeout(s.wait);
   if(s.eval)return pg.evaluate(s.eval);
-  if(s.js)return pg.evaluate(q=>document.querySelector(q).click(),s.js);
+  if(s.js)return pg.evaluate(([q,n])=>document.querySelectorAll(q)[n||0].click(),[s.js,s.n]);
   if(s.hash)return pg.evaluate(h=>{location.hash=h},s.hash);
   if(s.click)return pg.locator(s.click).first().click({timeout:5000});
   if(s.text)return pg.getByText(s.text,{exact:!!s.exact}).first().click({timeout:5000});

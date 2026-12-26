@@ -42415,6 +42415,7 @@ html[data-page-root="messages-screen"] #messages-screen.hidden { display: block;
   html[data-page-outline="needs"] #page-outline [data-outline="needs"],
   html[data-page-outline="settings"] #page-outline [data-outline="settings"],
   html[data-page-outline="app"] #page-outline [data-outline="app"],
+  html[data-page-outline="reply"] #page-outline [data-outline="reply"],
   html[data-page-outline="conversation"] #page-outline [data-outline="conversation"] { display: block; }
   .page-outline-page { position: absolute; inset-inline: 0; top: 48px; bottom: calc(56px + env(safe-area-inset-bottom, 0px)); overflow: hidden; }
   html:is([data-page-outline="needs"], [data-page-outline="conversation"]) .page-outline-page { top: 48px; }
@@ -42587,8 +42588,8 @@ html.dark .po-t-opening > * { color: #f4f2df; }
   :root { --po-thread-end: 13px; --po-reply-list: 0px; }
   html[data-page-outline]:not([data-page-outline="plain"]) #page-outline {
     display: block; position: fixed; inset: 0; z-index: 45; pointer-events: none;
-    --po-rail: 64px; --po-list: clamp(260px, calc((100vw - var(--po-rail) - 20px) * .36), 300px);
   }
+  #page-outline, .po-page { --po-rail: 64px; --po-list: clamp(260px, calc((100vw - var(--po-rail) - 20px) * .36), 300px); }
   .page-outline-page { display: none; }
   .page-outline-wide { display: block; }
   .page-outline-wide > [data-outline-wide] { display: none; }
@@ -42607,7 +42608,10 @@ html.dark .po-t-opening > * { color: #f4f2df; }
   .page-outline-bar { display: block; position: absolute; top: 0; inset-inline: 0; height: 48px; color: #fff; background: #2f8fe3; }
   html[data-community-tint]:is([data-page-outline="thread"], [data-page-outline="decision"], [data-page-outline="change"], [data-page-outline="hub"], [data-page-outline="workshop"], [data-page-outline="review"], [data-page-outline="app"]) .page-outline-bar { background: var(--community-tint); }
   html.dark .page-outline-bar { background: #12264d; }
-  body:has(> #platform-tabs) .page-outline-bar { inset-inline-end: 330px; }
+  /* With the sidebar in, the real bar wears the project's colour: only its words are stood in for. */
+  html[data-page-outline] body:has(> #platform-tabs) .page-outline-bar { background: none; color: #fff; inset-inline-end: 330px; }
+  html[data-page-outline] body:has(> #platform-tabs) .page-outline-back { display: none; }
+  html:is([data-page-outline="thread"], [data-page-outline="decision"], [data-page-outline="change"], [data-page-outline="hub"], [data-page-outline="workshop"], [data-page-outline="review"], [data-page-outline="app"]) #header-title { visibility: hidden; }
   .page-outline-back { position: absolute; inset-inline-start: 22px; top: 16px; width: 19px; height: 16px; border-radius: 4px; background: transparent; box-shadow: inset 0 0 0 1.6px #fff, inset 7px 0 0 -5.4px #fff; }
   .page-outline-back::after { content: ''; position: absolute; inset-inline-start: 6px; top: 0; width: 1.6px; height: 16px; background: #fff; }
   .page-outline-name { position: absolute; inset-inline-start: 96px; top: 6px; font-size: 16px; line-height: 20px; font-weight: 600; }
@@ -42621,11 +42625,15 @@ html.dark .po-t-opening > * { color: #f4f2df; }
   .po-column { display: block; position: absolute; inset: -13px 0 0; }
   .po-column > [data-po="side"] { background: transparent; }
   /* The phone's own placeholders inside the page: the shapes above stand for them here. */
-  :is([data-workshop-outline], [data-hub-outline], .rf-page-outline) { display: none !important; }
+  :is([data-workshop-outline], [data-hub-outline]) { display: none !important; }
 }
-@media (min-width: 1024px) { html[data-page-outline]:not([data-page-outline="plain"]) #page-outline { --po-rail: 244px; } }
-@media (min-width: 1180px) { html[data-page-outline]:not([data-page-outline="plain"]) #page-outline { --po-list: 380px; } }
+@media (min-width: 1024px) { #page-outline, .po-page { --po-rail: 244px; } }
+@media (min-width: 1180px) { #page-outline, .po-page { --po-list: 380px; } }
 /* When (shapes.ts WHEN). */
+.po-page { position: fixed; inset: 0; pointer-events: none; }
+.po-w-phone, .po-w-desk { display: none; }
+@media (max-width: 767.98px) { .po-w-phone { display: block; } }
+@media (min-width: 768px) { .po-w-desk { display: block; } }
 .po-w-beside, .po-w-over, .po-w-large, .po-w-medium, .po-w-startsRow, .po-w-startsTwo, .po-w-heroBeside, .po-w-heroOver, .po-w-wide, .po-w-notWide { display: none; }
 @media (min-width: 784px) { .po-w-beside { display: block; } .po-w-beside:is(.po-t-newChat, .po-t-newMessage) { display: flex; } }
 @media (min-width: 768px) and (max-width: 783.98px) { .po-w-over { display: block; } .po-w-over:is(.po-t-newChat, .po-t-newMessage) { display: flex; } }
@@ -42640,3 +42648,42 @@ html.dark .po-t-opening > * { color: #f4f2df; }
 .po-w-steps, .po-w-roomy { display: none; }
 @media (min-width: 1536px) { :root { --po-thread-end: 365px; } .po-w-steps { display: block; } }
 @media (min-width: 1600px) { :root { --po-reply-list: 380px; } .po-w-roomy { display: block; } .po-w-roomy:is(.po-t-newChat, .po-t-newMessage) { display: flex; } }
+
+/* ── HOME AND THE SIDEBAR FROM 768px, HELD AS THIS DEVICE LAST DREW THEM
+   (prototype; head.html, lib/first-paint-reserve.ts). ── */
+@media (min-width: 768px) {
+  /* Pinned apps: the icons' own columns (104px, 7 in a row) and size, not wide cards. */
+  html:root[data-hold-icons] #app-list:not([data-view]) > .tile-skeleton { grid-template-columns: repeat(7, 104px); gap: 6px 8px; }
+  html:root[data-hold-icons] #app-list:not([data-view]) > .tile-skeleton > .tile-skeleton-card {
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 0; height: 102px; padding: 8px 0 0; background: none; box-shadow: none; border: 0;
+  }
+  html:root[data-hold-icons] #app-list:not([data-view]) > .tile-skeleton > .tile-skeleton-card > :first-child { width: 64px; height: 64px; border-radius: 16px; background: rgb(255 255 255 / .75); }
+  html:root[data-hold-icons] #app-list:not([data-view]) > .tile-skeleton > .tile-skeleton-card > :last-child { display: flex; justify-content: center; width: 100%; height: 18px; padding-top: 9px; }
+  html:root[data-hold-icons] #app-list:not([data-view]) > .tile-skeleton > .tile-skeleton-card > :last-child > div { width: 78px; height: 9px; margin-inline: auto; background: rgb(255 255 255 / .6); }
+  html:root[data-hold-icons] #app-list:not([data-view]) > .tile-skeleton > .tile-skeleton-card > :last-child::after { display: none; }
+  html.dark:root[data-hold-icons] #app-list:not([data-view]) > .tile-skeleton > .tile-skeleton-card :is(:first-child, :last-child > div) { background: rgb(255 255 255 / .12); }
+  html[data-hold-buttons] .home-hero .home-hold-buttons { gap: 10px; }
+  .home-hold-buttons span { flex: 0 0 200px; height: 46px; }
+  .home-hold-buttons span + span { flex-basis: 160px; }
+  html[data-hold-started] .home-hero-aside:has(#home-started-section:not([data-started-mode])) .home-hold-started { gap: 10px; }
+  html:root[data-hold-started] #home-screen .home-hero:has(#home-started-section:not([data-started-mode])) .home-hero-words { display: block; }
+  html:root[data-hold-started] #home-screen .home-hero:has(#home-started-section:not([data-started-mode])) .home-hero-words > .home-hold-greeting { margin-bottom: 12px; }
+  html:root[data-hold-started] #home-screen .home-hero:has(#home-started-section:not([data-started-mode])) .home-hold-buttons { margin-top: 19px; }
+  /* This device's greeting had no name last time: it did not fit. */
+  html[data-hold-unnamed] .home-hero:has(#home-started-section:not([data-started-mode])) [data-home-hero-title] { display: none; }
+  html[data-hold-unnamed] .home-hero:has(#home-started-section:not([data-started-mode])) .home-hero-words .home-hold-greeting { display: block; }
+  .home-hold-started .home-hold-title { margin-bottom: 8px; width: 118px; }
+  /* Recents: a row for each one this device last drew, 39px apart. */
+  html[data-hold-rail] #platform-rail-pinned.hidden + .platform-rail-communities:has(> .platform-rail-head:last-child)::after {
+    content: ''; display: block; height: var(--hold-rail); background: rgb(18 26 14 / .13);
+    -webkit-mask: var(--rail-row) 0 0 / 100% 39px repeat-y; mask: var(--rail-row) 0 0 / 100% 39px repeat-y;
+    --rail-row: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'><rect x='10' y='8' width='22' height='22' rx='6'/><rect x='44' y='14' width='112' height='10' rx='5' opacity='.7'/></svg>");
+  }
+  html.dark[data-hold-rail] #platform-rail-pinned.hidden + .platform-rail-communities:has(> .platform-rail-head:last-child)::after { background: rgb(255 255 255 / .16); }
+}
+@container home-sky (min-width: 760px) {
+  html:root[data-hold-started] #home-screen .home-hero:has(#home-started-section:not([data-started-mode])) { display: grid; grid-template-columns: minmax(0, 1fr) min(48.5%, 440px); column-gap: 24px; }
+}
+@container home-sky (min-width: 940px) {
+  html:root[data-hold-started] #home-screen .home-hero:has(#home-started-section:not([data-started-mode])) { column-gap: 40px; }
+}

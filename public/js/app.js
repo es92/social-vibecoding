@@ -9271,6 +9271,7 @@ const App = {
     // AppView.pendingInnerPath immediately after this call *because* this
     // teardown clears it (#743), and the outgoing page here is the other
     // app's, which the incoming app view covers either way.
+    const switchedApp = !!(App.currentApp && App.currentApp !== slug);
     if (App.currentApp && App.currentApp !== slug) {
       AppView.close();
     }
@@ -9370,7 +9371,9 @@ const App = {
     // phone's push) runs the callback frames later, by when switchTab may
     // already have mounted this visit's board — which the callback would then
     // tear down. The view is still hidden here, so nothing painted changes.
-    const staleDev = initialRoute.tab === 'dev' && !App._isScreenVisible('app-view');
+    // PROTOTYPE: and from one project straight to another, where the last
+    // project's list stayed under the new one's name until its own was read.
+    const staleDev = initialRoute.tab === 'dev' && (switchedApp || !App._isScreenVisible('app-view'));
     const enter = () => PlatformUI.transition(() => {
       App._setScreenVisible('app-view', true);
       // The bar leaves WITH the app arriving, not after it. `after` below

@@ -702,10 +702,13 @@
         // Pinned apps does not start 200px higher and move down.
         if (Number(r.heroButtons) > 0) root.setAttribute('data-hold-buttons', String(Math.min(2, r.heroButtons)));
         if (Number(r.heroStarted) > 0) { root.setAttribute('data-hold-started', ''); root.style.setProperty('--hold-started', Number(r.heroStarted) + 'px'); }
+        if (Number(r.railRows) > 0) { root.setAttribute('data-hold-rail', ''); root.style.setProperty('--hold-rail', Math.min(24, r.railRows) * 39 + 'px'); }
+        if (r.heroNamed === 0) root.setAttribute('data-hold-unnamed', '');
+        if (r.homeIcons) root.setAttribute('data-hold-icons', '');
         var who = (JSON.parse(localStorage.getItem('usernode.session.v1')) || {}).user || {};
         var said = String(who.displayName || '').replace(/^\s*\[[^\]]*\]/, '').trim().split(/\s+/)[0] || who.username || '';
         var hour = new Date().getHours();
-        if (said && (root.lang || 'en').slice(0, 2) === 'en') root.style.setProperty('--hold-greeting', JSON.stringify((hour < 12 ? 'Good morning, ' : hour < 18 ? 'Good afternoon, ' : 'Good evening, ') + said));
+        if (said && (root.lang || 'en').slice(0, 2) === 'en') root.style.setProperty('--hold-greeting', JSON.stringify((hour < 12 ? 'Good morning, ' : hour < 18 ? 'Good afternoon, ' : 'Good evening, ') + said).replace(r.heroNamed === 0 ? ', ' + said : '\n', ''));
       } catch (_) { /* nothing kept: the skeletons keep their own shape */ }
     })();
   </script>
