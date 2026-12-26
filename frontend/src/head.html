@@ -751,6 +751,7 @@
           if (shape !== 'app') root.setAttribute('data-nav-drawer', '');
           var name = localStorage.getItem('homeroom:project-name:' + slug);
           if (name) root.style.setProperty('--page-outline-name', JSON.stringify(name));
+          if (name === 'Homeroom') root.setAttribute('data-page-outline-bare', '');
           root.style.setProperty('--page-outline-place', JSON.stringify(place));
           if (shape === 'app' && name) root.style.setProperty('--page-outline-letter', JSON.stringify(name.slice(0, 1).toUpperCase()));
         }

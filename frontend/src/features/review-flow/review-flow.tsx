@@ -62,6 +62,7 @@
  * loads in an effect; the page is drawn in place, inside the tab.
  */
 
+import { ReviewOutline } from '../page-outline/outlines';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { reducedMotion } from '../../lib/reduced-motion';
 import { ProjectNeedsEmpty, ProjectWaysIn, useDescBeside } from './project-needs';
@@ -1072,8 +1073,11 @@ export function ReviewFlow({ items, error, capped, onDone, doneLabel, onAnswered
   if (error) {
     return <p className="rf-feed-note px-4 pt-3 text-sm text-zinc-500 dark:text-zinc-400" data-needs-error="">{t('communities:reel.error')}</p>;
   }
-  if (!items && !list) {
-    return <div ref={anchorRef} className="rf-run rf-loading" data-review-flow="" aria-busy="true" aria-label={t('communities:reel.loading')} />;
+  // Still loading too while the feed is in and the run is not fixed yet (the
+  // effect above takes a render): with a change about to open, that render
+  // drew the "all caught up" page below.
+  if ((!items && !list) || (list === null && shaped?.some(votesHere))) {
+    return <div ref={anchorRef} className="rf-run rf-loading" data-review-flow="" aria-busy="true" aria-label={t('communities:reel.loading')}>{slug ? <ReviewOutline /> : null}</div>;
   }
   const waiting = run.filter((it) => skipped[it.key] && !votes[it.key]);
   if (done || (list && !item && Object.keys(votes).length)) {

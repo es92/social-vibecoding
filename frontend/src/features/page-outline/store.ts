@@ -27,6 +27,12 @@ const READY: Record<PageOutline, string> = {
   plain: '',
 };
 
+/**
+ * How often the page underneath is looked at. Not every frame: reading a box
+ * makes the browser lay the whole page out there and then, and on a slow
+ * phone that held back the very page being waited for.
+ */
+const LOOK_MS = 60;
 const drawn = (selector: string) => Array.from(document.querySelectorAll(selector)).some((el) => el.getClientRects().length > 0);
 
 let watching = 0;
@@ -52,7 +58,7 @@ function watch(): void {
   if (here && now === 'hub' && !settling) settling = performance.now();
   const up = here && (now !== 'hub' || performance.now() - settling > 120);
   if (up || performance.now() > until) { dropPageOutline(); return; }
-  watching = requestAnimationFrame(watch);
+  watching = window.setTimeout(watch, LOOK_MS);
 }
 
 export function dropPageOutline(): void {
@@ -60,15 +66,17 @@ export function dropPageOutline(): void {
   settling = 0;
   root.removeAttribute(ATTR);
   root.removeAttribute('data-page-root');
+  root.removeAttribute('data-page-outline-bare');
   root.style.removeProperty('--page-outline-name');
   root.style.removeProperty('--page-outline-place');
 }
 
-export function showPageOutline(outline: PageOutline, named: { name?: string | null; place?: string | null; color?: string | null } = {}): void {
+export function showPageOutline(outline: PageOutline, named: { name?: string | null; place?: string | null; color?: string | null; bare?: boolean } = {}): void {
   // Wider than a phone the page stands beside the sidebar; not drawn here yet.
   if (window.matchMedia('(min-width: 768px)').matches) return;
   if (outline !== 'plain' && drawn(READY[outline])) return;
   const root = document.documentElement;
+  root.toggleAttribute('data-page-outline-bare', !!named.bare);
   if (named.name) root.style.setProperty('--page-outline-name', JSON.stringify(named.name));
   if (named.place) root.style.setProperty('--page-outline-place', JSON.stringify(named.place));
   if (named.color) {
@@ -77,7 +85,7 @@ export function showPageOutline(outline: PageOutline, named: { name?: string | n
   }
   root.setAttribute(ATTR, outline);
   until = performance.now() + OUTLINE_MS;
-  if (!watching) watching = requestAnimationFrame(watch);
+  if (!watching) watching = window.setTimeout(watch, LOOK_MS);
 }
 
 /** After hydration: watch an outline the head script put up. */
@@ -85,6 +93,6 @@ export function installPageOutline(): void {
   if (typeof window === 'undefined') return;
   (window as any).UsernodePageOutline = { show: showPageOutline, drop: dropPageOutline };
   until = performance.now() + OUTLINE_MS;
-  if (!watching) watching = requestAnimationFrame(watch);
+  if (!watching) watching = window.setTimeout(watch, LOOK_MS);
 }
 

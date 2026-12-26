@@ -14,7 +14,7 @@ import {
 import { useListButton } from '../ai/list-closed';
 import { GroupedList, ListRow, ListRowMeta } from '@/components/ui/grouped-list';
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton';
-import { BubblesOutline } from '../page-outline/outlines';
+import { BubblesOutline, RoomRows } from '../page-outline/outlines';
 import { threadTitleHint } from './title-hint';
 import { cardRunLabel, cardRunStarts } from '../../lib/card-runs';
 import { useComposerKeyboard } from '../../lib/composer-keyboard';
@@ -2685,7 +2685,7 @@ export function ChannelLoading(): ReactNode {
   const t = useMessages('messages');
   return (
     <div className="messages-thread-scroll" data-channel-loading="">
-      <><div className="sr-only" role="status">{t('messages:thread.loading')}</div><BubblesOutline /></>
+      <><div className="sr-only" role="status">{t('messages:thread.loading')}</div><RoomRows /></>
     </div>
   );
 }

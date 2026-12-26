@@ -32,7 +32,9 @@ function Row({ wide }: { wide: string }): ReactNode {
   );
 }
 
-export function HubOutline({ info = null, picture = true, others = true, counts = true }: {
+export function HubOutline({ info = null, picture = true, others = true, counts = true, member = true }: {
+  /** The viewer is signed in, so the banner may say they are a member. */
+  member?: boolean;
   /** Opens and hearts under the banner. */
   counts?: boolean;
   /** What is already known about the community: its card's own name and icon. */
@@ -49,7 +51,7 @@ export function HubOutline({ info = null, picture = true, others = true, counts 
       <section className="apb dev-ws-hero dev-ws-hero-summary" aria-hidden="true">
         {picture ? <div className="apb-pic"><div className="relative aspect-[16/10] overflow-hidden rounded-2xl bg-black/10 dark:bg-white/10" /></div> : null}
         <div className="apb-words">
-          <span className="apb-chip"><span className={`${ON_SKY} w-28`}>{nb}</span></span>
+          {member ? <span className="apb-chip"><span className={`${ON_SKY} w-28`}>{nb}</span></span> : null}
           <div className="dev-ws-hero-id">
             {info ? <span className="app-icon-tile dev-ws-hero-tile" data-icon={appIconKind(tile)}><AppIconContent app={tile} /></span> : <span className="app-icon-tile dev-ws-hero-tile" />}
             <span className="dev-ws-hero-id-text">

@@ -97,6 +97,21 @@ export function WorkshopOutline(): ReactNode {
   );
 }
 
+/** The rows of a project's channel: a face, a name and a line, from the top. */
+export function RoomRows({ n = 5 }: { n?: number }): ReactNode {
+  const bar = 'block rounded bg-zinc-200 dark:bg-zinc-800';
+  return (
+    <>
+      {Array.from({ length: n }, (_, i) => (
+        <div key={i} className="flex gap-3 px-3 py-2.5">
+          <span className="h-9 w-9 shrink-0 rounded-full bg-zinc-200 dark:bg-zinc-800" />
+          <span className="min-w-0 flex-1"><span className={`${bar} h-3.5 ${i % 2 ? 'w-32' : 'w-44'}`} /><span className={`${bar} mt-2 h-3.5 opacity-70 ${['w-5/6', 'w-3/5', 'w-11/12'][i % 3]}`} /></span>
+        </div>
+      ))}
+    </>
+  );
+}
+
 /** Message bubbles, other people's and yours, standing at the foot as the newest do. */
 export function BubblesOutline({ n = 6 }: { n?: number }): ReactNode {
   return (

@@ -2670,7 +2670,7 @@ export function LandingScreen() {
           {storyFront ? (
             <Story primaryClass={PRIMARY_PILL} welcomeEmail={releaseEmail} onStart={() => setSheet('start')} onSignIn={() => setSheet('signin')} lookAround />
           ) : null}
-          {guestProjectPending ? <div className="gh-page" data-guest-h=""><div className="px-4 pt-4"><span className="mb-3 block h-9 w-40 rounded-full bg-white shadow-[inset_0_0_0_1px_var(--app-sheet-line)] dark:bg-zinc-900" /><HubOutline others={false} counts={false} /></div></div> : null}
+          {guestProjectPending ? <div className="gh-page" data-guest-h=""><div className="px-4 pt-4"><span className="mb-3 block h-9 w-40 rounded-full bg-white shadow-[inset_0_0_0_1px_var(--app-sheet-line)] dark:bg-zinc-900" /><HubOutline others={false} counts={false} member={false} /></div></div> : null}
           {guestPages && guestProject ? (
             <GuestProjectPage
               app={guestProject}

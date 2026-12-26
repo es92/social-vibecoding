@@ -9404,7 +9404,7 @@ const App = {
         let color = null;
         try { color = JSON.parse(localStorage.getItem(`homeroom:project-bar:${slug}`) || 'null')?.c || null; } catch (_) { color = null; }
         if (outline) window.UsernodePageOutline?.show?.(outline, {
-          name: known && known.name, color,
+          name: known && known.name, color, bare: !!(known && known.self_hosted),
           place: outline === 'hub' ? 'Hub' : outline === 'review' ? 'Needs you' : 'Workshop',
         });
         if (known && known.name && !known.self_hosted) App.ImproveStatus.setPendingApp(known);
