@@ -729,18 +729,23 @@
         var m;
         if (!path || path === 'home' || path === 'notifications') return;
         if ((m = path.match(/^app\/([^/]+)\/dev\/(issues|changes|proposals|shared|governance)\/\d+/))) {
-          shape = m[2] === 'issues' || m[2] === 'governance' ? 'thread' : 'change'; place = 'Workshop';
+          shape = m[2] === 'issues' ? 'thread' : m[2] === 'governance' ? 'decision' : 'change'; place = 'Workshop';
         } else if ((m = path.match(/^app\/([^/]+)\/(?:workshop|board|dev)$/))) {
           if (ws === 'status' || ws === 'discussion' || ws === 'settings') { shape = 'hub'; place = 'Hub'; }
           else if (ws === 'needs') { shape = 'review'; place = 'Needs you'; }
           else { shape = 'workshop'; place = 'Workshop'; }
         } else if ((m = path.match(/^app\/([^/]+)\/dev\/hub$/)) || (m = path.match(/^apps\/([^/]+)$/))) { shape = 'hub'; place = 'Hub'; }
         else if ((m = path.match(/^app\/([^/]+)$/)) && localStorage.getItem('homeroom:project-name:' + decodeURIComponent(m[1])) !== 'Homeroom') shape = 'app';
+        else if (/^messages\/\d+\/thread\/\d+/.test(path)) shape = 'reply';
         else if (/^messages\/\d+/.test(path)) shape = 'conversation';
+        else if (path === 'messages') shape = 'messages';
         else if (path === 'needs') shape = 'needs';
         else if (path === 'settings') shape = 'settings';
         else shape = 'plain';
-        if (shape !== 'plain' && window.matchMedia('(min-width: 768px)').matches) shape = 'plain';
+        // A phone's Messages list is in the page as it stands; a reply thread is a page of its own there.
+        var wide = window.matchMedia('(min-width: 768px)').matches;
+        if (!wide && shape === 'messages') shape = 'plain';
+        if (!wide && shape === 'decision') shape = 'thread';
         if (m && shape !== 'plain') {
           var slug = decodeURIComponent(m[1]);
           var bar = JSON.parse(localStorage.getItem('homeroom:project-bar:' + slug) || 'null');

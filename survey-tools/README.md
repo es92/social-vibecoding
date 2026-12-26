@@ -42,3 +42,13 @@ out of any proposal.
   by up to 0.4 s.
 - `cap/sel.js 3001`: how often the page is styled again, and how many elements
   each time.
+
+## Computer width
+
+- `shapes.json`, `SHAPES.md`: every page's shape from 768px up as numbers
+  (regions, their boxes, their bars). Written by `node survey-tools/shapes-table.mjs`
+  from `frontend/src/features/page-outline/shapes.ts`.
+- `cap/geo.js pages widths outdir` and `cap/reg.py`: the boxes of loaded pages
+  at several widths.
+- `cap/fit.js pages widths outdir`: a loaded page and the same window with its
+  shape drawn; `cap/fit3.py` lays one over the other.

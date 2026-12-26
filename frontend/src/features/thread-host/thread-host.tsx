@@ -55,6 +55,8 @@ import { callAppView } from '../dev-board/card/fold';
 import { DetailSlot } from '../detail/detail-slot';
 import type { DetailSurface } from '../ai/detail';
 import { ThreadOutline } from '../page-outline/outlines';
+import { ShapeView } from '../page-outline/shape-view';
+import { threadColumn } from '../page-outline/shapes';
 import { claimThreadHost } from './host-actions';
 import { useThreadReadFailure } from './read-failure';
 import { ThreadFailed, type ThreadFailedBack } from './thread-failed';
@@ -170,7 +172,7 @@ export function ThreadHost({ item, surface, className, pageClassName, onClose, p
   return (
     <div className={className}>
       {failure ? <ThreadFailed className="thread-host-failed" failure={failure} onRetry={askAgain} back={back} /> : null}
-      {!drawn && !failure ? <div className={`${pageClassName} thread-host-outline`} aria-hidden="true"><ThreadOutline title={known} steps={item.kind === 'proposal'} /></div> : null}
+      {!drawn && !failure ? <div className={`${pageClassName} thread-host-outline`} aria-hidden="true"><div className="po-phone"><ThreadOutline title={known} steps={item.kind === 'proposal'} /></div><div className="po-column"><ShapeView regions={threadColumn(item.kind === 'proposal', !!known)} title={known} /></div></div> : null}
       <div key={`${item.kind}:${item.id}`} ref={pageRef} id="dev-topic-thread" className={pageClassName} hidden={!!failure} />
       {/* #4875, #6230: the detail column's slot. In halves the page and
           the plan share the host; where the view's room holds them side by

@@ -42551,3 +42551,92 @@ html.dark :is(.home-hold-buttons span, .home-hold-started span) { background: rg
 /* Homeroom's own Hub has no app of its own, so no picture and no opens or hearts. */
 html[data-page-outline-bare] #page-outline [data-outline="hub"] :is(.apb-pic, .dev-ws-outline-counts) { display: none; }
 html.dark .dev-ws-outline :is(.dev-ws-switch, .dev-ws-outline-search) { background: #171715; }
+
+/* ── THE PAGES' SHAPES FROM 768px (prototype; features/page-outline/shapes.ts,
+   shape-view.tsx). One element per region, its bars one mask on ::before. ── */
+.page-outline-wide, .po-column { display: none; }
+.po-r { position: absolute; box-sizing: border-box; color: #e4e4e7; }
+html.dark .po-r { color: #2b2b2e; }
+.po-r[style*="--po-bars"]::before {
+  content: ''; position: absolute; inset: 0; background: currentColor; pointer-events: none;
+  -webkit-mask: var(--po-bars) 0 0 / 100% 100% no-repeat; mask: var(--po-bars) 0 0 / 100% 100% no-repeat;
+}
+.po-g-panel { background: #fcfbf1; }
+.po-g-card { background: #fff; }
+.po-g-soft { background: rgb(228 228 231 / .55); }
+.po-g-sun { background: #ffee6f; }
+.po-g-sky { background: #a5cbe8 url(/brand/sky.webp) 50% 0 / cover; }
+.po-g-pic { background: rgb(0 0 0 / .13); box-shadow: 0 0 0 4px rgb(255 255 255 / .7); }
+html.dark .po-g-panel { background: #171715; }
+html.dark .po-g-card { background: #1b1b18; }
+html.dark .po-g-soft { background: rgb(43 43 46 / .7); }
+.po-line { box-shadow: inset 0 0 0 1px var(--app-sheet-line, rgb(18 26 14 / .1)); }
+.po-lift { box-shadow: inset 0 0 0 1px var(--app-sheet-line, rgb(18 26 14 / .1)), 0 -4px 16px rgb(24 39 75 / .06); }
+.po-g-sky, .po-g-sky .po-r { color: rgb(255 255 255 / .55); }
+html.dark :is(.po-g-sky, .po-g-sky .po-r) { color: rgb(255 255 255 / .16); }
+.po-t-newChat, .po-t-newMessage { display: flex; align-items: center; justify-content: center; gap: 8px; color: #121a0e !important; font-size: 14.5px; line-height: 21.75px; font-weight: 700; box-shadow: inset 0 0 0 1px #121a0e, 2px 3px 0 #121a0e; }
+:is(.po-t-newChat, .po-t-newMessage) svg { width: 19px; height: 19px; }
+.po-t-title { color: var(--wip-ink, #121a0e) !important; font-size: 20px; line-height: 25px; letter-spacing: -.24px; font-weight: 700; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+html.dark .po-t-title { color: #f4f2df !important; }
+.po-t-opening { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: inherit; }
+.po-t-opening > * { color: #121a0e; }
+html.dark .po-t-opening > * { color: #f4f2df; }
+[data-po="col"] { container-type: inline-size; }
+[data-po="rail"] { color: #75746a; }
+@media (min-width: 768px) {
+  :root { --po-thread-end: 13px; --po-reply-list: 0px; }
+  html[data-page-outline]:not([data-page-outline="plain"]) #page-outline {
+    display: block; position: fixed; inset: 0; z-index: 45; pointer-events: none;
+    --po-rail: 64px; --po-list: clamp(260px, calc((100vw - var(--po-rail) - 20px) * .36), 300px);
+  }
+  .page-outline-page { display: none; }
+  .page-outline-wide { display: block; }
+  .page-outline-wide > [data-outline-wide] { display: none; }
+  html[data-page-outline="thread"] [data-outline-wide="thread"], html[data-page-outline="decision"] [data-outline-wide="decision"], html[data-page-outline="change"] [data-outline-wide="change"],
+  html[data-page-outline="hub"]:not([data-page-outline-bare]) [data-outline-wide="hub"], html[data-page-outline="hub"][data-page-outline-bare] [data-outline-wide="hub-bare"],
+  html[data-page-outline="workshop"] [data-outline-wide="workshop"], html[data-page-outline="review"] [data-outline-wide="review"],
+  html[data-page-outline="needs"] [data-outline-wide="needs"], html[data-page-outline="messages"] [data-outline-wide="messages"],
+  html[data-page-outline="conversation"] [data-outline-wide="conversation"], html[data-page-outline="reply"] [data-outline-wide="reply"],
+  html[data-page-outline="settings"] [data-outline-wide="settings"], html[data-page-outline="app"] [data-outline-wide="app"] { display: block; }
+  /* What the page draws of its own meanwhile, for another layout. */
+  html[data-page-outline]:not([data-page-outline="plain"]) :is(#app-content, #messages-screen > *, #workshop-screen > *, #settings-root > *) { visibility: hidden; }
+  html[data-page-outline="app"] #app-frame-host { visibility: hidden; }
+  /* The real sidebar is in: its stand-in goes. */
+  body:has(> #platform-tabs) [data-po="rail"] { display: none; }
+  /* The bar until the browser has read the sidebar: it is another bar without it. */
+  .page-outline-bar { display: block; position: absolute; top: 0; inset-inline: 0; height: 48px; color: #fff; background: #2f8fe3; }
+  html[data-community-tint]:is([data-page-outline="thread"], [data-page-outline="decision"], [data-page-outline="change"], [data-page-outline="hub"], [data-page-outline="workshop"], [data-page-outline="review"], [data-page-outline="app"]) .page-outline-bar { background: var(--community-tint); }
+  html.dark .page-outline-bar { background: #12264d; }
+  body:has(> #platform-tabs) .page-outline-bar { inset-inline-end: 330px; }
+  .page-outline-back { position: absolute; inset-inline-start: 22px; top: 16px; width: 19px; height: 16px; border-radius: 4px; background: transparent; box-shadow: inset 0 0 0 1.6px #fff, inset 7px 0 0 -5.4px #fff; }
+  .page-outline-back::after { content: ''; position: absolute; inset-inline-start: 6px; top: 0; width: 1.6px; height: 16px; background: #fff; }
+  .page-outline-name { position: absolute; inset-inline-start: 96px; top: 6px; font-size: 16px; line-height: 20px; font-weight: 600; }
+  .page-outline-name::before { content: var(--page-outline-name, ''); display: block; min-height: 20px; white-space: nowrap; }
+  .page-outline-name::after { content: var(--page-outline-place, ''); display: block; font-size: 12px; line-height: 14px; font-weight: 400; opacity: .85; }
+  html[data-page-outline] .page-outline-bar::before { content: ''; position: absolute; inset-inline-start: 56px; top: 9px; width: 30px; height: 30px; border-radius: 8px; background: rgb(255 255 255 / .35); }
+  html:is([data-page-outline="messages"], [data-page-outline="conversation"], [data-page-outline="reply"], [data-page-outline="settings"], [data-page-outline="needs"]) .page-outline-bar { display: none; }
+  body:has(> #platform-tabs) { --po-has-rail: 1; }
+  /* The column beside the list, while its thread is read. */
+  .po-phone { display: none; }
+  .po-column { display: block; position: absolute; inset: -13px 0 0; }
+  .po-column > [data-po="side"] { background: transparent; }
+  /* The phone's own placeholders inside the page: the shapes above stand for them here. */
+  :is([data-workshop-outline], [data-hub-outline], .rf-page-outline) { display: none !important; }
+}
+@media (min-width: 1024px) { html[data-page-outline]:not([data-page-outline="plain"]) #page-outline { --po-rail: 244px; } }
+@media (min-width: 1180px) { html[data-page-outline]:not([data-page-outline="plain"]) #page-outline { --po-list: 380px; } }
+/* When (shapes.ts WHEN). */
+.po-w-beside, .po-w-over, .po-w-large, .po-w-medium, .po-w-startsRow, .po-w-startsTwo, .po-w-heroBeside, .po-w-heroOver, .po-w-wide, .po-w-notWide { display: none; }
+@media (min-width: 784px) { .po-w-beside { display: block; } .po-w-beside:is(.po-t-newChat, .po-t-newMessage) { display: flex; } }
+@media (min-width: 768px) and (max-width: 783.98px) { .po-w-over { display: block; } .po-w-over:is(.po-t-newChat, .po-t-newMessage) { display: flex; } }
+@media (min-width: 1024px) { .po-w-large { display: block; } }
+@media (min-width: 768px) and (max-width: 1023.98px) { .po-w-medium { display: block; } }
+@media (min-width: 1240px) { .po-w-startsRow { display: block; } }
+@media (min-width: 784px) and (max-width: 1239.98px) { .po-w-startsTwo { display: block; } }
+@media (min-width: 906px) and (max-width: 1023.98px), (min-width: 1086px) { .po-w-heroBeside { display: block; } }
+@media (min-width: 768px) and (max-width: 905.98px), (min-width: 1024px) and (max-width: 1085.98px) { .po-w-heroOver { display: block; } }
+@media (min-width: 1280px) { .po-w-wide { display: block; } }
+@media (min-width: 768px) and (max-width: 1279.98px) { .po-w-notWide { display: block; } }
+.po-w-steps, .po-w-roomy { display: none; }
+@media (min-width: 1536px) { :root { --po-thread-end: 365px; } .po-w-steps { display: block; } }
+@media (min-width: 1600px) { :root { --po-reply-list: 380px; } .po-w-roomy { display: block; } .po-w-roomy:is(.po-t-newChat, .po-t-newMessage) { display: flex; } }

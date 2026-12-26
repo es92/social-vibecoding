@@ -4745,7 +4745,7 @@ const App = {
   // address back in place once it opens (AppView._followPanelAddress), so
   // the address is the item's and a fresh load of it draws the same.
   _leaveTopicForWorkshop(slug, ref) {
-    App._outlineNext = ref && ref.kind === 'issue' || ref && ref.kind === 'gov' ? 'thread' : 'change';
+    App._outlineNext = ref && ref.kind === 'issue' ? 'thread' : ref && ref.kind === 'gov' ? 'decision' : 'change';
     if (typeof AppView === 'undefined' || !ref) return false;
     const kind = ref.kind === 'session' ? 'proposal' : ref.kind;
     if (kind !== 'issue' && kind !== 'proposal' && kind !== 'gov') return false;

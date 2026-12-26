@@ -20,6 +20,8 @@ import { GroupedList, ListRow } from '@/components/ui/grouped-list';
 import { useMessages } from '../../lib/i18n/react';
 import { NewLineButton } from '../ai/new-chat-button';
 import { HubOutline } from '../dev-board/workshop/hub-outline';
+import { ShapeView } from './shape-view';
+import { RAIL, SHAPES } from './shapes';
 
 const BAR = 'inline-block max-w-full rounded bg-zinc-200 align-top dark:bg-zinc-800';
 const SOFT = 'inline-block max-w-full rounded bg-zinc-200/70 align-top dark:bg-zinc-800/70';
@@ -213,6 +215,11 @@ export function PageOutlines(): ReactNode {
   return (
     <div id="page-outline" aria-hidden="true">
       <div className="page-outline-bar"><span className="page-outline-back" /><b className="page-outline-name" /></div>
+      {/* From 768px: the same pages beside the sidebar (./shapes.ts). */}
+      <div className="page-outline-wide">
+        <ShapeView regions={[RAIL]} />
+        {Object.keys(SHAPES).map((page) => <div key={page} data-outline-wide={page}><ShapeView regions={SHAPES[page]} /></div>)}
+      </div>
       <div className="page-outline-page">
         <div data-outline="thread"><ThreadOutline /></div>
         <div data-outline="change"><ThreadOutline steps /></div>

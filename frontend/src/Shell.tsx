@@ -119,6 +119,10 @@ export function Shell() {
           retired public/js/header-layout.js that measures it.
       */}
       <Island name="PlatformHeader"><PlatformHeader /></Island>
+      {/* The outline of the page a link opens, shown by <html data-page-outline> (prototype).
+          Right after the header: the browser draws what it has read, and further
+          down it was drawn 0.15s after the page's ground. */}
+      <Island name="PageOutlines"><PageOutlines /></Island>
       {/*
           The connection's word (#487), in place of the offline strip: a
           small pill fixed just under the header while Homeroom cannot be
@@ -419,8 +423,6 @@ export function Shell() {
           #app-content write — see features/app-frame/app-frame.tsx.
       */}
       <Island name="AppViewIsland"><AppViewIsland /></Island>
-      {/* The outline of the page a link opens, shown by <html data-page-outline> (prototype). */}
-      <Island name="PageOutlines"><PageOutlines /></Island>
       {/*
           #platform-side-panel — the panel BESIDE a running app, on a
           desktop-width window (features/side-panel/). While an app runs on

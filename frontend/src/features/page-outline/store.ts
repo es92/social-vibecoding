@@ -8,7 +8,7 @@
  * OUTLINE_MS whatever happens.
  */
 
-export type PageOutline = 'thread' | 'change' | 'hub' | 'workshop' | 'review' | 'needs' | 'conversation' | 'settings' | 'app' | 'plain';
+export type PageOutline = 'thread' | 'decision' | 'change' | 'hub' | 'workshop' | 'review' | 'needs' | 'messages' | 'conversation' | 'reply' | 'settings' | 'app' | 'plain';
 
 const ATTR = 'data-page-outline';
 const OUTLINE_MS = 10_000;
@@ -17,17 +17,27 @@ const OUTLINE_MS = 10_000;
 const READY: Record<PageOutline, string> = {
   thread: 'body > .dev-ws-side #dev-topic-thread .messages-thread-header, .thread-host-failed',
   change: 'body > .dev-ws-side #dev-topic-thread .messages-thread-header, .thread-host-failed',
+  decision: 'body > .dev-ws-side #dev-topic-thread .messages-thread-header, .thread-host-failed',
   hub: '#dev-workshop [data-app-banner]',
   workshop: '#dev-workshop .ai-lists',
   review: '#dev-workshop [data-rf-body], #dev-workshop [data-rf-done], #dev-workshop [data-needs-act]',
   needs: '#workshop-screen [data-needs-act], #workshop-screen [data-rf-body], #workshop-screen [data-rf-done], #workshop-screen [data-needs-empty], #workshop-screen [data-needs-outline]',
   conversation: '#messages-screen .messages-thread-pane .messages-thread-header, #messages-screen .messages-reply-pane .messages-message[id]',
+  messages: '#messages-screen .messages-layout[data-messages-room] .messages-list-pane',
+  reply: '#messages-screen .messages-reply-pane .messages-message[id]',
   settings: '#settings-screen input',
   app: '#app-frame-host iframe[data-outline-loaded], #app-content > *',
   plain: '',
 };
 
 const LOOK_MS = 60;
+/** From 768px a thread stands beside its list: once the list is in, the column draws its own shape (thread-host.tsx). */
+const READY_WIDE: Partial<Record<PageOutline, string>> = {
+  thread: '#dev-workshop .ai-lists, .thread-host-failed',
+  decision: '#dev-workshop .ai-lists, .thread-host-failed',
+  change: '#dev-workshop .ai-lists, .thread-host-failed',
+};
+const readyFor = (outline: PageOutline): string => (window.matchMedia('(min-width: 768px)').matches && READY_WIDE[outline]) || READY[outline];
 /** Asks the browser for boxes there and then: only on a tap, never while a page loads. */
 const drawn = (selector: string) => Array.from(document.querySelectorAll(selector)).some((el) => el.getClientRects().length > 0);
 
@@ -80,7 +90,7 @@ function watch(): void {
       frame.addEventListener('load', () => frame.setAttribute('data-outline-loaded', ''), { once: true });
     }
   }
-  if (!up) lookFor(READY[now]);
+  if (!up) lookFor(readyFor(now));
   watching = window.setTimeout(watch, LOOK_MS);
 }
 
@@ -96,9 +106,11 @@ export function dropPageOutline(): void {
 }
 
 export function showPageOutline(outline: PageOutline, named: { name?: string | null; place?: string | null; color?: string | null; bare?: boolean } = {}): void {
-  // Wider than a phone the page stands beside the sidebar; not drawn here yet.
-  if (window.matchMedia('(min-width: 768px)').matches) return;
-  if (outline !== 'plain' && drawn(READY[outline])) return;
+  if (!window.matchMedia('(min-width: 768px)').matches) {
+    if (outline === 'messages' || outline === 'reply') return;
+    if (outline === 'decision') outline = 'thread';
+  }
+  if (outline !== 'plain' && drawn(readyFor(outline))) return;
   const root = document.documentElement;
   root.toggleAttribute('data-page-outline-bare', !!named.bare);
   if (named.name) root.style.setProperty('--page-outline-name', JSON.stringify(named.name));
