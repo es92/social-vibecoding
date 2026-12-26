@@ -21,7 +21,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const { loadTsx, renderComponent, renderToHtml, createElement } = require('./lib/render-tsx');
-const { englishPlatformI18n } = require('./lib/platform-i18n');
+const { englishPlatformI18n, message } = require('./lib/platform-i18n');
 
 const TRANSCRIPT = 'frontend/src/features/group-chat/transcript.tsx';
 
@@ -121,3 +121,223 @@ test('V05: the board and the panel keep "4 / 3"; the chat\'s row no longer draws
   const css = fs.readFileSync(path.join(__dirname, '../public/css/app.css'), 'utf8');
   assert.doesNotMatch(css, /\.gc-vote-inline \{/);
 });
+
+// ── While the channel loads ───────────────────────────────────────────
+//
+// A topic's channel while it loads.
+//
+// It opened as an empty white sheet, the shape of a channel nobody has
+// written in, and its figures then arrived above it and pushed it down, by a
+// line on one topic and by most of a phone's screen on another. Now:
+//   - the sheet has rows of messages still to come from the first frame, in
+//     the place the pane then draws them, until the first page is answered;
+//   - the figures' room is held, at the height this device last drew them or
+//     at as many tiles as the topic names figures;
+//   - no placeholder is left up: the first page is read without the chat
+//     socket when that cannot open, a failed read says so, and trying again
+//     waits once more.
+{
+  const topicFigures = require('../src/services/topic-figures');
+
+  const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+  // ── The pane: public/js/group-chat.js decides, the transcript draws ──────
+
+  function chat() {
+    const reads = [];
+    const sockets = [];
+    const timers = [];
+    const published = [];
+    const pane = { scrollHeight: 0, scrollTop: 0, clientHeight: 0, dataset: {}, querySelector: () => null, querySelectorAll: () => [], addEventListener() {} };
+    const document = {
+      visibilityState: 'visible', body: { appendChild() {} }, activeElement: null,
+      createElement: () => ({ style: {} }), addEventListener() {},
+      getElementById: (id) => (id === 'gc-messages' ? pane : null),
+      querySelector: () => null, querySelectorAll: () => [],
+    };
+    const sandbox = {
+      console: { warn() {}, log() {}, error() {} }, document, URL, URLSearchParams, Date, Math, JSON,
+      location: { search: '', protocol: 'http:', host: 'localhost', origin: 'http://localhost', hash: '' },
+      navigator: {}, localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+      sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+      App: { user: { id: 1, username: 'alice' } },
+      PlatformI18n: englishPlatformI18n(), relTime: () => 'now', addEventListener() {},
+      setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
+      clearTimeout: (id) => { if (id) timers[id - 1].fn = null; },
+      setInterval: () => 0, clearInterval() {},
+      WebSocket: class { constructor() { this.readyState = 0; sockets.push(this); } close() { this.readyState = 3; } send() {} },
+      fetch: (url) => new Promise((resolve, reject) => {
+        if (!/thread_type=category/.test(url)) return resolve({ ok: true, headers: { get: () => null }, json: async () => ({}) });
+        reads.push({
+          answer: async (messages) => { resolve({ ok: true, headers: { get: () => null }, json: async () => ({ messages }) }); await settle(); await settle(); },
+          lose: async () => { reject(new TypeError('Failed to fetch')); await settle(); await settle(); },
+        });
+        return undefined;
+      }),
+      UsernodeReact: {
+        groupChat: {
+          mountTranscript() {}, unmountTranscript() {}, publishChatStatus() {},
+          publishTranscript: (messages, source, lead) => { if (source === 'main') published.push({ messages, lead }); },
+        },
+      },
+    };
+    sandbox.window = sandbox;
+    sandbox.globalThis = sandbox;
+    vm.createContext(sandbox);
+    vm.runInContext(`${read('public/js/group-chat.js')}\nglobalThis.GroupChat = GroupChat;`, sandbox);
+    const GroupChat = sandbox.GroupChat;
+    const open = () => GroupChat.mount('demo', { slug: 'demo', name: 'Demo', channel: { type: 'category', ref: 1, handle: 'onboarding', about: '' } });
+    return { GroupChat, open, reads, sockets, timers, last: () => published[published.length - 1] };
+  }
+  const rowsOf = ({ messages, lead }) => renderComponent('frontend/src/features/group-chat/transcript.tsx', 'TranscriptRows', {
+    source: 'main', view: { lead, messages },
+  });
+  // The pane around the transcript, whose place the waiting rows take.
+  const STORE = 'frontend/src/features/group-chat/transcript-store.ts';
+  const paneOf = (main) => {
+    const store = { get: () => ({ ready: true, byKey: { main } }), subscribe: () => () => {} };
+    const { GeneralChat } = loadTsx('frontend/src/features/group-chat/general-chat.tsx', {
+      stubs: { './transcript-store': { ...loadTsx(STORE), transcriptStore: store } },
+    });
+    return renderToHtml(createElement(GeneralChat, { slug: 'demo', readOnly: true }));
+  };
+  const LOADING = /<div class="gc-channel-waiting[^"]*"><div class="sr-only" role="status">[^<]*<\/div><div class="animate-pulse[^"]*" aria-hidden="true" data-transcript-loading="">[\s\S]*<div id="gc-messages"/;
+  const EMPTY = /data-channel-empty=/;
+
+  test('a channel waits for its first page from its first frame, and only an answer says it is empty', async () => {
+    const c = chat();
+    c.open();
+    assert.equal(c.last().lead.waiting, true, 'drawn before the socket has opened');
+    assert.match(paneOf(c.last()), LOADING);
+    assert.doesNotMatch(rowsOf(c.last()), EMPTY);
+    assert.ok(!c.last().lead.quiet, 'nor the quiet card, which says nobody has written');
+    assert.match(read('public/css/app.css'), /\.gc-channel-waiting ~ #gc-messages \{ display: none; \}/,
+      'in the stream\'s place, not above it');
+    c.sockets[0].readyState = 1;
+    c.sockets[0].onopen();
+    assert.equal(c.reads.length, 1);
+    await c.reads[0].answer([]);
+    assert.equal(c.last().lead.waiting, false);
+    assert.match(rowsOf(c.last()), EMPTY);
+    assert.doesNotMatch(paneOf(c.last()), LOADING);
+  });
+
+  test('a socket that is refused, or never opens, does not leave the placeholder up', async () => {
+    const refused = chat();
+    refused.open();
+    refused.sockets[0].onclose({ code: 1006 });
+    assert.equal(refused.reads.length, 1, 'the page is read anyway');
+    await refused.reads[0].answer([]);
+    assert.equal(refused.last().lead.waiting, false);
+    const count = refused.reads.length;
+    refused.sockets[0].onclose({ code: 1006 });
+    assert.equal(refused.reads.length, count, 'and once read, not again for each retry of the socket');
+
+    const silent = chat();
+    silent.open();
+    assert.equal(silent.reads.length, 0);
+    const wait = silent.timers.find((t) => t.fn === silent.GroupChat._readWithoutSocket);
+    assert.ok(wait && wait.ms <= 5000, 'a socket that says nothing is waited for a few seconds');
+    wait.fn();
+    assert.equal(silent.reads.length, 1);
+  });
+
+  test('a first page that fails says so, and trying again waits once more', async () => {
+    const c = chat();
+    c.open();
+    c.sockets[0].onclose({ code: 1006 });
+    await c.reads[0].lose();
+    assert.equal(c.last().lead.waiting, false);
+    assert.equal(c.last().lead.error, message('chat:group.history.failed'));
+    assert.doesNotMatch(paneOf(c.last()), LOADING);
+    assert.match(rowsOf(c.last()), /role="alert" class="gc-history-error[\s\S]*Try again<\/button>/);
+    void c.GroupChat.loadHistory();
+    assert.equal(c.last().lead.waiting, true);
+    assert.equal(c.last().lead.error, null);
+    assert.match(paneOf(c.last()), LOADING);
+  });
+
+  test('another channel of the same project waits for its own first page', async () => {
+    const c = chat();
+    c.open();
+    c.sockets[0].readyState = 1;
+    c.sockets[0].onopen();
+    await c.reads[0].answer([]);
+    c.GroupChat.mount('demo', { slug: 'demo', name: 'Demo', channel: { type: 'category', ref: 2, handle: 'infra', about: '' } });
+    assert.equal(c.last().lead.waiting, true);
+    assert.match(paneOf(c.last()), LOADING);
+    await c.reads[1].answer([]);
+    assert.equal(c.last().lead.waiting, false);
+  });
+
+  // ── The sheet before the pane is mounted ─────────────────────────────────
+
+  const PLACE = 'frontend/src/features/dev-board/workshop/project-discussion.tsx';
+
+  test('before the project\'s record is read the channel has its sheet and its rows; refused, it says so', () => {
+    const real = loadTsx('frontend/src/features/dev-board/workshop/community-card.tsx');
+    const draw = (failed) => renderToHtml(createElement(loadTsx(PLACE, {
+      stubs: { './community-card': { ...real, communityFailed: () => failed } },
+    }).ProjectDiscussion, { slug: 'demo', name: 'Demo', data: null, channel: 'onboarding' }));
+    const waiting = draw(false);
+    assert.match(waiting, /<section class="dev-ws-discussion dev-ws-topic-channel" data-topic-channel-loading="onboarding"/);
+    assert.match(waiting, /<div class="dev-ws-topic-sheet dc-lift dc-lift-session">[\s\S]*data-transcript-loading=""/);
+    assert.doesNotMatch(waiting, /messages-spinner/);
+    const failed = draw(true);
+    assert.doesNotMatch(failed, /data-transcript-loading/);
+    assert.match(failed, /role="alert" data-topic-channel-failed=""/);
+    assert.ok(failed.includes(message('project:discussion.topic.failed')));
+    assert.match(failed, />Try again<\/button>/);
+  });
+
+  test('the sheet stands in for the host only while the host is empty', () => {
+    const src = read(PLACE);
+    assert.match(src, /<div ref=\{host\} className="dev-ws-discussion-host dev-ws-topic-host"[^>]*\/>\s*\{\/\*[\s\S]*?\*\/\}\s*<div className="dev-ws-topic-sheet dc-lift dc-lift-session"><TranscriptLoading \/><\/div>/,
+      'right after the host, on the pane\'s own sheet');
+    const css = read('public/css/app.css');
+    assert.match(css, /\.dev-ws-topic-host:empty \{ display: none; \}/);
+    assert.match(css, /\.dev-ws-topic-host:not\(:empty\) \+ \.dev-ws-topic-sheet \{ display: none; \}/);
+  });
+
+  // ── The figures' room ────────────────────────────────────────────────────
+
+  const STRIP = 'frontend/src/features/dev-board/workshop/topic-figures.tsx';
+  const TOPICS = JSON.parse(read('dapp.json')).topics.filter((t) => (t.figures || []).length);
+  const strip = (props, kept = null) => {
+    const asked = [];
+    const mod = loadTsx(STRIP, { stubs: { '../../../lib/kept-room': { keptRoom: (name) => { asked.push(name); return kept; }, useKeepRoom() {} } } });
+    return { mod, asked, html: renderToHtml(createElement(mod.TopicFiguresLoading, props)) };
+  };
+  const cells = (html) => (html.match(/<div class="dev-ws-fig"><\/div>/g) || []).length;
+
+  test('a topic with figures holds their room while they are read: a tile each, or what was drawn last', () => {
+    assert.ok(TOPICS.length >= 4);
+    for (const topic of TOPICS) {
+      const { mod, html } = strip({ slug: 'demo', handle: topic.key, ids: topic.figures });
+      assert.equal(cells(html), topic.figures.length, topic.key);
+      // The shape is the server's to choose; the client's guess has to agree.
+      const { layout } = topicFigures.layoutFor(topic.figures);
+      assert.equal(mod.figuresAsGrid(topic.figures), layout === 'grid', topic.key);
+      assert.match(html, new RegExp(`aria-hidden="true" data-topic-figures-loading="${layout}"`));
+      assert.doesNotMatch(html, /style=/, 'a height it has never drawn is not made up');
+    }
+    const props = { slug: 'demo', handle: 'onboarding', ids: ['a', 'b', 'c'] };
+    const folded = strip(props, { height: 74, as: 'folded:3' });
+    assert.deepEqual([...new Set(folded.asked)], ['topic-figures:demo/onboarding']);
+    assert.match(folded.html, /style="height:74px"[^>]*data-topic-figures-loading="folded"/);
+    assert.equal(cells(folded.html), 0, 'the one line they were folded into');
+    assert.equal(cells(strip(props, { height: 381, as: 'tiles:3' }).html), 3);
+  });
+
+  test('before the record is read only a device that drew the strip holds its room; a topic with none has none', () => {
+    assert.equal(strip({ slug: 'demo', handle: 'x', ids: null }).html, '');
+    assert.equal(cells(strip({ slug: 'demo', handle: 'x', ids: null }, { height: 632, as: 'tiles:11' }).html), 11);
+    assert.equal(strip({ slug: 'demo', handle: 'x', ids: [] }, { height: 632, as: 'tiles:11' }).html, '');
+    const { TopicFigures } = loadTsx(STRIP);
+    const topic = { key: 'x', handle: 'x', state: 'live', figures: [] };
+    assert.equal(renderToHtml(createElement(TopicFigures, { slug: 'demo', topic })), '');
+    assert.match(renderToHtml(createElement(TopicFigures, { slug: 'demo', topic: { ...topic, figures: ['infra.apps-up'] } })),
+      /data-topic-figures-loading="tiles"/);
+  });
+}

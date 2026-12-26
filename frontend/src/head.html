@@ -673,11 +673,51 @@
     // still a skeleton. Display-only, and only on a device that was signed in
     // (the session snapshot), where Home is what comes. Outside React's body
     // tree, like `.dark`.
+    //
+    // The welcome hero's late parts are held by name, not by height: what it
+    // held last time goes on <html> as `data-home-hold`, and app.css shows
+    // those parts' own placeholders. New project is on every member's Home
+    // but a private member's, so it needs no memory. The rest is used only
+    // by the session it was kept for (its scope, in the snapshot and in the
+    // browser's cookie), because the greeting has the member's name in it.
     (function () {
       try {
-        if (!localStorage.getItem('usernode.session.v1')) return;
+        var snap = JSON.parse(localStorage.getItem('usernode.session.v1') || 'null');
+        if (!snap) return;
         var kept = JSON.parse(localStorage.getItem('usernode.first-paint.v1') || 'null');
         var root = document.documentElement;
+        var hold = snap.user && !snap.user.privateMember ? ['actions'] : [];
+        var hero = kept && kept.hero;
+        // The cookie is read as App._sessionCacheScope reads it: this name, once.
+        var name = (location.protocol === 'http:' ? '' : '__Host-') + 'usernode_api_scope=';
+        var mine = document.cookie.split(/;\s*/).filter(function (c) { return c.indexOf(name) === 0; });
+        if (hero && hero.scope && hero.scope === snap.cacheScope && mine.length === 1 && mine[0] === name + hero.scope) {
+          if (hero.beside === 'started' || (hero.beside === 'latest' && hero.until > Date.now())) hold.push('beside', hero.beside);
+          // The words last drawn, as CSS strings, in the language still shown.
+          var say = function (part, words) {
+            if (hero.lang !== root.lang || !words) return;
+            hold.push(part);
+            root.style.setProperty('--home-' + part, JSON.stringify(words));
+          };
+          var votes = hero.votes || [];
+          say('votes', votes[0]);
+          if (votes[1]) root.style.setProperty('--home-votes-long', JSON.stringify(votes[1]));
+          var hour = new Date().getHours();
+          say('greeting', (hero.greeting || [])[hour < 12 ? 0 : hour < 18 ? 1 : 2]);
+          // The greeting's serif, asked for before app.css names it, or the
+          // first frame wraps it by another face's widths. Only where the
+          // greeting is in that frame, so nobody downloads it for nothing.
+          if (hold.indexOf('greeting') !== -1 && location.pathname === '/' && /^(#(home([?].*)?)?)?$/.test(location.hash)) {
+            var serif = document.createElement('link');
+            serif.rel = 'preload';
+            serif.as = 'font';
+            serif.type = 'font/woff2';
+            serif.crossOrigin = '';
+            serif.href = '/fonts/source-serif-4/source-serif-4-latin-opsz-normal.woff2';
+            document.head.appendChild(serif);
+          }
+        }
+        root.setAttribute('data-home-hold', hold.join(' '));
         var key = window.innerWidth + 'x' + window.innerHeight + '|'
           + (root.getAttribute('data-text-size') || 'normal');
         var r = kept && kept.sizes && kept.sizes[key];

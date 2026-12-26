@@ -264,6 +264,50 @@ test('#6405: a follow whose scroll event arrives after the text grew stays pinne
   assert.equal(el.scrollTop, 1800, 'and nothing yanks them down');
 });
 
+// The place our own follow put the scroller at says "still at the bottom" only
+// for a reader who was there. Two ways to be further down than it without
+// being at the bottom: an older page drawn above, and a conversation that
+// opened at its first unread message.
+test('a reader who was not at the bottom is not pinned by being further down than the last follow', () => {
+  const { attachStickToBottom } = loadTsx(MODULE);
+  const { env, sizes } = fakeObservers();
+  const el = fakeScroller({ scrollHeight: 2000, clientHeight: 600, scrollTop: 1400 });
+  const pinned = { current: true };
+  attachStickToBottom(el, pinned, { current: true }, env);
+  sizes.callback(); // the last follow, at 1400
+  el.scrollTop = 150; // the reader scrolls up, near the top
+  el.scroll();
+  assert.equal(pinned.current, false);
+  el.scrollHeight += 1900; // an older page is drawn above them, and they keep their place
+  el.scrollTop = 2050;
+  el.scroll();
+  assert.equal(pinned.current, false, 'further down than 1400, and still a page from the bottom');
+  el.scrollHeight += 220; // a picture loads, or a message arrives
+  sizes.callback();
+  assert.equal(el.scrollTop, 2050, 'so nothing takes them to the newest message');
+  el.scrollTop = el.scrollHeight;
+  el.scroll();
+  assert.equal(pinned.current, true, 'the bottom still pins');
+});
+
+test('a conversation that opened at its first unread message is not taken to the newest', () => {
+  const { attachStickToBottom } = loadTsx(MODULE);
+  const { env, sizes } = fakeObservers();
+  // Attached while it loads: nothing to scroll, and followed there, at 0.
+  const el = fakeScroller({ scrollHeight: 600, clientHeight: 600, scrollTop: 0 });
+  const pinned = { current: true };
+  attachStickToBottom(el, pinned, { current: true }, env);
+  sizes.callback();
+  // Its messages are drawn, and it opens at the "New" line (index.tsx).
+  el.scrollHeight = 2300;
+  el.scrollTop = 176;
+  pinned.current = false;
+  el.scroll();
+  assert.equal(pinned.current, false, 'the opening\'s own scroll is not the reader reaching the bottom');
+  sizes.callback();
+  assert.equal(el.scrollTop, 176);
+});
+
 test('every row is watched for size, as rows come and go, and the scroller itself', () => {
   const { attachStickToBottom } = loadTsx(MODULE);
   const { env, sizes, rows } = fakeObservers();

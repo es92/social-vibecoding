@@ -40,18 +40,24 @@
  * where there is no hover. The explanation is drawn on the page body, so
  * the card's rounded edge does not cut it off.
  *
- * Nothing renders until the figures arrive: the channel reads the same
- * without them, and a topic with none draws nothing at all.
+ * While they are read, the strip's room is held (TopicFiguresLoading), so the
+ * channel under it does not move when they arrive: the height this device
+ * last drew them at (lib/kept-room.ts), or as many empty tiles as the topic
+ * names figures. Figures already read once are drawn at once and read again
+ * behind it. A read that fails leaves no strip: the channel reads the same
+ * without it. A topic with no figures draws nothing at all.
  */
 
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useReducer, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 import { SectionHeader } from '@/components/ui/grouped-list';
 import { InfoCircleIcon, WarningTriangleIcon } from '@/components/ui/icons';
+import { Skeleton } from '@/components/ui/skeleton';
 
 import { useMessages } from '../../../lib/i18n/react';
 import { getLanguage, t as translate } from '../../../lib/i18n/runtime';
+import { keptRoom, useKeepRoom } from '../../../lib/kept-room';
 import type { PlaceChannel } from './community-card';
 
 export type FigureState = 'ok' | 'warn' | 'calm' | 'empty' | 'missing' | 'error';
@@ -295,11 +301,16 @@ function listJoin(parts: string[]): string {
  * answers it: the section header, the card, and the lines under it. Pure
  * apart from which explanation is open.
  */
-export function TopicFiguresView({ handle, data }: {
+export function TopicFiguresView({ handle, data, room = null }: {
   handle: string;
   data: TopicFiguresPayload;
+  /** Keep the strip's height under this name (figuresRoom), for the next wait. */
+  room?: string | null;
 }): ReactNode {
   const t = useMessages('project');
+  const strip = useRef<HTMLElement | null>(null);
+  const drawnAs = foldFigures(data) ? 'folded' : data.layout === 'grid' ? 'grid' : 'tiles';
+  useKeepRoom(strip, data.figures.length ? room : null, `${drawnAs}:${data.figures.length}`);
   const [openId, setOpenId] = useState<string | null>(null);
   const onOpen = useCallback((id: string) => setOpenId(id), []);
   const onClose = useCallback((id: string) => setOpenId((cur) => (cur === id ? null : cur)), []);
@@ -377,7 +388,7 @@ export function TopicFiguresView({ handle, data }: {
   }
 
   return (
-    <section className="dev-ws-figs" data-topic-figures={handle} aria-label={t('project:places.topicFigures.label')}>
+    <section ref={strip} className="dev-ws-figs" data-topic-figures={handle} aria-label={t('project:places.topicFigures.label')}>
       <div className="dev-ws-figs-head">
         <SectionHeader className="p-0">{t('project:places.topicFigures.window', { count: days })}</SectionHeader>
       </div>
@@ -388,32 +399,95 @@ export function TopicFiguresView({ handle, data }: {
   );
 }
 
+/** What a topic's strip is kept under in lib/kept-room.ts. Pure. */
+export function figuresRoom(slug: string, handle: string): string {
+  return `topic-figures:${slug}/${handle}`;
+}
+
+/**
+ * Whether a topic's figures are drawn as the bot's grid, whose rows are
+ * taller than tiles (services/topic-figures.js layoutFor: every figure has a
+ * group and a column, which only the bot's do). Pure.
+ */
+export function figuresAsGrid(ids: readonly string[]): boolean {
+  return ids.length > 0 && ids.every((id) => id.startsWith('bot.'));
+}
+
+/**
+ * The strip's room while its figures are read, or nothing when there is
+ * nothing to hold: `ids` are the figures the topic names, null while the
+ * project's record is not read yet, when only a device that has drawn this
+ * strip knows of it.
+ */
+export function TopicFiguresLoading({ slug, handle, ids }: {
+  slug: string;
+  handle: string;
+  ids: readonly string[] | null;
+}): ReactNode {
+  const kept = keptRoom(figuresRoom(slug, handle));
+  const [as, count] = (kept?.as || '').split(':');
+  const cells = ids ? ids.length : Number(count) || 0;
+  if (!cells) return null;
+  const layout = as || (figuresAsGrid(ids || []) ? 'grid' : 'tiles');
+  return (
+    <section
+      className="dev-ws-figs dev-ws-figs-loading"
+      style={kept?.height ? { height: kept.height } : undefined}
+      aria-hidden="true"
+      data-topic-figures-loading={layout}
+    >
+      <div className="dev-ws-figs-head animate-pulse"><Skeleton shape="muted" className="w-24" /></div>
+      {layout === 'folded' ? (
+        <div className="dev-ws-figs-folded animate-pulse">
+          <Skeleton shape="muted" className="my-1 w-full max-w-md" />
+        </div>
+      ) : (
+        // The card is still; what is drawn on it breathes.
+        <div className="dev-ws-figs-card">
+          <div className="dev-ws-figs-tiles animate-pulse">
+            {Array.from({ length: cells }, (_, i) => <div key={i} className="dev-ws-fig" />)}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Each strip's last answer, for a channel opened again. */
+const answers = new Map<string, TopicFiguresPayload>();
+
 export function TopicFigures({ slug, topic }: {
   slug: string;
   topic: PlaceChannel & { figures?: string[] | null };
 }): ReactNode {
-  const [data, setData] = useState<TopicFiguresPayload | null>(null);
   const shows = topicHasFigures(topic);
   const key = topic.key || '';
   const figureList = (topic.figures || []).join(',');
+  const url = slug && key && shows ? figuresUrl(slug, key, demoAsked()) : null;
+  // The address whose read failed with nothing to draw in its place. The
+  // answers are kept beside it, so another topic starts from its own.
+  const [failed, setFailed] = useState<string | null>(null);
+  const [, answered] = useReducer((n: number) => n + 1, 0);
 
-  // Another topic starts over: no strip until its own figures arrive.
   useEffect(() => {
-    setData(null);
-  }, [slug, key]);
-
-  useEffect(() => {
-    if (!slug || !key || !shows) return undefined;
+    if (!url) return undefined;
     const ctl = typeof AbortController === 'function' ? new AbortController() : null;
-    fetch(figuresUrl(slug, key, demoAsked()), ctl ? { signal: ctl.signal } : undefined)
+    fetch(url, ctl ? { signal: ctl.signal } : undefined)
       .then((res) => (res.ok ? res.json() : null))
       .then((body) => {
-        if (body && Array.isArray(body.figures)) setData(body as TopicFiguresPayload);
+        if (!body || !Array.isArray(body.figures)) throw new Error('no figures');
+        answers.set(url, body as TopicFiguresPayload);
+        setFailed(null);
+        answered();
       })
-      .catch(() => { /* no strip: the channel reads the same without it */ });
+      .catch(() => { if (!ctl?.signal.aborted) setFailed(url); });
     return () => { ctl?.abort(); };
-  }, [slug, key, shows, figureList]);
+  }, [url, figureList]);
 
-  if (!shows || !data) return null;
-  return <TopicFiguresView handle={topic.handle} data={data} />;
+  if (!url) return null;
+  const data = answers.get(url);
+  if (data) return <TopicFiguresView handle={topic.handle} data={data} room={figuresRoom(slug, topic.handle)} />;
+  // No strip: the channel reads the same without it.
+  if (failed === url) return null;
+  return <TopicFiguresLoading slug={slug} handle={topic.handle} ids={topic.figures || []} />;
 }

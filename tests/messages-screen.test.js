@@ -223,8 +223,7 @@ test('a conversation loads earlier messages on scroll, one page at a time', () =
   const loadOlder = store.slice(store.indexOf('export async function loadOlder('), store.indexOf('function validId('));
   assert.match(loadOlder, /Promise<boolean>/);
   assert.match(loadOlder, /return false;/, 'only the failed request says false');
-  assert.match(screen, /const ok = await loadOlder\(\);/);
-  assert.match(screen, /return ok;/);
+  assert.match(screen, /function older\(\) \{\s*return loadOlder\(\(\) => \{ initialScroll\.current = scroller\.current \? keepPlace\(scroller\.current\) : null; \}\);\s*\}/);
 });
 
 // #6148: the other two ends read their next page in the same way. At the
@@ -293,9 +292,9 @@ test('#6148: a thread loads earlier replies as the reader scrolls to their top, 
   // off, measured as the row, not as the scroller's own top.
   assert.match(loader, /const start = earlierRow\.current;\s*if \(!\(start \? isNearStart\(el, start\) : isNearTop\(el\)\)\) return;/);
   assert.match(loader, /void earlierReplies\(\)\.then\(\(ok\) => \{ if \(!ok\) setEarlierFailed\(true\); \}\);/);
-  // As older() keeps it: the height before the page, the difference after.
-  const keep = panel.slice(panel.indexOf('async function earlierReplies('), panel.indexOf('return ok;', panel.indexOf('async function earlierReplies(')));
-  assert.match(keep, /if \(el\) earlierScroll\.current = el\.scrollHeight;\s*const ok = await loadOlderReplies\(\);\s*requestAnimationFrame\(\(\) => \{\s*if \(el && earlierScroll\.current !== null\) el\.scrollTop \+= el\.scrollHeight - earlierScroll\.current;\s*earlierScroll\.current = null;\s*\}\);/);
+  // As older() keeps it: the replies in view, from under the row the page is
+  // drawn below (./read-place.ts keepPlace).
+  assert.match(panel, /function earlierReplies\(\) \{\s*return loadOlderReplies\(\(\) => \{ earlierScroll\.current = scroller\.current \? keepPlace\(scroller\.current, earlierRow\.current\) : null; \}\);\s*\}/);
   assert.match(panel, /useIsomorphicLayoutEffect\(\(\) => \{ earlierScroll\.current = null; \}, \[conversationId, rootId\]\);/,
     'another thread forgets a page still on its way');
   assert.match(panel, /const onScroll = \(\) => maybeLoadEarlierReplies\(\);\s*el\.addEventListener\('scroll', onScroll, \{ passive: true \}\);\s*return \(\) => el\.removeEventListener\('scroll', onScroll\);\s*\/\/ eslint-disable-next-line react-hooks\/exhaustive-deps\s*\}, \[conversationId, rootId\]\);/);

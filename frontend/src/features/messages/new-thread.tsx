@@ -335,11 +335,30 @@ export function newThreadIn(): number | null {
   return blankIn === PENDING ? null : blankIn;
 }
 
+// How many times a new chat has been closed.
+let closeTurn = 0;
+
 /** Close the new chat. */
 export function closeNewThread(): void {
   if (blankIn === null) return;
   blankIn = null;
+  closeTurn += 1;
   notify();
+}
+
+/**
+ * How many times a new chat has been closed, for a column that is never empty
+ * (../dev-board/list/beside-chat.tsx). One opened and closed again between two
+ * of its renders leaves `useNewThread` as it was, so the column was not told
+ * and stood empty: a project's page mounting over another's view opens the
+ * column's new chat and closes it as the last project's in one commit.
+ */
+export function useNewThreadCloses(): number {
+  return useSyncExternalStore(
+    (fn) => { listeners.add(fn); return () => { listeners.delete(fn); }; },
+    () => closeTurn,
+    () => 0,
+  );
 }
 
 /** Whether a new chat is open in `conversationId`. */

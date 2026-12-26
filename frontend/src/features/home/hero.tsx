@@ -34,12 +34,16 @@
  * Each changing part is its own small component reading its own store, so a
  * vote counted or a week read re-renders that part and never the search
  * beside it (see ./index.tsx for why the field must not be re-rendered).
- * Every one renders nothing, or its fixed empty markup, until its store has
- * an answer: the prerender cannot know who is signed in, and the first
- * client render must agree with it.
+ * Until its store has an answer each one renders its loading placeholder: the
+ * prerender cannot know who is signed in, and the first client render must
+ * agree with it. The placeholder is in the document for everybody and drawn
+ * for nobody, except where <html data-home-hold> names the part: that is what
+ * this device's last visit held (../../lib/first-paint-reserve.ts), so Pinned
+ * apps, under the hero, does not move when the parts arrive (app.css "WHILE
+ * THE HERO'S PARTS ARE ON THEIR WAY").
  */
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { CheckIcon, PlusIcon } from '@/components/ui/icons';
 
@@ -47,6 +51,7 @@ import { RichMessage, useMessages } from '../../lib/i18n/react';
 import { agoStamp } from '../../lib/timestamp';
 import { useIsomorphicLayoutEffect } from '../../lib/legacy-dom';
 import { DESKTOP_QUERY } from '../../lib/layout';
+import { saveHero } from '../../lib/first-paint-reserve';
 import { useStoreState } from '../../lib/use-store-state';
 import { communityScopeStore } from '../workshop/community-scope';
 import { gridStore } from './grid-store';
@@ -114,13 +119,28 @@ function oneLineGreeting(): boolean {
   try { return !!window.matchMedia?.(DESKTOP_QUERY).matches; } catch { return false; }
 }
 
+/** The greeting's words. Whole literals, so the catalog inventory can see each id asked for. */
+function greetingWords(t: (id: string, values?: Record<string, string>) => string, part: DayPart, name: string): string {
+  if (name) {
+    return part === 'morning' ? t('home:hero.greeting.morning', { name })
+      : part === 'afternoon' ? t('home:hero.greeting.afternoon', { name })
+        : t('home:hero.greeting.evening', { name });
+  }
+  return part === 'morning' ? t('home:hero.greeting.morningPlain')
+    : part === 'afternoon' ? t('home:hero.greeting.afternoonPlain')
+      : t('home:hero.greeting.eveningPlain');
+}
+
 /**
  * The greeting. The document is written before anybody's clock or name is
  * known, and it may carry no <h1> (tests/shell-build.test.js, request #7166:
  * the screen that is shown names itself once it is drawn), so the first
- * render is nothing, and a layout effect (before the first paint) draws it
- * once somebody is signed in; it is read again when the shell says who that
- * is (`sv:session`). Signed out, the landing's own hero has the page's <h1>.
+ * render is an empty box, and a layout effect (before the first paint) draws
+ * the greeting once somebody is signed in; it is read again when the shell
+ * says who that is (`sv:session`). Signed out, the landing's own hero has the
+ * page's <h1>. The box is drawn only on a device that kept this member's
+ * greeting: it shows the kept words, in the greeting's own type, so one line
+ * or two is decided by the words themselves.
  */
 export function HeroGreeting() {
   const t = useMessages('home');
@@ -161,19 +181,16 @@ export function HeroGreeting() {
     try { document.fonts?.ready?.then(check); } catch { /* no font events */ }
     return () => observer?.disconnect();
   }, [said]);
-  if (!said) return null;
-  const { part, name } = said;
-  // Whole literals, so the catalog inventory can see each id asked for.
-  let words: string;
-  if (name) {
-    words = part === 'morning' ? t('home:hero.greeting.morning', { name })
-      : part === 'afternoon' ? t('home:hero.greeting.afternoon', { name })
-        : t('home:hero.greeting.evening', { name });
-  } else {
-    words = part === 'morning' ? t('home:hero.greeting.morningPlain')
-      : part === 'afternoon' ? t('home:hero.greeting.afternoonPlain')
-        : t('home:hero.greeting.eveningPlain');
-  }
+  // Kept for the next visit, which may come at another time of day.
+  useEffect(() => {
+    if (!said) return;
+    saveHero({
+      greeting: (['morning', 'afternoon', 'evening'] as const).map((part) => greetingWords(t, part, said.name)),
+      lang: document.documentElement.lang,
+    });
+  }, [said, t]);
+  if (!said) return <div className="gh-hero-title home-hero-title" data-home-greeting-wait="" aria-hidden="true" />;
+  const words = greetingWords(t, said.part, said.name);
   return <h1 ref={heading} className="gh-hero-title home-hero-title" data-home-hero-title="">{words}</h1>;
 }
 
@@ -205,11 +222,21 @@ export function HeroSearchKey() {
  * private member may not), as the row it came from did. The votes are the
  * Communities tab's own count (../workshop/community-scope.ts `badgeNeeds`),
  * so the two always agree.
+ *
+ * `waiting` is before the grid has said whether New project is offered. The
+ * row then carries that button's words as an attribute, and app.css draws the
+ * shape of each button expected (a ::before and an ::after, the votes' from
+ * the words kept on this device), as wide as the button it stands for. They
+ * are not elements, because the row's rules count its children.
  */
-export function HeroActionsView({ canCreate, votes }: { canCreate: boolean; votes: number }) {
+export function HeroActionsView({ canCreate, votes, waiting = false }: { canCreate: boolean; votes: number; waiting?: boolean }) {
   const t = useMessages('home');
   return (
-    <div className="gh-hero-actions home-hero-actions" data-home-hero-actions="">
+    <div
+      className="gh-hero-actions home-hero-actions"
+      data-home-hero-actions=""
+      data-waiting={waiting ? t('home:create.label') : undefined}
+    >
       {votes > 0 ? (
         <a href={NEEDS_PAGE} className="gh-pill gh-pill-sun" data-home-hero-votes="" aria-label={t('home:hero.votes', { count: votes })}>
           <span className="home-hero-votes-mark" aria-hidden="true">🗳️</span>
@@ -235,7 +262,13 @@ export function HeroActionsView({ canCreate, votes }: { canCreate: boolean; vote
 export function HeroActions() {
   const grid = useStoreState(gridStore);
   const scope = useStoreState(communityScopeStore);
-  return <HeroActionsView canCreate={!!(grid.ready && grid.create)} votes={Number(scope.badgeNeeds) || 0} />;
+  const t = useMessages('home');
+  // The votes button's words, for the next visit's placeholder; null is not counted yet.
+  useEffect(() => {
+    const count = scope.badgeNeeds;
+    if (count != null) saveHero({ votes: count > 0 ? [t('home:hero.votesShort', { count }), t('home:hero.votes', { count })] : [] });
+  }, [scope.badgeNeeds, t]);
+  return <HeroActionsView canCreate={!!(grid.ready && grid.create)} votes={Number(scope.badgeNeeds) || 0} waiting={!grid.ready} />;
 }
 
 function LatestIcon({ latest }: { latest: WeekLatestView }) {
@@ -258,12 +291,22 @@ function LatestIcon({ latest }: { latest: WeekLatestView }) {
  *
  * Nothing in it is a second link, so its name says what both forms show.
  * Drawn only where nothing else holds its place: once Get started is closed
- * or finished (the section is hidden).
+ * or finished (the section is hidden). Until the panels' first paint it is the
+ * card's shape, or the line's, for a device that showed one last time.
  */
 export function HeroLatestView({ painted, startedShown, week }: { painted: boolean; startedShown: boolean; week: WeekView | null }) {
   const t = useMessages('home');
   const latest = week && week.latest;
-  if (!painted || startedShown || !latest) return null;
+  if (!painted) {
+    return (
+      <div className="home-latest home-beside-wait" data-home-latest-wait="" aria-hidden="true">
+        <span className="home-latest-picture" />
+        <span className="home-latest-words" />
+        <span className="home-latest-line"><span className="home-latest-icon" /></span>
+      </div>
+    );
+  }
+  if (startedShown || !latest) return null;
   const when = agoStamp(latest.liveAt).text;
   const count = { count: week!.changes, changes: fmt(week!.changes) };
   return (

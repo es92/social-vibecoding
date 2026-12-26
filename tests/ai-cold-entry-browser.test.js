@@ -88,6 +88,17 @@
 // (with the column's stand-in only where there is room), hydration to agree
 // (no mismatch at all), and the router to keep the address in #workshop.
 //
+// NEEDS YOU'S ROWS STAND WHERE THE ROWS WILL BE, FROM THE FIRST PAINT (26 Dec
+// 2026; App._drawBootNeeds, dev-board/list/needs-rows.ts, needs-wait.tsx).
+// While the lists were read their heads stood together, and Waiting on
+// someone then moved from 302px to 1,574px on a phone. The last test signs
+// in, answers the reads when it says so, and opens the page twice: the first
+// visit leaves the number of rows on the device; on the second the first
+// paint, the page hydration settles on and the page with its rows in must
+// all have Waiting on someone at the same place. Then the lists are read
+// again with the answers held back, and no placeholder may replace a row;
+// and a read that fails must take the placeholder away and offer Try again.
+//
 // Skipped (with the reason) where Chromium cannot launch.
 //
 // Run with: node --test tests/ai-cold-entry-browser.test.js
@@ -286,22 +297,27 @@ function unexplained(text) {
   return revealOnly ? null : lines.join('\n');
 }
 
-/** A local server for the page: the bare document at `/` and `/workshop…`, the stylesheet and the bundle.
+/** A local server for the page: the bare document at `/` and `/workshop…`, the stylesheets and the bundle.
  * The page's reads (its lists, the chat) are never answered: the head and the
  * sections are drawn while they are read, which is all these tests measure.
  * They are held open until the test ends. */
 async function serve(code) {
   const held = new Set();
+  // 26 Dec 2026: with the compiled utilities, as the page is served: what
+  // stands under Needs you while it is read has words for a screen reader
+  // alone, and they take room without them.
+  const utilities = compileUtilities();
   const server = http.createServer((req, res) => {
     const url = req.url.split('?')[0];
     if (url === '/' || /^\/workshop(?:\/|$)/.test(url)) {
       res.setHeader('Content-Type', 'text/html');
       res.end(`<!doctype html><html lang="en" dir="ltr"><head>
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <link rel="stylesheet" href="/app.css"><script src="/bundle.js"></script></head><body></body></html>`);
+        <link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/tailwind.css"><script src="/bundle.js"></script></head><body></body></html>`);
       return;
     }
     if (url === '/app.css') { res.setHeader('Content-Type', 'text/css'); res.end(APP_CSS); return; }
+    if (url === '/tailwind.css') { res.setHeader('Content-Type', 'text/css'); res.end(utilities); return; }
     if (url === '/bundle.js') { res.setHeader('Content-Type', 'text/javascript'); res.end(code); return; }
     held.add(res);
   });
@@ -954,6 +970,165 @@ test('an item\'s link with no room beside its project\'s list draws nothing of t
       await tab.close();
     }
   } finally {
+    await browser.close();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('Needs you holds its rows\' place from the first paint until they are in, and a refresh or a failed read draws no placeholder over them', async (t) => {
+  const { browser, skip } = await launch();
+  if (skip) { t.skip(skip); return; }
+  const code = bundle();
+  const utilities = compileUtilities();
+  const scopeOf = APP_JS.match(/\n  _sessionCacheScope\(\) \{\n[\s\S]*?\n  \},\n/);
+  const needs = APP_JS.match(/App\._drawBootNeeds = function _drawBootNeeds\(frag\) \{[\s\S]*?\n\};\n/);
+  assert.ok(scopeOf && needs, 'app.js draws the rows on the page its boot step reveals (App._drawBootNeeds)');
+  const boot = `Object.assign(App, {${scopeOf[0]}});\n${bootFunctions()}${needs[0]}`;
+
+  // Eight rows of Needs you, of both heights and one of them unread past the
+  // sixth, and two threads that wait on somebody else.
+  const ago = (hours) => new Date(Date.now() - hours * 3600000).toISOString();
+  const app = { slug: 'sample-garden', name: 'Sample garden', icon_url: null, icon_emoji: null };
+  const thread = (n, extra = {}) => ({
+    threadId: 9000 + n, number: 20 + n, kind: 'work', title: `Sample thread ${n}`, app, change: null, href: `#app/sample-garden/dev/issues/${20 + n}`,
+    group: 'sample-garden', what: 'Pick one', at: ago(n), lastAt: ago(n), work: { stage: 'review', line: null }, ...extra,
+  });
+  const mine = (n) => ({ rootId: 700 + n, threadId: null, title: `Sample private thread ${n}`, app: null, at: ago(n), lastAt: ago(n), unread: 1 });
+  const WORK = {
+    private: [mine(1), mine(2)], needs: [3, 4, 5, 6, 7].map((n) => thread(n)).concat(thread(8, { unread: 2 })),
+    next: [], waiting: [11, 12].map((n) => thread(n, { who: 'jo', work: { stage: 'waiting_for_you', line: null, why: 'detail' } })), live: [],
+  };
+  let mode = 'answer';
+  let held = [];
+  const answer = (res, url) => {
+    res.setHeader('Content-Type', 'application/json');
+    if (mode === 'fail') { res.statusCode = 500; res.end('{}'); return; }
+    res.end(JSON.stringify(url === '/api/ai/work' ? WORK : { items: [] }));
+  };
+  const server = http.createServer((req, res) => {
+    const url = req.url.split('?')[0];
+    const send = (type, body) => { res.setHeader('Content-Type', type); res.end(body); };
+    if (url === '/') {
+      send('text/html', `<!doctype html><html lang="en" dir="ltr"><head>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/tailwind.css"><script src="/bundle.js"></script></head><body></body></html>`);
+      return;
+    }
+    if (url === '/app.css') { send('text/css', APP_CSS); return; }
+    if (url === '/tailwind.css') { send('text/css', utilities); return; }
+    if (url === '/bundle.js') { send('text/javascript', code); return; }
+    if (url === '/api/ai/work' || url === '/api/workshop/needs-feed') {
+      if (mode === 'hold') held.push(() => answer(res, url)); else answer(res, url);
+      return;
+    }
+    res.statusCode = 404;
+    send('application/json', '{}');
+  });
+  const release = (as) => { mode = as; const waiting = held; held = []; waiting.forEach((go) => go()); };
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+
+  // In the page: what is drawn under Needs you, and where Waiting on someone is.
+  const look = (page) => page.evaluate(() => {
+    const at = (el) => (el ? Math.round(el.getBoundingClientRect().y * 10) / 10 : null);
+    const section = document.querySelector('#ai-board-list [data-board-list-group="needs"]');
+    const wait = section.querySelector('[data-needs-wait]');
+    return {
+      needs: at(section.querySelector('.board-card-head')),
+      others: at(document.querySelector('#ai-board-list [data-ai-sheet="others"] .board-card-head')),
+      wait: wait ? Math.round(wait.getBoundingClientRect().height) : null,
+      rows: [...section.querySelectorAll('[data-ai-row]')].filter((row) => !row.closest('[data-ai-group-rest]')).length,
+      retry: !!section.closest('.ai-lists').querySelector('[data-ai-retry]'),
+    };
+  });
+  // The cold load: the prerender, revealed and drawn by the boot step; the first paint; then hydration.
+  const arrive = async (page) => {
+    await page.goto(`${base}/`);
+    await page.evaluate(async (bootSrc) => {
+      document.body.innerHTML = window.prerender();
+      window.App = { user: { id: 7, username: 'ada' } };
+      new Function('App', bootSrc)(window.App);
+      window.__usernodeVisibility = { visible: Object.assign(Object.create(null), { 'ai-screen': true }), listeners: new Set() };
+      document.getElementById('ai-screen').classList.remove('hidden');
+      window.App._drawBootList();
+      window.App._drawBootNeeds(location.hash.slice(1));
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    }, boot);
+    const first = await look(page);
+    await page.evaluate(() => { window.hydrate(document.body); });
+    await page.waitForFunction(() => document.querySelector('#ai-screen > .dev-ws')?.getAttribute('data-ws-view') === 'list');
+    await page.waitForTimeout(500);
+    return first;
+  };
+  const rowsIn = (page) => page.waitForSelector('#ai-board-list [data-board-list-group="needs"] [data-ai-row]');
+
+  try {
+    for (const width of [390, 1280]) {
+      const at = `at ${width}px`;
+      const context = await browser.newContext({ viewport: { width, height: 900 } });
+      await context.addCookies([{ name: 'usernode_api_scope', value: 'c'.repeat(64), url: base }]);
+      const page = await context.newPage();
+      const errors = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      page.on('console', (m) => {
+        if (m.type() !== 'error' || /^Failed to load resource/.test(m.text())) return;
+        const left = unexplained(m.text());
+        if (left) errors.push(left.slice(0, 1200));
+      });
+
+      // THE FIRST VISIT: nothing is known, so a few rows, then the rows.
+      mode = 'hold';
+      const fresh = await arrive(page);
+      assert.ok(fresh.wait > 100 && fresh.rows === 0, `${at}, first visit: a few rows stand from the first paint (${fresh.wait}px)`);
+      assert.deepEqual(await look(page), fresh, `${at}, first visit: hydration keeps them`);
+      release('answer');
+      await rowsIn(page);
+      await page.waitForTimeout(500);
+      const rows = await look(page);
+      assert.deepEqual([rows.wait, rows.rows], [null, 7], `${at}: the six first rows and the unread one, no placeholder left`);
+
+      // THE NEXT VISIT: Waiting on someone does not move, from the first paint to the rows.
+      mode = 'hold';
+      const paint = await arrive(page);
+      assert.ok(paint.wait > 0 && paint.rows === 0, `${at}, next visit: rows stand from the first paint`);
+      assert.deepEqual(await look(page), paint, `${at}, next visit: the first paint is the page hydration settles on`);
+      release('answer');
+      await rowsIn(page);
+      await page.waitForTimeout(500);
+      const settled = await look(page);
+      assert.deepEqual([settled.wait, settled.rows], [null, 7]);
+      assert.equal(settled.needs, paint.needs, `${at}: Needs you stays`);
+      assert.ok(Math.abs(settled.others - paint.others) <= 1, `${at}: and so does Waiting on someone (${paint.others}px, then ${settled.others}px)`);
+
+      // READ AGAIN, with the answers held back: the rows drawn stay drawn.
+      mode = 'hold';
+      await page.evaluate(() => { window.dispatchEvent(new Event('homeroom-bot-work-changed')); });
+      for (let i = 0; i < 100 && !held.length; i += 1) await page.waitForTimeout(50);
+      assert.ok(held.length > 0, `${at}: the lists are being read again`);
+      assert.deepEqual(await look(page), settled, `${at}: no placeholder replaces a row`);
+      release('answer');
+
+      // A READ THAT FAILS, on a device with no copy of the lists: Try again, and no placeholder under it.
+      await page.goto('about:blank');
+      const bare = await browser.newContext({ viewport: { width, height: 900 } });
+      await bare.addCookies([{ name: 'usernode_api_scope', value: 'd'.repeat(64), url: base }]);
+      const broken = await bare.newPage();
+      mode = 'hold';
+      assert.ok((await arrive(broken)).wait > 0);
+      release('fail');
+      await broken.waitForSelector('#ai-board-list [data-ai-retry]');
+      const failed = await look(broken);
+      assert.deepEqual([failed.wait, failed.rows, failed.retry], [null, 0, true], `${at}: Try again, and nothing pretending rows are coming`);
+      assert.equal(await broken.evaluate(() => localStorage.getItem('usernode.needs-rows.v1')), null, `${at}: and no number is kept from it`);
+      mode = 'answer';
+      await broken.click('#ai-board-list [data-ai-retry]');
+      await rowsIn(broken);
+      await bare.close();
+      await context.close();
+      assert.deepEqual(errors, [], `${at}: no page or console errors, a hydration mismatch included`);
+    }
+  } finally {
+    held.forEach((go) => go());
     await browser.close();
     await new Promise((resolve) => server.close(resolve));
   }

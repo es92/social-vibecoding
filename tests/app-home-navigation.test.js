@@ -39,13 +39,19 @@ function harness() {
     replaceState(_state, _title, url) { location.href = new URL(url, location).href; },
   };
   let releaseOpen;
+  let failOpen;
   let frameMounted = false;
   let closes = 0;
   let tabRenders = 0;
+  // Each project the page was moved straight on to: what it was told, and
+  // what the address and the sidebar's lit project said when it was.
+  const moves = [];
+  let scope = null;
   const AppView = {
     appData: null,
+    startNextProject(tab, subTab) { moves.push({ tab, subTab, path: location.pathname, scope, read: AppView.appData !== null }); },
     beginLaunch() { frameMounted = true; },
-    open() { return new Promise(resolve => { releaseOpen = resolve; }); },
+    open() { return new Promise((resolve, reject) => { releaseOpen = resolve; failOpen = reject; }); },
     close() { closes++; AppView.appData = null; },
     _teardownDevRoots() {},
     _unmountAppFrame() { frameMounted = false; },
@@ -53,7 +59,7 @@ function harness() {
     _retireAppFrame() { frameMounted = false; },
   };
   const context = vm.createContext({
-    location, history, URL, URLSearchParams, console,
+    location, history, URL, URLSearchParams, console, setTimeout,
     document: { title: '', getElementById: element, querySelector: () => null, addEventListener() {} },
     addEventListener() {}, localStorage: { getItem: () => null },
     PlatformUI: { transition(fn, opts) { fn(); opts?.after?.(); } },
@@ -62,6 +68,7 @@ function harness() {
     PlatformI18n: englishPlatformI18n(),
   });
   context.window = context;
+  context.UsernodeReact = { communityScope: { setScope(slug) { scope = slug; } } };
   legacyFile('public/js/app.js').runInContext(context);
   const { App } = context;
   // Only rendering/network infrastructure is replaced. Visibility publications
@@ -76,7 +83,7 @@ function harness() {
   App.switchTab = () => { tabRenders++; };
   App.bindEvents();
   return {
-    App, location, context,
+    App, location, context, moves,
     visible: id => !element(id).classList.contains('hidden'),
     get frameMounted() { return frameMounted; },
     get closes() { return closes; },
@@ -89,6 +96,7 @@ function harness() {
       AppView.appData = appData;
       releaseOpen();
     },
+    loseOpen() { failOpen(new TypeError('Failed to fetch')); },
   };
 }
 
@@ -148,4 +156,59 @@ test('app navigation retires the previous report target before loading, includin
   await retry;
   assert.equal(ui.improveStore.get().slug, 'coffee');
   assert.match(menu(), /improve-row-report/, 'an available app gets its own report action');
+});
+
+// Row 27 of the loading survey. #app-view is on screen already on the way from
+// one project to another, so the reveal's own clean-up (`staleDev`) never ran
+// for it: the last project's rows, member count and chat box stood under the
+// next one's name until its reads were in.
+test('from one project straight to another, the page moves on at the switch, before anything is read', async () => {
+  const h = harness();
+  const open = async (go, slug) => { const going = go(); h.finishOpen({ slug, name: slug }); await going; };
+  await open(() => h.App.navigateToApp('coffee', 'dev'), 'coffee');
+  assert.deepEqual(h.moves, [], 'from another screen the view is hidden, and its reveal clears it');
+
+  // A link, a menu, a card.
+  let going = h.App.navigateToApp('tea', 'dev');
+  assert.deepEqual(h.moves, [{ tab: 'dev', subTab: 'forum', path: '/app/tea/workshop', scope: 'tea', read: false }],
+    'in the same task as the press: the address and the lit project are the new one, and nothing of it is read yet');
+  h.finishOpen({ slug: 'tea', name: 'tea' });
+  await going;
+
+  // The sidebar: a press that waits for the record before it reveals.
+  h.App._tabPress = true;
+  going = h.App.navigateToApp('cocoa', 'dev');
+  h.App._tabPress = false;
+  assert.equal(h.moves.length, 2, 'the wait is not spent on the last project');
+  assert.equal(h.moves[1].path, '/app/cocoa/workshop');
+  h.finishOpen({ slug: 'cocoa', name: 'cocoa' });
+  await going;
+
+  // Back and Forward: the address is the entry's, and nothing is written over it.
+  h.location.href = 'https://homeroom.test/app/tea/workshop';
+  h.App._isRestoring = true;
+  going = h.App.navigateToApp('tea', 'dev');
+  h.App._isRestoring = false;
+  assert.deepEqual(h.moves[2], { tab: 'dev', subTab: 'forum', path: '/app/tea/workshop', scope: 'tea', read: false });
+  h.finishOpen({ slug: 'tea', name: 'tea' });
+  await going;
+
+  // Another project's app: its page goes too, for the app to be drawn.
+  await open(() => h.App.navigateToApp('coffee', 'app'), 'coffee');
+  assert.equal(h.moves[3].tab, 'app');
+
+  await open(() => h.App.navigateToApp('coffee', 'dev'), 'coffee');
+  assert.equal(h.moves.length, 4, 'the same project is not another one');
+});
+
+test('another project whose read gets no answer goes on to say so, since the last one\'s page is gone', async () => {
+  const h = harness();
+  const first = h.App.navigateToApp('coffee', 'dev');
+  h.finishOpen({ slug: 'coffee', name: 'coffee' });
+  await first;
+  const rendered = h.tabRenders;
+  const going = h.App.navigateToApp('tea', 'dev');
+  h.loseOpen();
+  await going;
+  assert.equal(h.tabRenders, rendered + 1, 'the board is drawn against no record: it asks once more, then offers Try again');
 });

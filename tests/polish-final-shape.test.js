@@ -172,8 +172,13 @@ test('#19: a channel loads in one state, the room\'s own', () => {
   const html = renderToHtml(createElement(ChannelLoading));
   assert.match(html, /<div class="messages-thread-scroll" data-channel-loading=""><div class="messages-state"><span class="messages-spinner"><\/span>/);
   assert.ok(html.includes(message('messages:thread.loading')));
+  // A topic's channel has its own shape from the first frame, its sheet with
+  // the rows of messages still to come, before the project's record is read
+  // and after (tests/group-chat-topic-channel-empty.test.js). It was Messages'
+  // spinner on the bare page, and then an empty sheet.
   const discussion = read('frontend/src/features/dev-board/workshop/project-discussion.tsx');
-  assert.equal((discussion.match(/if \(!data\) return <ChannelLoading \/>;/g) || []).length, 1, 'a topic\'s');
+  assert.equal((discussion.match(/if \(!data\) return <TopicChannelLoading slug=\{slug\} handle=\{handle\} \/>;/g) || []).length, 1, 'a topic\'s');
+  assert.equal((discussion.match(/<TranscriptLoading \/>/g) || []).length, 2, 'the same rows both times');
   // #general is the Discussion (26 Nov 2026): its page waits as the feed's own rows.
   assert.match(read('frontend/src/features/dev-board/workshop/hub-discussion.tsx'),
     /<FeedLoading status="loading" onRetry=\{\(\) => \{\}\} rows=\{3\} \/>/);

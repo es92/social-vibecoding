@@ -17,7 +17,10 @@
 //      skeleton and the heading's box (not its words) until then;
 //   3. the tab bar's viewer and the sidebar's list of communities applied in
 //      the same task as hydration (lib/shell-snapshot-apply.ts);
-//   4. the challenge art: precached, decoded before the cards draw, sized.
+//   4. the challenge art: precached, decoded before the cards draw, sized;
+//   5. the welcome hero's late parts (26 Dec 2026): the greeting, the buttons
+//      and what stands with the words are held by name (`data-home-hold`), each
+//      by a placeholder in its own classes, so Pinned apps does not move.
 //
 // The layout-shift numbers themselves need a browser; the proposal's history
 // records them (CLS 0.038 → 0 on a desktop, 0.084 → 0 on a phone, in Chrome).
@@ -73,36 +76,54 @@ const headScript = (() => {
   return HEAD.slice(start, HEAD.indexOf('</script>', at));
 })();
 
-function runHead({ storage, width = 1440, height = 900, textSize = null }) {
+function runHead({ storage, width = 1440, height = 900, textSize = null, lang = 'en', cookie = '', protocol = 'https:', pathname = '/', hash = '', hour = 9 }) {
   const props = {};
   const classes = new Set();
+  let hold = null;
+  const links = [];
   const root = {
+    lang,
     getAttribute: (n) => (n === 'data-text-size' ? textSize : null),
+    setAttribute: (n, v) => { assert.equal(n, 'data-home-hold'); hold = v; },
     style: { setProperty: (k, v) => { props[k] = v; } },
     classList: { add: (c) => classes.add(c) },
   };
-  const sandbox = { window: { innerWidth: width, innerHeight: height }, document: { documentElement: root }, localStorage: storage, JSON, Number, isFinite };
+  class At extends Date { getHours() { return hour; } }
+  const sandbox = { window: { innerWidth: width, innerHeight: height }, document: { documentElement: root, cookie, createElement: () => ({}), head: { appendChild: (el) => links.push(el) } }, location: { protocol, pathname, hash }, localStorage: storage, JSON, Number, isFinite, Date: At };
   vm.runInNewContext(headScript, sandbox);
-  return { props, classes };
+  return { props, classes, hold, links };
 }
 
-// The placeholder is the tile's own size (27 Nov 2026): its three rows lie on the grid's rows and fill the card exactly
-// (7 Dec 2026: three, the rows the folded launcher draws), and from 1280px its tile is today's 48px row. It drew the
-// kit's 96px rows in a box held short of the page's, and ran over what was under it.
+// The placeholder is the tile's own size (27 Nov 2026): on a phone its three rows lie on the grid's rows and fill the
+// card exactly (7 Dec 2026: three, the rows the folded launcher draws). From 768px the tiles are icons (18 Dec 2026), and
+// so is the placeholder since 26 Dec 2026: it had stayed four wide cards a row, where up to nine icons land.
 test('Pinned projects\' placeholder lies on the grid\'s rows, at today\'s tile size', () => {
   const at = CSS.indexOf('html:root #app-list:not([data-view]) > .tile-skeleton {');
   assert.ok(at !== -1, 'the placeholder\'s own rule');
   assert.match(CSS.slice(at, CSS.indexOf('}', at) + 1), /grid-row: span 3;\s*grid-auto-rows: var\(--home-cell-h\);/);
   const rest = CSS.slice(at);
   assert.match(rest, /\.tile-skeleton > \.tile-skeleton-card \{\s*background-color: var\(--one-surface\);\s*box-shadow: inset 0 0 0 1px var\(--one-hair\);/,
-    'each placeholder is the card a real tile is drawn in');
-  assert.match(CSS, /@media \(min-width: 1280px\) \{\s*html:root #app-list:not\(\[data-view\]\) > \.tile-skeleton > div \{\s*flex-direction: row;\s*align-items: center;/,
-    'the placeholder is a row from 1280px, as the real tile is, so its lane stays inside the card');
-  assert.match(rest, /@media \(min-width: 1280px\) \{\s*html:root #app-list:not\(\[data-view\]\) > \.tile-skeleton > div \{ gap: 12px; height: var\(--home-cell-h\); padding: 10px 12px; \}\s*html:root #app-list:not\(\[data-view\]\) > \.tile-skeleton > div > :first-child \{ width: 48px; height: 48px;/,
-    'from 1280px the placeholder card is the real card: its padding and its 68px cell, so 10 + 48 + 10 fills it');
-  assert.match(rest, /@media \(min-width: 768px\) \{\s*html:root #app-list:not\(\[data-view\]\) > \.tile-skeleton \{ gap: 10px; \}\s*\}/,
-    'the placeholder\'s cards are the real grid\'s 10px apart from 768px');
+    'on a phone each placeholder is a card');
   assert.match(rest, /@media \(max-width: 639\.98px\) \{[^@]*html:root #app-list:not\(\[data-view\]\) \{ min-height: calc\(3 \* var\(--home-cell-h\) \+ 1\.875rem\); \}/);
+
+  // From 768px: the real grid's own columns, gap, icon and padding, read off its rules.
+  const list = 'html:root #home-screen #home-apps-section #app-list';
+  const rule = (selector, from = 0) => {
+    const start = CSS.indexOf(`${selector} {`, from);
+    assert.ok(start > 0, selector);
+    return CSS.slice(start, CSS.indexOf('}', start));
+  };
+  const grid = rule(list);
+  const wait = rule(`${list} > .tile-skeleton`);
+  for (const part of ['grid-template-columns: repeat(auto-fill, 104px);', 'gap: 6px 8px;']) {
+    assert.ok(grid.includes(part) && wait.includes(part), part);
+  }
+  assert.match(wait, /grid-row: span 2; height: calc\(2 \* var\(--home-cell-h\) \+ 6px\); overflow: hidden;/, 'two rows, as the folded grid (Home.WIDE_ROWS)');
+  assert.match(CSS, /#app-list:not\(\[data-view\]\) \{\s*min-height: calc\(2 \* var\(--home-cell-h\) \+ 6px\);/, 'and the grid holds those two rows');
+  assert.match(rule(`${list} > .app-card`), /gap: 8px;\s*padding: 8px 4px 6px;/);
+  assert.match(rule(`${list} > .tile-skeleton > .tile-skeleton-card`), /gap: 8px; padding: 8px 4px 6px; background: none;/);
+  assert.match(rule(`${list} > .app-card > .relative > .app-icon-tile`), /width: 64px; height: 64px; border-radius: 17px;/);
+  assert.match(rule(`${list} .tile-skeleton-card > :first-child`), /width: 64px; height: 64px; border-radius: 17px;/);
 });
 
 // Three more placeholders are the size of what lands (27 Nov 2026): Challenges' held label row is the linked label's
@@ -111,6 +132,9 @@ test('Pinned projects\' placeholder lies on the grid\'s rows, at today\'s tile s
 test('Challenges\', the inbox\'s and Featured\'s placeholders hold what lands under them', () => {
   assert.match(CSS, /html:root #home-screen #home-challenges-section\.home-section-pending > \.home-area-label \{ min-height: 3\.375rem; \}/);
   assert.match(CSS, /html:root #home-screen #home-apps-section > \.home-area-label \{ min-height: 3\.375rem; \}/, 'the height a label row with its link has');
+  // "Show all" has 6px of padding of its own: taken back in the row, or the tiles move 5.5px when it arrives.
+  assert.match(CSS, /\.wip-head-more:has\(> \.wip-fold-pill\) \{ gap: 0\.625rem; padding-block: 0\.1875rem; \}/);
+  assert.ok(CSS.includes('html:root #home-screen #home-apps-section > .home-area-label .wip-head-more { margin-block: -0.1875rem; }'));
   // The placeholder's leading line is named in the heading's own rules, on a phone and from 768px.
   const lead = 'html:root #messages-screen .messages-list-pane .messages-list-scroll > .animate-pulse::before';
   const head = 'html:root #messages-screen .messages-list-pane .messages-section-head';
@@ -178,6 +202,216 @@ test('app.css holds each box at its kept height only while it is a skeleton', ()
   // `data-view` is the grid's first READY render (app-grid.tsx), the same
   // marker the two-row reserve above it keys on.
   assert.match(read('frontend', 'src', 'features', 'home', 'app-grid.tsx'), /data-view=\{state\.ready \? state\.view : undefined\}/);
+});
+
+// ── 1b. The welcome hero's parts, held by name ─────────────────────────
+// Pinned apps moved 312px down a phone on a cold load, 188px from the Home
+// tab, and 134 and 70px on a computer, as the greeting, the buttons and Get
+// started arrived above it (measured 26 Dec 2026 in Chrome, 400ms a read).
+
+const SCOPE_A = 'a'.repeat(64);
+const SCOPE_B = 'b'.repeat(64);
+const HERO_KEPT = {
+  scope: SCOPE_A, lang: 'en', votes: ['3 votes waiting', '3 votes waiting on you'], beside: 'started',
+  greeting: ['Good morning, Jo', 'Good afternoon, Jo', 'Good evening, Jo'],
+};
+const cookieOf = (scope) => `theme=x; __Host-usernode_api_scope=${scope}`;
+/** The head on a device where `hero` was kept, for whoever is signed in now. */
+const headWith = (hero, { user = { id: 1 }, snapScope = SCOPE_A, ...over } = {}) => runHead({
+  cookie: cookieOf(SCOPE_A),
+  storage: fakeStorage({
+    'usernode.session.v1': JSON.stringify({ user, cacheScope: snapScope }),
+    ...(hero ? { 'usernode.first-paint.v1': JSON.stringify({ sizes: {}, hero }) } : null),
+  }),
+  ...over,
+});
+
+test('the head names the hero\'s parts this device last drew, at any window and text size', () => {
+  const kept = headWith(HERO_KEPT);
+  assert.equal(kept.hold, 'actions beside started votes greeting');
+  assert.deepEqual(kept.props, {
+    '--home-greeting': '"Good morning, Jo"', '--home-votes': '"3 votes waiting"', '--home-votes-long': '"3 votes waiting on you"',
+  }, 'the words last drawn, as CSS strings');
+  assert.equal(headWith(HERO_KEPT, { width: 390, height: 844, textSize: 'x200' }).hold, kept.hold, 'no size was kept for this window, and none is needed');
+  assert.equal(headWith({ ...HERO_KEPT, votes: [], beside: '' }).hold, 'actions greeting');
+  // A name is only ever a string to CSS.
+  assert.equal(headWith({ ...HERO_KEPT, greeting: ['Hi "x" \\ }', '', ''] }).props['--home-greeting'], '"Hi \\"x\\" \\\\ }"');
+});
+
+test('the greeting is the one for the hour, cut into the same parts as the hero\'s own', () => {
+  const { dayPart } = loadTsx('frontend/src/features/home/hero.tsx');
+  const words = { morning: 0, afternoon: 1, evening: 2 };
+  for (const hour of [0, 11, 12, 17, 18, 23]) {
+    assert.equal(headWith(HERO_KEPT, { hour }).props['--home-greeting'], JSON.stringify(HERO_KEPT.greeting[words[dayPart(hour)]]), `${hour}:00`);
+  }
+  assert.equal(headWith(HERO_KEPT, { lang: 'pt-BR' }).hold, 'actions beside started', 'words in another language are not drawn');
+});
+
+test('the greeting\'s font is asked for with it, and only where the greeting is in the first frame', () => {
+  const at = (over) => headWith(HERO_KEPT, over).links.map((link) => ({ ...link }));
+  const serif = /font-family: 'Source Serif 4';\s*src: url\('([^']+)'\)/.exec(CSS)[1];
+  assert.deepEqual(at({}), [{ rel: 'preload', as: 'font', type: 'font/woff2', crossOrigin: '', href: serif }]);
+  assert.equal(at({ hash: '#home' }).length, 1);
+  assert.equal(at({ hash: '#messages' }).length, 0, 'another screen');
+  assert.equal(at({ pathname: '/app/trail-log' }).length, 0);
+  assert.equal(headWith({ ...HERO_KEPT, greeting: undefined }).links.length, 0, 'no greeting kept');
+});
+
+test('beside the side menu, Home leaves the menu\'s column free before the menu is in the page', () => {
+  // The document is painted as it is read, and #platform-tabs comes after Home.
+  const doc = read('public', 'index.html');
+  assert.ok(doc.indexOf('id="home-screen"') < doc.indexOf('id="platform-tabs"'));
+  const early = 'html:root[data-home-hold] body:not(:has(> #platform-tabs)) #home-screen:has([data-home-greeting-wait]) {';
+  assert.ok(CSS.includes(`@media (min-width: 768px) {\n  ${early}\n    padding-inline: calc(var(--wip-nav-w) + 1.5rem) 1.5rem;`));
+  assert.ok(CSS.includes(`@media (min-width: 768px) and (max-width: 1023.98px) {\n  ${early}\n    padding-inline-start: calc(var(--wip-nav-mini-w) + 1.5rem);`));
+});
+
+test('from 768px to 1023px the sky is as wide from the first frame as once the side menu folds', () => {
+  // The document is painted with the menu open; App._foldBootRail folds it a moment later, at these widths.
+  const rule = CSS.slice(CSS.indexOf('html:root[data-home-hold] body:has(> #platform-tabs:not(.platform-tabs-folded)) #home-screen'));
+  assert.match(rule, /^[^\n]*:has\(\[data-home-greeting-wait\]\) \{ overflow-x: clip; \}\n[^\n]*:has\(\[data-home-greeting-wait\]\) \.home-sky \{\s*margin-inline-end: calc\(var\(--wip-gutter\) - var\(--platform-rail-w\) \+ var\(--wip-nav-mini-w\)\);/);
+  assert.match(CSS, /html:root #home-screen \.home-sky \{[^}]*margin: 1\.25rem var\(--wip-gutter\) 0;/, 'the margin it takes the difference from');
+});
+
+test('the newest change is held only while it is still in its week', () => {
+  const at = (until) => headWith({ ...HERO_KEPT, beside: 'latest', until }).hold;
+  assert.equal(at(Date.now() + 60_000), 'actions beside latest votes greeting');
+  assert.equal(at(Date.now() - 1), 'actions votes greeting');
+  assert.equal(at(undefined), 'actions votes greeting');
+});
+
+test('nothing kept for one session is used by another, and nobody signed in is held nothing', () => {
+  const bare = (over) => {
+    const run = headWith(HERO_KEPT, over);
+    assert.deepEqual(run.props, {}, 'no name');
+    return run.hold;
+  };
+  assert.equal(bare({ snapScope: SCOPE_B, cookie: cookieOf(SCOPE_B) }), 'actions', 'another account signed in');
+  assert.equal(bare({ cookie: cookieOf(SCOPE_B) }), 'actions', 'the browser\'s session changed under the snapshot');
+  assert.equal(bare({ cookie: '' }), 'actions');
+  // As App._sessionCacheScope reads it: the protected name, and only once.
+  assert.equal(bare({ cookie: `usernode_api_scope=${SCOPE_A}` }), 'actions');
+  assert.equal(bare({ cookie: `${cookieOf(SCOPE_A)}; __Host-usernode_api_scope=${SCOPE_B}` }), 'actions');
+  assert.equal(headWith(HERO_KEPT, { protocol: 'http:', cookie: `usernode_api_scope=${SCOPE_A}` }).hold, 'actions beside started votes greeting');
+  // A first visit: New project is every member's but a private member's.
+  assert.equal(headWith(null).hold, 'actions');
+  assert.equal(headWith(null, { user: { id: 1, privateMember: true } }).hold, '');
+  const signedOut = runHead({ storage: fakeStorage({ 'usernode.first-paint.v1': JSON.stringify({ sizes: {}, hero: HERO_KEPT }) }), cookie: cookieOf(SCOPE_A) });
+  assert.equal(signedOut.hold, null);
+  assert.deepEqual(signedOut.props, {});
+  // Sign-out, a refused session and a changed one all pass through this sweep.
+  const app = read('public', 'js', 'app.js');
+  const sweep = app.slice(app.indexOf('\n  _dropCachedSession('), app.indexOf('\n  },', app.indexOf('\n  _dropCachedSession(')));
+  assert.match(sweep, /localStorage\.removeItem\('usernode\.first-paint\.v1'\);/);
+});
+
+test('what the hero held is kept for the session signed in, merged, and rewritten only when it changes', () => {
+  const reserve = loadTsx(RESERVE);
+  const storage = fakeStorage({ 'usernode.first-paint.v1': JSON.stringify({ sizes: { '390x844|normal': { homeApps: 330, at: 1 } } }) });
+  let writes = 0;
+  globalThis.window = { localStorage: { ...storage, setItem: (k, v) => { writes += 1; storage.setItem(k, v); } }, location: { protocol: 'https:' } };
+  globalThis.document = { cookie: cookieOf(SCOPE_A) };
+  const kept = () => JSON.parse(storage.getItem('usernode.first-paint.v1'));
+  reserve.saveHero({ votes: ['1 vote waiting'] });
+  reserve.saveHero({ beside: 'latest', until: 5 });
+  assert.deepEqual(kept().hero, { scope: SCOPE_A, votes: ['1 vote waiting'], beside: 'latest', until: 5 });
+  assert.equal(kept().sizes['390x844|normal'].homeApps, 330, 'beside the heights');
+  reserve.saveHero({ votes: ['1 vote waiting'] });
+  assert.equal(writes, 2, 'the same again is not written');
+  globalThis.document.cookie = cookieOf(SCOPE_B);
+  reserve.saveHero({ beside: '' });
+  assert.deepEqual(kept().hero, { scope: SCOPE_B, beside: '' }, 'another session starts from nothing');
+  globalThis.document.cookie = '';
+  reserve.saveHero({ beside: 'started' });
+  assert.equal(kept().hero.beside, '', 'nobody to keep it for');
+});
+
+test('what stands with the words is read off the panels, and a failed read says nothing', () => {
+  const panels = loadTsx('frontend/src/features/home/panels-store.ts');
+  const reserve = loadTsx(RESERVE, { stubs: { '../features/home/panels-store': panels } });
+  globalThis.window = { HomePanels: { _data: {} } };
+  const now = (state) => { panels.panelsStore.set({ painted: true, started: null, week: null, ...state }); return reserve.besideNow(); };
+  assert.equal(now({ painted: false }), null);
+  assert.equal(now({ started: { mode: 'cards' }, week: { latest: { liveAt: '2026-12-20T00:00:00Z' } } }).beside, 'started');
+  assert.deepEqual({ ...now({ started: { mode: 'done' }, week: { latest: { liveAt: '2026-12-20T00:00:00Z' } } }) },
+    { beside: 'latest', until: Date.parse('2026-12-27T00:00:00Z') }, 'until it is a week old, as src/services/home-week.js counts');
+  assert.equal(now({ week: { latest: null } }).beside, '');
+  globalThis.window.HomePanels._data = null;
+  assert.equal(now({}), null, 'the read failed: the last visit\'s answer stands');
+});
+
+test('each part waits as itself: in its own classes, with nothing to read out, and gone once it is painted', () => {
+  const hero = loadTsx('frontend/src/features/home/hero.tsx');
+  const { StartedSectionView } = loadTsx('frontend/src/features/home/panels/get-started.tsx');
+  const html = (component, props) => renderToHtml(createElement(component, props));
+  // The words themselves are the head's, on <html>; the document carries none.
+  assert.equal(html(hero.HeroGreeting, {}), '<div class="gh-hero-title home-hero-title" data-home-greeting-wait="" aria-hidden="true"></div>');
+  const row = html(hero.HeroActionsView, { canCreate: false, votes: 0, waiting: true });
+  assert.equal(row, '<div class="gh-hero-actions home-hero-actions" data-home-hero-actions="" data-waiting="New project"></div>',
+    'the button\'s words are an attribute: the row\'s rules count its children');
+  const started = html(StartedSectionView, { painted: false, started: null });
+  assert.match(started, /^<section id="home-started-section" data-panel-slot="started" class="hidden home-started home-beside-wait" aria-hidden="true"><h2 class="home-area-label [^"]*"><span [^>]*><span class="home-wait-words">Get started<\/span><\/span><\/h2><div class="home-started-cards">/);
+  assert.equal((started.match(/<div class="home-started-card">/g) || []).length, 2, 'the section always draws two cards');
+  assert.doesNotMatch(started, /<button|data-started-group/, 'nothing to press');
+  const latest = html(hero.HeroLatestView, { painted: false, startedShown: false, week: null });
+  assert.match(latest, /^<div class="home-latest home-beside-wait" data-home-latest-wait="" aria-hidden="true"><span class="home-latest-picture"><\/span><span class="home-latest-words">[\s\S]*<span class="home-latest-line">/);
+  // The launch cover waits for a pulse to stop (native-chrome.js), and must not wait for these.
+  for (const part of [started, latest, row]) assert.doesNotMatch(part, /animate-pulse/);
+  assert.equal(html(StartedSectionView, { painted: true, started: null }).includes('home-beside-wait'), false);
+  assert.equal(html(hero.HeroLatestView, { painted: true, startedShown: false, week: null }), '');
+  assert.match(read('frontend', 'src', 'features', 'home', 'hero.tsx'), /waiting=\{!grid\.ready\}/, 'the grid always becomes ready, a failed read included');
+});
+
+test('app.css draws only the parts named on <html>, and lays the hero out as if they were there', () => {
+  // As strong as the parts' own rules (`html:root #home-screen .home-started-cards { display: flex }`), or a
+  // part that is not held keeps its room.
+  assert.ok(CSS.includes(['greeting"]) #home-screen [data-home-greeting-wait]', 'latest"]) #home-screen .home-latest.home-beside-wait',
+    'started"]) #home-screen .home-started.home-beside-wait > *'].map((part) => `html:root:not([data-home-hold~="${part}`).join(',\n') + ' { display: none; }'));
+  assert.ok(CSS.includes('[data-home-greeting-wait]::before { content: var(--home-greeting); }'));
+  // Every rule that asks whether something stands with the words asks for its placeholder too: two columns, the
+  // hero's foot and the room above Pinned apps are decided there, and one that forgot would move the page.
+  const rules = CSS.split('\n').filter((line) => line.includes('#home-started-section:not(.hidden)'));
+  assert.ok(rules.length >= 9, `${rules.length} rules`);
+  // <html> is asked outside `:has()`, where it costs the browser nothing when the page changes.
+  const asked = [
+    [':has(> .home-hero-aside > :is(#home-started-section:not(.hidden), [data-home-hero-latest]))', ', html[data-home-hold~="beside"] :has(> .home-hero-aside > .home-beside-wait)'],
+    [':has(> :is(#home-started-section:not(.hidden), [data-home-hero-latest]))', ', html[data-home-hold~="beside"] :has(> .home-beside-wait)'],
+    [':has(#home-started-section:not(.hidden))', ', html[data-home-hold~="started"] :has(.home-started.home-beside-wait)'],
+  ];
+  for (const line of rules) {
+    const [real, held] = asked.find(([part]) => line.includes(part)) || [];
+    assert.ok(real, line.trim().slice(0, 140));
+    assert.ok(line.includes(real + held), `asks for the placeholder too: ${line.trim().slice(0, 140)}`);
+  }
+  // The buttons' shapes are drawn from their own words, so they are as wide as the buttons.
+  assert.match(CSS, /html\[data-home-hold~="actions"\] #home-screen \.home-hero-actions\[data-waiting\]::after \{\s*content: attr\(data-waiting\);[^}]*height: 46px;/);
+});
+
+test('signed in on this page, only what is sure to be on Home is held', () => {
+  const reserve = loadTsx(RESERVE);
+  // Get started is on Home on an account's first day; on an older account's new device it may be long finished.
+  const now = Date.parse('2026-12-26T12:00:00Z');
+  assert.equal(reserve.firstHold({ createdAt: '2026-12-26T09:00:00Z' }, now), 'actions beside started');
+  assert.equal(reserve.firstHold({ createdAt: '2026-12-20T09:00:00Z' }, now), 'actions');
+  assert.equal(reserve.firstHold({ createdAt: null }, now), 'actions');
+  assert.equal(reserve.firstHold({ createdAt: '2026-12-26T09:00:00Z', privateMember: true }, now), '', 'a private member has neither');
+  const attrs = {};
+  const listeners = {};
+  globalThis.window = { ResizeObserver: class { observe() {} }, requestAnimationFrame: () => 1, localStorage: fakeStorage() };
+  globalThis.document = {
+    cookie: '', getElementById: () => null, addEventListener: (type, fn) => { listeners[type] = fn; },
+    documentElement: { hasAttribute: (n) => n in attrs, setAttribute: (n, v) => { attrs[n] = v; }, getAttribute: () => null },
+  };
+  reserve.installFirstPaintReserve();
+  const say = (user) => listeners['sv:session']({ detail: { user } });
+  say(null);
+  say({ id: 1, privateMember: true });
+  assert.deepEqual(attrs, {});
+  say({ id: 1 });
+  assert.deepEqual(attrs, { 'data-home-hold': 'actions' });
+  attrs['data-home-hold'] = 'actions greeting';
+  say({ id: 1 });
+  assert.equal(attrs['data-home-hold'], 'actions greeting', 'what the head said stands');
 });
 
 /** A document with Home's three areas and the sidebar's rows at given heights. */

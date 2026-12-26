@@ -5,6 +5,11 @@
 // truncated on insert. Drives every composer/edit `maxlength` below.
 const GC_MAX_MESSAGE_LEN = 8000;
 
+// How long a channel's first page waits for the chat socket to open before
+// it is read without it (_readWithoutSocket). Well past an ordinary
+// handshake: a page read early is read again as the socket opens.
+const HISTORY_WAIT_MS = 4000;
+
 const GroupChat = {
   ws: null,
   appSlug: null,
@@ -28,6 +33,8 @@ const GroupChat = {
   oldestMessageId: null,
   hasMore: true,
   _historyLoad: null,
+  // The timer that reads the first page when the socket does not open.
+  _historyWait: null,
   // #6262: the thread this mount already marked read, so one open posts once.
   _threadReadSent: null,
   // The general stream's catch-up state (#4177): `_latestLoad` is the
@@ -351,6 +358,12 @@ const GroupChat = {
     GroupChat._unreadOpened = false;
     GroupChat.activeThread = keep;
 
+    // The pane says its messages are on the way from its first frame. The
+    // transcript itself is mounted once there is something to draw (render).
+    if (document.getElementById('gc-messages')) {
+      GroupChat._react()?.publishTranscript([], 'main', { earlier: false, placeholder: null, waiting: true });
+    }
+    GroupChat._startHistoryWait();
     GroupChat._openSocket();
     GroupChat.attachScrollHandlers();
     // #4177: the re-reads this socket cannot see for itself (the events
@@ -372,6 +385,22 @@ const GroupChat = {
       // A `closed` change's thread is not read at all (see mountThread).
       if (!keep.closed) void GroupChat.loadThreadHistory(keep.type, keep.ref);
     }
+  },
+
+  // The first page is asked for as the socket opens (resyncLoaded), so that
+  // nothing sent between the two is missed. A socket that cannot open must
+  // not hold the page back: it is read anyway once the socket is refused
+  // (ws.onclose) or has not opened by then. The read then brings the
+  // messages, or fails and says so, with Try again.
+  _startHistoryWait() {
+    clearTimeout(GroupChat._historyWait);
+    GroupChat._historyWait = setTimeout(GroupChat._readWithoutSocket, HISTORY_WAIT_MS);
+  },
+  _readWithoutSocket() {
+    clearTimeout(GroupChat._historyWait);
+    GroupChat._historyWait = null;
+    if (!GroupChat.appSlug || GroupChat._streamLoaded || GroupChat._historyFailed) return;
+    if (document.getElementById('gc-messages')) void GroupChat.loadHistory();
   },
 
   // Open (or re-open) the WS for the currently-mounted appSlug.
@@ -431,6 +460,7 @@ const GroupChat = {
       GroupChat._requeueInFlight();
       GroupChat._renderStatusLine();
       GroupChat._scheduleReconnect(ev.code);
+      GroupChat._readWithoutSocket();
     };
 
     // onerror typically fires immediately before onclose; leave
@@ -508,6 +538,8 @@ const GroupChat = {
   },
 
   disconnect() {
+    clearTimeout(GroupChat._historyWait);
+    GroupChat._historyWait = null;
     GroupChat._historyLoad = null;
     GroupChat._resetStreamCatchUp();
     if (GroupChat._botCardsTimer) {
@@ -572,6 +604,11 @@ const GroupChat = {
     const load = {};
     GroupChat._historyLoad = load;
     const isFirstLoad = !GroupChat.oldestMessageId;
+    // Tried again after a failure: the pane is waiting once more.
+    if (isFirstLoad && GroupChat._historyFailed) {
+      GroupChat._historyFailed = false;
+      GroupChat.render();
+    }
     // #4177: what the socket delivers or changes during the read stays on its
     // answer; a first page also keeps what it delivered before (`_takeNewest`).
     const events = GroupChat._openLiveLog(GroupChat.messages);
@@ -1657,12 +1694,16 @@ const GroupChat = {
     const empty = channel && channel.handle && GroupChat._streamLoaded && !GroupChat.messages.length
       ? { handle: channel.handle, about: channel.about || '', canPost: !GroupChat._readOnly() }
       : null;
+    // Nothing is known about the channel until its first page is answered:
+    // rows still to come, not an empty sheet and not the quiet card.
+    const waiting = !GroupChat._streamLoaded && !GroupChat._historyFailed;
     GroupChat._react()?.publishTranscript(
       GroupChat.messages.map(GroupChat._messageView),
       'main',
       {
         earlier: false,
         placeholder: channel && GroupChat._streamLoaded && !empty ? PlatformI18n.t('chat:group.topicChannel.empty') : null,
+        waiting,
         ...(empty ? { emptyChannel: empty } : {}),
         error: GroupChat._historyFailed ? PlatformI18n.t('chat:group.history.failed') : null,
         ...(channel && channel.markers ? { markers: channel.markers, moreBefore: !!GroupChat.hasMore } : {}),
@@ -1671,7 +1712,7 @@ const GroupChat = {
         // person's message is among the rows, including one that lands live —
         // but "paged back to the beginning", "can this viewer post" and the
         // app's name are this module's to know.
-        quiet: GroupChat._historyFailed || channel ? null : {
+        quiet: waiting || GroupChat._historyFailed || channel ? null : {
           exhausted: !GroupChat.hasMore,
           canPost: !GroupChat._readOnly(),
           // '' when the project has no name yet: the card then says "this app".

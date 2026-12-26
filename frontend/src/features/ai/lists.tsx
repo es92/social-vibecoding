@@ -67,7 +67,7 @@ import { groupRows, mergeHeld, openRows, type AiApp, type AiThread, type WorkRow
 import { ThreadDoneMenu } from '../messages/private-thread-done';
 import { reload as reloadTab } from '../../lib/tab-build';
 import { Marked, followFound } from './found';
-import { BAND_FIRST, DONE_STEP, newestFirst, useAiLines, type AiLines, type FoundLine, type Line } from './lines';
+import { BAND_FIRST, DONE_STEP, namesProject, newestFirst, useAiLines, type AiLines, type FoundLine, type Line } from './lines';
 import { lineBefore, newCount, type LastVisit } from './visit';
 import { usePhone } from './phone';
 import { ProjectPicker } from './project-picker';
@@ -82,6 +82,7 @@ import type { HistoryRow, HistoryState } from './history';
 import type { Found } from './search';
 import { FiltersButton, KIND_WORDS, WHO_WORDS } from './filters-menu';
 import { botTabCards, type CardKey } from '../dev-board/list/open-cards';
+import { ALL_THREADS } from '../dev-board/list/needs-rows';
 import { SearchEmpty, TaskCards, withTag } from '../dev-board/list/task-cards';
 import { cardOf, doneWords, noneWordsOf, pictureFor, type RowPicture } from '../dev-board/list/task-model';
 import { usePageDark } from '../../lib/page-theme';
@@ -199,7 +200,7 @@ function RowButton({ line, inLitRow = false, striped = false }: { line: Line; in
   // the title, in the wide row's project column's type, since the small grey
   // line was too faint to read on a phone. A private thread in no project is
   // only its "Only you" there, so it keeps that on its small line.
-  const named = Boolean(project) && project !== ref && !(line.kind === 'private' && !ref);
+  const named = namesProject(line);
   // The narrow row's one small line: its number (only its number on a list
   // of one project's, which names no project, and with the project now on
   // the line above). 7 Dec 2026: then how long ago, where the row says it
@@ -1731,6 +1732,8 @@ export function AiCards(props: AiBandsProps): ReactNode {
       opened={opened}
       onToggle={(key, next) => botTabCards.setCardOpen(key, next)}
       narrowed={narrowed}
+      // The rows drawn while Needs you is read: this list's, and each choice of projects its own.
+      waits={{ list: [ALL_THREADS, ...lines.picked].join(' ') }}
       none={none}
       since={newSince}
       failed={failed}

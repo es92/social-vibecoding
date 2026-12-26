@@ -596,6 +596,13 @@ export interface TranscriptLead {
   /** The placeholder line, or null when there are messages to show. */
   placeholder: string | null;
   /**
+   * The general pane only: its first page has neither been answered nor
+   * failed, so nothing is known about the channel yet. The pane then draws
+   * rows still to come in the transcript's place (./general-chat.tsx
+   * ChannelWaiting), never an empty channel.
+   */
+  waiting?: boolean;
+  /**
    * #5683: a topic's channel that has loaded with nothing in it — the facts
    * its centred invitation is drawn from (the channel's name, what it is for,
    * and whether this viewer has a composer). Null or absent elsewhere.

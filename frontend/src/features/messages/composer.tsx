@@ -12,6 +12,7 @@ import { applyFormat, hasFormatting, normalizeLinkUrl, type FormatKind } from '.
 // #6035: the formatting row's buttons, one table for every box that opens one.
 import { FORMAT_BUTTONS } from './format-buttons';
 import { waitingFor } from './waiting-for';
+import { ComposerLoading } from './messages-loading';
 import { channels, draftAttachmentsFor, draftFor, notifyTyping, replyFor, scopeKey, send, setDraft, setDraftAttachments, setReply, takePendingShare, typingUsers, useMessagesSnapshot, type ComposerScope } from './store';
 import { mirrorsReplies } from './bot-question';
 import { deleteBotDraft, saveBotDraft, takeBotDraft, useBotDrafts, type SavedDraft } from './bot-drafts';
@@ -257,7 +258,10 @@ export function MessageComposer({ threadRootId = null, scroller }: { threadRootI
   useEffect(() => { setAskReply(false); }, [scope]);
   const reply = replyFor(scope);
 
-  if (!active || active.membershipStatus !== 'member') return null;
+  // The conversation is still being read, by a link that came before the
+  // list: the box's own room, so nothing moves when it comes.
+  if (!active) return snap.loadingThread ? <ComposerLoading thread={inThread} /> : null;
+  if (active.membershipStatus !== 'member') return null;
   // A conversation that did not load has no box to write in, though its
   // header still names it when the read got no answer (store.ts loadThread).
   if (!inThread && snap.threadError && !snap.messages.length) return null;

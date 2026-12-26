@@ -40,9 +40,12 @@
  * ── `hidden` and the prerender ─────────────────────────────────────────
  *
  * A member who closed it does not see this section, and the document cannot
- * know who that is. So it ships hidden and empty, with no skeleton, and
- * stays that way until HomePanels' first paint brings a view. The prerender
- * and the first client render are both the null view, so they agree.
+ * know who that is. So it ships hidden, and stays that way until HomePanels'
+ * first paint brings a view. What it holds until then is its own shape (the
+ * heading's box and two empty cards, in the real ones' classes, so they are
+ * the real ones' size), drawn only on a device whose last visit showed the
+ * section (<html data-home-hold>, ../../../lib/first-paint-reserve.ts). The
+ * prerender and the first client render are both that state, so they agree.
  */
 
 import { CheckIcon, CompassIcon, PencilSparklesIcon } from '@/components/ui/icons';
@@ -110,6 +113,24 @@ function GroupCard({ group }: { group: StartedGroupView }) {
   );
 }
 
+/** The section while the panels are read: the heading's box, and a card a group. */
+function StartedWait() {
+  const t = useMessages('home');
+  return (
+    <>
+      <SectionHeading><span className="home-wait-words">{t('home:started.heading')}</span></SectionHeading>
+      <div className="home-started-cards">
+        {[0, 1].map((n) => (
+          <div key={n} className="home-started-card">
+            <span className="home-started-tile" />
+            <span className="home-started-words" />
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
 /**
  * The section as a pure function of the store's state, split from the
  * store-connected component for the reason ./sections.tsx gives: a test
@@ -125,8 +146,10 @@ export function StartedSectionView({ painted, started }: Pick<HomePanelsState, '
       // finished, nothing drawn) or `none` (closed, or its read failed).
       // Absent in the prerender, which is still waiting for one.
       data-started-mode={painted ? (started ? started.mode : 'none') : undefined}
-      className={view ? 'home-started' : 'hidden home-started'}
+      className={view ? 'home-started' : painted ? 'hidden home-started' : 'hidden home-started home-beside-wait'}
+      aria-hidden={painted ? undefined : true}
     >
+      {painted ? null : <StartedWait />}
       {view ? (
         <>
           <SectionHeading action={<HideStarted />}>

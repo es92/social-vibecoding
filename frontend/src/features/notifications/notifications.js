@@ -163,6 +163,10 @@ const Notifications = {
   // This prevents an older boot/bell request from completing after a native
   // network-only invalidation and overwriting its fresher result.
   _refreshGeneration: 0,
+  // Whether the feed has been read at all, and whether the newest read failed
+  // before it ever was. Published as the store's `loaded` and `failed`.
+  _loaded: false,
+  _failed: false,
   // Once a native invalidation starts, this document must never replace its
   // feed with the service worker's older API-cache fallback. Raise the floor
   // before the request awaits so a later overlapping ordinary refresh is also
@@ -226,6 +230,18 @@ const Notifications = {
 
   async refresh(options) {
     const generation = ++Notifications._refreshGeneration;
+    // Tried again after a first read that failed: the list waits once more.
+    if (Notifications._failed) {
+      Notifications._failed = false;
+      Notifications._renderList();
+    }
+    // The newest read failed and none was ever answered: the list says so.
+    // Once the feed has been read, a failed refresh changes nothing.
+    const noAnswer = () => {
+      if (Notifications._loaded || generation !== Notifications._refreshGeneration) return;
+      Notifications._failed = true;
+      Notifications._renderList();
+    };
     // #7294: what the badge looked like when this read STARTED. A local read
     // that begins after this point (or was already in flight here) makes
     // this answer older than the clear, however fresh the network made it.
@@ -284,6 +300,7 @@ const Notifications = {
             ...(controller ? { signal: controller.signal } : {}),
           } : fresh ? { cache: 'no-cache' } : undefined
         );
+        if (!res.ok) noAnswer();
         if (!res.ok) {
           // #6785: a `?shot=` link exists to photograph the panel, and the
           // panel's own tabs draw their own empty and error states, so a feed
@@ -309,6 +326,7 @@ const Notifications = {
         else Notifications._refreshAfterRead = true;
         return false;
       }
+      Notifications._loaded = true;
       Notifications.items = Array.isArray(data.notifications)
         ? data.notifications.filter(Notifications._shown) : [];
       Notifications.invites = Array.isArray(data.pendingInvites) ? data.pendingInvites : [];
@@ -352,6 +370,7 @@ const Notifications = {
       return true;
     } catch (err) {
       console.warn('[notifications] refresh failed', err);
+      noAnswer();
       return false;
     }
   },
@@ -2342,6 +2361,8 @@ const Notifications = {
         unreadCanLoadMore: Notifications.unreadHasMore && Notifications._unreadShort(),
         loadingUnread: Notifications.unreadLoading,
         refreshTick: Notifications.refreshTick,
+        loaded: Notifications._loaded,
+        failed: Notifications._failed,
         touch,
       });
       return;
@@ -2369,6 +2390,8 @@ const Notifications = {
       unreadCanLoadMore: Notifications.unreadHasMore && Notifications._unreadShort(),
       loadingUnread: Notifications.unreadLoading,
       refreshTick: Notifications.refreshTick,
+      loaded: Notifications._loaded,
+      failed: Notifications._failed,
       touch,
     });
   },

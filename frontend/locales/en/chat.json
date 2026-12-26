@@ -1111,6 +1111,10 @@
     "text": "Couldn’t load messages.",
     "description": "Error line in a project's channel when its messages could not be fetched. A 'Try again' button follows it."
   },
+  "group.history.loading": {
+    "text": "Loading messages",
+    "description": "Read out by a screen reader in a chat channel while its messages are read for the first time. Sighted people see grey shapes where the messages will be."
+  },
   "group.thread.readOnly": {
     "text": "This thread is read-only.",
     "description": "Notice in place of the message box of a discussion thread the person may read but not write in."

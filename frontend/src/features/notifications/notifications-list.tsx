@@ -77,6 +77,7 @@ import { BookmarkSolidIcon } from '@/components/ui/icons';
 
 
 import { RichMessage, useMessages } from '../../lib/i18n/react';
+import { useKeepRoom } from '../../lib/kept-room';
 import { useStoreState } from '../../lib/use-store-state';
 import { notificationsStore } from './notifications-store.js';
 
@@ -484,8 +485,12 @@ export function visibleInvites<T>(invites: T[], expanded: boolean): { shown: T[]
  * descriptors, and a second renderer with no consumer is exactly the
  * duplication #1191 slice 6 existed to end.
  */
+/** How many invitations this device last drew, and how tall (lib/kept-room.ts). */
+export const INVITES_ROOM = 'notifications-invites';
+
 export function NotificationsPinnedSections(): ReactNode {
   const state = useStoreState(notificationsStore) as {
+    loaded?: boolean;
     saved: SavedView[] | null;
     invites: InviteView[] | null;
     touch: boolean;
@@ -495,6 +500,8 @@ export function NotificationsPinnedSections(): ReactNode {
   const [invitesOpen, setInvitesOpen] = useState(false);
   const t = useMessages('notifications');
   const { shown: shownInvites, hidden: hiddenInvites } = visibleInvites(invites, invitesOpen);
+  const invitesRef = useRef<HTMLDivElement | null>(null);
+  useKeepRoom(invitesRef, state.loaded ? INVITES_ROOM : null, String(shownInvites.length));
 
   return (
     <>
@@ -523,7 +530,7 @@ export function NotificationsPinnedSections(): ReactNode {
           (QA 2026-09-24 Q30f): it scrolls with the sheet, and a long run of
           invites folds behind "Show N more" instead (visibleInvites above).
       */}
-      <div id="notifications-invites" className="shrink-0">
+      <div ref={invitesRef} id="notifications-invites" className="shrink-0">
         {invites.length ? (
           <div className="px-4 pt-4 pb-1 text-xs font-medium text-zinc-500 dark:text-zinc-500">
             {t('notifications:invite.heading')}

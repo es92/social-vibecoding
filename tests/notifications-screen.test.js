@@ -191,3 +191,189 @@ test('#6785: the tab lists every page in the order the server sent it', () => {
   assert.equal((screen.match(/\{threads\.map\(\(thread\) => <ThreadRow key=\{thread\.threadId\} thread=\{thread\} \/>\)\}/g) || []).length, 1,
     'the tab draws the list once, unsorted and unfiltered');
 });
+
+// ── Before and after the first read ───────────────────────────────────
+//
+// The notifications sheet before and after its first read.
+//
+// From a link the sheet opened on "You're all caught up." for a second and
+// then showed 32 unread, and a read the server refused, or that never
+// arrived, ended in the same words. They are an answer, so they wait for one:
+//   - until a first read lands there is a loading placeholder, on both tabs,
+//     in one project's list and over a search;
+//   - a first read that fails says the list could not be loaded, with Try
+//     again, and trying again waits once more;
+//   - a read that found nothing says so;
+//   - a later refresh that fails leaves what is on screen.
+// The shipped controllers run in a vm and fill the stores the shipped sheet
+// is drawn from.
+{
+  const vm = require('node:vm');
+
+  const { createElement, loadTsx, renderToHtml } = require('./lib/render-tsx');
+  const { englishPlatformI18n, message } = require('./lib/platform-i18n');
+
+  const DIR = 'frontend/src/features/notifications/';
+  const source = (file) => fs.readFileSync(path.join(__dirname, '..', DIR, file), 'utf8').replace(/^import [^;]*;$/gm, '');
+  const { createStore } = loadTsx('frontend/src/lib/plain-store.js');
+  const FEED = { ...loadTsx(`${DIR}notifications-store.js`).notificationsStore.get() };
+  const PROJECT = { ...loadTsx(`${DIR}notifications-project-store.js`).notificationsProjectStore.get() };
+
+  const row = (id, extra) => ({
+    id, kind: 'vote_needed', appId: 31, appSlug: 'notes', appName: 'Notes', readAt: null,
+    createdAt: new Date(Date.now() - id * 60000).toISOString(), ...extra,
+  });
+  const PAGE = { notifications: [row(1), row(2)], pendingInvites: [], savedMessages: [], unread: 2, messageUnread: 0, hasMore: false, nextBefore: null };
+  const EMPTY = { ...PAGE, notifications: [], unread: 0 };
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+  function sheet({ kept = null } = {}) {
+    const calls = [];
+    const sandbox = {
+      console: { warn() {}, log() {}, error() {} },
+      Date, JSON, Math, Set, Map, Promise, Number, String, Array, Object, URLSearchParams,
+      location: { search: '', hash: '' },
+      document: { title: 'Homeroom', getElementById: () => null, addEventListener() {} },
+      localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+      agoStamp: () => ({ text: '1m ago', title: '' }),
+      PlatformI18n: englishPlatformI18n(),
+      PlatformUI: { toast() {}, isTouch: () => false },
+      NotificationsSheet: { isOpen: () => true },
+      fetch: (url) => new Promise((resolve, reject) => {
+        calls.push({
+          url: String(url),
+          answer: async (body, status = 200) => {
+            resolve({ ok: status < 400, status, json: async () => JSON.parse(JSON.stringify(body)) });
+            await settle();
+          },
+          lose: async () => { reject(new TypeError('Failed to fetch')); await settle(); },
+        });
+      }),
+    };
+    sandbox.window = sandbox;
+    vm.createContext(sandbox);
+    vm.runInContext(source('notifications.js'), sandbox);
+    vm.runInContext(source('notifications-project.js'), sandbox);
+    const N = sandbox.Notifications;
+    N._store = createStore(FEED);
+    N._project._store = createStore(PROJECT);
+    const draw = ({ tab = 'unread', query = '', open = true, project = null } = {}) => {
+      // One render, so the sheet's own state starts where the test asks.
+      const React = require(require.resolve('react', { paths: [path.join(__dirname, '../frontend')] }));
+      const useState = (initial) => React.useState(initial === 'unread' ? tab : initial === '' ? query : initial);
+      const mod = loadTsx(`${DIR}notifications-sheet.tsx`, {
+        stubs: {
+          react: { ...React, useState },
+          './notifications-store.js': { notificationsStore: N._store },
+          './notifications-project-store.js': { notificationsProjectStore: N._project._store },
+          './notifications-sheet-store.js': { notificationsSheetStore: createStore({ open, adopted: false, project }) },
+          '../../lib/kept-room': { keptRoom: (name) => (name === 'notifications-invites' ? kept : null), useKeepRoom() {} },
+        },
+      });
+      const html = renderToHtml(createElement(mod.NotificationsSheetView));
+      return {
+        html,
+        loading: html.includes('data-notifications-loading=""'),
+        failed: html.includes('id="notifications-failed"'),
+        empty: ['sheet.empty.unread', 'sheet.empty.other', 'sheet.empty.kind'].some((id) => html.includes(message(`notifications:${id}`))),
+        noMatch: html.includes('id="notifications-search-empty"'),
+        rows: [...html.matchAll(/data-notif-id="(\d+)"/g)].length,
+      };
+    };
+    return { N, calls, draw };
+  }
+  const only = (view, state) => assert.deepEqual(
+    { loading: view.loading, failed: view.failed, empty: view.empty },
+    { loading: state === 'loading', failed: state === 'failed', empty: state === 'empty' }, state,
+  );
+
+  test('before the first read is answered the list is a loading placeholder, on every tab and over a search', () => {
+    const { N, draw } = sheet();
+    only(draw(), 'loading');
+    void N.refresh();
+    only(draw(), 'loading');
+    only(draw({ tab: 'all' }), 'loading');
+    const searched = draw({ query: 'bake' });
+    only(searched, 'loading');
+    assert.equal(searched.noMatch, false, 'nothing is said about a list that has not been read');
+    assert.ok(draw().html.includes(message('notifications:sheet.loading')), 'and a screen reader is told');
+  });
+
+  test('a sheet that has not been opened, and so the prerendered page, carries neither', () => {
+    const view = sheet().draw({ open: false });
+    only(view, 'none');
+    assert.equal(view.rows, 0);
+  });
+
+  test('a read that found nothing says so, and one that found rows draws them', async () => {
+    const none = sheet();
+    void none.N.refresh();
+    await none.calls[0].answer(EMPTY);
+    only(none.draw(), 'empty');
+    assert.equal(none.draw({ query: 'bake' }).noMatch, true, 'a search of a list that was read may say it has no match');
+
+    const some = sheet();
+    void some.N.refresh();
+    await some.calls[0].answer(PAGE);
+    only(some.draw(), 'rows');
+    assert.ok(some.draw().rows > 0);
+  });
+
+  test('a first read that is refused, or gets no answer, says so with a way to try again', async () => {
+    for (const [how, end] of [['refused', (call) => call.answer({ error: 'x' }, 500)], ['lost', (call) => call.lose()]]) {
+      const { N, calls, draw } = sheet();
+      void N.refresh();
+      await end(calls[0]);
+      for (const at of [{}, { tab: 'all' }, { query: 'bake' }]) only(draw(at), 'failed');
+      assert.equal(draw({ query: 'bake' }).noMatch, false, how);
+      const { html } = draw();
+      assert.ok(html.includes(message('notifications:sheet.failed')), how);
+      assert.match(html, /<button[^>]*id="notifications-retry"[^>]*>Try again<\/button>/);
+      // What the button does: the list waits again, and the answer replaces it.
+      void N.refresh();
+      only(draw(), 'loading');
+      await calls[1].answer(PAGE);
+      only(draw(), 'rows');
+    }
+  });
+
+  test('only the newest read decides, and a later one that fails leaves the rows', async () => {
+    const { N, calls, draw } = sheet();
+    void N.refresh();
+    void N.refresh();
+    await calls[0].lose();
+    only(draw(), 'loading');
+    await calls[1].answer(PAGE);
+    const { rows } = draw();
+    assert.ok(rows > 0);
+    void N.refresh();
+    assert.equal(draw().rows, rows, 'no placeholder in front of real rows');
+    await calls[2].answer({ error: 'x' }, 503);
+    only(draw(), 'rows');
+    assert.equal(draw().rows, rows);
+  });
+
+  test('one project\'s list waits, fails and is tried again the same way', async () => {
+    const { N, calls, draw } = sheet();
+    void N._project.open('notes');
+    only(draw({ project: 'notes' }), 'loading');
+    await calls[0].answer({ error: 'x' }, 500);
+    only(draw({ project: 'notes' }), 'failed');
+    void N._project.refresh();
+    only(draw({ project: 'notes' }), 'loading');
+    await calls[1].answer({ ...EMPTY, project: { id: 31, slug: 'notes', name: 'Notes' } });
+    only(draw({ project: 'notes' }), 'empty');
+    void N._project.refresh();
+    await calls[2].lose();
+    only(draw({ project: 'notes' }), 'empty');
+  });
+
+  test('the placeholder has the invitations\' room only on a device that drew some last time', () => {
+    assert.doesNotMatch(sheet().draw().html, /data-notifications-loading-invites/);
+    assert.doesNotMatch(sheet({ kept: { height: 0, as: '0' } }).draw().html, /data-notifications-loading-invites/);
+    const kept = sheet({ kept: { height: 301, as: '2' } });
+    assert.match(kept.draw().html, /style="height:301px" data-notifications-loading-invites="2"/);
+    assert.doesNotMatch(kept.draw({ project: 'notes' }).html, /data-notifications-loading-invites/,
+      'one project\'s list has no invitations');
+  });
+}

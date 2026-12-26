@@ -20,6 +20,8 @@
  *                    of its rows is open beside the list (useHeld, 7 Dec 2026)
  *   In progress, Waiting on someone   a row that moved stays above Show more
  *   Needs you, Waiting on someone   fold early at a settled row (11 Dec 2026)
+ *   Needs you, being read   rows in place of its own, as many as it last
+ *                    had here (`waits`, ./needs-rows.ts, 26 Dec 2026)
  *
  * IN PROGRESS AND DONE ARE IN THE TRAY (11 Dec 2026, ./list-tray.tsx): the
  * list is Needs you and Waiting on someone, and the tray, docked at the foot
@@ -85,6 +87,8 @@ import { BandRows, ListsFailed, TrayClose, useHeld, type BandMore } from '../../
 import { newCount } from '../../ai/visit';
 import { ListCard } from './list-card';
 import { ListTray, trayState } from './list-tray';
+import { keepNeedsRows, readRows, restRows, useNeedsWait, writtenRows } from './needs-rows';
+import { NeedsWait } from './needs-wait';
 import type { CardKey, OpenCards } from './open-cards';
 import { cardShown, factsOf, foldAt, placeRows, runningOf, settledRow, tagOf, type TaskWords } from './task-model';
 
@@ -119,6 +123,14 @@ export interface TaskCardsProps {
   onToggle: (key: CardKey, next: boolean) => void;
   /** A search or a filter narrows the list: every card with a match is open, every row shown. */
   narrowed: boolean;
+  /**
+   * 26 Dec 2026: the rows drawn under Needs you while it is read
+   * (./needs-rows.ts). `list` names the list its number is kept under; null
+   * where there is none to keep (nobody signed in, another project's rows
+   * still drawn). `guess`: the rows already known to ask, for a list with no
+   * number yet. Left out, Needs you is its head alone until it is read.
+   */
+  waits?: { list: string | null; guess?: readonly Line[] };
   /** The line under a card with nothing in it (Waiting on someone is not drawn then: cardShown). */
   none: (key: Exclude<OpenKey, 'others'>) => string;
   /**
@@ -193,7 +205,7 @@ export function withTag(line: Line, say: (w: TaskWords) => string): Line {
 }
 
 export function TaskCards({
-  rows, ready, reading, names, sheets = {}, lists, opened, onToggle, narrowed, none, since = '', extra = {}, more = {},
+  rows, ready, reading, names, sheets = {}, lists, opened, onToggle, narrowed, waits, none, since = '', extra = {}, more = {},
   done, failed = null, onRetry, noMatches = null, top = null, after = null, afterSome = false, found = null, plane, closeLit = null,
 }: TaskCardsProps): ReactNode {
   const tp = useMessages('project');
@@ -211,6 +223,19 @@ export function TaskCards({
   const needs = useHeld(placed.needs);
   const others = useHeld(placed.others);
   const progress = useHeld(placed.progress);
+
+  // Where Needs you folds: at its usual number, or at its first settled row.
+  const needsFirst = foldAt(needs.held, BAND_FIRST.needs);
+  // Its rows while it is read; once read, what it rests at is kept for the
+  // next time. A search or a filter says nothing of the whole list, and a
+  // read that failed may have left rows out.
+  const waitList = narrowed ? null : waits?.list ?? null;
+  const waiting = useNeedsWait(ready.needs ? null : waitList, waits?.guess ?? null, BAND_FIRST.needs);
+  const rested = waitList && ready.needs && !failed ? writtenRows(restRows(needs.held, needsFirst, !!more.needs)) : null;
+  useEffect(() => {
+    const rows = rested ? readRows(rested) : null;
+    if (waitList && rows) keepNeedsRows(waitList, rows);
+  }, [waitList, rested]);
 
   // THE TRAY: open while In progress or Done is (the cards' store), or, not
   // kept, while a search or filter finds something only there.
@@ -281,14 +306,14 @@ export function TaskCards({
         held={inTray ? inTray.open : narrowed}
         onToggle={(next) => onToggle(key, next)}
         underHead={underHead}
+        wait={key === 'needs' && waiting ? <NeedsWait rows={waiting} label={reading(key)} /> : null}
       >
         {body}
         {underHead ? null : extra[key] || null}
       </ListCard>
     );
   };
-  // Where a section of the list folds: at its usual number, or at its first settled row.
-  const needsFirst = foldAt(needs.held, BAND_FIRST.needs);
+  // Waiting on someone folds by the same rule as Needs you (above).
   const othersFirst = foldAt(others.held, BAND_FIRST.busy);
   // The closed bar's words: the same numbers and "new"/"today" its sections' heads say.
   const progressNew = newCount(progress.held);

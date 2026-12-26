@@ -59,6 +59,7 @@ import { botTabAddress } from '../../ai/door';
 import { useAiLines, verbOf, type Glyph, type Line, type LineEnd } from '../../ai/lines';
 import { BandNote, FoundCards, MORE, PLANE_FLUSH, type BandMore } from '../../ai/lists';
 import { useLiveLists, withoutVoted, type Voted } from '../../ai/live';
+import { noteRowTitle } from '../../messages/private-thread-bar';
 import { useMessagesSnapshot } from '../../messages/store';
 import { postMentionDismiss } from '../../ai/mention-dismiss';
 import {
@@ -339,9 +340,10 @@ export function BoardList({ slug, openKey = null, openRef, openThread, weeks = [
   };
   // A row of the tab's opens beside the list where the board has room, and
   // as its own address otherwise; a private thread is the tab's to show.
-  const follow = (href: string | null | undefined, rootId: number | null | undefined) => {
+  const follow = (href: string | null | undefined, rootId: number | null | undefined, title: string | null = null) => {
     if (typeof window === 'undefined') return;
     if (rootId) {
+      noteRowTitle(rootId, title);
       if (openThread && openThread(rootId)) return;
       window.location.hash = botTabAddress({ threadRootId: rootId });
       return;
@@ -372,8 +374,8 @@ export function BoardList({ slug, openKey = null, openRef, openThread, weeks = [
     progress,
     waiting,
     live,
-    openRow: (row: WorkRow) => follow(row.href, row.rootId),
-    openThread: (th: AiThread) => follow(th.href, th.rootId ?? null),
+    openRow: (row: WorkRow) => follow(row.href, row.rootId, row.title),
+    openThread: (th: AiThread) => follow(th.href, th.rootId ?? null, th.title),
     onDone: markedDone,
     onDismiss: dismissNamed,
     picked: [slug],
@@ -763,6 +765,9 @@ export function BoardList({ slug, openKey = null, openRef, openThread, weeks = [
           opened={opened}
           onToggle={(key, next) => setCardOpen(key, next)}
           narrowed={filtering}
+          // The rows drawn while Needs you is read: Yours keeps a number of
+          // its own, and with none kept it is the board's rows that ask.
+          waits={{ list: signedIn && v.slug === slug ? `app:${slug}${yoursOn ? ' yours' : ''}` : null, guess: baseNeeds }}
           none={noneText}
           since={newSince}
           extra={{ progress: progressExtra, others: othersNote, needs: clearFilter }}

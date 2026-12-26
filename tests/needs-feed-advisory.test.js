@@ -177,14 +177,10 @@ test('the reel carries the flags onto the row’s Yes, and the picker shows the 
   assert.match(uncounted, /Test account: this vote won’t count\./, 'the test-account line wins, as on the card');
 });
 
-// #6199: the run opens at the first change waiting on you, never on a
-// decision it does not ask for (25 Dec 2026: a vote to close a request is one
-// it does, model.ts votesHere). The reel's unseen-row resume went with the reel (#6276).
-test('the run opens at the first change waiting on you', () => {
-  assert.match(
-    FLOW,
-    /setIndex\(Math\.max\(0, shaped\.findIndex\(votesHere\)\)\)/,
-    'the run starts on its first change, never on a decision with a page of its own',
-  );
+// #6199: the run opens at the first card, or where the person was when a
+// card's page took them away (model.ts backInRun). The reel's unseen-row
+// resume went with the reel (#6276).
+test('the run opens at the first card waiting on you', () => {
+  assert.match(FLOW, /const back = backInRun\(shaped, came\.current\);\s+setList\(shaped\);\s+setIndex\(back\.index\);/);
   assert.doesNotMatch(FLOW, /firstUnseenIndex/, 'the reel’s unseen-row resume is gone with the reel');
 });

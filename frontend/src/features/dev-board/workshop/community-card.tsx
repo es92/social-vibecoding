@@ -560,6 +560,11 @@ export function communityInflight(slug: string): boolean {
   return !!slug && inflight.has(slug);
 }
 
+/** Whether `slug`'s record was asked for and could not be read, with none known from before. */
+export function communityFailed(slug: string): boolean {
+  return !!slug && answeredAt.has(slug) && !communities.has(slug) && !inflight.has(slug);
+}
+
 /**
  * ONE DRAW, NOT TWO (onboarding run two, 12 Oct 2026, iPhone 17 Safari): the
  * hub drew once with the board's data, "For you · Nothing more to vote on ·

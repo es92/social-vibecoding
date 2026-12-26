@@ -70,6 +70,78 @@ test('the place is the first message whose bottom is below the view\'s top, and 
   assert.equal(place.placeIn(fakeScroller([]), true), null);
 });
 
+// A page of older messages drawn above what is being read (keepPlace). The
+// rows are placed in the content and seen through the scroller, as a
+// browser's are; `height` moves the bottom of a row as well.
+function fakeContent(rows, { scrollTop, top = 100 }) {
+  const el = {
+    scrollTop, scrollHeight: 9000, clientHeight: 600,
+    getBoundingClientRect: () => ({ top, bottom: top + 600 }),
+    querySelectorAll: () => el.rows,
+  };
+  el.rows = rows.map(([id, at, height = 40]) => {
+    const row = {
+      id: `messages-message-${id}`, at, height, isConnected: true,
+      getBoundingClientRect: () => ({ top: top + row.at - el.scrollTop, bottom: top + row.at + row.height - el.scrollTop }),
+    };
+    return row;
+  });
+  return el;
+}
+
+test('an older page drawn above moves the reader once, whether or not the browser already did', () => {
+  for (const anchored of [true, false]) {
+    const el = fakeContent([[81, 84], [82, 124], [83, 164]], { scrollTop: 130 });
+    const putBack = place.keepPlace(el);
+    for (const row of el.rows) row.at += 2000;
+    if (anchored) el.scrollTop += 2000; // Chrome's scroll anchoring; Safari has none
+    putBack();
+    assert.equal(el.scrollTop, 2130, `browser anchoring ${anchored}`);
+  }
+});
+
+test('a row is measured at its bottom, the next one when it is gone, and a thread\'s first message not at all', () => {
+  // The page above ends with the same sender: row 81 is drawn without its 36px line of name and time.
+  let el = fakeContent([[81, 84, 76], [82, 160]], { scrollTop: 100 });
+  let putBack = place.keepPlace(el);
+  Object.assign(el.rows[0], { at: 2084, height: 40 });
+  el.rows[1].at = 2124;
+  putBack();
+  assert.equal(el.scrollTop, 100 + 2000 - 36, 'the words under the line stay where they were');
+
+  // A card folded into a run that starts on the page above: the next row still drawn is measured.
+  el = fakeContent([[81, 84], [82, 124], [83, 164]], { scrollTop: 90 });
+  putBack = place.keepPlace(el);
+  el.rows[0].isConnected = false;
+  for (const row of el.rows) row.at += 1500;
+  putBack();
+  assert.equal(el.scrollTop, 1590);
+
+  // A reply thread: its first message is in view and does not move; the replies under it do.
+  el = fakeContent([[70, 10], [71, 110], [72, 150]], { scrollTop: 0 });
+  const after = { compareDocumentPosition: (row) => (row === el.rows[0] ? 2 : 4) };
+  putBack = place.keepPlace(el, after);
+  for (const row of el.rows.slice(1)) row.at += 900;
+  putBack();
+  assert.equal(el.scrollTop, 900);
+
+  // Nothing drawn, or nothing left of it: the scroller is left alone.
+  el = fakeContent([], { scrollTop: 40 });
+  place.keepPlace(el)();
+  assert.equal(el.scrollTop, 40);
+});
+
+test('the conversation and a reply thread measure just before an older page is drawn, and put it right in the same commit', () => {
+  const store = read('frontend/src/features/messages/store.ts');
+  const view = read('frontend/src/features/messages/index.tsx');
+  // After the read, so a reader who scrolled while it was on its way is measured where they are.
+  assert.match(store, /const page = await api\.listMessages\(conversationId, state\.nextBefore\);[\s\S]{0,400}beforeDraw\?\.\(\);\s*publish\(\{\s*messages: \[\.\.\.older,/);
+  assert.match(store, /const page = await api\.listThread\(thread\.conversationId, thread\.rootId, thread\.nextBefore\);[\s\S]{0,400}beforeDraw\?\.\(\);\s*publish\(\{\s*thread: \{/);
+  assert.match(view, /if \(pinned\.current\) return;\s*if \(!settleLine\(\)\) putBack\?\.\(\);[\s\S]{0,60}\}, \[snap\.messages\]\);/);
+  assert.match(view, /if \(!pinned\.current\) putBack\?\.\(\);\s*\}, \[thread\?\.messages\]\);/);
+  assert.doesNotMatch(view, /scrollTop \+= el\.scrollHeight - /, 'never by how much taller the content became: the browser may have added it already');
+});
+
 test('what an entry keeps is read back for its conversation only, and a malformed one is nothing', () => {
   const key = place.CONVERSATION_READ_KEY;
   const state = { other: 1, [key]: { conversation: 42, anchor: 700, offset: -12.4, pinned: false } };

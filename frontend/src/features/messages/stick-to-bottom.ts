@@ -154,6 +154,7 @@ export function attachStickToBottom(
     follow,
   }, env);
   const onScroll = () => {
+    const was = pinned.current;
     if (hold.holding()) {
       // The keyboard's, not the reader's: back to the newest line, still pinned.
       if (pinned.current && !isNearBottom(el, 1)) follow();
@@ -164,7 +165,13 @@ export function attachStickToBottom(
     // reader: not the reader leaving the bottom, so it stays pinned. This
     // runs after the assignment above so the reader's own scroll, which is
     // always above that point, keeps un-pinning exactly as it did.
-    if (!pinned.current && atPresent.current && followedAt !== null && el.scrollTop >= followedAt) pinned.current = true;
+    // It only keeps a reader pinned who was: being further down than that
+    // point does not mean being at the bottom. An older page drawn above
+    // moves everything down past it, and a conversation that opened at its
+    // first unread message was last followed while it was empty, at 0. Both
+    // used to be pinned here, and the next change of size took them to the
+    // newest message.
+    if (was && !pinned.current && atPresent.current && followedAt !== null && el.scrollTop >= followedAt) pinned.current = true;
   };
   el.addEventListener('scroll', onScroll, { passive: true });
   const Sizes = env.ResizeObserver;

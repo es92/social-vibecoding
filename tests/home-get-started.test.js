@@ -11,8 +11,9 @@
 //   2. Hide is always offered (the welcome hero, 18 Dec 2026). With both
 //      groups finished nothing is drawn; with one finished and the other
 //      untouched it is still the two cards (the one line is gone).
-//   3. The section is hidden and empty in the prerender and until the first
-//      paint, so hydration agrees and members who never see it get nothing.
+//   3. The section is hidden in the prerender and until the first paint, so
+//      hydration agrees and members who never see it get nothing. It holds
+//      its own shape until then, drawn only where the last visit showed it.
 //   4. A card is one button that opens the group's checklist; the checklist
 //      lists every step with its description, a tick on the done ones and a
 //      button on the rest, filled on the first step still to do.
@@ -175,9 +176,11 @@ test('render() pushes the section\'s view with the Challenges block\'s, and only
 
 // ── The section ───────────────────────────────────────────────────────
 
-test('the prerender, and every paint with no view, is the section hidden and empty', () => {
-  const hidden = '<section id="home-started-section" data-panel-slot="started" class="hidden home-started"></section>';
-  assert.equal(section({ painted: false, challenges: null, started: null }), hidden);
+test('the prerender is the section hidden with its own shape in it, and every paint with no view is empty', () => {
+  // The shape is drawn only on a device whose last visit showed the section
+  // (<html data-home-hold>, tests/home-first-paint.test.js).
+  const hidden = section({ painted: false, challenges: null, started: null });
+  assert.match(hidden, /^<section id="home-started-section" data-panel-slot="started" class="hidden home-started home-beside-wait" aria-hidden="true">/);
   // Painted with nothing to draw says so, so a check can tell it from the prerender.
   assert.equal(section({ painted: true, challenges: null, started: null }),
     '<section id="home-started-section" data-panel-slot="started" data-started-mode="none" class="hidden home-started"></section>');

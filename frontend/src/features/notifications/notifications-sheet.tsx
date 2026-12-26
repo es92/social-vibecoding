@@ -112,7 +112,7 @@ import { Chip, ChipRail } from '@/components/ui/chip';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { PersonAvatar } from '@/components/ui/feed';
 import { ListRow, ListRowMeta, SectionHeader } from '@/components/ui/grouped-list';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton';
 import { IconTile } from '@/components/ui/icon-tile';
 import {
   BookmarkIcon, BookmarkSolidIcon, ChevronDownIcon, ChevronUpIcon, NewspaperIcon, SearchIcon, XIcon,
@@ -134,13 +134,14 @@ import { COUNT_CAP, capCount } from '../../lib/count-cap';
 import { NOTIFICATION_KIND_FILTER_KEYS, matchesKindFilter } from './notifications-kinds.js';
 import { notificationsSheetStore } from './notifications-sheet-store.js';
 import { NotificationsSheet, showAllNotifications } from './notifications-sheet-controller.js';
-import { NotificationsPinnedSections } from './notifications-list';
+import { INVITES_ROOM, NotificationsPinnedSections } from './notifications-list';
 import { PlatformLimitsArea } from './platform-limits';
 import type { NotificationRowView } from './notifications-list';
 import { CardHistory, ProjectStack, foldLive, foldStories, type CardPlace, type LiveItem } from './notification-stacks';
 import { dayNumber } from '../../lib/time-zone';
 import { agoStamp } from '../../lib/timestamp';
 import { PHONE_QUERY } from '../../lib/layout';
+import { keptRoom } from '../../lib/kept-room';
 import { withVoteTitles } from '../../lib/vote-title';
 
 type ScreenRowView = NotificationRowView & {
@@ -1719,6 +1720,79 @@ function LoadAtEnd({ active, rows, onReach }: { active: boolean; rows: number; o
   return <div ref={mark} data-notif-load-at-end="" aria-hidden="true" className="h-px" />;
 }
 
+/**
+ * The list while its first read is on the way: the invitations' room when
+ * this device drew any last time, then three projects, each a heading over
+ * its closed stack. The parts stand where the real ones do (AppGroupHead's
+ * padding round a 32px button, a card's own), so the rows land in their place.
+ */
+function FeedLoading({ pinned }: { pinned: boolean }): ReactNode {
+  const t = useMessages('notifications');
+  const invites = pinned ? keptRoom(INVITES_ROOM) : null;
+  const rows = Math.min(Number(invites?.as) || 0, 2);
+  return (
+    <SkeletonGroup label={t('notifications:sheet.loading')} data-notifications-loading="">
+      {rows ? (
+        <div
+          className="overflow-hidden px-4 pt-5"
+          style={invites?.height ? { height: invites.height } : undefined}
+          data-notifications-loading-invites={rows}
+        >
+          <Skeleton shape="muted" className="mb-1.5 w-10" />
+          {Array.from({ length: rows }, (_, i) => (
+            <div key={i} className="flex h-[8.25rem] items-start gap-3 pt-3">
+              <Skeleton shape="circle" className="h-9 w-9" />
+              <div className="min-w-0 flex-1">
+                <Skeleton className="mt-1 w-4/5" />
+                <Skeleton className="mt-2 w-3/5" />
+                <Skeleton shape="block" className="mt-[1.875rem] h-[2.875rem] w-24 rounded-full" />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : null}
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="px-3 pt-6">
+          <Skeleton shape="muted" className="mx-1 mb-[1.125rem] w-28" />
+          <div className={`mb-2 flex h-[7.375rem] items-start gap-3 ps-5 pe-4 pt-3.5 ${CARD_SURFACE}`}>
+            <Skeleton shape="block" className="h-11 w-11 rounded-xl" />
+            <div className="min-w-0 flex-1">
+              <Skeleton shape="muted" className="mt-1 w-1/3" />
+              <Skeleton className="mt-3 w-full" />
+              <Skeleton className="mt-2 w-3/5" />
+              <Skeleton shape="muted" className="mt-3 w-2/5" />
+            </div>
+          </div>
+        </div>
+      ))}
+    </SkeletonGroup>
+  );
+}
+
+/** The list when it could not be read: that, and a way to try again. */
+function FeedFailed({ onRetry }: { onRetry: () => void }): ReactNode {
+  const t = useMessages('notifications');
+  return (
+    <div id="notifications-failed" role="alert" className="px-4 py-8 text-center text-sm text-zinc-500 dark:text-zinc-400">
+      <p>{t('notifications:sheet.failed')}</p>
+      <Button
+        id="notifications-retry"
+        type="button"
+        variant="neutral"
+        size="sm"
+        ink="neutral"
+        className="mt-3"
+        onClick={(event) => {
+          event.stopPropagation();
+          onRetry();
+        }}
+      >
+        {t('core:common.tryAgain')}
+      </Button>
+    </div>
+  );
+}
+
 export function NotificationsSheetView({ sheet }: {
   /** Its presentation (./index.tsx `useSheet`); left out where it is only rendered. */
   sheet?: Pick<SheetResult, 'panelRef' | 'adopted' | 'scrimProps'>;
@@ -1745,8 +1819,12 @@ export function NotificationsSheetView({ sheet }: {
   // drag for its own dismiss gesture, so a pull-down inside one cannot also
   // mean "reload" — the controller refreshes on open instead.
   const feedSnap = useStoreState(notificationsStore);
-  const projectSnap = useStoreState(notificationsProjectStore) as { name?: string | null; loaded?: boolean };
+  const projectSnap = useStoreState(notificationsProjectStore) as { name?: string | null };
   const snap = (filtered ? projectSnap : feedSnap) as {
+    /** A first read has been answered: only then is an empty list empty. */
+    loaded?: boolean;
+    /** The newest read failed and none was ever answered. */
+    failed?: boolean;
     screenList: ScreenRowView[] | null;
     screenCanLoadMore?: boolean;
     loadingMore: boolean;
@@ -2064,6 +2142,12 @@ export function NotificationsSheetView({ sheet }: {
   // The one line that stands in for the list: the error when the read
   // failed, else the empty invitation. Never while a page is in flight.
   const threadsSettled = isThreads && threadsLoaded && !threadsLoading && !threadsPending;
+  // The feed's own wait. Its placeholder is drawn once the sheet has been
+  // opened, so a page that never opens it (and the prerender) carries none.
+  const openedRef = useRef(false);
+  if (open) openedRef.current = true;
+  const feedFailed = !isThreads && !snap.loaded && !!snap.failed;
+  const feedLoading = !isThreads && !snap.loaded && !snap.failed && openedRef.current;
   // #5406: on Unread in its collapsed state — the one the sheet opens in, and
   // the list you are trying to empty — the rows group under one heading per
   // app, with that app's "Mark read" beside it, instead of under Today and
@@ -2451,9 +2535,12 @@ export function NotificationsSheetView({ sheet }: {
             </p>
           )
         ) : matches.length ? <div className="notifications-stack">{matches.map(renderEntry)}</div> : (
-          <p id="notifications-search-empty" className="px-4 py-8 text-sm text-zinc-500 dark:text-zinc-500 text-center">
-            {t('notifications:sheet.search.noMatches', { query: query.trim() })}
-          </p>
+          // Nothing to say about a list that has not been read (feedLoading, feedFailed).
+          snap.loaded ? (
+            <p id="notifications-search-empty" className="px-4 py-8 text-sm text-zinc-500 dark:text-zinc-500 text-center">
+              {t('notifications:sheet.search.noMatches', { query: query.trim() })}
+            </p>
+          ) : null
         )
       ) : null}
       {!searching && isThreads && threadsLoaded && threads && threads.length ? (
@@ -2467,8 +2554,13 @@ export function NotificationsSheetView({ sheet }: {
           {olderSections.map(renderOlderSection)}
         </>
       ) : allSections.map(renderOlderSection))}
-      {/* #7884: one project's list says it is empty only once it has been read. */}
-      {!searching && !isThreads && !entries.length && !(filtered && !projectSnap.loaded) ? (
+      {/* A list says it is empty only once it has been read (#7884 for one
+          project's). Until then it has its loading placeholder, or says that
+          it could not be loaded; a search over it has nothing to say yet
+          either. Rows that arrived live meanwhile are drawn as they are. */}
+      {feedLoading && !(searching ? matches : entries).length ? <FeedLoading pinned={!filtered && !searching && !kindOn} /> : null}
+      {feedFailed ? <FeedFailed onRetry={() => { void list()?.refresh(); }} /> : null}
+      {!searching && !isThreads && !entries.length && snap.loaded ? (
         <p className="px-4 py-8 text-sm text-zinc-500 text-center">
           {tab === 'unread' ? t('notifications:sheet.empty.unread')
             : kindOn ? t('notifications:sheet.empty.kind') : t('notifications:sheet.empty.other')}

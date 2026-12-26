@@ -59,8 +59,10 @@ test('the greeting: the part of the day, and the first word of the chosen name',
   assert.equal(firstName(''), '');
   assert.equal(firstName(null), '');
   // The prerender cannot know the clock or the name, and the served document
-  // carries no <h1>: nothing, drawn before the first paint once somebody is signed in.
-  assert.equal(html('HeroGreeting', {}), '');
+  // carries no <h1>: an empty box, which becomes the greeting before the first
+  // paint once somebody is signed in (tests/home-first-paint.test.js has its room).
+  assert.equal(html('HeroGreeting', {}).replace(/<[^>]*>/g, ''), '');
+  assert.doesNotMatch(html('HeroGreeting', {}), /<h1|data-home-hero-title/);
   const src = read(HERO);
   assert.match(src, /useIsomorphicLayoutEffect\(\(\) => \{/);
   assert.match(src, /document\.addEventListener\('sv:session', read\)/);
@@ -124,7 +126,7 @@ test('the actions: New project where the grid offers it, the votes only above ze
 
 test('the newest change: only once Get started is not drawn, and it opens the change', () => {
   const week = { changes: 3, latest: LATEST };
-  assert.equal(html('HeroLatestView', { painted: false, startedShown: false, week }), '');
+  assert.doesNotMatch(html('HeroLatestView', { painted: false, startedShown: false, week }), /<a |data-home-hero-latest|Trail/, 'before the first paint, its shape alone');
   assert.equal(html('HeroLatestView', { painted: true, startedShown: true, week }), '');
   assert.equal(html('HeroLatestView', { painted: true, startedShown: false, week: { changes: 3, latest: null } }), '');
   assert.equal(html('HeroLatestView', { painted: true, startedShown: false, week: null }), '');
@@ -188,7 +190,7 @@ test('the layout: the sky\'s own width decides, two level columns from 760px of 
   const narrow = at('@container home-sky (max-width: 759.98px) {');
   assert.ok(narrow.includes('.home-latest > :is(.home-latest-picture, .home-latest-words) { display: none; }'));
   const two = at('@container home-sky (min-width: 760px) {');
-  assert.match(two, /\.home-hero:has\(> \.home-hero-aside > :is\(#home-started-section:not\(\.hidden\), \[data-home-hero-latest\]\)\) \{ grid-template-columns: minmax\(0, 1fr\) min\(48\.5%, 440px\); column-gap: 24px; \}/);
+  assert.match(two, /\.home-hero:is\(:has\(> \.home-hero-aside > :is\(#home-started-section:not\(\.hidden\), \[data-home-hero-latest\]\)\), html\[data-home-hold~="beside"\] :has\(> \.home-hero-aside > \.home-beside-wait\)\) \{ grid-template-columns: minmax\(0, 1fr\) min\(48\.5%, 440px\); column-gap: 24px; \}/);
   assert.ok(two.includes('.home-latest > .home-latest-line { display: none; }'));
   // Level: the words spread to the card's height, and the card stretches to theirs.
   assert.match(CSS, /html:root #home-screen \.home-hero-words \{[^}]*justify-content: space-between;/);

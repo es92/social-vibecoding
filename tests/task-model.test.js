@@ -28,6 +28,7 @@
 //   18. An open change or session quiet for 7 days is Not moving.
 //   19. Waiting on someone with nothing in it is not drawn (a search or a
 //       filter that empties it too); Needs you, In progress and Done are, at 0.
+//   While Needs you is read it draws rows, as many as it last had here.
 //   And the invariant: a row's card, its card's fact and its tag come from
 //   the same facts; only being made and almost live keep the list's words;
 //   a row with the turning mark is counted as running, never waiting.
@@ -1441,4 +1442,178 @@ test('?scrolldiag=1 is a developer\'s readout, off unless asked, and never in a 
   assert.match(src, /useEffect\(\(\) => \{\s*if \(!diagOn\(\)\) return undefined;/, 'asked once, after it mounts; nothing runs while it is off');
   assert.match(src, /createPortal\(<Readout \/>, document\.body\)/, 'drawn outside the list');
   assert.match(src, /pointerEvents: 'none'/, 'and it takes no pointer');
+});
+
+// ── NEEDS YOU'S ROWS WHILE THEY ARE READ (26 Dec 2026) ─────────────────────
+// Since PR 7304 (30 Nov 2026) a section still being read was its head alone.
+// Needs you opens by itself, so while it is read it draws rows now
+// (dev-board/list/needs-wait.tsx), as many as this device last drew for this
+// account and list (needs-rows.ts), and Waiting on someone stands where it
+// will be. A section that holds nothing, that the person folded, or that is
+// not Needs you is its head alone, as before. The whole of it in a browser,
+// from the first paint to the rows: tests/ai-cold-entry-browser.test.js.
+
+const ROWS = 'frontend/src/features/dev-board/list/needs-rows.ts';
+const waitLine = (key, extra = {}) => ({ key, kind: 'x', app: null, glyph: 'code', number: 1, title: key, right: '', tooltip: key, why: null, owe: true, open() {}, task: { stage: 'approval', asks: 'vote' }, end: { kind: 'act', text: 'Vote' }, pic: null, ref: 'R#1', ...extra });
+
+test('Needs you, while it is read, is its rows\' placeholder; folded, searched, read or with nothing to say how many, it is its head alone', () => {
+  const noop = () => {};
+  const render = (props) => {
+    const html = renderComponent('frontend/src/features/dev-board/list/task-cards.tsx', 'TaskCards', {
+      rows: [],
+      ready: { needs: false, others: false, progress: false },
+      reading: (key) => `Reading ${key}`,
+      names: { needs: 'Needs you', others: 'Waiting on someone', progress: 'In progress', done: 'Done' },
+      lists: { needs: 'work', others: 'others', progress: 'busy', done: 'done' },
+      opened: { needs: true, others: true, progress: true, done: false },
+      onToggle: noop,
+      narrowed: false,
+      waits: { list: 'all' },
+      none: (key) => `none:${key}`,
+      plane: '',
+      done: { count: null, line: 'Reading done', some: false, open: false, onToggle: noop, children: null },
+      ...props,
+    });
+    const at = (key) => html.indexOf(`data-board-list-group="${key}"`);
+    return { html, needs: html.slice(at('needs'), at('others') > 0 ? at('others') : at('progress')) };
+  };
+  const reading = render({});
+  // One element for all of them, said once to a screen reader. The first
+  // render is the prerender's: it has no numbers, so app.css gives it no height.
+  assert.match(reading.needs, /<div class="board-card-fold" data-fold="open" data-wait=""><div class="board-card-fold-in"><div class="pt-1"><div class="sr-only" role="status">Reading needs<\/div><div class="animate-pulse needs-wait [^"]*" aria-hidden="true" data-needs-wait=""><\/div><\/div><\/div><\/div>/);
+  assert.equal((reading.html.match(/data-needs-wait/g) || []).length, 1, 'Needs you\'s alone: every other section being read is its head');
+  assert.match(reading.html, /data-ai-sheet="needs" data-board-card="shut"/, 'there is nothing to open or fold yet');
+  assert.doesNotMatch(reading.needs, /data-board-card-toggle/);
+  for (const [why, props] of [
+    ['folded by the person', { opened: { needs: false, others: false, progress: false, done: false } }],
+    ['narrowed by a search or a filter', { narrowed: true }],
+    ['nobody signed in', { waits: { list: null } }],
+    ['a list that keeps no number', { waits: undefined }],
+    ['read, and empty', { ready: { needs: true, others: true, progress: true } }],
+    ['read', { ready: { needs: true, others: true, progress: true }, rows: [waitLine('a')] }],
+    // A list that could not be read says so, with Try again: no rows are coming.
+    ['a read that failed', { ready: { needs: true, others: true, progress: true }, failed: 'unreachable', onRetry: noop }],
+  ]) {
+    const got = render(props);
+    assert.doesNotMatch(got.html, /data-needs-wait|data-wait=/, `${why}: no placeholder`);
+    if (why === 'a read that failed') assert.match(got.html, /data-ai-failed="unreachable"[\s\S]*?data-ai-retry=""/);
+  }
+});
+
+test('the number kept is what Needs you rests at: its first rows and the unread ones, each two or three lines tall', () => {
+  const m = loadTsx(ROWS);
+  const plain = (n, extra) => Array.from({ length: n }, (_, i) => waitLine(`k${i}`, extra));
+  const rest = (...args) => ({ ...m.restRows(...args) });
+  assert.deepEqual(rest([], 6), { two: 0, three: 0, more: false });
+  assert.deepEqual(rest(plain(4), 6), { two: 4, three: 0, more: false });
+  assert.deepEqual(rest(plain(9), 6), { two: 6, three: 0, more: true }, 'the rest is under Show more');
+  // Unread stays above the fold on the next visit too; new since the last visit, moved while the page was up and open beside the list do not.
+  const past = (extra) => [...plain(6), waitLine('past', extra), waitLine('last')];
+  assert.deepEqual(rest(past({ fresh: true }), 6), { two: 7, three: 0, more: true });
+  for (const extra of [{ isNew: true }, { moved: true }, { lit: true }]) assert.deepEqual(rest(past(extra), 6), { two: 6, three: 0, more: true }, JSON.stringify(extra));
+  // Every row settled folds at none: Show more alone.
+  assert.deepEqual(rest(plain(3), 0), { two: 0, three: 0, more: true });
+  assert.deepEqual(rest(plain(2), 6, true), { two: 2, three: 0, more: true }, 'a Show more that reads further');
+  // As tall as the row is drawn (ai/lists.tsx RowButton, one rule: ai/lines.ts).
+  const { rowLines } = loadTsx('frontend/src/features/ai/lines.ts');
+  assert.equal(rowLines({ kind: 'x', project: 'Garden', ref: 'R#1' }), 3, 'its project\'s name, its title, its number');
+  assert.equal(rowLines({ kind: 'x', project: '', ref: 'R#1' }), 2, 'one project\'s list names no project');
+  assert.equal(rowLines({ kind: 'x', project: 'Garden', ref: '' }), 2, 'the name and the title');
+  assert.equal(rowLines({ kind: 'private', project: 'Only you', ref: '', sub: 'You · today' }), 2, 'a private thread in no project');
+  assert.equal(rowLines({ kind: 'private', project: 'Garden', ref: 'Only you', sub: 'You · today' }), 3);
+  assert.match(read('frontend/src/features/ai/lists.tsx'), /const named = namesProject\(line\);/, 'the row itself draws by it');
+  assert.deepEqual(rest([waitLine('a', { project: 'Garden' }), waitLine('b')], 6), { two: 1, three: 1, more: false });
+});
+
+test('the numbers are one account\'s, a sign-out removes them, and app.js draws a cold load by the same ones', () => {
+  const m = loadTsx(ROWS);
+  const A = 'a'.repeat(64);
+  const B = 'b'.repeat(64);
+  const store = new Map();
+  const localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => { store.set(k, String(v)); }, removeItem: (k) => { store.delete(k); } };
+  const had = { window: globalThis.window, document: globalThis.document, location: globalThis.location };
+  const as = (scope, search = '') => {
+    const cookie = scope ? `usernode_api_scope=${scope}` : '';
+    globalThis.document = { cookie };
+    globalThis.location = { protocol: 'http:', search };
+    globalThis.window = { localStorage, location: globalThis.location };
+  };
+  const kept = () => JSON.parse(store.get(m.NEEDS_ROWS_KEY) || 'null');
+
+  // app.js's own step, run on the same storage: what it writes on the element.
+  const APP = read('public/js/app.js');
+  const scopeOf = APP.match(/\n  _sessionCacheScope\(\) \{\n[\s\S]*?\n  \},\n/);
+  const step = APP.match(/App\._drawBootNeeds = function _drawBootNeeds\(frag\) \{[\s\S]*?\n\};\n/);
+  assert.ok(scopeOf && step, 'app.js draws the rows on a cold load');
+  const boot = (scope, frag = 'workshop', search = '') => {
+    let style = null;
+    const rows = { setAttribute: (name, value) => { assert.equal(name, 'style'); style = value; } };
+    const document = { cookie: scope ? `usernode_api_scope=${scope}` : '', querySelector: (sel) => (sel === '#ai-board-list [data-needs-wait]' ? rows : null) };
+    new Function('document', 'location', 'localStorage', `const App = {${scopeOf[0]}};\n${step[0]}App._drawBootNeeds(${JSON.stringify(frag)});`)(document, { protocol: 'http:', search }, localStorage);
+    if (style == null) return null;
+    // Spelled as React spells the element's style, so hydration finds what it renders.
+    const said = /^--needs-two:(\d+);--needs-three:(\d+);--needs-more:([01])$/.exec(style);
+    assert.ok(said, style);
+    return said.slice(1).join(',');
+  };
+  try {
+    as(null);
+    m.keepNeedsRows('all', { two: 2, three: 1, more: false });
+    assert.equal(kept(), null, 'nobody signed in: nothing kept');
+    assert.equal(boot(null), null, 'and nothing drawn');
+
+    as(A);
+    assert.equal(boot(A), m.writtenRows(m.UNKNOWN_ROWS), 'nothing kept yet: the same few on both sides');
+    m.keepNeedsRows('all', { two: 2, three: 5, more: true });
+    m.keepNeedsRows('app:garden', { two: 1, three: 0, more: false });
+    assert.deepEqual(kept(), { scope: A, lists: { all: '2,5,1', 'app:garden': '1,0,0' } });
+    assert.equal(boot(A), '2,5,1');
+    assert.deepEqual({ ...m.readRows('2,5,1') }, { two: 2, three: 5, more: true });
+    for (const bad of [null, 3, '2,5', '2,5,2', '-1,0,0', '100,0,0', {}]) assert.equal(m.readRows(bad), null);
+    // None waiting on the last visit is a number too.
+    m.keepNeedsRows('all', { two: 0, three: 0, more: false });
+    assert.equal(boot(A), '0,0,0');
+    m.keepNeedsRows('all', { two: 2, three: 5, more: true });
+
+    // Where the page will draw none, neither does the first paint.
+    for (const frag of ['workshop?project=garden,shed', 'workshop?kind=vote', 'workshop/waiting', 'workshop/progress', 'workshop/week/2026-12-21', 'workshop/weeks']) assert.equal(boot(A, frag), null, frag);
+    for (const frag of ['workshop', 'workshop/thread/12', 'workshop/request/garden/3']) assert.equal(boot(A, frag), '2,5,1', frag);
+    assert.equal(boot(A, 'workshop', '?cards=done'), null);
+    assert.equal(boot(A, 'workshop', '?cards=done,needs'), '2,5,1');
+    const { savedOpen, BOT_TAB_KEY } = loadTsx('frontend/src/features/dev-board/list/open-cards.ts');
+    localStorage.setItem(BOT_TAB_KEY, savedOpen({ needs: false, others: false, progress: false, done: false }));
+    assert.equal(boot(A), null, 'folded by the person');
+    localStorage.removeItem(BOT_TAB_KEY);
+
+    // A demo's made-up rows are kept apart.
+    as(A, '?demo=1');
+    m.keepNeedsRows('all', { two: 0, three: 9, more: false });
+    assert.equal(boot(A, 'workshop', '?demo=1'), '0,9,0');
+    assert.equal(boot(A), '2,5,1');
+
+    // ANOTHER ACCOUNT ON THIS DEVICE sees none of it, and its first number replaces it all.
+    assert.equal(boot(B), m.writtenRows(m.UNKNOWN_ROWS));
+    as(B);
+    m.keepNeedsRows('all', { two: 1, three: 0, more: false });
+    assert.deepEqual(kept(), { scope: B, lists: { all: '1,0,0' } });
+
+    // The lists drawn longest ago go first.
+    for (let i = 0; i < 60; i += 1) m.keepNeedsRows(`app:p${i}`, { two: 1, three: 0, more: false });
+    assert.equal(Object.keys(kept().lists).length, 40);
+    assert.equal(kept().lists['app:p59'], '1,0,0');
+    assert.equal(kept().lists['app:p19'], undefined);
+  } finally {
+    for (const key of Object.keys(had)) { if (had[key] === undefined) delete globalThis[key]; else globalThis[key] = had[key]; }
+  }
+  const drop = APP.slice(APP.indexOf('\n  _dropCachedSession('));
+  assert.ok(drop.slice(0, drop.indexOf('\n  },\n')).includes(`localStorage.removeItem('${m.NEEDS_ROWS_KEY}')`), 'a sign-out removes them');
+});
+
+test('each list says which number is its own, and none while another project\'s rows are still drawn', () => {
+  assert.match(read('frontend/src/features/ai/lists.tsx'), /waits=\{\{ list: \[ALL_THREADS, \.\.\.lines\.picked\]\.join\(' '\) \}\}/, 'All workshop threads, and each choice of projects');
+  // The rows change after the project's name does: until they agree nothing is drawn or kept.
+  assert.match(read('frontend/src/features/dev-board/list/board-list.tsx'), /waits=\{\{ list: signedIn && v\.slug === slug \? `app:\$\{slug\}\$\{yoursOn \? ' yours' : ''\}` : null, guess: baseNeeds \}\}/);
+  const css = read('public/css/app.css');
+  // The rows take the placeholder's place: nothing unfolds between them, in either list.
+  assert.match(css, /html:root \.dev-ws\[data-ws-view="list"\] :is\(#ai-board-list, #dev-board-list\) \.board-card-fold\[data-wait\],\nhtml:root \.dev-ws\[data-ws-view="list"\] :is\(#ai-board-list, #dev-board-list\) \.board-card-fold\[data-wait\] > \.board-card-fold-in \{ transition: none; \}/);
 });

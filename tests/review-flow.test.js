@@ -81,45 +81,104 @@ test('feed items become review items: plain summary, shaped screens, phone first
   assert.deepEqual(legacy.pair, { before: '/visuals/' + 'c'.repeat(32), after: '/visuals/' + 'd'.repeat(32) });
 });
 
-test('#6344: the decisions, ballots and questions the run cannot draw become rows on their own page', () => {
-  const t = (id, values) => message(id, values);
-  const feed = [
-    feedItem({ kind: 'proposal', id: 1 }),
-    feedItem({ kind: 'governance', id: 9, title: 'Rename the app to Recipe Box', number: null }),
-    feedItem({
-      kind: 'ballot', id: 12, title: 'a ballot has its own title', number: 4,
-      ballot: { number: 3, title: 'Which sign-in screen should go live?', options: [], close: null },
-    }),
-    feedItem({ kind: 'question', id: 15, title: '', number: 7 }),
-    feedItem({ kind: 'governance', id: 20, title: '', number: null }),
-    feedItem({ kind: 'ballot', id: 22, title: '', number: null, ballot: { number: null, title: null, options: [], close: null } }),
-    feedItem({ kind: 'governance', id: 30, title: 'No project here', app: null }),
-    // #6439: a vote to close a request is decided on the request's page.
-    feedItem({ kind: 'governance', id: 24, title: 'Close it: covered elsewhere', number: null, decision: { kind: 'close_issue', issueNumber: 7 } }),
+test('everything the read holds is a card: what is not voted on here has one button that opens its page', () => {
+  const thread = (over = {}) => ({
+    threadId: 60, number: 48, kind: 'work', title: 'Remind members', app: { slug: 'homeroom', name: 'Homeroom', icon_url: null, icon_emoji: null }, change: null,
+    href: '#app/homeroom/dev/issues/48', group: 'needs', at: null, whoYou: true,
+    work: { stage: 'waiting_for_you', why: 'plan', reason: null, line: null, since: null, words: { stage: { id: 'core:work.why.plan' } } }, ...over,
+  });
+  const handed = (over) => thread({ work: { ...thread().work, why: 'decide', words: null, ...over } });
+  const card = (kind, over) => feedItem({ kind, shots: null, summary: null, author: null, epoch: null, ...over });
+  const read = [
+    card('proposal', { id: 1, author: 'jo' }),
+    card('governance', { id: 9, title: 'Rename the app to Recipe Box', number: null, decision: { kind: 'rename' } }),
+    // #6439: a vote to close a request is cast on its card.
+    card('governance', { id: 24, title: 'Close it', number: null, decision: { kind: 'close_issue', issueNumber: 7 } }),
+    card('ballot', { id: 12, title: 'x', number: 4, ballot: { number: 3, title: 'Which sign-in screen should go live?', options: [{ id: 1, title: 'A', author: 'jo' }, { id: 2, title: 'B', author: null }], close: null } }),
+    card('question', { id: 15, title: 'Who is it for?', number: 7, request: { number: 7, title: 'A sign-up sheet' } }),
+    card('thread', { id: 60, title: 'Remind members', number: 48, thread: thread() }),
+    card('thread', { id: 61, number: 48, thread: thread({ work: { ...thread().work, words: { stage: { id: 'core:work.why.question' } } } }) }),
+    card('thread', { id: 62, number: 48, thread: handed({ cause: 'operator_work' }) }),
+    card('thread', { id: 63, number: 48, thread: handed({ cause: 'wrong_project' }) }),
+    card('thread', { id: 64, number: 48, thread: handed({ why: 'already_works' }) }),
+    card('thread', { id: 65, number: 48, thread: handed({ stage: 'stopped', why: null, reason: 'build_failed' }) }),
+    card('thread', { id: 66, number: 48, thread: thread({ fixYours: true, change: { id: 5, number: 512 }, work: { ...thread().work, stage: 'checking', why: null } }), fix: { checks: { failed: 2, total: 14 } } }),
+    card('proposal', { id: 41, number: 77, waitingOn: ['conflict'] }),
+    card('mention', { id: 67, number: 31, named: { threadId: 67, number: 31, kind: 'work', title: 'Route', app: thread().app, change: null, href: '#app/homeroom/dev/issues/31', at: null, by: 'maria', messageId: 90 } }),
+    card('plan', { id: 3, number: null, plan: { rootId: 41, messageId: 43 } }),
+    card('governance', { id: 30, title: 'No project here', app: null }),
   ];
-  const pages = model.pageItems(feed, t);
-  assert.deepEqual(pages.map((p) => p.key), ['governance:9', 'ballot:12', 'question:15', 'governance:20', 'ballot:22', 'governance:24'],
-    'the feed order, only the kinds decided on their own page, and none without a project');
-  assert.deepEqual(pages.map((p) => p.href), [
-    '#app/homeroom/dev/governance/9',
-    '#app/homeroom/dev/issues/3',
-    '#app/homeroom/dev/issues/7',
-    '#app/homeroom/dev/governance/20',
-    '#app/homeroom/workshop',
-    '#app/homeroom/dev/issues/7',
-  ], 'a decision opens its own page; a close vote, a ballot and a question their request\'s, else the Workshop');
-  assert.deepEqual(pages.map((p) => p.kind), ['governance', 'ballot', 'question', 'governance', 'ballot', 'governance']);
-  assert.deepEqual(pages.map((p) => p.title), [
-    'Rename the app to Recipe Box',
-    'Which sign-in screen should go live?',
-    message('communities:reel.fallbackTitle.question'),
-    message('communities:reel.fallbackTitle.decision'),
-    message('communities:reel.ballot.fallbackTitle', { number: '' }),
-    'Close it: covered elsewhere',
-  ], 'its own title, else the fallback the feed already uses');
-  const close = model.toReviewItems([feed[7]], () => null)[0];
-  assert.equal(close.request, 7, '#6439: the review item knows the request its vote would close');
-  assert.equal(model.toReviewItems([feed[1]], () => null)[0].request, null, 'a rename has no request');
+  const items = model.toReviewItems(read, () => null);
+  const seen = items.map((it) => [it.key, it.task ? message(it.task.action) : 'its vote', it.task ? it.task.href : null]);
+  assert.deepEqual(seen, [
+    ['proposal:1', 'its vote', null],
+    ['governance:9', 'Vote', '#app/homeroom/dev/governance/9'],
+    ['governance:24', 'its vote', null],
+    ['ballot:12', 'Choose a version', '#app/homeroom/dev/issues/3'],
+    ['question:15', 'Reply', '#app/homeroom/dev/issues/7'],
+    ['thread:60:plan', 'Review plan', '#app/homeroom/dev/issues/48'],
+    ['thread:61:plan', 'Reply', '#app/homeroom/dev/issues/48'],
+    ['thread:62:decide', 'Take a look', '#app/homeroom/dev/issues/48'],
+    ['thread:63:decide', 'Close it', '#app/homeroom/dev/issues/48'],
+    ['thread:64:already_works', 'Confirm it works', '#app/homeroom/dev/issues/48'],
+    ['thread:65:build_failed', 'Restart build', '#app/homeroom/dev/issues/48'],
+    ['thread:66:fix', 'Fix it', '#app/homeroom/dev/issues/48?fix=5'],
+    ['fix:41', 'Fix it', '#app/homeroom/dev/changes/77'],
+    ['mention:67', 'Reply', '#app/homeroom/dev/issues/31'],
+    ['plan:3', 'Review plan', '#workshop/thread/41/m/43'],
+  ], 'in the order of the read, and none without a project');
+  const by = new Map(items.map((it) => [it.key, it]));
+  const says = (key) => { const { id, values } = by.get(key).task.summary; return message(id, values); };
+  assert.equal(says('thread:66:fix'), "Your change can't go to a vote yet: 2 of its 14 checks are failing.");
+  assert.equal(says('fix:41'), "Your change is approved, but it can't go live: it conflicts with main.");
+  assert.equal(says('mention:67'), 'maria mentioned you.');
+  assert.equal(by.get('mention:67').task.reveal, 90, 'its page opens at the message');
+  assert.equal(by.get('mention:67').task.dismiss, 67, 'and it can be waved off');
+  assert.equal(items.filter((it) => it.task && it.task.dismiss).length, 1, 'nothing else can');
+  assert.equal(by.get('question:15').title, 'A sign-up sheet', 'a question is called by its request');
+  assert.deepEqual(by.get('question:15').task.box, { kind: 'said', text: 'Who is it for?' }, 'and is said in its box');
+  assert.equal(by.get('ballot:12').title, 'Which sign-in screen should go live?');
+  assert.equal(by.get('plan:3').task.talk, null, 'a private thread has no discussion to open but itself');
+  assert.equal(by.get('governance:24').request, 7, '#6439: the review item knows the request its vote would close');
+  assert.equal(by.get('governance:9').request, null, 'a rename has no request');
+  // The card's row: one main button, a link, between Back and Skip.
+  const html = sheetHtml({ item: by.get('thread:60:plan') });
+  assert.match(html, /data-rf-prev=""[\s\S]*data-rf-one=""><a class="rf-vote-btn rf-vote-yes" href="#app\/homeroom\/dev\/issues\/48" data-rf-act=""><span>Review plan<\/span><\/a>[\s\S]*data-rf-skip=""/);
+  assert.doesNotMatch(html, /data-rf-vote=/, 'no Yes and No');
+});
+
+test('what a card is about is drawn as text, and only when there is something stored to show', () => {
+  const { TaskBox } = loadTsx('frontend/src/features/review-flow/task-box.tsx');
+  const html = (box) => renderToHtml(createElement(TaskBox, { box }));
+  const plan = html({ kind: 'plan', lines: ['**Add** a reminder', '<img src=x onerror=alert(1)>'], more: 2 });
+  assert.match(plan, /data-rf-box="plan"/);
+  assert.match(plan, />Add a reminder</);
+  assert.match(plan, /&lt;img src=x onerror=alert\(1\)/, 'never as markup');
+  assert.match(plan, />2 more</);
+  const checks = html({ kind: 'checks', failing: [{ name: 'Upload opens', why: null }], more: 0 });
+  assert.match(checks, />Failing checks</);
+  assert.doesNotMatch(checks, /rf-box-sub|rf-box-more/, 'no reason stored, none drawn');
+  const said = html({ kind: 'messages', messages: [{ id: 1, by: 'jo', at: null, text: 'Closed.' }, { id: 2, bot: true, at: null, text: 'Is it?' }] });
+  assert.equal(said.match(/data-named=""/g).length, 1, 'the last message is the one that names them');
+  assert.match(said, /data-named=""[\s\S]*Homeroom bot/);
+  const flow = read('frontend/src/features/review-flow/review-flow.tsx');
+  assert.match(flow, /item\.picture\.kind === 'none' \? \(item\.task\?\.box \? <TaskBox box=\{item\.task\.box\} \/> : null\) : \(/);
+  const css = read('public/css/app.css');
+  assert.match(css, /\.rf-box-room \{ flex: 1 1 0; min-height: 140px;/, 'the room a picture would have');
+  assert.match(css, /\.rf-box \{ flex: 0 1 auto; min-height: 0;[^}]*overflow: hidden;/, 'as tall as what it holds, never taller than that');
+});
+
+test('coming back from a card\'s page the run goes on from that card, or from the next that still waits', () => {
+  const run = (...keys) => keys.map((key) => ({ key }));
+  const place = { at: 'b', order: ['a', 'b', 'c', 'd'], skipped: ['a', 'c'] };
+  assert.deepEqual(model.backInRun(run('a', 'b', 'c', 'd'), null), { index: 0, skipped: [] }, 'a first visit starts at the top');
+  assert.deepEqual(model.backInRun(run('a', 'b', 'c', 'd'), place), { index: 1, skipped: ['a', 'c'] }, 'the card still waits');
+  assert.deepEqual(model.backInRun(run('a', 'c', 'd'), place), { index: 2, skipped: ['a', 'c'] }, 'it was answered: the next one not skipped');
+  assert.deepEqual(model.backInRun(run('a', 'c'), place), { index: 0, skipped: ['a', 'c'] }, 'only skipped ones are left');
+  assert.deepEqual(model.backInRun(run('new', 'a'), place), { index: 0, skipped: ['a'] }, 'one that arrived');
+  const flow = read('frontend/src/features/review-flow/review-flow.tsx');
+  assert.match(flow, /if \(item && opened\.current === item\.key && gone\[item\.key\]\) goNext\(\);/, 'a page left mounted goes on the same way');
+  assert.match(flow, /const passed = useMemo\(\(\) => \(\{ \.\.\.skipped, \.\.\.dismissed, \.\.\.gone, \.\.\.votes \}\)/, 'and Next passes over what no longer waits');
 });
 
 test('the title shot crops the after side to what changed, at its own proportions', () => {
@@ -333,14 +392,14 @@ test('#6356 and the Duo: the card\'s room ends where the space it can use does, 
 
 test('the card is one column: the top row, the title, the summary, the picture and its strip, then the vote', () => {
   const src = read('frontend/src/features/review-flow/review-flow.tsx');
-  const body = src.slice(src.indexOf('<div className="rf-page-body"'), src.indexOf('/* ── The run'));
+  const body = src.slice(src.indexOf('<div className="rf-page-body"'), src.indexOf('/* ── The run ─', src.indexOf('<div className="rf-page-body"')));
   const title = body.indexOf('<h2 className="rf-title">');
   const about = body.indexOf('className="rf-about"');
   const picture = body.indexOf('className="rf-picture"');
   const strip = body.indexOf('<Strip');
   assert.ok(title > 0 && title < about && about < picture && picture < strip, 'the title, the summary, the picture, the strip');
   // The summary is the change's own description, with no project name before it: the top row has that.
-  assert.match(src, /const text = item\.summary \|\| item\.line;/);
+  assert.match(src, /if \(item\.summary \|\| !item\.task\) return item\.summary \|\| item\.line;/);
   assert.doesNotMatch(src, /rf-claim-app|appName/, 'the project is named once, in the top row');
   assert.match(src, /className="rf-page"\s+role="region"\s+aria-label=\{item\.title\}/);
   assert.doesNotMatch(src, /rf-head|rf-preview|rf-thumbs|planTitleFlight|coverGhost|rf-bar-title/, 'no old head, no feed card, no flight, no bar');
@@ -393,7 +452,7 @@ test('votes go through the one vote path with the epoch, with the line written f
   assert.match(read('frontend/src/features/dev-board/card/dev-card.tsx'), /send\(spec, trimmed \|\| null\);/, 'the change page sends a Yes\'s line the same way');
 });
 
-test('25 Dec 2026: a vote to close a request is asked for in the run, after the changes; every other decision keeps its page', () => {
+test('25 Dec 2026: a vote to close a request is cast on its card, after the changes; every other decision is a card that opens its page', () => {
   const shape = () => null;
   const items = model.orderForReview(model.toReviewItems([
     feedItem({ kind: 'governance', id: 24, title: 'Close request #7', number: null, epoch: null, shots: null, summary: 'stored words', decision: { kind: 'close_issue', issueNumber: 7, reason: 'The search page covers it.' } }),
@@ -405,14 +464,15 @@ test('25 Dec 2026: a vote to close a request is asked for in the run, after the 
   assert.equal(close.summary, 'The search page covers it.', 'it says why, in the words of whoever proposed it');
   assert.equal(model.itemHref(close), '#app/homeroom/dev/issues/7', 'and its page is the request it would close');
   assert.equal(model.nextIndex(items, 0), 1, 'Next goes on to it');
-  assert.equal(model.nextIndex(items, 1, { 'proposal:41': 'yes' }), -1, 'and never to the rename');
+  assert.equal(model.nextIndex(items, 1, { 'proposal:41': 'yes' }), 2, 'and then to the rename');
   assert.deepEqual(model.trailIndex(items, ['governance:24']), { index: 1, rest: [] }, 'Back comes back to it');
   const html = sheetHtml({ item: close });
   assert.match(html, /data-rf-vote="yes"/);
   assert.match(html, /data-rf-vote="no"/);
   // Nothing to try, and the words are about the request.
   const flow = read('frontend/src/features/review-flow/review-flow.tsx');
-  assert.equal(flow.match(/\{item\.request \? null : <button type="button" className="rf-help-(?:chip|row)" data-rf-help="try"/g).length, 2);
+  assert.match(flow, /\{item\.request \|\| task \? null : <HelpChip data-rf-help="try"/);
+  assert.match(flow, /\{item\.request \|\| item\.task \? null : <HelpRow data-rf-help="try"/);
   for (const id of ['review.desc.byClosing', 'review.desc.showClosing', 'review.desc.hideClosing', 'review.help.openRequest', 'review.ask.inAiNoteClosing']) assert.ok(message(`communities:${id}`));
 });
 
@@ -427,16 +487,17 @@ test('the card\'s top row: back out of Needs you, the project and where it stand
   const src = read('frontend/src/features/review-flow/review-flow.tsx');
   const top = src.slice(src.indexOf('<div className="rf-top" data-rf-top="">'), src.indexOf('{beside ? ('));
   // The page's way back, the chevron the shell's back disc draws (never the step-back glyph), leaving the run.
-  assert.match(top, /className="rf-round rf-back"\s+data-rf-back=""\s+aria-label=\{backName\}\s+onClick=\{onDone\}/);
-  assert.match(top, /<ChevronLeftIcon /);
+  // One arrow for the card and its placeholder (loading-card.tsx).
+  assert.match(top, /<CardBack label=\{backName\} onBack=\{leave\} \/>/);
+  assert.match(read('frontend/src/features/review-flow/loading-card.tsx'), /<button type="button" className="rf-round rf-back" data-rf-back="" aria-label=\{label\} onClick=\{onBack\}>\s*<ChevronLeftIcon /);
   assert.doesNotMatch(top, /StepBackIcon|data-rf-prev/, 'the previous change is in the vote row');
   assert.match(src, /const backName = t\('communities:review\.back\.label', \{\s*place: header === 'project' && item && item\.app \? item\.app\.name : t\('core:tabs\.home'\),\s*\}\);/, 'its name says where it goes');
   assert.equal(message('communities:review.back.label', { place: 'Home' }), 'Back to Home');
   assert.match(top, /<AppIconContent app=\{item\.app as never\} \/>/, 'the project\'s icon tile');
   assert.match(top, /<span className="rf-top-name">\{item\.app\.name\}<\/span>/, 'and its name');
-  assert.match(top, /t\('communities:review\.top\.position', \{ n: position, total: changes\.length \}\)/, 'where this change is in the run');
+  assert.match(top, /t\('communities:review\.top\.position', \{ n: position, total: run\.length \}\)/, 'where this change is in the run');
   assert.match(top, /className="rf-round rf-bar-toggle"\s+aria-expanded=\{desc\}\s+aria-controls="rf-about"/);
-  assert.ok(top.indexOf('data-rf-back') < top.indexOf('rf-top-name') && top.indexOf('rf-top-name') < top.indexOf('rf-bar-toggle'), 'in that order');
+  assert.ok(top.indexOf('<CardBack') < top.indexOf('rf-top-name') && top.indexOf('rf-top-name') < top.indexOf('rf-bar-toggle'), 'in that order');
   assert.equal(message('communities:review.top.position', { n: 3, total: 22 }), '3 of 22');
   assert.match(read('frontend/src/features/workshop/index.tsx'), /onDone=\{leaveNeeds\}/, 'from Needs you, back to Home (One Home, #6361)');
   assert.match(read('frontend/src/features/dev-board/workshop/workshop.tsx'), /<ProjectReviewFlow slug=\{slug\} onDone=\{\(\) => upTab\('status'\)\} project=\{projectName\} beside=\{besideApps\} \/>/, 'from a project, back to its hub');
@@ -445,7 +506,7 @@ test('the card\'s top row: back out of Needs you, the project and where it stand
   assert.match(src, /<button type="button" className="rf-summary" onClick=\{onToggle\} aria-expanded=\{false\} aria-controls="rf-about" data-rf-more="">/);
   assert.match(src, /el\.animate\(\[\{ height: `\$\{from\}px`, overflow: 'hidden' \}, \{ height: `\$\{to\}px`, overflow: 'hidden' \}\], \{ duration: GROW_MS, easing: EASE \}\);/, 'its height is animated');
   assert.match(src, /if \(!el \|\| from == null \|\| rm\) return;/, 'not with reduced motion');
-  assert.match(src, /if \(sheetOpen\(sheet\) \|\| panelOpen\(sheet\)\) setSheet\(rest\);\s*else if \(desc\) toggleDesc\(\);\s*else onDone\(\);/, 'Escape closes what is open first');
+  assert.match(src, /if \(sheetOpen\(sheet\) \|\| panelOpen\(sheet\)\) setSheet\(rest\);\s*else if \(desc\) toggleDesc\(\);\s*else leave\(\);/, 'Escape closes what is open first');
   assert.match(src, /useEffect\(\(\) => \{ setDesc\(false\); \}, \[itemKey\]\);/, 'folded on every new change');
   assert.doesNotMatch(src, /createPortal/, 'the page is drawn in place');
   assert.match(src, /<div ref=\{anchorRef\} className="rf-run" data-review-flow="" hidden=\{open\} \/>/);
@@ -456,11 +517,8 @@ test('the card\'s top row: back out of Needs you, the project and where it stand
   assert.match(css, /\.rf-round \{ position: relative; flex: none; display: grid; place-items: center; width: 36px; height: 36px;[^}]*box-shadow: inset 0 0 0 1px var\(--rf-edge\);/, 'both round buttons 36px and bordered alike');
   assert.match(css, /\.rf-top > \.rf-round::after \{ content: ""; position: absolute; inset: -4px;/, 'pressed at 44');
   assert.match(css, /\.rf-round:disabled \{ opacity: \.4; cursor: default; \}/, 'the previous change greyed out on the first change');
-  // One way out on screen: the shell's own back for the page steps aside while the card's is up. Not under Needs
-  // you's list of what waits on you to act, where the card is below it, out of view: there the card's steps aside.
-  assert.match(css, /body:has\(#workshop-screen:not\(\.hidden\) \[data-workshop-pane="needs"\] \.rf-page-wrap:not\(\[data-rf-under-list\]\) \[data-rf-back\]\) #platform-header #back-btn,/);
-  assert.match(css, /\n\[data-rf-under-list\] \.rf-top > \.rf-back \{ display: none; \}/);
-  assert.match(read('frontend/src/features/workshop/index.tsx'), /underList=\{hasActs \|\| !!standIn\.current\?\.list\}/);
+  // One way out on screen: the shell's own back for the page steps aside while the card's is up. 
+  assert.match(css, /body:has\(#workshop-screen:not\(\.hidden\) \[data-workshop-pane="needs"\] \[data-rf-back\]\) #platform-header #back-btn,/);
   // Where the shell's back has a place of its own the card's steps aside instead: the iPhone Duo's strip, and a
   // community's drawer disc on a phone (both go where the card's would).
   assert.match(css, /html\[data-side-strip\] body:not\(:has\(#platform-header\.hidden\)\):has\(#platform-side-strip-back:not\(\.hidden\):not\(\[data-back="close"\]\)\) \.rf-top > \.rf-back \{ display: none; \}/);
@@ -491,8 +549,7 @@ test('Next change goes to the next change with no vote, wraps to an earlier one,
   assert.equal(model.nextIndex(items, 0, { b: 'yes', c: 'yes' }), -1, 'every other change has a vote');
   assert.equal(model.nextIndex([{ key: 'a' }], 0, {}), -1, 'a single change has none');
   const withDecision = [{ key: 'a' }, { key: 'g', kind: 'governance' }, { key: 'b' }];
-  assert.equal(model.nextIndex(withDecision, 0, {}), 2, 'a group decision opens its own page and is skipped');
-  assert.equal(model.nextIndex(withDecision, 2, { a: 'yes' }), -1, 'and it does not keep all-done from showing');
+  assert.equal(model.nextIndex(withDecision, 0, {}), 1, 'a group decision is a card like the others');
 });
 
 test('a help sheet covers the card; a Yes or No panel takes the row\'s place, with no dim', () => {
@@ -525,7 +582,7 @@ test('Next passes the votes and the skips, and Done on the last one shows the ru
 
 test('the end is done only when everything had your vote; skipped changes wait as a stack, with a way to look again', () => {
   const src = read('frontend/src/features/review-flow/review-flow.tsx');
-  assert.match(src, /const waiting = run\.filter\(\(it\) => skipped\[it\.key\] && !votes\[it\.key\]\);/);
+  assert.match(src, /const waiting = run\.filter\(\(it\) => skipped\[it\.key\] && !votes\[it\.key\] && !dismissed\[it\.key\] && !gone\[it\.key\]\);/);
   const from = src.indexOf('{waiting.length ? (');
   const end = src.slice(from, src.indexOf(') : (', from));
   assert.doesNotMatch(end, /CheckIcon/, 'not done, so no check');
@@ -535,7 +592,7 @@ test('the end is done only when everything had your vote; skipped changes wait a
   assert.match(end, /onClick=\{again\} data-rf-again="">\{t\('communities:review\.end\.again', \{ count: waiting\.length \}\)\}/);
   assert.match(end, /className="rf-end-back" onClick=\{onDone\}/, 'and a quiet way back');
   // Looking again clears the skips and starts from the first change waiting.
-  assert.match(src, /const again = \(\) => \{\s*const first = run\.findIndex\(\(it\) => votesHere\(it\) && !votes\[it\.key\]\);[\s\S]*?setSkipped\(\{\}\);\s*setIndex\(first\);\s*setDone\(false\);/);
+  assert.match(src, /const again = \(\) => \{\s*const first = run\.findIndex\(\(it\) => !votes\[it\.key\] && !dismissed\[it\.key\] && !gone\[it\.key\]\);[\s\S]*?setSkipped\(\{\}\);\s*setIndex\(first\);\s*setDone\(false\);/);
   assert.equal(message('communities:review.end.throughAll'), "You've been through them all");
   assert.equal(message('communities:review.end.again_other'), 'Look at the {{count}} again');
 });
@@ -602,7 +659,7 @@ test('#6919: back then forward returns to the same change', () => {
   const run = [a, g, b, c];
   assert.deepEqual(model.trailIndex(run, ['a', 'b']), { index: 2, rest: ['a'] }, 'the last change still in the run');
   assert.deepEqual(model.trailIndex(run, ['a', 'gone']), { index: 0, rest: [] }, 'a change that left the run is passed over');
-  assert.deepEqual(model.trailIndex(run, ['g']), { index: -1, rest: [] }, 'a decision with a page of its own is never shown in the run');
+  assert.deepEqual(model.trailIndex(run, ['g']), { index: 1, rest: [] }, 'a decision is a card of the run too');
   assert.deepEqual(model.trailIndex(run, []), { index: -1, rest: [] }, 'nothing behind: nothing to go back to');
 
   const flow = read('frontend/src/features/review-flow/review-flow.tsx');
@@ -627,10 +684,10 @@ test('#6919: back then forward returns to the same change', () => {
 test('help is under the change opened in full, as chips: Try it, Discussion, Ask privately and its page; each but the page opens a sheet over the card', () => {
   const src = read('frontend/src/features/review-flow/review-flow.tsx');
   const details = src.slice(src.indexOf('function Details('), src.indexOf('function ChangeBody('));
-  const order = ['data-rf-help="try" onClick', 'data-rf-help="talk" onClick', 'data-rf-help="askq" onClick', 'data-rf-help="open" href'].map((k) => details.indexOf(k));
+  const order = ['data-rf-help="try"', 'data-rf-help="talk"', 'data-rf-help="askq"', 'data-rf-help="open"'].map((k) => details.indexOf(k));
   assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), 'in that order');
-  for (const to of ['askq', 'talk', 'try']) assert.match(details, new RegExp(`data-rf-help="${to}" onClick=\\{help\\('${to}'\\)\\}`));
-  assert.match(details, /<a className="rf-help-chip" data-rf-help="open" href=\{itemHref\(item\)\}>/);
+  for (const to of ['askq', 'talk', 'try']) assert.match(details, new RegExp(`data-rf-help="${to}" icon=[^>]* onClick=\\{help\\('${to}'\\)\\}`));
+  assert.match(details, /data-rf-help="open"[^\n]* href=\{task \? task\.href : itemHref\(item\)\}/);
   assert.match(details, /t\(item\.request \? 'communities:review\.desc\.byClosing' : 'communities:review\.desc\.by', \{ name: item\.author \}\)/, 'who made it, above them');
   // #7045 noted Needs you as the origin of a change opened from it, for the
   // topic page's back; that origin went with the topic sub-view in stage 7 of
@@ -1000,15 +1057,10 @@ test('on a wide window the run is one column as wide as the page', () => {
   assert.match(col[1], new RegExp(`max-width: ${cap}px;`));
   assert.match(col[1], /margin-inline-start: auto; margin-inline-end: auto;/);
   assert.match(css, new RegExp(`\\.rf-page \\{[^}]*width: min\\(100%, ${cap}px\\); margin-inline: auto;`));
-  assert.match(src, /<p className="rf-feed-note [^"]*" data-needs-error="">/);
+  assert.match(src, /<div role="alert" className="rf-feed-note [^"]*" data-needs-error="">/);
   assert.match(src, /data-needs-empty="" data-review-flow="">/);
-  // #6344: when something waits that the run cannot draw, the same branch
-  // lists it rather than saying nothing does.
-  // (A feed that also holds a change opens on it: the run is fixed in the render that has the feed.)
-  assert.match(src, /if \(onPage\.length\) \{/);
-  assert.match(src, /if \(shaped && !list && !error\) \{\s+setList\(shaped\);/);
-  assert.match(src, /data-needs-pages=\{onPage\.length\}/);
-  assert.match(src, /t\('communities:reel\.pages\.note'\)/);
+  // The run is fixed in the render that has the read.
+  assert.match(src, /if \(shaped && !list && !error\) \{[\s\S]{0,160}\s+const back = backInRun\(shaped, came\.current\);\s+setList\(shaped\);/);
   assert.match(src, /<div ref=\{anchorRef\} className="rf-run rf-loading" data-review-flow=""/);
 });
 test('Needs you\'s own page draws as a project\'s does: what a change does beside it, the same card and end page (2 Dec 2026)', () => {
@@ -1057,7 +1109,7 @@ test('Needs you\'s own page, with nothing waiting anywhere, shows the caught-up 
   assert.match(html, /^<div class="wip-needs" data-needs-empty="" data-review-flow="">/, 'the wrapper is kept');
   assert.match(html, /class="wip-caught"/);
   assert.match(html, /class="wip-caught-title">You&#x27;re all caught up</);
-  assert.match(html, /class="wip-caught-text">Nothing is waiting on your vote in any of your projects\.</);
+  assert.match(html, /class="wip-caught-text">Nothing is waiting on you in any of your projects\.</);
   assert.match(html, /class="wip-ways" data-needs-ways=""/);
   assert.match(html, />While you&#x27;re here</);
   assert.doesNotMatch(html, /See what&#x27;s being built/, 'a project\'s own doors are not drawn here');
@@ -1074,7 +1126,7 @@ test('Needs you\'s own page, with nothing waiting anywhere, shows the caught-up 
   // A project's own page is untouched: its name in the sentence, its own three doors.
   const projectHtml = renderToHtml(createElement(mod.ProjectNeedsEmpty, { slug: 'plant-pal', project: 'Plant Pal', anchorRef: ref },
     createElement('p', null, 'fallback')));
-  assert.match(projectHtml, /class="wip-caught-text">Nothing is waiting on your vote in Plant Pal\.</);
+  assert.match(projectHtml, /class="wip-caught-text">Nothing is waiting on you in Plant Pal\.</);
   assert.match(projectHtml, /See what&#x27;s being built/);
   assert.doesNotMatch(projectHtml, /All workshop threads/);
 });

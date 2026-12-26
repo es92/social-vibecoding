@@ -64,15 +64,18 @@ import { itemHref, type ReviewItem } from './model';
 function ThreadTalk({ item }: { item: ReviewItem }): ReactNode {
   // #6439: a vote to close a request talks on the request, as everything
   // else about the request does; every other decision talks on its own row.
-  const own = item.kind === 'governance'
-    ? (item.request ? { type: 'issue', ref: item.request } : { type: 'governance', ref: item.id })
-    : { type: 'session', ref: item.id };
-  const asks = item.kind === 'proposal' && !!item.number;
+  const talk = item.task ? item.task.talk : null;
+  const own = talk ? { type: talk.type, ref: talk.ref }
+    : item.kind === 'governance'
+      ? (item.request ? { type: 'issue', ref: item.request } : { type: 'governance', ref: item.id })
+      : { type: 'session', ref: item.id };
+  const number = talk ? talk.number : item.number;
+  const asks = (talk ? talk.type === 'session' : item.kind === 'proposal') && !!number;
   const [anchor, setAnchor] = useState<{ type: string; ref: number } | null>(asks ? null : own);
   useEffect(() => {
     if (!asks) { setAnchor(own); return undefined; }
     let live = true;
-    fetch(`/api/apps/${encodeURIComponent(item.app.slug)}/threads/${item.number}`, { credentials: 'same-origin' })
+    fetch(`/api/apps/${encodeURIComponent(item.app.slug)}/threads/${number}`, { credentials: 'same-origin' })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!live) return;
@@ -81,7 +84,7 @@ function ThreadTalk({ item }: { item: ReviewItem }): ReactNode {
       })
       .catch(() => { if (live) setAnchor(own); });
     return () => { live = false; };
-  }, [item.app.slug, item.number, item.id, item.kind]);
+  }, [item.app.slug, number, item.id, item.kind]);
   if (!anchor) return null;
   return <FeedThread slug={item.app.slug} type={anchor.type} refId={anchor.ref} canPost />;
 }
@@ -119,13 +122,15 @@ const Icon = {
 
 type AskMsg = { who: 'you' | 'ai'; text: string; pending?: boolean };
 
-export function VoteSheet({ item, vote, state, setState, onVote, onUndo, onNext, hasNext, maxHeight, left = 0, onSkip, onPrev, hasPrev = false }: {
+export function VoteSheet({ item, vote, state, setState, onVote, onOpen, onUndo, onNext, hasNext, maxHeight, left = 0, onSkip, onPrev, hasPrev = false }: {
   item: ReviewItem;
   vote: Vote | null;
   state: SheetState;
   setState: (s: SheetState) => void;
   /** Cast a vote with its line, if any; resolves once the server has it (false: it did not take). */
   onVote: (vote: Vote, reason?: string) => Promise<boolean>;
+  /** The main button of a card that is not a vote was pressed: it is a link, and goes to its page itself. */
+  onOpen?: () => void;
   onUndo: () => Promise<boolean>;
   /** Next change, or Done on the last one: the flow decides where it goes. */
   onNext: () => void;
@@ -142,6 +147,7 @@ export function VoteSheet({ item, vote, state, setState, onVote, onUndo, onNext,
   hasPrev?: boolean;
 }) {
   const t = useMessages('communities');
+  useMessages('messages');
   const restRef = useRef<HTMLElement>(null);
   const overRef = useRef<HTMLElement>(null);
   const [height, setHeight] = useState<number | null>(null);
@@ -209,9 +215,10 @@ export function VoteSheet({ item, vote, state, setState, onVote, onUndo, onNext,
 
   // Ask privately: this viewer's earlier questions about the change.
   useEffect(() => {
-    if (state !== 'askq' || asks.length) return undefined;
+    // A request has no questions of this kind: they are kept by a change or a decision.
+    if (state !== 'askq' || asks.length || talk?.type === 'issue') return undefined;
     let live = true;
-    const qs = `kind=${item.kind === 'governance' ? 'gov' : 'proposal'}&ref=${encodeURIComponent(String(item.id))}`;
+    const qs = `kind=${item.kind === 'governance' ? 'gov' : 'proposal'}&ref=${encodeURIComponent(String(talk ? talk.ref : item.id))}`;
     fetch(`/api/apps/${encodeURIComponent(item.app.slug)}/workshop/ask/thread?${qs}`, {
       credentials: 'same-origin', headers: { accept: 'application/json' },
     })
@@ -226,6 +233,7 @@ export function VoteSheet({ item, vote, state, setState, onVote, onUndo, onNext,
     return () => { live = false; };
   }, [state, item.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const talk = item.task ? item.task.talk : null;
   // #6019: Ask privately is the Homeroom bot tab's (messages/store.ts
   // openBot, as the change page's Ask for changes does). 14 Nov 2026: a
   // change opens the private thread about it, by its number; a group
@@ -233,6 +241,14 @@ export function VoteSheet({ item, vote, state, setState, onVote, onUndo, onNext,
   // the decision attached in its box. The questions asked here before stay
   // readable.
   const askInAi = () => {
+    if (talk && talk.type === 'issue') {
+      void openBot({ type: 'issue', appSlug: item.app.slug, issueNumber: talk.ref, title: item.title });
+      return;
+    }
+    if (talk && talk.type === 'session') {
+      void openBot({ type: 'proposal', sessionId: talk.ref, appSlug: item.app.slug, title: item.title, number: talk.number });
+      return;
+    }
     void openBot(item.kind === 'governance'
       ? {
         type: 'governance', proposalId: item.id, appSlug: item.app.slug, title: item.title,
@@ -364,6 +380,19 @@ export function VoteSheet({ item, vote, state, setState, onVote, onUndo, onNext,
       </div>
     );
   } else {
+    // #6919: the previous change, first in the row; the native disabled attribute keeps it out of the keyboard's order on the first change.
+    const back = (
+      <button
+        type="button"
+        className="rf-round rf-prev"
+        data-rf-prev=""
+        disabled={!hasPrev}
+        aria-label={t('communities:review.vote.prevLabel')}
+        onClick={onPrev}
+      >
+        <StepBackIcon aria-hidden="true" width={20} height={20} strokeWidth="2.2" />
+      </button>
+    );
     // At rest: the row on the card. A line sent with the vote shows above it;
     // a No cast elsewhere, with no known line, offers to add one.
     let why: ReactNode = null;
@@ -380,27 +409,24 @@ export function VoteSheet({ item, vote, state, setState, onVote, onUndo, onNext,
       <div className="rf-vote">
         {why ? <div className="rf-why">{why}</div> : null}
         <div className="rf-vrow" data-rf-vrow="">
-          {/* #6919: the previous change, first in the row; the native disabled attribute keeps it out of the keyboard's order on the first change. */}
-          <button
-            type="button"
-            className="rf-round rf-prev"
-            data-rf-prev=""
-            disabled={!hasPrev}
-            aria-label={t('communities:review.vote.prevLabel')}
-            onClick={onPrev}
-          >
-            <StepBackIcon aria-hidden="true" width={20} height={20} strokeWidth="2.2" />
-          </button>
-          <div className="rf-choice" role="group" aria-label={t('communities:review.sheet.label')} data-rf-voted={vote || undefined}>
-            <button type="button" className="rf-vote-btn rf-vote-yes" aria-pressed={vote === 'yes'} data-rf-vote="yes" aria-disabled={busy || undefined} onClick={() => tap('yes')}>
-              {vote === 'yes' ? <span className="rf-vote-mark">{Icon.check}</span> : null}
-              <span>{yesWord}</span>
-            </button>
-            <button type="button" className="rf-vote-btn rf-vote-no" aria-pressed={vote === 'no'} data-rf-vote="no" aria-disabled={busy || undefined} onClick={() => tap('no')}>
-              {vote === 'no' ? <span className="rf-vote-mark">{Icon.x}</span> : null}
-              <span>{noWord}</span>
-            </button>
-          </div>
+          {back}
+          {item.task ? (
+            // Not a vote: one main button, a link to the page it is answered on.
+            <div className="rf-choice" data-rf-one="">
+              <a className="rf-vote-btn rf-vote-yes" href={item.task.href} data-rf-act="" onClick={onOpen}><span>{t(item.task.action)}</span></a>
+            </div>
+          ) : (
+            <div className="rf-choice" role="group" aria-label={t('communities:review.sheet.label')} data-rf-voted={vote || undefined}>
+              <button type="button" className="rf-vote-btn rf-vote-yes" aria-pressed={vote === 'yes'} data-rf-vote="yes" aria-disabled={busy || undefined} onClick={() => tap('yes')}>
+                {vote === 'yes' ? <span className="rf-vote-mark">{Icon.check}</span> : null}
+                <span>{yesWord}</span>
+              </button>
+              <button type="button" className="rf-vote-btn rf-vote-no" aria-pressed={vote === 'no'} data-rf-vote="no" aria-disabled={busy || undefined} onClick={() => tap('no')}>
+                {vote === 'no' ? <span className="rf-vote-mark">{Icon.x}</span> : null}
+                <span>{noWord}</span>
+              </button>
+            </div>
+          )}
           <button
             type="button"
             className="rf-morph"
@@ -438,7 +464,7 @@ export function VoteSheet({ item, vote, state, setState, onVote, onUndo, onNext,
       <>
         {sub(t('communities:review.help.ask'))}
         <div className="rf-body">
-          <p className="rf-note">{t(item.request ? 'communities:review.ask.inAiNoteClosing' : 'communities:review.ask.inAiNote')}</p>
+          <p className="rf-note">{t(item.request || talk?.type === 'issue' ? 'communities:review.ask.inAiNoteClosing' : 'communities:review.ask.inAiNote')}</p>
           {asks.length ? <p className="rf-note">{t('communities:review.ask.earlier')}</p> : null}
           {asks.map((m, i) => (m.who === 'you'
             ? <div key={i} className="rf-me">{m.text}</div>
@@ -484,12 +510,13 @@ export function VoteSheet({ item, vote, state, setState, onVote, onUndo, onNext,
     );
   }
 
+  const label = item.task ? t('communities:review.task.label') : t('communities:review.sheet.label');
   return (
     <>
       <section
         ref={restRef}
         className="rf-sheet rf-sheet-rest"
-        aria-label={t('communities:review.sheet.label')}
+        aria-label={label}
         data-rf-sheet={panelOpen(state) ? state : rest}
         inert={sheetOpen(state) || undefined}
       >
@@ -499,7 +526,7 @@ export function VoteSheet({ item, vote, state, setState, onVote, onUndo, onNext,
         <section
           ref={overRef}
           className="rf-sheet rf-sheet-over"
-          aria-label={t('communities:review.sheet.label')}
+          aria-label={label}
           style={height == null ? { maxHeight } : { height, maxHeight }}
           data-rf-sheet={state}
         >
