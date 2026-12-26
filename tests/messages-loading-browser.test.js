@@ -1,6 +1,7 @@
 'use strict';
 
-// test:changed: when frontend/src/features/messages/messages-loading.tsx (the shapes)
+// test:changed: when frontend/src/features/messages/messages-loading.tsx (what stands meanwhile)
+// test:changed: when frontend/src/features/messages/loading-pictures.ts (the shapes)
 // test:changed: when frontend/src/features/messages/private-thread-bar.tsx (noteRowTitle)
 // test:changed: when frontend/src/features/messages/store.ts (loadingThread, thread)
 // test:changed: when frontend/src/features/ai/index.tsx (the row that opens a private thread)
@@ -117,7 +118,7 @@ function parts(page, reply = false) {
       scrolls: scroller.scrollHeight > scroller.clientHeight + 1,
       lastEnds: last ? Math.round(last.getBoundingClientRect().bottom) : null,
       // One bubble to a message, in the picture the element is masked with.
-      shapes: loading.reduce((n, el) => n + (decodeURIComponent(getComputedStyle(el).maskImage).match(/rx=\\?"16/g) || []).length, 0),
+      shapes: loading.reduce((n, el) => n + (decodeURIComponent(getComputedStyle(el).maskImage).match(/rx='16'/g) || []).length, 0),
       inside: loading.reduce((n, el) => n + el.childElementCount, 0),
       rows: scroller.querySelectorAll('[id^="messages-message-"]').length,
       spinner: !!scroller.querySelector('.messages-spinner'),
