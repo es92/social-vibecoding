@@ -9,7 +9,7 @@
  * would be (./task-box.tsx).
  *
  * The button says and opens what the same thing's row does on All workshop
- * threads (../ai/model.ts needsYou, ../ai/lines.ts verbOf), so a card and its
+ * threads (../ai/model.ts needsYou, ../ai/verbs.ts verbOf), so a card and its
  * row cannot disagree. Everything a card shows is a stored fact the read
  * carried (src/services/needs-cards.js): with none, it has no box.
  *
@@ -20,7 +20,7 @@ import type { NeedsFeedItem } from '../workshop/needs-reel';
 import { withFixFlag } from '../../lib/fix-flag';
 import type { WorkState } from '../../lib/work-state';
 import { botTabAddress } from '../ai/door';
-import { verbOf } from '../ai/lines';
+import { verbOf } from '../ai/verbs';
 import { changeOnGithub, needsYou, type AiNamed, type AiThread } from '../ai/model';
 
 export interface Words { id: string; values?: Record<string, string | number> }

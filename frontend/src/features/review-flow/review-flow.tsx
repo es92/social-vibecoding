@@ -181,10 +181,10 @@ function visibleBottom(page: HTMLElement, scroller: HTMLElement | null, safe: nu
 
 /**
  * What stands in the page while the first read is on its way, by what is
- * likely to come: a vote's card, the page that says nothing waits (without
- * its words), or nothing (on #needs, under a list that fills the screen).
+ * likely to come: a card, or the page that says nothing waits (without its
+ * words).
  */
-export type Placeholder = 'card' | 'empty' | 'none';
+export type Placeholder = 'card' | 'empty';
 
 /** The change page is never wider than this (app.css `.rf-page`). */
 const COLUMN = 520;
@@ -342,49 +342,66 @@ type PictureBox = { w: number; h: number };
 /** How long the summary takes to grow into the whole description, and back. */
 const GROW_MS = 300;
 
+/** One way to look closer, in the open details: a chip, or a link drawn as one. */
+function HelpChip({ icon: Icon, label, href, onClick, ...data }: {
+  icon: typeof ChatIcon;
+  label: string;
+  /** A link's page; without one it is a button. */
+  href?: string;
+  onClick?: () => void;
+  title?: string;
+} & Record<`data-${string}`, string>): ReactNode {
+  const body = <><Icon aria-hidden="true" width={16} height={16} /><span>{label}</span></>;
+  return href
+    ? <a className="rf-help-chip" href={href} {...data}>{body}</a>
+    : <button type="button" className="rf-help-chip" onClick={onClick} {...data}>{body}</button>;
+}
+
+/** The same in the card beside, from 1280px: a row, with an arrow where it opens something. */
+function HelpRow({ icon: Icon, label, opens = true, onClick, ...data }: {
+  icon: typeof ChatIcon;
+  label: string;
+  opens?: boolean;
+  onClick: () => void;
+  title?: string;
+} & Record<`data-${string}`, string>): ReactNode {
+  return (
+    <button type="button" className="rf-help-row" onClick={onClick} {...data}>
+      <Icon aria-hidden="true" width={20} height={20} />
+      <span>{label}</span>
+      {opens ? <ChevronRightIcon aria-hidden="true" width={18} height={18} /> : null}
+    </button>
+  );
+}
+
 /**
- * Under the summary once the change is open in full: who made it, then the
- * ways to look closer as chips (Try it, Discussion, Ask privately, and the
- * change's own page). Each but the last opens its sheet over the card.
+ * Under the summary once the card is open in full: who made it, or which
+ * request or change it is about, then the ways to look closer as chips (Try
+ * it, Discussion, Ask privately, and its own page). Each but the last opens
+ * its sheet over the card. A mention can be taken out of Needs you here.
  */
 function Details({ item, onHelp, onDismiss }: { item: ReviewItem; onHelp?: (to: SheetState) => void; onDismiss?: () => void }): ReactNode {
   const t = useMessages('communities');
   const help = (to: SheetState) => () => onHelp?.(to);
   const task = item.task;
-  if (task) {
-    return (
-      <div className="rf-details" data-rf-details="">
-        {task.about ? <p className="rf-desc-by">{t(task.about.id, task.about.values)}</p> : null}
-        <nav className="rf-help-chips" aria-label={t('communities:review.help.label')} data-rf-desc-help="">
-          {task.talk ? (
-            <>
-              <button type="button" className="rf-help-chip" data-rf-help="talk" onClick={help('talk')}><ChatIcon aria-hidden="true" width={16} height={16} /><span>{t('communities:review.help.talk')}</span></button>
-              <button type="button" className="rf-help-chip" data-rf-help="askq" onClick={help('askq')}><SparklesIcon aria-hidden="true" width={16} height={16} /><span>{t('communities:review.help.ask')}</span></button>
-            </>
-          ) : null}
-          <a className="rf-help-chip" data-rf-help="open" href={task.href}><ArrowTopRightOnSquareIcon aria-hidden="true" width={16} height={16} /><span>{t(task.open)}</span></a>
-          {task.dismiss ? (
-            <button type="button" className="rf-help-chip" data-rf-dismiss="" title={t('messages:ai.named.dismissTitle')} onClick={onDismiss}><XIcon aria-hidden="true" width={16} height={16} /><span>{t('messages:ai.named.dismiss')}</span></button>
-          ) : null}
-        </nav>
-      </div>
-    );
-  }
+  const by = task ? (task.about ? t(task.about.id, task.about.values) : null)
+    : item.author ? t(item.request ? 'communities:review.desc.byClosing' : 'communities:review.desc.by', { name: item.author }) : null;
+  // A plan in a private thread has no discussion but the thread itself.
+  const talks = !task || !!task.talk;
   return (
     <div className="rf-details" data-rf-details="">
-      {item.author ? <p className="rf-desc-by">{t(item.request ? 'communities:review.desc.byClosing' : 'communities:review.desc.by', { name: item.author })}</p> : null}
+      {by ? <p className="rf-desc-by">{by}</p> : null}
       <nav
         className="rf-help-chips"
         aria-label={t('communities:review.help.label')}
         data-rf-desc-help=""
       >
-        {/* A vote to close a request has nothing to try. */}
-        {item.request ? null : <button type="button" className="rf-help-chip" data-rf-help="try" onClick={help('try')}><PlayIcon aria-hidden="true" width={16} height={16} /><span>{t('communities:review.help.try')}</span></button>}
-        <button type="button" className="rf-help-chip" data-rf-help="talk" onClick={help('talk')}><ChatIcon aria-hidden="true" width={16} height={16} /><span>{t('communities:review.help.talk')}</span></button>
-        <button type="button" className="rf-help-chip" data-rf-help="askq" onClick={help('askq')}><SparklesIcon aria-hidden="true" width={16} height={16} /><span>{t('communities:review.help.ask')}</span></button>
-        {item.app ? (
-          <a className="rf-help-chip" data-rf-help="open" href={itemHref(item)}><ArrowTopRightOnSquareIcon aria-hidden="true" width={16} height={16} /><span>{t(item.request ? 'communities:review.help.openRequest' : 'communities:review.help.open')}</span></a>
-        ) : null}
+        {/* Only a change can be tried: not a vote to close a request, nor a card answered on its page. */}
+        {item.request || task ? null : <HelpChip data-rf-help="try" icon={PlayIcon} label={t('communities:review.help.try')} onClick={help('try')} />}
+        {talks ? <HelpChip data-rf-help="talk" icon={ChatIcon} label={t('communities:review.help.talk')} onClick={help('talk')} /> : null}
+        {talks ? <HelpChip data-rf-help="askq" icon={SparklesIcon} label={t('communities:review.help.ask')} onClick={help('askq')} /> : null}
+        {item.app ? <HelpChip data-rf-help="open" icon={ArrowTopRightOnSquareIcon} label={t(task ? task.open : item.request ? 'communities:review.help.openRequest' : 'communities:review.help.open')} href={task ? task.href : itemHref(item)} /> : null}
+        {task?.dismiss ? <HelpChip data-rf-dismiss="" icon={XIcon} label={t('messages:ai.named.dismiss')} title={t('messages:ai.named.dismissTitle')} onClick={onDismiss} /> : null}
       </nav>
     </div>
   );
@@ -698,7 +715,7 @@ function ChangeBody({ item, seed, arrive, still = null, onView, about = true, op
 
 /* ── The run ──────────────────────────────────────────────────────────── */
 
-export function ReviewFlow({ items, error, onRetry, capped, onDone, doneLabel, onAnswered, onRetracted, onSettled, onDismissed, slug, placeholder = 'card', face = null, underList = false, header = 'communities', project, grows = false }: {
+export function ReviewFlow({ items, error, onRetry, capped, onDone, doneLabel, onAnswered, onRetracted, onSettled, onDismissed, slug, placeholder = 'card', face = null, header = 'communities', project, grows = false }: {
   items: NeedsFeedItem[] | null;
   /** The votes could not be read: the page says so, over a button that calls `onRetry`. */
   error: boolean;
@@ -726,8 +743,6 @@ export function ReviewFlow({ items, error, onRetry, capped, onDone, doneLabel, o
   placeholder?: Placeholder;
   /** The project a loading card names, when it can only be one. */
   face?: LoadingFace | null;
-  /** A list leads the page and the card is under it, so the way back is the bar's (app.css `[data-rf-under-list]`). */
-  underList?: boolean;
   /**
    * Whose header the run sits under: Needs you's (#needs, the page left of
    * the Communities screen, One Home #6361), whose way back is Home, or a
@@ -1216,7 +1231,7 @@ export function ReviewFlow({ items, error, onRetry, capped, onDone, doneLabel, o
     const goesTo = header === 'project' && project ? t('communities:review.back.label', { place: project }) : backName;
     return (
       <div ref={anchorRef} className="rf-run rf-loading" data-review-flow="" aria-busy="true" aria-label={t('communities:reel.loading')}>
-        {placeholder === 'card' ? <LoadingCard pageRef={pageRef} safeRef={safeRef} beside={beside} underList={underList} app={face} backName={goesTo} onBack={onDone} /> : null}
+        {placeholder === 'card' ? <LoadingCard pageRef={pageRef} safeRef={safeRef} beside={beside} app={face} backName={goesTo} onBack={onDone} /> : null}
         {placeholder === 'empty' ? <ProjectNeedsEmpty slug={slug} project={project} anchorRef={anchorRef} loading /> : null}
       </div>
     );
@@ -1270,7 +1285,7 @@ export function ReviewFlow({ items, error, onRetry, capped, onDone, doneLabel, o
   }
 
   const page = open ? (
-    <div className="rf-page-wrap" data-rf-page="" data-rf-beside={beside ? '' : undefined} data-rf-under-list={underList ? '' : undefined}>
+    <div className="rf-page-wrap" data-rf-page="" data-rf-beside={beside ? '' : undefined}>
       <div
         ref={pageRef}
         className="rf-page"
@@ -1331,12 +1346,12 @@ export function ReviewFlow({ items, error, onRetry, capped, onDone, doneLabel, o
                 ) : null}
               </div>
               {item.task && !item.task.talk ? null : (
-              <nav className="rf-desc-help" aria-label={t('communities:review.help.label')} data-rf-desc-help="">
-                <button type="button" className="rf-help-row" data-rf-help="askq" onClick={() => help('askq')}><SparklesIcon aria-hidden="true" width={20} height={20} /><span>{t('communities:review.help.ask')}</span><ChevronRightIcon aria-hidden="true" width={18} height={18} /></button>
-                <button type="button" className="rf-help-row" data-rf-help="talk" onClick={() => help('talk')}><ChatIcon aria-hidden="true" width={20} height={20} /><span>{t('communities:review.help.talk')}</span><ChevronRightIcon aria-hidden="true" width={18} height={18} /></button>
-                {item.request || item.task ? null : <button type="button" className="rf-help-row" data-rf-help="try" onClick={() => help('try')}><PlayIcon aria-hidden="true" width={20} height={20} /><span>{t('communities:review.help.try')}</span><ChevronRightIcon aria-hidden="true" width={18} height={18} /></button>}
-                {item.task?.dismiss ? <button type="button" className="rf-help-row" data-rf-dismiss="" title={t('messages:ai.named.dismissTitle')} onClick={dismiss}><XIcon aria-hidden="true" width={20} height={20} /><span>{t('messages:ai.named.dismiss')}</span></button> : null}
-              </nav>
+                <nav className="rf-desc-help" aria-label={t('communities:review.help.label')} data-rf-desc-help="">
+                  <HelpRow data-rf-help="askq" icon={SparklesIcon} label={t('communities:review.help.ask')} onClick={() => help('askq')} />
+                  <HelpRow data-rf-help="talk" icon={ChatIcon} label={t('communities:review.help.talk')} onClick={() => help('talk')} />
+                  {item.request || item.task ? null : <HelpRow data-rf-help="try" icon={PlayIcon} label={t('communities:review.help.try')} onClick={() => help('try')} />}
+                  {item.task?.dismiss ? <HelpRow data-rf-dismiss="" icon={XIcon} label={t('messages:ai.named.dismiss')} title={t('messages:ai.named.dismissTitle')} opens={false} onClick={dismiss} /> : null}
+                </nav>
               )}
             </div>
           </div>

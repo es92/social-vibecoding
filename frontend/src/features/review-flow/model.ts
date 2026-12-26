@@ -282,7 +282,8 @@ export function toReviewItems(
   // 26 Dec 2026: everything the read holds is a card. Until then a ballot, a
   // question, most group decisions and a change waiting on its author's fix
   // were left out, and listed only once no vote was left to show.
-  return items.map((item) => {
+  // One with no project has no page to open, and no card.
+  return items.filter((item) => item.app?.slug).map((item) => {
     const task = taskOf(item);
     if (task && item.kind !== 'governance') return taskItem(item, task);
     const change = item.kind !== 'governance';
