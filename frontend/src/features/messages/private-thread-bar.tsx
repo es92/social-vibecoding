@@ -334,11 +334,38 @@ export function privateThreadName(root: ThreadMessage | null | undefined, replie
 export const KINDS_NAMED: ReadonlySet<string> = new Set(['earlier', 'first_version']);
 
 const serverNames = new Map<number, string>();
+/** The row last pressed to open a thread, and its title (noteRowTitle). */
+let pressed: { rootId: number; title: string } | null = null;
+/** Whose names these are: another account on this page starts with none. */
+let namesOf = 0;
+
+function ownNames(): Map<number, string> {
+  const viewer = Number(typeof window !== 'undefined' ? (window as { App?: { user?: { id?: unknown } } }).App?.user?.id : 0) || 0;
+  if (viewer !== namesOf) {
+    namesOf = viewer;
+    serverNames.clear();
+    pressed = null;
+  }
+  return serverNames;
+}
 
 /** Keep the server's name for a thread. Anything that is not a name is ignored. */
 export function noteThreadName(rootId: number | null | undefined, name: string | null | undefined): void {
   const said = typeof name === 'string' ? name.trim() : '';
-  if (rootId && said) serverNames.set(rootId, said);
+  if (rootId && said) ownNames().set(rootId, said);
+}
+
+/**
+ * 26 Dec 2026: the title of the row that was pressed, for the thread it
+ * opens. The thread was called "Thread" until it had been read, though the
+ * row had just said its name. Kept for the last row alone, and given back
+ * for that thread alone (serverThreadName), until where the thread stands
+ * has been read and says what it is called.
+ */
+export function noteRowTitle(rootId: number | null | undefined, title: string | null | undefined): void {
+  ownNames();
+  const said = typeof title === 'string' ? title.trim() : '';
+  pressed = rootId && said ? { rootId, title: said } : null;
 }
 
 /** Keep the names of the rows the server names itself: by kind, or by a stored title (#6764). */
@@ -348,10 +375,15 @@ export function noteThreadNames(rows: ReadonlyArray<{ rootId?: number | null; ki
   }
 }
 
-/** The server's name for a thread, when it gave one: from where it stands, else as its row said it. */
+/**
+ * The server's name for a thread, when it gave one: from where it stands,
+ * else as its row said it. Until where it stands has been read, the title of
+ * the row that opened it stands in.
+ */
 export function serverThreadName(rootId: number | null | undefined, where: PrivateThreadState | null = null): string | null {
   const said = typeof where?.title === 'string' ? where.title.trim() : '';
-  return said || (rootId ? serverNames.get(rootId) || null : null);
+  if (said || !rootId) return said || null;
+  return ownNames().get(rootId) || (!where && pressed?.rootId === rootId ? pressed.title : null);
 }
 
 /** Where a private thread stands, read when it opens; null for no thread, or until it is read. */

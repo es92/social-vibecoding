@@ -688,15 +688,24 @@ const Home = {
     try { return !!window.matchMedia(DESKTOP_QUERY).matches; } catch { return false; }
   },
 
-  // How many icon columns the grid's row holds, measured off #app-list. An
-  // unmeasurable grid (Home not on screen yet) keeps the last answer, or
-  // works it out from the window.
-  viewCols() {
+  // How many icon columns the grid's row has room for now, measured off
+  // #app-list, or 0 when it cannot be measured (Home is not on screen).
+  _colsThatFit() {
     let width = 0;
     try { width = document.getElementById('app-list')?.clientWidth || 0; } catch { width = 0; }
     const pitch = Home.WIDE_TILE_W + Home.WIDE_TILE_GAP;
-    if (width > 0) {
-      Home._viewCols = Math.max(1, Math.floor((width + Home.WIDE_TILE_GAP) / pitch));
+    return width > 0 ? Math.max(1, Math.floor((width + Home.WIDE_TILE_GAP) / pitch)) : 0;
+  },
+
+  // The columns this paint draws the icons in. An unmeasurable grid keeps the
+  // last answer, or works it out from the window. Only render() counts again:
+  // `_viewCols` is what the icons on screen are in, which a drag resolves its
+  // cells against (dragCols).
+  viewCols() {
+    const pitch = Home.WIDE_TILE_W + Home.WIDE_TILE_GAP;
+    const fit = Home._colsThatFit();
+    if (fit) {
+      Home._viewCols = fit;
     } else if (!Home._viewCols) {
       const guess = (typeof window !== 'undefined' && window.innerWidth) || 1024;
       Home._viewCols = Math.max(1, Math.floor((guess * 0.6) / pitch));
@@ -800,11 +809,12 @@ const Home = {
     }
   },
 
-  // The budget the last render used, and the reason a resize is worth a
-  // re-render: a window that grew or shrank past a whole row changes what the
-  // collapsed grid should show. Anything smaller than that changes nothing, so
-  // it is compared rather than rendered through — a drag-resize would
-  // otherwise rebuild the grid on every frame.
+  // The budget the last render used. A window that grew or shrank past a whole
+  // row changes what the collapsed grid should show, and one that has room for
+  // another icon column, or for one fewer, changes every icon's cell
+  // (_followSize). Anything smaller than that changes nothing, so both are
+  // compared rather than rendered through — a drag-resize would otherwise
+  // rebuild the grid on every frame.
   _rowBudget: 0,
   _rowBudgetWired: false,
   _rowBudgetPending: 0,
@@ -837,21 +847,72 @@ const Home = {
     if (typeof window === 'undefined'
       || typeof window.addEventListener !== 'function') return;
     Home._rowBudgetWired = true;
-    const run = () => {
-      Home._rowBudgetPending = 0;
-      // Same deferral the other re-render paths take: never yank the grid out
-      // from under a live drag. The gesture's own end re-runs load().
-      if (Home._dragActive) return;
-      if (Home.visibleRowBudget() === Home._rowBudget
-        && Home.hasSideCard() === !!Home._sideCard) return;
-      Home.render();
-    };
-    window.addEventListener('resize', () => {
-      if (Home._rowBudgetPending) return;
-      Home._rowBudgetPending = typeof requestAnimationFrame === 'function'
-        ? requestAnimationFrame(run)
-        : setTimeout(run, 16);
-    }, { passive: true });
+    window.addEventListener('resize', Home._followSizeSoon, { passive: true });
+  },
+
+  _followSizeSoon() {
+    if (Home._rowBudgetPending) return;
+    const run = () => { Home._rowBudgetPending = 0; Home._followSize(); };
+    Home._rowBudgetPending = typeof requestAnimationFrame === 'function'
+      ? requestAnimationFrame(run)
+      : setTimeout(run, 16);
+  },
+
+  // ── The icons follow the room they have ────────────────────────────
+  //
+  // Every icon's cell is an inline column and row written by render(), so a
+  // width with room for more or fewer columns needs a render: without one the
+  // last icons ran past the card and the window, or columns stood empty, for
+  // as long as Home was open. The render reads the stored layout and writes
+  // nothing to it: the icons keep their order in any number of columns
+  // (HomeLayout.repack), and only a drop is saved.
+
+  // Whether the icons on screen are in another number of columns than fit now.
+  // Never before the first paint or under a notice (offline, the error card),
+  // which hold no icons; nor for a search's results, which flow, nor for a
+  // phone's grid, which is four columns at any width.
+  _colsOutOfDate() {
+    const grid = gridStore.get();
+    if (!grid.ready || grid.notice || grid.view !== 'grid') return false;
+    const wide = Home._wideGrid();
+    if (wide !== !!Home._viewLayout) return true;
+    const fit = wide ? Home._colsThatFit() : 0;
+    return fit > 0 && fit !== Home._viewCols;
+  },
+
+  // Home's size may have changed: draw the grid again if that changes it.
+  _followSize() {
+    // A render would paint over a notice, and its Try again.
+    if (gridStore.get().notice) return;
+    if (!Home._colsOutOfDate()
+      && Home.visibleRowBudget() === Home._rowBudget
+      && Home.hasSideCard() === !!Home._sideCard) return;
+    // Same deferral the other re-render paths take: never yank the grid out
+    // from under a live drag. The gesture's own end draws it (onSettle).
+    if (Home._dragActive) { Home._rerenderPending = true; return; }
+    Home.render();
+  },
+
+  // Watch Home's own width as well as the window's size. Folding the side menu
+  // moves Home's edge and leaves the window alone, and a resize made while
+  // another screen was on show is met when Home is shown again. Only the
+  // columns are asked about here: Home also changes height as its sections
+  // load, and that is no reason to count the rows again. Called from
+  // index.tsx's effect; returns the cleanup.
+  watchWidth(screen) {
+    if (!screen || typeof ResizeObserver === 'undefined') return undefined;
+    const watch = new ResizeObserver(() => {
+      if (!Home._colsOutOfDate()) return;
+      // Drawn before this frame is painted where Home scrolls inside itself.
+      // Where the page scrolls (lib/browser-scroll.ts: a tablet) Home is as
+      // tall as what it holds, so drawing here would change the size being
+      // reported, which the browser logs as an error: the next frame.
+      const scroller = window.PlatformUI?.scrollElement?.(screen) || screen;
+      if (scroller === screen) Home._followSize();
+      else Home._followSizeSoon();
+    });
+    watch.observe(screen);
+    return () => { watch.disconnect(); };
   },
 
   // `_renderedCols`, `_wireViewport()` and `_applyColumnCount()` lived here:
@@ -1388,9 +1449,10 @@ const Home = {
   _attachGridPlacement(listEl, enabled) {
     Home._detachGridPlacement();
     if (!enabled || !window.unNative?.attachGridPlacement) return;
-    // The icons' columns while the computer draws them (dragCols): attached
-    // after the paint that decided them, and attached again on the next.
-    const cols = Home.dragCols();
+    // The icons' columns when the drag starts, not when the grid was wired
+    // (dragCols): a paint that only changes the number of columns keeps this
+    // attachment (app-grid.tsx's effect).
+    let cols = Home.dragCols();
     Home._placementHandle = window.unNative.attachGridPlacement(listEl, {
       itemSelector: '.app-card[data-yours]:not([data-demo])',
       cellFromPoint: (x, y, info) => {
@@ -1428,6 +1490,7 @@ const Home = {
           ? Home._canDropOnWidget(item)
           : !!Home._planFor(item, cell, cols)),
       onLift: (item) => {
+        cols = Home.dragCols();
         Home._dragActive = true;
         // #5323: the "Pin here" slot goes up for the whole drag, so an empty
         // strip has somewhere to drop onto. Cleared on every settle.

@@ -6551,9 +6551,10 @@ body:has(:is(#home-screen, #app-view, #leaderboard-screen, #profile-screen, #set
 @media (min-width: 768px) {
   /* From the desktop width every tile is a card of its own (#7423, narrowed to
      this width on 7 Dec 2026 after a phone review): the grid draws no padding,
-     and its one 10px gap is the only term beside the two cells. */
+     and its one gap (6px since the icon grid) is the only term beside the
+     two cells. */
   #app-list:not([data-view]) {
-    min-height: calc(2 * var(--home-cell-h) + 0.625rem);
+    min-height: calc(2 * var(--home-cell-h) + 6px);
   }
 }
 /* …AND HOLD EVERY AREA AT THE HEIGHT THIS DEVICE LAST DREW IT (#10, 19 Oct
@@ -8110,6 +8111,10 @@ html:root #home-screen #home-join-section > [data-home-join-featured] {
    label's Show all link, 32px, sets it; Edit's own links are as tall,
    features/home/index.tsx), so the grid under it holds still. */
 html:root #home-screen #home-apps-section > .home-area-label { min-height: 3.375rem; }
+/* "Show all" is 6px taller than the row's words (its own padding), and made
+   the row 59.5px: the tiles moved 5.5px down when it arrived, and back when
+   Edit took its place. The row is 54px with it too. */
+html:root #home-screen #home-apps-section > .home-area-label .wip-head-more { margin-block: -0.1875rem; }
 /* Featured's label and cards start at the page's gutter, as every other
    section's do: its own box brings the gutter here, so the 4px its label and
    grids add inside it (px-1, for the looks where the section's box is the
@@ -8163,69 +8168,8 @@ html:root #home-screen [data-home-join-featured] > h3 {
 /* The shell's own placeholders, drawn in this look's shapes while Home
    loads (the prerender does not know the look; these rules do, before the
    first paint), so what arrives takes the place its placeholder held.
-   Pinned projects, where a tile is a row (from 1280px, and from 1024px
-   unless the sidebar is open beside it): rows, an icon and two lines beside
-   it. */
-@media (min-width: 1280px) {
-  html:root #app-list:not([data-view]) > .tile-skeleton > div {
-    flex-direction: row;
-    align-items: center;
-    gap: var(--wip-tile-gap);
-    height: var(--wip-tile-h);
-  }
-  html:root #app-list:not([data-view]) > .tile-skeleton > div > :first-child {
-    width: var(--wip-icon);
-    height: var(--wip-icon);
-    border-radius: var(--wip-icon-radius);
-  }
-  html:root #app-list:not([data-view]) > .tile-skeleton > div > :last-child {
-    flex: 1 1 0;
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: center;
-    gap: 0.5rem;
-    height: auto;
-    padding-top: 0;
-  }
-  html:root #app-list:not([data-view]) > .tile-skeleton > div > :last-child > div { width: 55%; height: 0.75rem; }
-  html:root #app-list:not([data-view]) > .tile-skeleton > div > :last-child::after {
-    content: "";
-    width: 85%;
-    height: 0.625rem;
-    border-radius: var(--wip-radius-small);
-    background-color: var(--wip-skeleton);
-  }
-}
-@media (min-width: 1024px) and (max-width: 1279.98px) {
-  html:root:not(:has(> body > #platform-tabs:not(.hidden):not(.platform-tabs-route-hidden):not(.platform-tabs-folded))) #app-list:not([data-view]) > .tile-skeleton > div {
-    flex-direction: row;
-    align-items: center;
-    gap: var(--wip-tile-gap);
-    height: var(--wip-tile-h);
-  }
-  html:root:not(:has(> body > #platform-tabs:not(.hidden):not(.platform-tabs-route-hidden):not(.platform-tabs-folded))) #app-list:not([data-view]) > .tile-skeleton > div > :first-child {
-    width: var(--wip-icon);
-    height: var(--wip-icon);
-    border-radius: var(--wip-icon-radius);
-  }
-  html:root:not(:has(> body > #platform-tabs:not(.hidden):not(.platform-tabs-route-hidden):not(.platform-tabs-folded))) #app-list:not([data-view]) > .tile-skeleton > div > :last-child {
-    flex: 1 1 0;
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: center;
-    gap: 0.5rem;
-    height: auto;
-    padding-top: 0;
-  }
-  html:root:not(:has(> body > #platform-tabs:not(.hidden):not(.platform-tabs-route-hidden):not(.platform-tabs-folded))) #app-list:not([data-view]) > .tile-skeleton > div > :last-child > div { width: 55%; height: 0.75rem; }
-  html:root:not(:has(> body > #platform-tabs:not(.hidden):not(.platform-tabs-route-hidden):not(.platform-tabs-folded))) #app-list:not([data-view]) > .tile-skeleton > div > :last-child::after {
-    content: "";
-    width: 85%;
-    height: 0.625rem;
-    border-radius: var(--wip-radius-small);
-    background-color: var(--wip-skeleton);
-  }
-}
+   Pinned projects' are with the tiles they stand for (THE ICON GRID, and
+   "Pinned projects' placeholder" for a phone's). */
 /* Challenges: a row of posters, each a card of its own, as many as the look
    has columns for (the placeholder brings three). Each placeholder is a
    card's shape in the placeholder's fill, as tall as a poster (its picture
@@ -35596,23 +35540,16 @@ html:root #home-create-tile .home-create-label { color: var(--one-ink); font-wei
    today's, so it ran over what was under it and the page moved when the tiles
    landed. The placeholder's own grid lies on the grid's rows (three of them, a
    cell each: the three the folded launcher draws, Home.MIN_ROWS), and its tile
-   is today's at each width: the padding, the icon and the lines, and from
-   1280px the card's own padding, height and the grid's gap, so the
-   placeholders hold exactly the spaces the tiles land in. Each
+   is today's: the padding, the icon and the lines. Each
    placeholder is also drawn as the card a real tile is drawn in (its fill on
    one hairline), so the loading state is three rows of empty cards rather than
    bare icons; the pulse rides what is inside the card (`tile-skeleton-card`,
-   features/apps/tile-skeleton.tsx), so the card itself holds still. Between
-   1024px and 1280px with the sidebar folded the kit's row is still today's
-   (STANDARD (WIP), "The shell's own placeholders"). */
+   features/apps/tile-skeleton.tsx), so the card itself holds still. From
+   768px the tiles are icons, and so are these (THE ICON GRID). */
 html:root #app-list:not([data-view]) > .tile-skeleton {
   grid-row: span 3;
   grid-auto-rows: var(--home-cell-h);
   align-items: start;
-}
-/* The real grid's 10px gap from 768px (its own rule, below the cards' sizes). */
-@media (min-width: 768px) {
-  html:root #app-list:not([data-view]) > .tile-skeleton { gap: 10px; }
 }
 html:root #app-list:not([data-view]) > .tile-skeleton > .tile-skeleton-card {
   background-color: var(--one-surface);
@@ -35624,17 +35561,8 @@ html:root #app-list:not([data-view]) > .tile-skeleton > .tile-skeleton-card {
   html:root #app-list:not([data-view]) > .tile-skeleton > div { padding: 4px 2px; }
   html:root #app-list:not([data-view]) > .tile-skeleton > div > :last-child { align-items: center; height: 15px; padding-top: 0; }
 }
-@media (min-width: 640px) and (max-width: 1023.98px) {
+@media (min-width: 640px) and (max-width: 767.98px) {
   html:root #app-list:not([data-view]) > .tile-skeleton > div { height: var(--wip-tile-h-stacked); }
-}
-@media (min-width: 1024px) and (max-width: 1279.98px) {
-  html:root:has(> body > #platform-tabs:not(.hidden):not(.platform-tabs-route-hidden):not(.platform-tabs-folded)) #app-list:not([data-view]) > .tile-skeleton > div { height: var(--wip-tile-h-stacked); }
-}
-@media (min-width: 1280px) {
-  html:root #app-list:not([data-view]) > .tile-skeleton > div { gap: 12px; height: var(--home-cell-h); padding: 10px 12px; }
-  html:root #app-list:not([data-view]) > .tile-skeleton > div > :first-child { width: 48px; height: 48px; border-radius: 13px; }
-  html:root #app-list:not([data-view]) > .tile-skeleton > div > :last-child { gap: 0.375rem; }
-  html:root #app-list:not([data-view]) > .tile-skeleton > div > :last-child::after { height: 0.5rem; }
 }
 
 /* ...AND CHALLENGES' LABEL ROW IS AS TALL AS THE ONE THAT LANDS (27 Nov
@@ -39535,6 +39463,7 @@ html:root #home-screen {
   --home-hero-key-ink: #75746a;
   --home-hero-key-line: rgb(18 26 14 / 0.1);
   --home-hero-icon-edge: 0 0 0 1px rgb(18 26 14 / 0.06), 0 2px 4px -1px rgb(18 26 14 / 0.12);
+  --home-hero-wait: rgb(255 255 255 / 0.55);
 }
 html:root.dark #home-screen {
   --gh-hero-ink: var(--dark-cream-ink);
@@ -39570,6 +39499,7 @@ html:root.dark #home-screen {
   --home-hero-key-ink: var(--home-h-mut);
   --home-hero-key-line: rgb(255 254 234 / 0.14);
   --home-hero-icon-edge: 0 0 0 1px rgb(255 254 234 / 0.1), 0 2px 4px -1px rgb(0 0 0 / 0.4);
+  --home-hero-wait: rgb(255 254 234 / 0.12);
 }
 /* The sky, and what stands in it. Its ::before is the picture, faded out
    down the page so the tiles under the hero sit in the last of it. */
@@ -39594,7 +39524,7 @@ html:root #home-screen .home-hero {
 /* What stands with the words, while it holds something: Get started, or the
    newest change. Empty, it is not there. */
 html:root #home-screen .home-hero-aside { min-width: 0; }
-html:root #home-screen .home-hero-aside:not(:has(> #home-started-section:not(.hidden), > [data-home-hero-latest])) { display: none; }
+html:root #home-screen .home-hero-aside:not(:has(> :is(#home-started-section:not(.hidden), [data-home-hero-latest])), html[data-home-hold~="beside"] :has(> .home-beside-wait)) { display: none; }
 html:root #home-screen .home-hero-words {
   position: relative; z-index: 1; min-width: 0;
   display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 14px;
@@ -39695,7 +39625,7 @@ html:root .home-started-progress > .home-started-count { font-size: 13px; font-w
 .home-latest-line-words { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-latest-line b { font-weight: 600; }
 .home-latest-line > .home-latest-icon { width: 24px; height: 24px; border-radius: 7px; font-size: 14px; }
-html:root #home-screen .home-hero-aside > [data-home-hero-latest] { margin: -4px 0 -14px; }
+html:root #home-screen .home-hero-aside > .home-latest { margin: -4px 0 -14px; }
 .home-latest-icon { flex: none; width: 64px; height: 64px; border-radius: 17px; overflow: hidden; display: grid; place-items: center; font-size: 32px; background: var(--home-hero-explore-bg); }
 .home-latest-icon > img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .home-latest-picture { flex: none; width: 116px; display: grid; place-items: center; background: var(--home-hero-explore-bg); }
@@ -39720,20 +39650,20 @@ html:root #home-screen .home-hero-aside > [data-home-hero-latest] { margin: -4px
 @container home-sky (min-width: 760px) {
   /* Two columns that start and end level: the words spread to the card's
      height, or the card to theirs. */
-  html:root #home-screen .home-hero:has(> .home-hero-aside > :is(#home-started-section:not(.hidden), [data-home-hero-latest])) { grid-template-columns: minmax(0, 1fr) min(48.5%, 440px); column-gap: 24px; }
+  html:root #home-screen .home-hero:is(:has(> .home-hero-aside > :is(#home-started-section:not(.hidden), [data-home-hero-latest])), html[data-home-hold~="beside"] :has(> .home-hero-aside > .home-beside-wait)) { grid-template-columns: minmax(0, 1fr) min(48.5%, 440px); column-gap: 24px; }
   html:root #home-screen .home-hero-aside { display: flex; flex-direction: column; }
   html:root #home-screen .home-hero-title { font-size: 2.5rem; }
-  html:root #home-screen .home-hero:has(> .home-hero-aside > :is(#home-started-section:not(.hidden), [data-home-hero-latest])) .home-hero-actions:not(:has(> :only-child)) { --home-hero-pill-x: 8px; --home-hero-pill-grow: 1; }
-  html:root #home-screen .home-hero-aside > [data-home-hero-latest] { margin: 0; }
+  html:root #home-screen .home-hero:is(:has(> .home-hero-aside > :is(#home-started-section:not(.hidden), [data-home-hero-latest])), html[data-home-hold~="beside"] :has(> .home-hero-aside > .home-beside-wait)) .home-hero-actions:is(:not(:empty, :has(> :only-child)), html[data-home-hold~="actions"][data-home-hold~="votes"] [data-waiting]:empty, html[data-home-hold~="actions"] [data-waiting]:not(:empty)) { --home-hero-pill-x: 8px; --home-hero-pill-grow: 1; }
+  html:root #home-screen .home-hero-aside > .home-latest { margin: 0; }
   .home-latest {
     flex: 1 1 auto; display: flex; min-height: 168px; overflow: hidden;
     background: var(--home-hero-card); box-shadow: var(--home-hero-card-edge); color: var(--home-hero-name);
   }
   .home-latest > .home-latest-line { display: none; }
   /* One column (nothing beside the words): the search and the buttons share a line. */
-  html:root #home-screen .home-hero:not(:has(> .home-hero-aside > :is(#home-started-section:not(.hidden), [data-home-hero-latest]))) .home-hero-words { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; row-gap: 14px; }
-  html:root #home-screen .home-hero:not(:has(> .home-hero-aside > :is(#home-started-section:not(.hidden), [data-home-hero-latest]))) .home-hero-words > :not(.home-hero-search, .home-hero-actions) { grid-column: 1 / -1; }
-  html:root #home-screen .home-hero:not(:has(> .home-hero-aside > :is(#home-started-section:not(.hidden), [data-home-hero-latest]))) .home-hero-actions { flex-wrap: nowrap; }
+  html:root #home-screen .home-hero:not(:has(> .home-hero-aside > :is(#home-started-section:not(.hidden), [data-home-hero-latest])), html[data-home-hold~="beside"] :has(> .home-hero-aside > .home-beside-wait)) .home-hero-words { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; row-gap: 14px; }
+  html:root #home-screen .home-hero:not(:has(> .home-hero-aside > :is(#home-started-section:not(.hidden), [data-home-hero-latest])), html[data-home-hold~="beside"] :has(> .home-hero-aside > .home-beside-wait)) .home-hero-words > :not(.home-hero-search, .home-hero-actions) { grid-column: 1 / -1; }
+  html:root #home-screen .home-hero:not(:has(> .home-hero-aside > :is(#home-started-section:not(.hidden), [data-home-hero-latest])), html[data-home-hold~="beside"] :has(> .home-hero-aside > .home-beside-wait)) .home-hero-actions { flex-wrap: nowrap; }
 }
 /* Beside the words, at the smaller size, a group's line of what is next needs
    the meter's room: "1 of 3" says it. */
@@ -39741,15 +39671,75 @@ html:root #home-screen .home-hero-aside > [data-home-hero-latest] { margin: -4px
   html:root #home-screen .home-hero-aside .home-started-meter { display: none; }
 }
 @container home-sky (min-width: 940px) {
-  html:root #home-screen .home-hero:has(> .home-hero-aside > :is(#home-started-section:not(.hidden), [data-home-hero-latest])) { column-gap: 40px; }
+  html:root #home-screen .home-hero:is(:has(> .home-hero-aside > :is(#home-started-section:not(.hidden), [data-home-hero-latest])), html[data-home-hold~="beside"] :has(> .home-hero-aside > .home-beside-wait)) { column-gap: 40px; }
   html:root #home-screen .home-hero-title { font-size: 2.875rem; }
-  html:root #home-screen .home-hero:has(> .home-hero-aside > :is(#home-started-section:not(.hidden), [data-home-hero-latest])) .home-hero-actions:not(:has(> :only-child)) { --home-hero-pill-x: 22px; --home-hero-pill-grow: 0; }
+  html:root #home-screen .home-hero:is(:has(> .home-hero-aside > :is(#home-started-section:not(.hidden), [data-home-hero-latest])), html[data-home-hold~="beside"] :has(> .home-hero-aside > .home-beside-wait)) .home-hero-actions:is(:not(:empty, :has(> :only-child)), html[data-home-hold~="actions"][data-home-hold~="votes"] [data-waiting]:empty, html[data-home-hold~="actions"] [data-waiting]:not(:empty)) { --home-hero-pill-x: 22px; --home-hero-pill-grow: 0; }
   .home-latest-picture { width: 176px; }
   .home-latest-title { font-size: 21px; line-height: 25px; }
 }
 @container home-sky (min-width: 1000px) {
   html:root #home-screen .home-hero-votes-long { display: inline; }
   html:root #home-screen .home-hero-votes-short { display: none; }
+}
+/* WHILE THE HERO'S PARTS ARE ON THEIR WAY (26 Dec 2026). The greeting, the
+   buttons and what stands with the words arrive after the first paint, and
+   Pinned apps, under them, moved down by each. Until then each part has a
+   placeholder in its own place and its own classes (hero.tsx,
+   panels/get-started.tsx), so every size above holds for it too. All of them
+   are in the document for everybody; the ones drawn are the ones <html
+   data-home-hold> names, which is what this device's last visit held
+   (lib/first-paint-reserve.ts, head.html). They hold still. A line of words
+   is a grey bar, drawn here and not in the document. */
+html:root:not([data-home-hold~="greeting"]) #home-screen [data-home-greeting-wait],
+html:root:not([data-home-hold~="latest"]) #home-screen .home-latest.home-beside-wait,
+html:root:not([data-home-hold~="started"]) #home-screen .home-started.home-beside-wait > * { display: none; }
+[data-home-greeting-wait]::before { content: var(--home-greeting); }
+.home-beside-wait .home-started-card { cursor: default; }
+.home-beside-wait :is(.home-started-tile, .home-latest-icon) { background: var(--home-hero-track); }
+.home-beside-wait :is(.home-started-words, .home-latest-words) { gap: 9px; }
+.home-beside-wait :is(.home-started-words, .home-latest-words, .home-latest-line)::after,
+.home-beside-wait :is(.home-started-words, .home-latest-words)::before {
+  content: ''; width: 66%; height: 9px; border-radius: 5px; background: var(--home-hero-track);
+}
+.home-beside-wait :is(.home-started-words, .home-latest-words)::before { width: 46%; }
+.home-wait-words { display: inline-block; clip-path: inset(8% 0 round 8px); background: var(--home-hero-wait); color: transparent; user-select: none; }
+html[data-home-hold~="votes"] #home-screen .home-hero-actions[data-waiting]:empty::before,
+html[data-home-hold~="actions"] #home-screen .home-hero-actions[data-waiting]::after {
+  content: attr(data-waiting); box-sizing: border-box; min-width: 0; height: 46px; border-radius: 23px;
+  flex: var(--home-hero-pill-grow) 1 auto; padding-inline: calc(var(--home-hero-pill-x) + 24px) var(--home-hero-pill-x);
+  font-size: var(--home-hero-pill-type); font-weight: 600; white-space: nowrap; overflow: hidden;
+  color: transparent; background: var(--home-hero-wait);
+}
+/* The ballot box and its gap are 30px, where the plus and its gap are 24px. */
+html[data-home-hold~="votes"] #home-screen .home-hero-actions[data-waiting]:empty::before {
+  content: var(--home-votes); padding-inline-start: calc(var(--home-hero-pill-x) + 30px);
+}
+@container home-sky (min-width: 1000px) {
+  html[data-home-hold~="votes"] #home-screen .home-hero-actions[data-waiting]:empty::before { content: var(--home-votes-long); }
+}
+/* The browser may paint Home before it has read the side menu, which comes
+   later in the document: Home is then as wide as the window, and the hero
+   lays out for that. The menu's column is left free from the first frame, at
+   the width it starts at (its strip from 768px to 1023px). */
+@media (min-width: 768px) {
+  html:root[data-home-hold] body:not(:has(> #platform-tabs)) #home-screen:has([data-home-greeting-wait]) {
+    padding-inline: calc(var(--wip-nav-w) + 1.5rem) 1.5rem;
+  }
+}
+@media (min-width: 768px) and (max-width: 1023.98px) {
+  html:root[data-home-hold] body:not(:has(> #platform-tabs)) #home-screen:has([data-home-greeting-wait]) {
+    padding-inline-start: calc(var(--wip-nav-mini-w) + 1.5rem);
+  }
+}
+/* From 768px to 1023px the document is painted with the side menu open, and
+   the boot folds it to its strip a moment later (App._foldBootRail): the sky
+   grew by 180px, went from one column to two, and Pinned apps moved 177px up.
+   Until the menu is folded, the sky is already as wide as it will be. */
+@media (min-width: 768px) and (max-width: 1023.98px) {
+  html:root[data-home-hold] body:has(> #platform-tabs:not(.platform-tabs-folded)) #home-screen:has([data-home-greeting-wait]) { overflow-x: clip; }
+  html:root[data-home-hold] body:has(> #platform-tabs:not(.platform-tabs-folded)) #home-screen:has([data-home-greeting-wait]) .home-sky {
+    margin-inline-end: calc(var(--wip-gutter) - var(--platform-rail-w) + var(--wip-nav-mini-w));
+  }
 }
 /* Pinned apps, in the sky under the hero. */
 html:root #home-screen .home-sky > #home-apps-section { padding-inline: 40px; margin-top: -15px; }
@@ -39759,7 +39749,7 @@ html:root #home-screen .home-sky > #home-apps-section { padding-inline: 40px; ma
   html:root #home-screen .home-sky { margin-top: var(--wip-topbar-pad-phone); padding-bottom: 28px; }
   html:root #home-screen .home-sky::before { border-radius: 18px 18px 0 0; }
   html:root #home-screen .home-hero { padding: 20px 16px 16px; row-gap: 12px; }
-  html:root #home-screen .home-hero:has(#home-started-section:not(.hidden)) { padding-bottom: 0; }
+  html:root #home-screen .home-hero:is(:has(#home-started-section:not(.hidden)), html[data-home-hold~="started"] :has(.home-started.home-beside-wait)) { padding-bottom: 0; }
   html:root #home-screen .home-hero-words { gap: 12px; }
   /* A phone's greeting may wrap onto a second line and keeps the name
      (19 Dec 2026): there is no right column to line up with. */
@@ -39769,7 +39759,7 @@ html:root #home-screen .home-sky > #home-apps-section { padding-inline: 40px; ma
   html:root #home-screen .home-started-tile { width: 40px; height: 40px; }
   html:root #home-screen .home-started-meter { width: 44px; }
   html:root #home-screen .home-sky > #home-apps-section { padding-inline: 16px; margin-top: 3px; }
-  html:root #home-screen .home-sky:not(:has(#home-started-section:not(.hidden))) > #home-apps-section { margin-top: -5px; }
+  html:root #home-screen .home-sky:not(:has(#home-started-section:not(.hidden)), html[data-home-hold~="started"] :has(.home-started.home-beside-wait)) > #home-apps-section { margin-top: -5px; }
 }
 /* A small phone (360px and under): the two still share the row. */
 @container home-sky (max-width: 345px) {
@@ -39813,6 +39803,24 @@ html:root #home-screen #home-apps-section #app-list .app-card-title {
 html:root #home-screen #home-apps-section #app-list :is(.app-card-desc, .app-card-people) { display: none; }
 html:root #home-screen #home-apps-section #app-list :is(.app-card-status, .app-card-retry) { justify-content: center; text-align: center; font-size: 11.5px; line-height: 14px; }
 html:root #home-screen #home-apps-section #app-list > .home-create-tile { align-self: start; }
+/* The placeholders from 768px are these icons (26 Dec 2026): the same columns,
+   gaps and rows, an icon's square over its name's line, and no card. They were
+   four wide cards a row, the tiles of before this grid. Two rows, as the
+   folded grid draws (Home.WIDE_ROWS); a third, where few columns fit, is cut. */
+@media (min-width: 768px) {
+  html:root #home-screen #home-apps-section #app-list > .tile-skeleton {
+    grid-row: span 2; height: calc(2 * var(--home-cell-h) + 6px); overflow: hidden;
+    grid-template-columns: repeat(auto-fill, 104px); gap: 6px 8px;
+  }
+  html:root #home-screen #home-apps-section #app-list > .tile-skeleton > .tile-skeleton-card {
+    gap: 8px; padding: 8px 4px 6px; background: none; box-shadow: none;
+  }
+  html:root #home-screen #home-apps-section #app-list .tile-skeleton-card > :first-child {
+    width: 64px; height: 64px; border-radius: 17px; background: var(--home-hero-card); box-shadow: var(--home-hero-icon-edge);
+  }
+  html:root #home-screen #home-apps-section #app-list .tile-skeleton-card > :last-child { height: 16px; padding: 0; align-items: center; }
+  html:root #home-screen #home-apps-section #app-list .tile-skeleton-card > :last-child > div { height: 9px; background: var(--home-hero-track); }
+}
 @media (max-width: 767.98px) {
   html:root #home-screen #home-apps-section #app-list {
     --home-cell-h: 112px;

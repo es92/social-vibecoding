@@ -145,6 +145,10 @@ export function HomeScreen() {
   const t = useMessages('home');
   const screenRef = useRef<HTMLElement | null>(null);
   useVisibilityHiddenClass(screenRef, 'home-screen', true);
+  // Pinned apps is laid out again when Home's width has room for more or fewer
+  // icon columns (home.js watchWidth). Before keepHomeAnchor, so the place that
+  // keeps is measured on the icons as they are now drawn.
+  useEffect(() => (window as any).Home?.watchWidth?.(screenRef.current), []);
   // Unfolding the Duo keeps the section that was at the top of the view there
   // (./scroll-anchor.ts).
   useEffect(() => keepHomeAnchor(screenRef.current), []);

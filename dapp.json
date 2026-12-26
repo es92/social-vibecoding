@@ -1166,7 +1166,7 @@
     {
       "name": "A finished start draws no Get started: with both groups done the section is empty, and a quiet week leaves the hero one column with no newest change; one of its actions, the first, is the sun pill",
       "path": "/?demo=1&started=both&week=none",
-      "expectSelector": "#home-body:not(:has(#home-challenges-section, [data-panel-slot=\"challenges\"])) #home-search-bar[data-home-hero]:not(:has([data-home-hero-latest], .gh-pill ~ .gh-pill-sun)):has([data-home-hero-actions] > .gh-pill-sun) > [data-home-hero-aside] > #home-started-section.hidden:empty[data-started-mode=\"done\"]"
+      "expectSelector": "#home-body:not(:has(#home-challenges-section, [data-panel-slot=\"challenges\"])) #home-search-bar[data-home-hero]:not(:has([data-home-hero-latest], .home-beside-wait, [data-waiting], .gh-pill ~ .gh-pill-sun)):has([data-home-hero-actions] > .gh-pill-sun) > [data-home-hero-aside] > #home-started-section.hidden:empty[data-started-mode=\"done\"]"
     },
     {
       "name": "#4455: a change’s page is a Messages thread, in its project’s Workshop panel: no “‹ Workshop” chip (the panel’s × is the way back) and one header pill (the project’s tile first, \"Change #N\", the project and its category, the ⋯ disc, then close; the header draws no arrow), the change as the root post (who, when, the title, its summary as a quote), the Votes card above the Testing card in the layer its steps open, no vote panel of its own under the summary, and the status card over the reply box as the one place to vote (10 Dec 2026) (one thread host, stage 5: at the item’s address, in its project’s Workshop)",

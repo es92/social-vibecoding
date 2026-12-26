@@ -325,8 +325,9 @@ carry most of them.
   name when it would not fit), the Get started cards are 60px and never
   stretch, and the search shows a "Ctrl K" chip on a computer. The sky runs on behind Pinned apps, which
   are app icons with their names under them and no card: 104px columns,
-  as many as fit, two rows folded, from 768px (the stored layout keeps its
-  four columns and is drawn in reading order, `HomeLayout.repack`), four
+  as many as fit, counted again when Home's width changes, two rows folded,
+  from 768px (the stored layout keeps its four columns and is drawn in
+  reading order, `HomeLayout.repack`), four
   columns and three rows on a phone; the side menu under it is see-through
   cream with the same rows, on H's ground (cream, its five washes and
   grain; #131318 and a night-blue bar in the dark), which every signed-in

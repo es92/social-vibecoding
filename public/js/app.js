@@ -294,6 +294,12 @@ const App = {
     // does one under a session whose token merely changed (_syncViewer says
     // whose that turns out to be).
     if (!keepUnsent && App._rawDoLink()?.user != null) App._dropDoLink();
+    // …and what Home's next first paint holds its room by
+    // (frontend/src/lib/first-paint-reserve.ts): the greeting it draws has
+    // this account's name in it, and the heights are this account's apps'.
+    try {
+      localStorage.removeItem('usernode.first-paint.v1');
+    } catch (err) { /* nothing kept, or no storage at all */ }
     // …and Discover's recent searches (#6197): what this account looked for,
     // which the next account on this device must not be offered. Unlike unsent
     // messages they carry no owner to check, and a changed session token is not
