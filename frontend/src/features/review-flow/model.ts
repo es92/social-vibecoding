@@ -16,6 +16,7 @@
 import type { NeedsFeedItem } from '../workshop/needs-reel';
 import { changeFromFeed, cleanTitle, plainSummary, type ChangeModel } from '../dev-board/card/change';
 import { changeHref } from '../../lib/change-href';
+import { runKey, taskOf, type TaskCard } from './task';
 
 export type Box = { x: number; y: number; w: number; h: number };
 export type Region = {
@@ -57,7 +58,9 @@ export type Picture =
   /** A change nobody can see, or whose shots are not taken yet: its benefit, drawn. */
   | { kind: 'benefit'; benefit: BenefitKind; area: AreaKind; token: { before: string; after: string } | null }
   /** A group decision, drawn by its kind. */
-  | { kind: 'decision'; decision: DecisionKind };
+  | { kind: 'decision'; decision: DecisionKind }
+  /** A card that is not a vote: its box stands in the picture's place (./task-box.tsx). */
+  | { kind: 'none' };
 
 export type BenefitKind = 'fixed' | 'stability' | 'clarity' | 'more' | 'results' | 'speed' | 'effort' | 'security' | 'behind';
 export type DecisionKind = 'close_issue' | 'rename' | 'secret_change' | 'decision';
@@ -90,15 +93,21 @@ export interface ReviewItem extends ChangeModel {
    * every other item.
    */
   request: number | null;
+  /**
+   * 26 Dec 2026: what the card asks when it is not a vote cast on it (a plan
+   * to review, a fix, a mention to answer, a decision voted on its own page):
+   * one button that opens its page (./task.ts). Null for a vote.
+   */
+  task: TaskCard | null;
 }
 
 /**
- * Whether the run asks for its vote here: a change, or (25 Dec 2026) a vote
- * to close a request, which is cast, taken back and skipped as a change's
- * is. Every other group decision opens its own page (`pageItems`). Pure.
+ * Whether the item's vote is cast on its card: a change's, or (25 Dec 2026) a
+ * vote to close a request, which is cast, taken back and skipped as a
+ * change's is. Every other card opens its own page (`task`). Pure.
  */
-export function votesHere(item: Pick<ReviewItem, 'kind' | 'request'>): boolean {
-  return item.kind !== 'governance' || !!item.request;
+export function votesHere(item: Pick<ReviewItem, 'task'>): boolean {
+  return !item.task;
 }
 
 /** What an item's vote is on, as AppView's one vote path takes it (public/js/app-view.js voteOn). Pure. */
@@ -270,13 +279,12 @@ export function toReviewItems(
   items: NeedsFeedItem[],
   shape: (visuals: unknown, shots: unknown) => Visuals,
 ): ReviewItem[] {
-  // #6019: a ballot and the bot's question are decided on their request's
-  // page; this flow draws the changes and decisions it knows. #6389: a
-  // change waiting on its author's fix has nothing to vote on, so it is
-  // left out of this flow too.
-  return items
-    .filter((item) => !(item.waitingOn && item.waitingOn.length))
-    .filter((item) => item.kind === 'proposal' || item.kind === 'governance').map((item) => {
+  // 26 Dec 2026: everything the read holds is a card. Until then a ballot, a
+  // question, most group decisions and a change waiting on its author's fix
+  // were left out, and listed only once no vote was left to show.
+  return items.map((item) => {
+    const task = taskOf(item);
+    if (task && item.kind !== 'governance') return taskItem(item, task);
     const change = item.kind !== 'governance';
     const v = change && (item.shots || item.visuals) ? shape(item.visuals || null, item.shots || null) : null;
     const screens = pickScreens(Array.isArray(v?.screens) ? v!.screens! : []);
@@ -339,59 +347,33 @@ export function toReviewItems(
       line: changeLine(claim, summary),
       claims: (Array.isArray(shots.claims) ? shots.claims : []).map((c) => changeLine(c && c.claim, '')),
       request: closing,
+      task,
     };
   });
 }
 
-/**
- * The feed's items the run cannot draw: a group decision (but a vote to close
- * a request, which the run asks for, `votesHere`), competing changes
- * for one request, and a question Homeroom bot asked. Each is decided on its
- * own page, so Needs you lists them with a way there instead of skipping them
- * (#6344). `t` is the caller's translator, so this stays pure.
- */
-export type PageKind = 'governance' | 'ballot' | 'question';
-
-export type PageItem = {
-  key: string;
-  kind: PageKind;
-  id: number;
-  /** The item's own title, or the fallback sentence the feed already uses. */
-  title: string;
-  app: NeedsFeedItem['app'];
-  href: string;
-};
-
-export function pageItems(
-  items: NeedsFeedItem[],
-  t: (id: string, values?: Record<string, string | number>) => string,
-): PageItem[] {
-  const out: PageItem[] = [];
-  for (const item of items) {
-    const kind = item.kind;
-    if (kind !== 'governance' && kind !== 'ballot' && kind !== 'question') continue;
-    const slug = item.app?.slug;
-    // An item with no project has no page to open.
-    if (!slug) continue;
-    const app = encodeURIComponent(slug);
-    const ballot = kind === 'ballot' ? item.ballot : null;
-    const number = ballot ? (ballot.number ?? item.number) : item.number;
-    const own = kind === 'ballot' ? ballot?.title : item.title;
-    const title = cleanTitle(own || '')
-      || (kind === 'governance' ? t('communities:reel.fallbackTitle.decision')
-        : kind === 'ballot' ? t('communities:reel.ballot.fallbackTitle', { number: number ?? '' })
-        : t('communities:reel.fallbackTitle.question'));
-    // A group decision has its own page; competing changes and the bot's
-    // question are decided on their request's. With no request, the Workshop.
-    // #6439: a vote to close a request opens the request's page, where the
-    // vote already draws; every other decision keeps its own page.
-    const closing = kind === 'governance' ? closeRequestOf(item) : null;
-    const href = kind === 'governance'
-      ? (closing ? `#app/${app}/dev/issues/${closing}` : `#app/${app}/dev/governance/${Number(item.id)}`)
-      : number ? `#app/${app}/dev/issues/${Number(number)}` : `#app/${app}/workshop`;
-    out.push({ key: `${kind}:${item.id}`, kind, id: item.id, title, app: item.app, href });
-  }
-  return out;
+/** An item answered on its own page, as the flow draws it: no picture, its words from its task (./task.ts). */
+function taskItem(item: NeedsFeedItem, task: TaskCard): ReviewItem {
+  const named = item.kind === 'ballot' ? item.ballot?.title
+    : item.kind === 'question' ? (item as { request?: { title?: string | null } }).request?.title || item.title
+      : item.title;
+  return {
+    ...changeFromFeed(item),
+    title: cleanTitle(named || ''),
+    summary: '',
+    author: null,
+    key: runKey(item),
+    stagingUrl: null,
+    screens: [],
+    pair: null,
+    ground: 'var(--rf-fill)',
+    titleImage: null,
+    picture: { kind: 'none' },
+    line: '',
+    claims: [],
+    request: null,
+    task,
+  };
 }
 
 /** A region's box on one side, or a mark line's box (zero height). */
@@ -568,8 +550,8 @@ export function magnet(x: number, stops: number[], radius = 18, strength = 0.8):
 }
 
 /**
- * The feed's order: changes first, as they came, then group decisions. A run
- * of "Close issue" decisions at the top once buried every change under them.
+ * The run's order: as it came, with group decisions last. A run of "Close
+ * issue" decisions at the top once buried every change under them.
  */
 export function orderForReview(items: ReviewItem[]): ReviewItem[] {
   return [...items.filter((i) => i.kind !== 'governance'), ...items.filter((i) => i.kind === 'governance')];
@@ -606,19 +588,45 @@ export interface RunStanding {
  * run with what arrived at its end (growRun; the same array when nothing
  * did), and `open` is where the page opens, or null to leave it as it is:
  *
- *   - a change is on show: it stays, and the arrival is reached by Next;
- *   - nothing is on show (the empty line, the list of pages decided
- *     elsewhere, the end): the page opens on the first change that has no
- *     vote or skip from you, which is one that arrived. Changes skipped
- *     earlier keep their skip, and wait at the end as they did.
+ *   - a card is on show: it stays, and the arrival is reached by Next;
+ *   - nothing is on show (the empty line, the end): the page opens on the
+ *     first card that has no vote or skip from you, which is one that
+ *     arrived. Cards skipped earlier keep their skip, and wait at the end as
+ *     they did.
  */
 export function takeRead(run: RunStanding, read: ReviewItem[]): { list: ReviewItem[]; open: number | null } {
   const list = growRun(run.list, read);
   if (list === run.list) return { list, open: null };
   const here = run.list[run.index];
-  if (!run.done && !!here && votesHere(here)) return { list, open: null };
-  const first = list.findIndex((it) => votesHere(it) && !run.votes[it.key] && !run.skipped[it.key]);
+  if (!run.done && !!here) return { list, open: null };
+  const first = list.findIndex((it) => !run.votes[it.key] && !run.skipped[it.key]);
   return { list, open: first >= 0 ? first : null };
+}
+
+/** Where the person was in a run when they opened a card's page from it. */
+export interface RunPlace {
+  /** The card they opened. */
+  at: string;
+  /** The run's cards then, in order. */
+  order: string[];
+  skipped: string[];
+}
+
+/**
+ * Pure: where a run opens for somebody coming back from the page a card
+ * opened: on that card while it still waits, else on the next one after it
+ * that does and that they had not skipped, and on the run's first when none
+ * is left after it. `skipped` is what they had skipped and still waits.
+ */
+export function backInRun(run: ReviewItem[], place: RunPlace | null): { index: number; skipped: string[] } {
+  if (!place) return { index: 0, skipped: [] };
+  const at = new Map(run.map((it, i) => [it.key, i]));
+  const skipped = place.skipped.filter((key) => at.has(key) && key !== place.at);
+  const from = place.order.indexOf(place.at);
+  const next = [place.at, ...place.order.slice(from + 1), ...place.order.slice(0, Math.max(0, from))]
+    .find((key) => at.has(key) && !skipped.includes(key));
+  const fresh = run.findIndex((it) => !skipped.includes(it.key));
+  return { index: next != null ? at.get(next)! : Math.max(0, fresh), skipped };
 }
 
 /** The largest changed area on a screen's after side, for a title shot that zooms in on it. */
@@ -632,15 +640,15 @@ export function largestRegion(screen: ReviewScreen): Box | null {
 }
 
 /**
- * The next change after `index` that still has no vote, wrapping round once
- * to the ones behind you; -1 when every other one has a vote from you. The
- * group decisions the run does not ask for are skipped (`votesHere`).
+ * The next card after `index` that is not passed (voted on, skipped, or gone
+ * since), wrapping round once to the ones behind you; -1 when every other one
+ * is.
  */
 export function nextIndex(items: ReviewItem[], index: number, votes: Record<string, unknown> = {}): number {
   for (let step = 1; step < items.length; step++) {
     const i = (index + step) % items.length;
     const it = items[i];
-    if (!it || !votesHere(it) || votes[it.key]) continue;
+    if (!it || votes[it.key]) continue;
     return i;
   }
   return -1;
@@ -649,8 +657,7 @@ export function nextIndex(items: ReviewItem[], index: number, votes: Record<stri
 /**
  * The change a trail of keys leads back to: `keys` is the run's changes in
  * the order they were shown, and the last of them that is still in `run`
- * (and is voted on here) is the one. Returns its index in `run`, and
- * the keys that were not used, so going on again passes over what it
+ * is the one. Returns its index in `run`, and the keys that were not used, so going on again passes over what it
  * skipped. Nothing left gives -1.
  */
 export function trailIndex(run: ReviewItem[], keys: string[]): { index: number; rest: string[] } {
@@ -659,7 +666,7 @@ export function trailIndex(run: ReviewItem[], keys: string[]): { index: number; 
     const key = rest[rest.length - 1];
     rest = rest.slice(0, -1);
     const i = run.findIndex((it) => it.key === key);
-    if (i >= 0 && votesHere(run[i])) return { index: i, rest };
+    if (i >= 0) return { index: i, rest };
   }
   return { index: -1, rest: [] };
 }

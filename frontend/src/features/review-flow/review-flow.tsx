@@ -68,8 +68,7 @@ import { CardBack, LoadingCard, type LoadingFace } from './loading-card';
 import { ProjectNeedsEmpty, ProjectWaysIn, useDescBeside } from './project-needs';
 
 import { Button } from '@/components/ui/button';
-import { GroupedList, ListRow } from '@/components/ui/grouped-list';
-import { ArrowTopRightOnSquareIcon, ChatIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, PlayIcon, SparklesIcon } from '@/components/ui/icons';
+import { ArrowTopRightOnSquareIcon, ChatIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, PlayIcon, SparklesIcon, XIcon } from '@/components/ui/icons';
 
 import { useMessages } from '../../lib/i18n/react';
 import { watch } from '../../lib/live-reads';
@@ -86,9 +85,12 @@ import { CompareSlider } from './compare';
 import { Illustration } from './illustrations';
 import { readInks, useInks } from './ink';
 import {
-  composeSheet, glyphBars, groundInMode, itemHref, nextIndex, openPlace, orderForReview, pageItems, pictoMarks, screenLine, takeRead, toReviewItems, trailIndex, voteTarget, votesHere,
-  type AreaKind, type BenefitKind, type DecisionKind, type GlyphBar, type Ink, type PageKind, type Placement, type ReviewItem, type SheetPlate, type VoteTarget,
+  backInRun, composeSheet, glyphBars, groundInMode, itemHref, nextIndex, openPlace, orderForReview, pictoMarks, screenLine, takeRead, toReviewItems, trailIndex, voteTarget, votesHere,
+  type AreaKind, type BenefitKind, type DecisionKind, type GlyphBar, type Ink, type Placement, type ReviewItem, type SheetPlate, type VoteTarget,
 } from './model';
+import { dropPlace, EVERY_PROJECT, keepPlace, keptPlace } from './run-place';
+import { TaskBox } from './task-box';
+import { postMentionDismiss } from '../ai/mention-dismiss';
 import { VoteSheet, panelOpen, sheetOpen, type SheetState, type Vote } from './vote-sheet';
 import { dirSign } from '../../lib/i18n/direction';
 import { isDesktopWidth } from '../../lib/layout';
@@ -227,13 +229,6 @@ const DECISION_LABEL: Record<DecisionKind, string> = {
   secret_change: 'communities:review.decision.secret',
   decision: 'communities:review.decision.other',
 };
-/** What a waiting item on its own page is, under its title. */
-const PAGE_LABEL: Record<PageKind, string> = {
-  governance: 'communities:reel.pages.governance',
-  ballot: 'communities:reel.pages.ballot',
-  question: 'communities:reel.pages.question',
-};
-
 /**
  * A drawn picture: a benefit object for a change with nothing (yet) to show,
  * a decision object for a group decision. Every card has a picture.
@@ -331,6 +326,12 @@ function Strip({ item, plates, shot, folded, ready, onAll, onTile }: {
   );
 }
 
+/** A card's sentence: a change's own summary, or what a card that is not a vote needs from the person. */
+function wordsOf(item: ReviewItem, t: (id: string, values?: Record<string, string | number>) => string): string {
+  if (item.summary || !item.task) return item.summary || item.line;
+  return t(item.task.summary.id, item.task.summary.values);
+}
+
 /* ── One change's page body (title, summary, picture, strip) ─────────── */
 
 /** What a change shows: its sheet, or one screen opening, open or closing. */
@@ -346,9 +347,29 @@ const GROW_MS = 300;
  * ways to look closer as chips (Try it, Discussion, Ask privately, and the
  * change's own page). Each but the last opens its sheet over the card.
  */
-function Details({ item, onHelp }: { item: ReviewItem; onHelp?: (to: SheetState) => void }): ReactNode {
+function Details({ item, onHelp, onDismiss }: { item: ReviewItem; onHelp?: (to: SheetState) => void; onDismiss?: () => void }): ReactNode {
   const t = useMessages('communities');
   const help = (to: SheetState) => () => onHelp?.(to);
+  const task = item.task;
+  if (task) {
+    return (
+      <div className="rf-details" data-rf-details="">
+        {task.about ? <p className="rf-desc-by">{t(task.about.id, task.about.values)}</p> : null}
+        <nav className="rf-help-chips" aria-label={t('communities:review.help.label')} data-rf-desc-help="">
+          {task.talk ? (
+            <>
+              <button type="button" className="rf-help-chip" data-rf-help="talk" onClick={help('talk')}><ChatIcon aria-hidden="true" width={16} height={16} /><span>{t('communities:review.help.talk')}</span></button>
+              <button type="button" className="rf-help-chip" data-rf-help="askq" onClick={help('askq')}><SparklesIcon aria-hidden="true" width={16} height={16} /><span>{t('communities:review.help.ask')}</span></button>
+            </>
+          ) : null}
+          <a className="rf-help-chip" data-rf-help="open" href={task.href}><ArrowTopRightOnSquareIcon aria-hidden="true" width={16} height={16} /><span>{t(task.open)}</span></a>
+          {task.dismiss ? (
+            <button type="button" className="rf-help-chip" data-rf-dismiss="" title={t('messages:ai.named.dismissTitle')} onClick={onDismiss}><XIcon aria-hidden="true" width={16} height={16} /><span>{t('messages:ai.named.dismiss')}</span></button>
+          ) : null}
+        </nav>
+      </div>
+    );
+  }
   return (
     <div className="rf-details" data-rf-details="">
       {item.author ? <p className="rf-desc-by">{t(item.request ? 'communities:review.desc.byClosing' : 'communities:review.desc.by', { name: item.author })}</p> : null}
@@ -369,7 +390,7 @@ function Details({ item, onHelp }: { item: ReviewItem; onHelp?: (to: SheetState)
   );
 }
 
-function ChangeBody({ item, seed, arrive, still = null, onView, about = true, open = false, onToggle, onHelp, onSize }: {
+function ChangeBody({ item, seed, arrive, still = null, onView, about = true, open = false, onToggle, onHelp, onDismiss, onSize }: {
   item: ReviewItem;
   /**
    * The picture's last known box, so a change that arrives is drawn at once
@@ -392,6 +413,8 @@ function ChangeBody({ item, seed, arrive, still = null, onView, about = true, op
   onToggle?: () => void;
   /** A way to look closer, from the open details: its sheet over the card. */
   onHelp?: (to: SheetState) => void;
+  /** Take a mention out of Needs you without answering it. */
+  onDismiss?: () => void;
   /** The picture's box, each time it is laid out again. */
   onSize?: (box: PictureBox) => void;
 }): ReactNode {
@@ -577,7 +600,7 @@ function ChangeBody({ item, seed, arrive, still = null, onView, about = true, op
   const shown = [switching ? switching.from : null, view.shot].filter((k): k is number => k != null);
   // The summary is the change's own description, two lines of it at rest and
   // all of it open; the project's name is in the card's top row, not here.
-  const text = item.summary || item.line;
+  const text = wordsOf(item, t);
   const ready = live && !switching && (view.phase === 'sheet' || view.phase === 'live');
   const pills = { before: t('communities:review.compare.pillBefore'), after: t('communities:review.compare.pillAfter') };
   return (
@@ -594,14 +617,15 @@ function ChangeBody({ item, seed, arrive, still = null, onView, about = true, op
         {onToggle && !open ? (
           <button type="button" className="rf-summary" onClick={onToggle} aria-expanded={false} aria-controls="rf-about" data-rf-more="">
             <span className="rf-claim">{text}</span>
-            <span className="sr-only">{t(item.request ? 'communities:review.desc.showClosing' : 'communities:review.desc.show')}</span>
+            <span className="sr-only">{t(item.task ? 'communities:review.task.show' : item.request ? 'communities:review.desc.showClosing' : 'communities:review.desc.show')}</span>
           </button>
         ) : (
           <div className="rf-summary"><p className="rf-claim">{text}</p></div>
         )}
-        {open ? <Details item={item} onHelp={onHelp} /> : null}
+        {open ? <Details item={item} onHelp={onHelp} onDismiss={onDismiss} /> : null}
       </div>
       ) : null}
+      {item.picture.kind === 'none' ? (item.task?.box ? <TaskBox box={item.task.box} /> : null) : (
       <div ref={pictureRef} className="rf-picture" style={{ background: item.ground }} data-rf-picture="">
         {item.screens.length ? (
           <>
@@ -656,6 +680,7 @@ function ChangeBody({ item, seed, arrive, still = null, onView, about = true, op
           </div>
         )}
       </div>
+      )}
       {multi ? (
         <Strip
           item={item}
@@ -673,7 +698,7 @@ function ChangeBody({ item, seed, arrive, still = null, onView, about = true, op
 
 /* ── The run ──────────────────────────────────────────────────────────── */
 
-export function ReviewFlow({ items, error, onRetry, capped, onDone, doneLabel, onAnswered, onRetracted, onSettled, slug, placeholder = 'card', face = null, underList = false, header = 'communities', project, grows = false }: {
+export function ReviewFlow({ items, error, onRetry, capped, onDone, doneLabel, onAnswered, onRetracted, onSettled, onDismissed, slug, placeholder = 'card', face = null, underList = false, header = 'communities', project, grows = false }: {
   items: NeedsFeedItem[] | null;
   /** The votes could not be read: the page says so, over a button that calls `onRetry`. */
   error: boolean;
@@ -717,8 +742,11 @@ export function ReviewFlow({ items, error, onRetry, capped, onDone, doneLabel, o
    * copy of the feed and reads again.
    */
   onSettled?: (target: VoteTarget) => void;
+  /** A mention was taken out of Needs you without an answer. */
+  onDismissed?: () => void;
 }) {
   const t = useMessages('communities');
+  useMessages('messages');
   const anchorRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -747,7 +775,14 @@ export function ReviewFlow({ items, error, onRetry, capped, onDone, doneLabel, o
   const [done, setDone] = useState(false);
   const [votes, setVotes] = useState<Record<string, Vote>>({});
   const [skipped, setSkipped] = useState<Record<string, true>>({});
+  // Mentions taken out of Needs you from their card.
+  const [dismissed, setDismissed] = useState<Record<string, true>>({});
   const [sheet, setSheet] = useState<SheetState>('ask');
+  // Which Needs you this is, and where the person was in it if they left it
+  // by a card's button. Used once: the next visit starts at the top.
+  const where = slug || EVERY_PROJECT;
+  const came = useRef(keptPlace(where));
+  useEffect(() => { dropPlace(where); }, [where]);
   const views = useRef<Record<string, View>>({});
   const busy = useRef(false);
   // #6919: which way the next move slides the page. Back sets it just before
@@ -768,18 +803,20 @@ export function ReviewFlow({ items, error, onRetry, capped, onDone, doneLabel, o
   // is in, so `dark` changes what the run's stills are (#6820).
   const dark = usePageDark();
   // #65: in dark a screenshot's quiet cream ground is the card's dark one.
-  const shaped = useMemo(() => (items ? orderForReview(toReviewItems(items, shape)).map((it) => groundInMode(it, dark)) : null), [items, dark]);
-  // #6344: the items the run cannot draw (a group decision, competing
-  // changes, the bot's question). Each is decided on its own page, so when
-  // nothing else waits they are listed with a way there.
-  const onPage = useMemo(() => (items ? pageItems(items, t) : []), [items, t]);
+  const shaped = useMemo(() => (items ? orderForReview(toReviewItems(items, shape)).map((it) => {
+    const named = it.title || !it.task?.untitled ? it : { ...it, title: t(it.task.untitled.id, it.task.untitled.values) };
+    return groundInMode(named, dark);
+  }) : null), [items, dark, t]);
   // The first read fixes the run in the render that has it, so the page goes
   // from its placeholder to the votes with nothing drawn in between. It was
   // an effect after the paint, and "You're all caught up" showed for a moment
   // before the votes. A read that failed fixes nothing.
   if (shaped && !list && !error) {
+    // Back from a card's page: the run goes on from that card (./run-place.ts).
+    const back = backInRun(shaped, came.current);
     setList(shaped);
-    setIndex(Math.max(0, shaped.findIndex(votesHere)));
+    setIndex(back.index);
+    setSkipped(Object.fromEntries(back.skipped.map((key) => [key, true as const])));
   }
   useLayoutEffect(() => {
     if (!shaped || !list || error) return;
@@ -787,11 +824,11 @@ export function ReviewFlow({ items, error, onRetry, capped, onDone, doneLabel, o
     // opened while the page was up joins the end of the run; what the run
     // holds stays where it is, so a change you voted on or skipped is not
     // dealt again and the one on show does not move. With nothing on show
-    // (the empty line, the list of pages, the end) the page opens on the
-    // first change that arrived. A run that held nothing to vote on takes it
-    // in wherever it is drawn: a page must not go on saying nothing waits
-    // once a read has found something.
-    if (!grows && list.some(votesHere)) return;
+    // (the empty line, the end) the page opens on the first card that
+    // arrived. A run that held nothing takes it in wherever it is drawn: a
+    // page must not go on saying nothing waits once a read has found
+    // something.
+    if (!grows && list.length) return;
     const took = takeRead({ list, index, done, votes, skipped }, shaped);
     if (took.list === list) return;
     setList(took.list);
@@ -817,8 +854,15 @@ export function ReviewFlow({ items, error, onRetry, capped, onDone, doneLabel, o
   // The run is the feed as it came, the votes that decide first (#6199: the
   // vote-type chips that narrowed it are gone, Dec 2026).
   const run = list || [];
-  const passed = useMemo(() => ({ ...skipped, ...votes }), [skipped, votes]);
-  const item = run[index] && votesHere(run[index]) ? run[index] : null;
+  // What a later read no longer holds: answered elsewhere, or not asked any
+  // more. The run keeps its cards and its count, so nothing moves under the
+  // one on show; going on passes these over.
+  const gone = useMemo(() => {
+    const held = shaped ? new Set(shaped.map((it) => it.key)) : null;
+    return held && list ? Object.fromEntries(list.filter((it) => !held.has(it.key)).map((it) => [it.key, true as const])) : {};
+  }, [shaped, list]);
+  const passed = useMemo(() => ({ ...skipped, ...dismissed, ...gone, ...votes }), [skipped, dismissed, gone, votes]);
+  const item = run[index] || null;
   const leaving = from ? run[from.index] : null;
   // #6919: a change left behind, and a change ahead (where Next goes first).
   const prev = trailIndex(run, behind);
@@ -1000,6 +1044,31 @@ export function ReviewFlow({ items, error, onRetry, capped, onDone, doneLabel, o
     whenDone(sliding, settle, PUSH_MS);
   }, [from && from.index, index]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /* ── A card that opens its page ── */
+  // The way back is this run (./run-place.ts), and a mention's page opens at
+  // the message that named the person (group-chat.js revealInThread).
+  const openTask = () => {
+    if (!item?.task) return;
+    keepPlace(where, { at: item.key, order: run.map((it) => it.key), skipped: Object.keys({ ...skipped, ...dismissed }) });
+    if (item.task.reveal && item.app) {
+      (window as unknown as { GroupChat?: { revealInThread?: (slug: string, id: number) => void } }).GroupChat?.revealInThread?.(item.app.slug, item.task.reveal);
+    }
+  };
+  // Dismiss takes the mention out at once and goes on. If the server did not
+  // take it, it waits again, and a line says so.
+  const dismiss = () => {
+    const thread = item?.task?.dismiss;
+    if (!item || !thread || busy.current) return;
+    const key = item.key;
+    setDismissed((cur) => ({ ...cur, [key]: true }));
+    goTo(nextIndex(run, index, { ...passed, [key]: true }));
+    void postMentionDismiss(item.app.slug, thread).then((ok) => {
+      if (ok) { onDismissed?.(); return; }
+      setDismissed((cur) => { const copy = { ...cur }; delete copy[key]; return copy; });
+      (window as unknown as { PlatformUI?: { toast?: (text: string) => void } }).PlatformUI?.toast?.(t('messages:ai.named.dismissFailed'));
+    });
+  };
+
   /* ── Votes ── */
   const vote = async (v: Vote, reason?: string): Promise<boolean> => {
     if (!item) return false;
@@ -1057,7 +1126,7 @@ export function ReviewFlow({ items, error, onRetry, capped, onDone, doneLabel, o
   const finishAll = () => { stop(); setDone(true); };
   // From the end: the skipped changes again, from the first one waiting.
   const again = () => {
-    const first = run.findIndex((it) => votesHere(it) && !votes[it.key]);
+    const first = run.findIndex((it) => !votes[it.key] && !dismissed[it.key] && !gone[it.key]);
     if (first < 0) return;
     setSkipped({});
     setIndex(first);
@@ -1107,11 +1176,10 @@ export function ReviewFlow({ items, error, onRetry, capped, onDone, doneLabel, o
   };
   // The next change's stills are read ahead, so it lands at once.
   useEffect(() => { if (nextItem) readInks(nextItem.screens); }, [nextItem]);
-  // How far the run is: the changes still waiting after this one (Next's
-  // number, and the Communities badge's), and where this one stands in it.
-  const changes = run.filter(votesHere);
-  const after = item ? changes.filter((it) => it.key !== item.key && !passed[it.key]).length : 0;
-  const position = item ? changes.findIndex((it) => it.key === item.key) + 1 : 0;
+  // How far the run is: the cards still waiting after this one (Next's
+  // number), and where this one stands in it.
+  const after = item ? run.filter((it) => it.key !== item.key && !passed[it.key]).length : 0;
+  const position = item ? index + 1 : 0;
   // The card's back says where it goes: Home from Needs you, the project from
   // a project's own Needs you (its hub).
   const backName = t('communities:review.back.label', {
@@ -1138,7 +1206,7 @@ export function ReviewFlow({ items, error, onRetry, capped, onDone, doneLabel, o
       </div>
     );
   }
-  const waiting = run.filter((it) => skipped[it.key] && !votes[it.key]);
+  const waiting = run.filter((it) => skipped[it.key] && !votes[it.key] && !dismissed[it.key] && !gone[it.key]);
   if (done || (list && !item && Object.keys(votes).length)) {
     // Everything here had your vote or was skipped: the end, where the run
     // was. Skipped changes still wait, so then it is not done: they show as
@@ -1178,34 +1246,6 @@ export function ReviewFlow({ items, error, onRetry, capped, onDone, doneLabel, o
     );
   }
   if (!item) {
-    // #6344: the feed is not empty, but everything waiting on you (a group
-    // decision, competing changes, a question) is decided on its own page.
-    // List those rather than say nothing is waiting.
-    if (onPage.length) {
-      return (
-        <div ref={anchorRef} className="rf-run" data-review-flow="" data-needs-pages={onPage.length}>
-          <p className="rf-feed-note px-4 pt-3 pb-2 text-sm text-zinc-500 dark:text-zinc-400">{t('communities:reel.pages.note')}</p>
-          <GroupedList tone="plane" aria-label={t('communities:reel.pages.label')} data-needs-pages-list="">
-            {onPage.map((p) => (
-              <ListRow
-                key={p.key}
-                as="a"
-                href={p.href}
-                data-needs-page-row={p.key}
-                leading={(
-                  <span className="app-icon-tile workshop-reel-tile" data-icon={appIconKind(p.app as never)} aria-hidden="true">
-                    <AppIconContent app={p.app as never} />
-                  </span>
-                )}
-                title={p.title}
-                subtitle={t(PAGE_LABEL[p.kind], { project: p.app?.name || p.app?.slug || '' })}
-              />
-            ))}
-          </GroupedList>
-          <ProjectWaysIn slug={slug} project={project} />
-        </div>
-      );
-    }
     // One look draws this as good news with the ways on under it (./project-needs.tsx); every other, this line.
     return (
       <ProjectNeedsEmpty slug={slug} project={project} anchorRef={anchorRef}>
@@ -1241,7 +1281,7 @@ export function ReviewFlow({ items, error, onRetry, capped, onDone, doneLabel, o
             {item.app ? <span className="rf-top-name">{item.app.name}</span> : null}
             <span className="rf-top-pos" data-rf-pos={position}>
               <span aria-hidden="true">{'· '}</span>
-              {t('communities:review.top.position', { n: position, total: changes.length })}
+              {t('communities:review.top.position', { n: position, total: run.length })}
             </span>
           </p>
           <button
@@ -1249,7 +1289,7 @@ export function ReviewFlow({ items, error, onRetry, capped, onDone, doneLabel, o
             className="rf-round rf-bar-toggle"
             aria-expanded={desc}
             aria-controls="rf-about"
-            aria-label={item.request
+            aria-label={item.task ? (desc ? t('communities:review.task.hide') : t('communities:review.task.show')) : item.request
               ? (desc ? t('communities:review.desc.hideClosing') : t('communities:review.desc.showClosing'))
               : (desc ? t('communities:review.desc.hide') : t('communities:review.desc.show'))}
             onClick={toggleDesc}
@@ -1265,20 +1305,24 @@ export function ReviewFlow({ items, error, onRetry, capped, onDone, doneLabel, o
           <div className="rf-desc-wrap">
             <div className="rf-desc-dim" onClick={() => setSheet(votes[item.key] ? 'voted' : 'ask')} />
             <div className="rf-desc" id="rf-desc" data-rf-desc="">
-              <p className="rf-desc-text">{item.summary || item.line}</p>
+              <p className="rf-desc-text">{wordsOf(item, t)}</p>
+              {item.task?.about ? <p className="rf-desc-by">{t(item.task.about.id, item.task.about.values)}</p> : null}
               {item.author ? <p className="rf-desc-by">{t(item.request ? 'communities:review.desc.byClosing' : 'communities:review.desc.by', { name: item.author })}</p> : null}
               <div
                 className="rf-desc-foot"
               >
-                {item.app ? (
+                {item.task ? <a className="rf-desc-go" href={item.task.href}>{t(item.task.open)}</a> : item.app ? (
                   <a className="rf-desc-go" href={itemHref(item)}>{t(item.request ? 'communities:review.help.openRequest' : 'communities:review.more.open')}</a>
                 ) : null}
               </div>
+              {item.task && !item.task.talk ? null : (
               <nav className="rf-desc-help" aria-label={t('communities:review.help.label')} data-rf-desc-help="">
                 <button type="button" className="rf-help-row" data-rf-help="askq" onClick={() => help('askq')}><SparklesIcon aria-hidden="true" width={20} height={20} /><span>{t('communities:review.help.ask')}</span><ChevronRightIcon aria-hidden="true" width={18} height={18} /></button>
                 <button type="button" className="rf-help-row" data-rf-help="talk" onClick={() => help('talk')}><ChatIcon aria-hidden="true" width={20} height={20} /><span>{t('communities:review.help.talk')}</span><ChevronRightIcon aria-hidden="true" width={18} height={18} /></button>
-                {item.request ? null : <button type="button" className="rf-help-row" data-rf-help="try" onClick={() => help('try')}><PlayIcon aria-hidden="true" width={20} height={20} /><span>{t('communities:review.help.try')}</span><ChevronRightIcon aria-hidden="true" width={18} height={18} /></button>}
+                {item.request || item.task ? null : <button type="button" className="rf-help-row" data-rf-help="try" onClick={() => help('try')}><PlayIcon aria-hidden="true" width={20} height={20} /><span>{t('communities:review.help.try')}</span><ChevronRightIcon aria-hidden="true" width={18} height={18} /></button>}
+                {item.task?.dismiss ? <button type="button" className="rf-help-row" data-rf-dismiss="" title={t('messages:ai.named.dismissTitle')} onClick={dismiss}><XIcon aria-hidden="true" width={20} height={20} /><span>{t('messages:ai.named.dismiss')}</span></button> : null}
               </nav>
+              )}
             </div>
           </div>
         ) : null}
@@ -1298,6 +1342,7 @@ export function ReviewFlow({ items, error, onRetry, capped, onDone, doneLabel, o
               open={desc && !beside}
               onToggle={toggleDesc}
               onHelp={help}
+              onDismiss={dismiss}
               onView={(v) => { views.current[item.key] = v; }}
               onSize={(b) => { pictureBox.current = b; }}
             />
@@ -1310,6 +1355,7 @@ export function ReviewFlow({ items, error, onRetry, capped, onDone, doneLabel, o
           state={sheet}
           setState={setSheet}
           onVote={vote}
+          onOpen={openTask}
           onUndo={undo}
           onNext={goNext}
           hasNext={onward >= 0}
@@ -1376,7 +1422,7 @@ export function watchProjectFeed(slug: string, sink: ProjectFeedSink, beside: re
   try { demo = new URLSearchParams(location.search).get('demo') === '1' ? '?demo=1' : ''; } catch { /* no query */ }
   const read = () => {
     const mine = ++asked;
-    fetch(`/api/workshop/needs-feed${demo}`, { cache: 'no-cache', credentials: 'same-origin' })
+    fetch(`/api/workshop/needs-feed${demo ? `${demo}&cards=1` : '?cards=1'}`, { cache: 'no-cache', credentials: 'same-origin' })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((data) => {
         if (!live || mine !== asked) return;

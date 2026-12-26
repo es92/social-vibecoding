@@ -56,6 +56,7 @@ import {
 import { communityScopeStore, takeCounts } from './community-scope';
 import type { NeedsFeedItem } from './needs-reel';
 import { ReviewFlow, type Placeholder } from '../review-flow/review-flow';
+import { EVERY_PROJECT, keptPlace } from '../review-flow/run-place';
 import { keepNeedsShape, keptNeedsShape, type NeedsShape } from './needs-shape';
 import { useNeedsSeen } from './needs-seen';
 import { workshopStore } from './workshop-store.js';
@@ -106,7 +107,12 @@ export function WorkshopScreen() {
   // LOADING UNTIL A READ HAS ANSWERED, and only with nothing to draw: what the
   // last visit left stays up while it is read again. A visit that left the
   // page empty says nothing until this one's read has said the same.
-  const loading = state.open && (state.feed === null || (!!state.reading && state.feed.length === 0));
+  // Back from the page a card opened, that card may be answered: what the last
+  // visit left would show it again for a moment, so the read decides.
+  const back = useRef<boolean | null>(null);
+  if (!state.open) back.current = null;
+  else if (back.current === null) back.current = !!keptPlace(EVERY_PROJECT);
+  const loading = state.open && (state.feed === null || (!!state.reading && (state.feed.length === 0 || back.current === true)));
   const feed = loading ? null : state.feed;
   const standIn = useRef<Placeholder | null>(null);
   if (!state.open || feed) standIn.current = null;
@@ -145,6 +151,7 @@ export function WorkshopScreen() {
               onAnswered={({ on, id, epoch }) => (on === 'decision' ? workshopController.answeredGov(id) : workshopController.answered(id, epoch))}
               onRetracted={({ on, id }) => workshopController.retracted(id, on)}
               onSettled={({ on, id }) => (on === 'decision' ? workshopController.answeredGov(id) : workshopController.settled(id))}
+              onDismissed={() => void workshopController.refreshNeeds()}
             />
           </div>
         ) : null}
@@ -258,6 +265,14 @@ function takeCountsBody(data: any): void {
   if (data && data.counts && typeof data.counts === 'object') takeCounts(data.counts);
 }
 
+/**
+ * The address of the page's run: everything that waits on the viewer, as
+ * cards in order (src/services/needs-cards.js), in one read.
+ */
+function runPath(demo: string): string {
+  return `/api/workshop/needs-feed${demo ? `${demo}&` : '?'}cards=1`;
+}
+
 /** The feed read, or null when it failed. */
 async function feedFrom(res: Response | null): Promise<{ feed: NeedsFeedItem[]; capped: boolean } | null> {
   if (!res || !res.ok) return null;
@@ -265,7 +280,7 @@ async function feedFrom(res: Response | null): Promise<{ feed: NeedsFeedItem[]; 
   if (!data || !Array.isArray(data.items)) return null;
   // A vote to close or reopen a request is titled from its data (lib/vote-title.ts).
   const feed = stripAnswered(withVoteTitles(data.items as NeedsFeedItem[]));
-  return { feed, capped: Number(data.max) > 0 && feed.length >= Number(data.max) };
+  return { feed, capped: typeof data.capped === 'boolean' ? data.capped : Number(data.max) > 0 && feed.length >= Number(data.max) };
 }
 
 /**
@@ -369,7 +384,7 @@ export const workshopController = {
       // answer, not the worker's saved copy.
       const [countsRes, feedRes] = await Promise.all([
         fetch(`/api/workshop/counts${demo}`, { cache: 'no-cache' }).catch(() => null),
-        fetch(`/api/workshop/needs-feed${demo}`, { cache: 'no-cache' }).catch(() => null),
+        fetch(runPath(demo), { cache: 'no-cache' }).catch(() => null),
       ]);
       if (!workshopStore.get().open) return;
       await takeCountsFrom(countsRes);
@@ -417,23 +432,25 @@ export const workshopController = {
         : sharedJson(`/api/workshop/counts${demo}`);
       const [countsBody, feedRes] = await Promise.all([
         countsRead.catch(() => null),
-        fetch(`/api/workshop/needs-feed${demo}`, opts).catch(() => null),
+        fetch(runPath(demo), opts).catch(() => null),
       ]);
       takeCountsBody(countsBody);
       read = await feedFrom(feedRes);
       if (!workshopStore.get().open) return;
-      workshopStore.set({
-        feed: read ? read.feed : [],
-        reading: false,
-        feedError: !read,
-        feedCapped: read ? read.capped : false,
-      });
-      return;
+      if (read) {
+        workshopStore.set({ feed: read.feed, reading: false, feedError: false, feedCapped: read.capped });
+        return;
+      }
     } catch {
-      // The feed says it could not load, and offers the read again.
+      // Offline is a state, not a crash (below).
     }
     if (!workshopStore.get().open) return;
-    workshopStore.set({ feed: read ? read.feed : [], reading: false, feedError: !read, feedCapped: read ? read.capped : false });
+    // A READ THAT FAILED TAKES NOTHING AWAY. What the last visit left stays
+    // up, as it does when a quiet read fails, and the next one brings what is
+    // new. With nothing to keep the page says it could not load, and offers
+    // the read again.
+    const kept = workshopStore.get().feed || [];
+    workshopStore.set({ feed: kept, reading: false, feedError: kept.length === 0 });
   },
 };
 

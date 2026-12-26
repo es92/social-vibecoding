@@ -84,15 +84,15 @@ SELECT w.app_id, w.number, run.plan
 
 // $1 the changes' ids. What each waits on its author to fix: how many of the
 // checks that count failed, the first few by name with the reason stored, and
-// whether its preview did not build or it conflicts (ai-work.js THREADS_SQL
-// `needs_fix`, taken apart).
+// whether its preview did not build (and the reason stored) or it conflicts
+// (ai-work.js THREADS_SQL `needs_fix`, taken apart).
 const FIX_FACTS_SQL = `
 SELECT cs.id, cs.check_state,
        (cs.staging_url IS NULL AND cs.check_state = 'error' AND cs.check_error_detail IS NOT NULL) AS preview_failed,
        (cs.merge_conflict_state = 'failed'
         OR COALESCE(cs.integration_block_reasons ?| array['unresolvable','fork_head'], FALSE)
         OR cs.mergeability = 'conflict') AS conflict,
-       results.total, results.failed, results.failing
+       LEFT(cs.check_error_detail, 1200) AS why, results.total, results.failed, results.failing
   FROM chat_sessions cs
   LEFT JOIN LATERAL (
     SELECT COUNT(*)::int AS total,
@@ -158,7 +158,8 @@ function fixOf(row) {
     ...(row?.preview_failed === true ? { preview: true } : {}),
     ...(row?.conflict === true ? { conflict: true } : {}),
     ...(failing.length && row?.check_state === 'failing'
-      ? { box: { kind: 'checks', failing, more: Math.max(0, failed - failing.length) } } : {}),
+      ? { box: { kind: 'checks', failing, more: Math.max(0, failed - failing.length) } }
+      : row?.preview_failed === true && clip(row.why, LINE_MAX) ? { box: { kind: 'wrong', text: clip(row.why, MESSAGE_MAX) } } : {}),
   };
 }
 
