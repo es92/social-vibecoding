@@ -64,6 +64,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { reducedMotion } from '../../lib/reduced-motion';
+import { LoadingCard, type LoadingFace } from './loading-card';
 import { ProjectNeedsEmpty, ProjectWaysIn, useDescBeside } from './project-needs';
 
 import { GroupedList, ListRow } from '@/components/ui/grouped-list';
@@ -76,7 +77,9 @@ import { pushIsFor } from '../../lib/work-state';
 import { pacedReads } from '../ai/live';
 import { WORK_CHANGED_EVENT } from '../messages/bot-shared';
 import { AppIconContent, appIconKind } from '../apps/app-card-view';
+import { devWorkshopStore } from '../dev-board/card/cards-store';
 import { callAppView } from '../dev-board/card/fold';
+import { communityScopeStore } from '../workshop/community-scope';
 import type { NeedsFeedItem } from '../workshop/needs-reel';
 import { CompareSlider } from './compare';
 import { Illustration } from './illustrations';
@@ -172,6 +175,14 @@ function visibleBottom(page: HTMLElement, scroller: HTMLElement | null, safe: nu
   }
   return bottom;
 }
+
+/**
+ * What stands in the page while the first read is on its way, by what is
+ * likely to come: a vote's card, the page that says nothing waits (without
+ * its words), or nothing (on #needs, under a list that fills the screen).
+ */
+export type Placeholder = 'card' | 'empty' | 'none';
+
 /** The change page is never wider than this (app.css `.rf-page`). */
 const COLUMN = 520;
 
@@ -661,7 +672,7 @@ function ChangeBody({ item, seed, arrive, still = null, onView, about = true, op
 
 /* ── The run ──────────────────────────────────────────────────────────── */
 
-export function ReviewFlow({ items, error, capped, onDone, doneLabel, onAnswered, onRetracted, onSettled, slug, header = 'communities', project, grows = false }: {
+export function ReviewFlow({ items, error, capped, onDone, doneLabel, onAnswered, onRetracted, onSettled, slug, placeholder = 'card', face = null, underList = false, header = 'communities', project, grows = false }: {
   items: NeedsFeedItem[] | null;
   error: boolean;
   capped: boolean;
@@ -679,9 +690,16 @@ export function ReviewFlow({ items, error, capped, onDone, doneLabel, onAnswered
   /**
    * The run takes in what a later read of `items` adds (a project's own
    * Needs you, which reads again when a change's state moves): see the
-   * effect under `list`. Off, the run is what the first read held.
+   * effect under `list`. Off, the run is what the first read with a change
+   * to vote on held.
    */
   grows?: boolean;
+  /** What stands here while `items` is null. */
+  placeholder?: Placeholder;
+  /** The project a loading card names, when it can only be one. */
+  face?: LoadingFace | null;
+  /** A list leads the page and the card is under it, so the way back is the bar's (app.css `[data-rf-under-list]`). */
+  underList?: boolean;
   /**
    * Whose header the run sits under: Needs you's (#needs, the page left of
    * the Communities screen, One Home #6361), whose way back is Home, or a
@@ -752,20 +770,25 @@ export function ReviewFlow({ items, error, capped, onDone, doneLabel, onAnswered
   // changes, the bot's question). Each is decided on its own page, so when
   // nothing else waits they are listed with a way there.
   const onPage = useMemo(() => (items ? pageItems(items, t) : []), [items, t]);
-  useEffect(() => {
-    if (!shaped) return;
-    if (!list) {
-      setList(shaped);
-      setIndex(Math.max(0, shaped.findIndex(votesHere)));
-      return;
-    }
+  // The first read fixes the run in the render that has it, so the page goes
+  // from its placeholder to the votes with nothing drawn in between. It was
+  // an effect after the paint, and "You're all caught up" showed for a moment
+  // before the votes. A read that failed fixes nothing.
+  if (shaped && !list && !error) {
+    setList(shaped);
+    setIndex(Math.max(0, shaped.findIndex(votesHere)));
+  }
+  useLayoutEffect(() => {
+    if (!shaped || !list || error) return;
     // A LATER READ ADDS, AND NOTHING ELSE (model.ts takeRead). A vote that
     // opened while the page was up joins the end of the run; what the run
     // holds stays where it is, so a change you voted on or skipped is not
     // dealt again and the one on show does not move. With nothing on show
     // (the empty line, the list of pages, the end) the page opens on the
-    // first change that arrived.
-    if (!grows) return;
+    // first change that arrived. A run that held nothing to vote on takes it
+    // in wherever it is drawn: a page must not go on saying nothing waits
+    // once a read has found something.
+    if (!grows && list.some(votesHere)) return;
     const took = takeRead({ list, index, done, votes, skipped }, shaped);
     if (took.list === list) return;
     setList(took.list);
@@ -773,7 +796,7 @@ export function ReviewFlow({ items, error, capped, onDone, doneLabel, onAnswered
     setSheet('ask');
     setIndex(took.open);
     setDone(false);
-  }, [shaped, list]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [shaped, list, error]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A mode switch re-picks every picture the run already holds, without
   // dealing it again: its order, the change on show and your votes stay, and
@@ -803,21 +826,41 @@ export function ReviewFlow({ items, error, capped, onDone, doneLabel, onAnswered
   const onward = forward.index >= 0 ? forward.index : next;
   const hasPrev = prev.index >= 0;
   const open = !!item && !done;
+  // Nothing read yet: the placeholder stands in.
+  const loading = !error && !list && !items;
+  const placed = open || (loading && placeholder === 'card');
 
   // The card's room once it is up; again if the window or the pane changes.
   // It is read off the page as drawn, not assumed: where the card's top is,
   // and where the room it can use ends (visibleBottom), on a phone with its
   // tab bar underneath, on the iPhone Duo held sideways with the bar a column
   // at the side, in a short window and in the panel from 768px alike. The
-  // card fills it; the picture takes what its other parts leave.
+  // card fills it; the picture takes what its other parts leave. A loading
+  // card is measured the same way, so the vote arrives at its height.
   useLayoutEffect(() => {
     const page = pageRef.current;
-    if (!open || !page) return undefined;
-    const scroller = scrollerOf(page);
+    if (!placed || !page) return undefined;
+    let watched: HTMLElement | null = null;
+    const resized = typeof ResizeObserver === 'function' ? new ResizeObserver(() => measure()) : null;
+    // WHICH PANE SCROLLS IS ASKED EACH TIME. A project's page scrolls in
+    // another element under 768px than over it. Held from the first measure,
+    // the one it no longer scrolls in was only as tall as the card: each
+    // measure took the clearance off it, it shrank, and the card went down to
+    // its floor and stayed there until the window was wide again.
+    const pane = () => {
+      const now = scrollerOf(page);
+      if (now !== watched) {
+        if (resized && watched) resized.unobserve(watched);
+        watched = now;
+        if (resized && now) resized.observe(now);
+      }
+      return now;
+    };
     const measure = () => {
       // A hidden pane (the Communities screen keeps it mounted) has no top to
       // measure from: keep the last room, and measure again once it shows.
       if (!page.getClientRects().length) return;
+      const scroller = pane();
       const wide = isDesktopWidth();
       const safe = safeRef.current ? safeRef.current.offsetHeight : 0;
       // Where the card's top would be with its pane scrolled to the top.
@@ -841,8 +884,6 @@ export function ReviewFlow({ items, error, capped, onDone, doneLabel, onAnswered
     // of the window or the pane (a keyboard, a banner).
     const frame = window.requestAnimationFrame(measure);
     window.addEventListener('resize', measure);
-    const resized = typeof ResizeObserver === 'function' && scroller ? new ResizeObserver(() => measure()) : null;
-    if (resized && scroller) resized.observe(scroller);
     // And when a hidden pane comes back into view.
     const seen = typeof IntersectionObserver === 'function'
       ? new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) measure(); })
@@ -854,13 +895,19 @@ export function ReviewFlow({ items, error, capped, onDone, doneLabel, onAnswered
       if (resized) resized.disconnect();
       if (seen) seen.disconnect();
     };
-  }, [open, beside]);
+  }, [placed, loading, beside]);
 
-  // The run comes up in the pane: the page fades in.
+  // The run comes up in the pane: the page fades in. Not over its own
+  // placeholder, whose place it takes: the card would blink out first.
+  const stoodIn = useRef(false);
   useLayoutEffect(() => {
-    if (!open || !pageRef.current || reducedMotion()) return;
+    if (loading) { stoodIn.current = true; return; }
+    if (!open || !pageRef.current) return;
+    const over = stoodIn.current;
+    stoodIn.current = false;
+    if (over || reducedMotion()) return;
     pageRef.current.animate([{ opacity: 0 }, { opacity: 1 }], { duration: OPEN_MS, easing: EASE });
-  }, [open]);
+  }, [open, loading]);
 
   /* ── Swipe down: the next change, without a vote ── */
   // A downward drag on the page, never on the picture or a control, moves on
@@ -1072,8 +1119,14 @@ export function ReviewFlow({ items, error, capped, onDone, doneLabel, onAnswered
   if (error) {
     return <p className="rf-feed-note px-4 pt-3 text-sm text-zinc-500 dark:text-zinc-400" data-needs-error="">{t('communities:reel.error')}</p>;
   }
-  if (!items && !list) {
-    return <div ref={anchorRef} className="rf-run rf-loading" data-review-flow="" aria-busy="true" aria-label={t('communities:reel.loading')} />;
+  if (loading) {
+    const goesTo = header === 'project' && project ? t('communities:review.back.label', { place: project }) : backName;
+    return (
+      <div ref={anchorRef} className="rf-run rf-loading" data-review-flow="" aria-busy="true" aria-label={t('communities:reel.loading')}>
+        {placeholder === 'card' ? <LoadingCard pageRef={pageRef} safeRef={safeRef} beside={beside} underList={underList} app={face} backName={goesTo} onBack={onDone} /> : null}
+        {placeholder === 'empty' ? <ProjectNeedsEmpty slug={slug} project={project} anchorRef={anchorRef} loading /> : null}
+      </div>
+    );
   }
   const waiting = run.filter((it) => skipped[it.key] && !votes[it.key]);
   if (done || (list && !item && Object.keys(votes).length)) {
@@ -1117,11 +1170,8 @@ export function ReviewFlow({ items, error, capped, onDone, doneLabel, onAnswered
   if (!item) {
     // #6344: the feed is not empty, but everything waiting on you (a group
     // decision, competing changes, a question) is decided on its own page.
-    // List those rather than say nothing is waiting. A feed that also holds
-    // a change is about to open on it once the run is fixed, so until then it
-    // keeps the frame it drew before.
-    const pagesOnly = list !== null || !shaped?.some(votesHere);
-    if (onPage.length && pagesOnly) {
+    // List those rather than say nothing is waiting.
+    if (onPage.length) {
       return (
         <div ref={anchorRef} className="rf-run" data-review-flow="" data-needs-pages={onPage.length}>
           <p className="rf-feed-note px-4 pt-3 pb-2 text-sm text-zinc-500 dark:text-zinc-400">{t('communities:reel.pages.note')}</p>
@@ -1155,7 +1205,7 @@ export function ReviewFlow({ items, error, capped, onDone, doneLabel, onAnswered
   }
 
   const page = open ? (
-    <div className="rf-page-wrap" data-rf-page="" data-rf-beside={beside ? '' : undefined}>
+    <div className="rf-page-wrap" data-rf-page="" data-rf-beside={beside ? '' : undefined} data-rf-under-list={underList ? '' : undefined}>
       <div
         ref={pageRef}
         className="rf-page"
@@ -1377,6 +1427,26 @@ export function ProjectReviewFlow({ slug, onDone, project, beside = [] }: {
     items: (list) => { setFeed({ slug, items: list }); setFailed(null); },
     failed: () => setFailed(slug),
   }, others ? others.split(',') : []), [slug, others]);
+  // What to stand in while the first read is on its way, settled as the page
+  // opens: the page that says nothing waits when the project's own page, read
+  // just before, has nothing waiting on you and its community's other apps
+  // are counted at none; anything else is a vote's card. The card names the
+  // project, unless there are other apps, whose vote may be the first.
+  const ahead = useMemo(() => {
+    const known = communityScopeStore.get().info;
+    const page = devWorkshopStore.get();
+    const waiting = page.slug === slug && !page.loading ? (page.queue || []).length : known[slug]?.owedCount;
+    const none = waiting === 0 && beside.every((s) => known[s]?.owedCount === 0);
+    const here = known[slug];
+    return {
+      placeholder: (none ? 'empty' : 'card') as Placeholder,
+      face: beside.length ? null : {
+        slug,
+        name: here?.name || project || slug,
+        ...(here ? { icon_url: here.iconUrl || null, icon_emoji: here.iconEmoji || null } : null),
+      },
+    };
+  }, [slug, others]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="rf-project" data-rf-project={slug}>
       <ReviewFlow
@@ -1388,6 +1458,8 @@ export function ProjectReviewFlow({ slug, onDone, project, beside = [] }: {
         doneLabel={t('communities:review.end.backToProject')}
         header="project"
         slug={slug}
+        placeholder={ahead.placeholder}
+        face={ahead.face}
         project={project}
         grows
       />

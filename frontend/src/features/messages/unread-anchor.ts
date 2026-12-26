@@ -269,7 +269,7 @@ function sameView(a: UnreadView, b: UnreadView): boolean {
  *
  * Only a scroll MOVES the line for the banner. A commit can shift it with
  * nobody scrolling (older messages drawn above it, then the scroller put
- * back a frame later), and that is not the reader reaching it.
+ * back), and that is not the reader reaching it.
  *
  * `slack` is how near the bottom counts as at it: the allowance the
  * transcript itself follows new messages within, so the button is up
@@ -464,6 +464,15 @@ export interface LineHoldEnv {
   clearTimeout?: (id: never) => void;
 }
 
+/**
+ * A hold on the line: call it to end it. `settle` puts the line back where
+ * the opening put it now, and says whether the hold still lasts.
+ */
+export interface LineHold {
+  (): void;
+  settle(): boolean;
+}
+
 const READER_INPUT = ['touchstart', 'wheel', 'keydown', 'mousedown'] as const;
 
 /**
@@ -474,16 +483,20 @@ const READER_INPUT = ['touchstart', 'wheel', 'keydown', 'mousedown'] as const;
  * the rows moves the scroller by however far the line moved.
  *
  * It ends at the reader's first touch, wheel, key or click in the
- * transcript, at any scroll that is not its own (a send taking the reader
- * to the bottom, Jump to latest, the browser's own anchoring), when the
- * line is gone, or after `ms`. Returns the end, to call early.
+ * transcript, at any scroll that takes the line from its place (a send
+ * taking the reader to the bottom, Jump to latest), when the line is gone,
+ * or after `ms`. A browser that keeps the line in its place by itself
+ * (Chrome's scroll anchoring) scrolls without moving it, and the hold goes
+ * on. Returns the end, to call early, with `settle` for a caller that has
+ * just drawn rows above the line and cannot wait for their sizes: a scroll
+ * event comes first, and with the line moved it would end the hold.
  */
 export function attachLineHold(
   el: HTMLElement,
   line: HTMLElement,
   env: LineHoldEnv = globalThis as unknown as LineHoldEnv,
   ms: number = LINE_HOLD_MS,
-): () => void {
+): LineHold {
   const offset = () => line.getBoundingClientRect().top - el.getBoundingClientRect().top;
   const want = offset();
   let expected = el.scrollTop;
@@ -501,15 +514,17 @@ export function attachLineHold(
     if (timer !== null) env.clearTimeout?.(timer as never);
   };
   const settle = () => {
-    if (done) return;
-    if ((line as { isConnected?: boolean }).isConnected === false) { stop(); return; }
+    if (done) return false;
+    if ((line as { isConnected?: boolean }).isConnected === false) { stop(); return false; }
     const drift = offset() - want;
-    if (Math.abs(drift) < 1) return;
-    el.scrollTop += drift;
+    if (Math.abs(drift) >= 1) el.scrollTop += drift;
     expected = el.scrollTop;
+    return true;
   };
   function onScroll() {
-    if (Math.abs(el.scrollTop - expected) > 1) stop();
+    if (Math.abs(el.scrollTop - expected) <= 1) return;
+    if (Math.abs(offset() - want) > 1) stop();
+    else expected = el.scrollTop;
   }
   for (const type of READER_INPUT) el.addEventListener(type, stop, { passive: true });
   el.addEventListener('scroll', onScroll, { passive: true });
@@ -530,22 +545,26 @@ export function attachLineHold(
     }
   }
   if (typeof env.setTimeout === 'function') timer = env.setTimeout(stop, ms);
-  return stop;
+  return Object.assign(stop, { settle });
 }
 
 /**
  * attachLineHold for the transcript on screen: `hold` starts one (ending
- * the last), and another conversation or unmounting ends it.
+ * the last), `settle` settles it (false with none), and another conversation
+ * or unmounting ends it.
  */
-export function useLineHold(conversation: number | null): (el: HTMLElement, line: HTMLElement) => void {
-  const current = useRef<(() => void) | null>(null);
+export function useLineHold(conversation: number | null): { hold: (el: HTMLElement, line: HTMLElement) => void; settle: () => boolean } {
+  const current = useRef<LineHold | null>(null);
   useIsomorphicLayoutEffect(() => () => {
     current.current?.();
     current.current = null;
   }, [conversation]);
-  return useRef((el: HTMLElement, line: HTMLElement) => {
-    current.current?.();
-    current.current = attachLineHold(el, line);
+  return useRef({
+    hold: (el: HTMLElement, line: HTMLElement) => {
+      current.current?.();
+      current.current = attachLineHold(el, line);
+    },
+    settle: () => current.current?.settle() ?? false,
   }).current;
 }
 

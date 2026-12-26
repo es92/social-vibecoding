@@ -177,10 +177,11 @@ export function useThreadReturn(
     const back = takeThreadReturn(rootId);
     if (!back || back.pinned) return;
     // The thread's follow (./stick-to-bottom.ts) reads its own scroll events:
-    // one landing at or past where it last followed to re-pins it, and the
-    // rows still sizing would then carry the reader back to the newest
-    // reply. The scroll this makes is the reader's place, not a follow: the
-    // listener added after the follow's own keeps it unpinned for it.
+    // one landing near the end pins it, which a place further up can be while
+    // the rows below it are not at their size yet, and those rows would then
+    // carry the reader back to the newest reply. The scroll this makes is
+    // the reader's place, not a follow: the listener added after the
+    // follow's own keeps it unpinned for it.
     const frame = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (fn: () => void) => setTimeout(fn, 16);
     const place = (go: () => void) => {
       pinned.current = false;

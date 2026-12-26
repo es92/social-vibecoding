@@ -331,6 +331,14 @@
     "text": "Nothing of this kind yet.",
     "description": "Shown in the notifications sheet when a kind filter (Votes, Mentions & replies or Invites) on the All filter has nothing in it among the notifications loaded so far."
   },
+  "sheet.loading": {
+    "text": "Loading your notifications",
+    "description": "Read out by a screen reader on the notifications sheet while its list is read for the first time. Sighted people see grey shapes where the rows will be."
+  },
+  "sheet.failed": {
+    "text": "Couldn’t load your notifications.",
+    "description": "Shown in the notifications sheet in place of its list when the list could not be read, for example with no connection. A Try again button stands under it."
+  },
   "sheet.search.placeholder": {
     "text": "Search notifications…",
     "description": "Placeholder and accessible name of the search field between the title and the filter buttons in the notifications sheet. It narrows the notifications, or the threads on the Recent threads filter, already loaded to those whose project, kind or subject matches."

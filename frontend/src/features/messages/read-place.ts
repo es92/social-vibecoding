@@ -50,7 +50,7 @@ interface Scroller extends Box {
   scrollTop: number;
   scrollHeight: number;
   clientHeight: number;
-  querySelectorAll(selector: string): ArrayLike<Box & { id: string }>;
+  querySelectorAll(selector: string): ArrayLike<Box & { id: string; isConnected?: boolean }>;
   querySelector(selector: string): (Box & { id: string }) | null;
 }
 
@@ -87,6 +87,43 @@ export function goToPlace(scroller: Scroller, place: ReadPlace): boolean {
   const max = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
   scroller.scrollTop = Math.max(0, Math.min(max, scroller.scrollTop + delta));
   return true;
+}
+
+/** What `keepPlace` reads of the row a list of older rows is drawn under. */
+interface Marker { compareDocumentPosition(other: unknown): number }
+
+/** Node.DOCUMENT_POSITION_FOLLOWING, where there is no Node (a test's stand-in). */
+const FOLLOWING = 4;
+
+/**
+ * Take where the rows in view are, just before an older page is drawn above
+ * them; the function returned puts them back there once it is.
+ *
+ * By their place on screen and not by how much taller the content became:
+ * Chrome keeps the reader's place by itself when rows arrive above it (scroll
+ * anchoring) and Safari does not, so adding the new height moved the reader
+ * twice in Chrome, past messages they had not read. Measured, what is left to
+ * move is nothing in Chrome and the whole page in Safari.
+ *
+ * By a row's BOTTOM: the first row loses its sender's line when the page above
+ * ends with the same sender, and the words under that line stay where they
+ * are. The rows from the first in view down are all kept, because a card can
+ * be folded into a run that starts on the older page; the first still drawn
+ * is measured. `after` leaves out the rows above it: a reply thread's older
+ * replies are drawn under the message it hangs off, which does not move.
+ */
+export function keepPlace(scroller: Scroller, after: Marker | null = null): () => void {
+  const bottomOf = (row: Box) => row.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top;
+  const kept = Array.from(scroller.querySelectorAll(`[id^="${ROW_PREFIX}"]`))
+    .filter((row) => !after || !!(after.compareDocumentPosition(row) & FOLLOWING))
+    .map((row) => ({ row, bottom: bottomOf(row) }))
+    .filter(({ bottom }) => bottom > 0);
+  return () => {
+    const still = kept.find(({ row }) => row.isConnected !== false);
+    if (!still) return;
+    const drift = bottomOf(still.row) - still.bottom;
+    if (Math.abs(drift) >= 1) scroller.scrollTop += drift;
+  };
 }
 
 /** Pure: a place kept in a state under `key`, for `id` (its `field`), or null. */

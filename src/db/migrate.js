@@ -10205,6 +10205,17 @@ async function seedStagingScrollTestThread(pool) {
        DO NOTHING`,
       [conversationId, member.id, other.id]
     );
+    // The member has read up to line 81, so the 49 lines after it are one
+    // short of the newest page: the thread opens at its "New" line near the
+    // top of that page, and the page before it loads at once above the line
+    // (the shots of the view staying there). Only where nothing was read yet.
+    await pool.query(
+      `UPDATE conversation_members SET last_read_message_id = (
+          SELECT id FROM conversation_messages
+           WHERE conversation_id = $1 AND idempotency_key = 'staging-scroll-81' LIMIT 1)
+        WHERE conversation_id = $1 AND user_id = $2 AND last_read_message_id IS NULL`,
+      [conversationId, member.id]
+    );
     if (inserted.rowCount > 0) {
       log.info('db', 'Staging scroll-test thread seeded', {
         conversationId, inserted: inserted.rowCount,

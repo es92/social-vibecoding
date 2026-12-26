@@ -76,13 +76,22 @@
  * whole history. A topic that others were merged into draws one card in its
  * history for each, where the merge happened (./merged-topic-card.tsx),
  * handed to the history as markers: nothing was posted for them.
+ *
+ * WHILE IT LOADS, THE CHANNEL HAS ITS OWN SHAPE from the first frame: the
+ * room of its line and its figures, and the white sheet with the rows of
+ * messages still to come (../../group-chat/transcript-loading.tsx). The sheet
+ * is drawn here until the group chat's pane is mounted in its host, and then
+ * by the pane itself, in the same place.
  */
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 
+import { Button } from '@/components/ui/button';
 import { XIcon } from '@/components/ui/icons';
-import { type CommunityPayload, type PlaceChannel } from './community-card';
-import { AppReplyThreadPane, ChannelLoading } from '../../messages';
+import { Skeleton } from '@/components/ui/skeleton';
+import { communityFailed, reloadCommunity, type CommunityPayload, type PlaceChannel } from './community-card';
+import { TranscriptLoading } from '../../group-chat/transcript-loading';
+import { AppReplyThreadPane } from '../../messages';
 import { closeThread } from '../../messages/store';
 import { navStore } from '../../nav/nav-store.js';
 import { registerLevel } from '../../workshop/tab-ladder';
@@ -94,7 +103,7 @@ import { devWorkshopStore } from '../card/cards-store';
 import type { TranscriptMarker } from '../../group-chat/transcript-store';
 import { channelPlace, channelsOf, findChannel, mergedInto, type PlaceKey } from './places';
 import { TopicHead } from './topic-head';
-import { TopicFigures } from './topic-figures';
+import { TopicFigures, TopicFiguresLoading } from './topic-figures';
 import { TopicSignals } from './topic-signals';
 import { PHONE_QUERY } from '../../../lib/layout';
 
@@ -179,7 +188,7 @@ function TopicChannelPlace({ slug, name, data, handle, onPlace }: {
   onPlace?: (key: PlaceKey) => void;
 }): ReactNode {
   const t = useMessages('project');
-  if (!data) return <ChannelLoading />;
+  if (!data) return <TopicChannelLoading slug={slug} handle={handle} />;
   const topic = findChannel(data.places, handle);
   if (!topic || topic.kind !== 'topic' || topic.id == null) {
     return (
@@ -192,6 +201,44 @@ function TopicChannelPlace({ slug, name, data, handle, onPlace }: {
   // membership, which the composer asks for on its first send (join_required).
   const readOnly = !data.channel;
   return <TopicChannel key={topic.id} slug={slug} name={name} data={data} topic={topic} readOnly={readOnly} onPlace={onPlace} />;
+}
+
+/**
+ * The channel before the project's record is read: the topic is known by its
+ * handle alone, so its line is a bar, and its figures have room only if this
+ * device has drawn them before. When the record cannot be read, the sheet
+ * says so, with a way to try again.
+ */
+function TopicChannelLoading({ slug, handle }: { slug: string; handle: string }): ReactNode {
+  const t = useMessages('project');
+  const [, again] = useReducer((n: number) => n + 1, 0);
+  const failed = communityFailed(slug);
+  return (
+    <section className="dev-ws-discussion dev-ws-topic-channel" data-topic-channel-loading={failed ? undefined : handle} aria-label={`#${handle}`}>
+      {failed ? null : (
+        <>
+          <div className="dev-ws-topic-head"><Skeleton shape="muted" className="my-1 w-44" /></div>
+          <TopicFiguresLoading slug={slug} handle={handle} ids={null} />
+        </>
+      )}
+      <div className="dev-ws-topic-sheet dc-lift dc-lift-session">
+        {failed ? (
+          <div className="px-4 py-8 text-center text-sm text-zinc-500 dark:text-zinc-400" role="alert" data-topic-channel-failed="">
+            <p>{t('project:discussion.topic.failed')}</p>
+            <Button
+              variant="neutral"
+              size="sm"
+              ink="neutral"
+              className="mt-3"
+              onClick={() => { void reloadCommunity(slug); again(); }}
+            >
+              {t('core:common.tryAgain')}
+            </Button>
+          </div>
+        ) : <TranscriptLoading />}
+      </div>
+    </section>
+  );
 }
 
 function TopicChannel({ slug, name, data, topic, readOnly, onPlace }: {
@@ -377,6 +424,10 @@ function TopicChannel({ slug, name, data, topic, readOnly, onPlace }: {
       {/* The host's class string is constant and its subtree is the group
           chat's: the one-owner rule, satisfied at this boundary. */}
       <div ref={host} className="dev-ws-discussion-host dev-ws-topic-host" data-topic-channel={topic.id} />
+      {/* The sheet until the pane is in the host, which is mounted after this
+          is first drawn: app.css shows one or the other, by whether the host
+          is empty, so neither is ever drawn without the other's place. */}
+      <div className="dev-ws-topic-sheet dc-lift dc-lift-session"><TranscriptLoading /></div>
       {thread ? (
         <AppReplyThreadPane
           key={`${thread.rootId}:${thread.key}`}

@@ -1480,7 +1480,7 @@ test('Needs you, while it is read, is its rows\' placeholder; folded, searched, 
   const reading = render({});
   // One element for all of them, said once to a screen reader. The first
   // render is the prerender's: it has no numbers, so app.css gives it no height.
-  assert.match(reading.needs, /<div class="board-card-fold" data-fold="open" data-wait=""><div class="board-card-fold-in"><div class="pt-1"><div class="sr-only" role="status">Reading needs<\/div><div class="animate-pulse needs-wait [^"]*" aria-hidden="true" data-needs-wait=""><\/div><\/div><\/div><\/div>/);
+  assert.match(reading.needs, /<div class="board-card-fold" data-fold="open" data-wait=""><div class="board-card-fold-in"><div class="pt-1"><div class="sr-only" role="status">Reading needs<\/div><div class="needs-wait animate-none [^"]*" aria-hidden="true" data-needs-wait=""><\/div><\/div><\/div><\/div>/);
   assert.equal((reading.html.match(/data-needs-wait/g) || []).length, 1, 'Needs you\'s alone: every other section being read is its head');
   assert.match(reading.html, /data-ai-sheet="needs" data-board-card="shut"/, 'there is nothing to open or fold yet');
   assert.doesNotMatch(reading.needs, /data-board-card-toggle/);
@@ -1597,6 +1597,26 @@ test('the numbers are one account\'s, a sign-out removes them, and app.js draws 
     m.keepNeedsRows('all', { two: 1, three: 0, more: false });
     assert.deepEqual(kept(), { scope: B, lists: { all: '1,0,0' } });
 
+    // One answer does while the same person is signed in, since React asks at
+    // every render; somebody else signed in, or a new number, and it is read again.
+    let reads = 0;
+    const counted = (scope, id) => {
+      as(scope);
+      globalThis.document = { get cookie() { reads += 1; return `usernode_api_scope=${scope}`; } };
+      globalThis.window.App = { user: { id } };
+    };
+    counted(B, 2);
+    assert.equal(m.answer('all'), '1,0,0');
+    const once = reads;
+    assert.equal(m.answer('all'), '1,0,0');
+    assert.equal(reads, once, 'not read again');
+    assert.equal(m.answer('app:garden'), 'unknown', 'another list has its own answer');
+    m.keepNeedsRows('all', { two: 0, three: 0, more: false });
+    assert.equal(m.answer('all'), '0,0,0', 'a new number');
+    counted(A, 1);
+    assert.equal(m.answer('all'), 'unknown', 'another account: none of it');
+    counted(B, 2);
+
     // The lists drawn longest ago go first.
     for (let i = 0; i < 60; i += 1) m.keepNeedsRows(`app:p${i}`, { two: 1, three: 0, more: false });
     assert.equal(Object.keys(kept().lists).length, 40);
@@ -1610,7 +1630,11 @@ test('the numbers are one account\'s, a sign-out removes them, and app.js draws 
 });
 
 test('each list says which number is its own, and none while another project\'s rows are still drawn', () => {
-  assert.match(read('frontend/src/features/ai/lists.tsx'), /waits=\{\{ list: \[ALL_THREADS, \.\.\.lines\.picked\]\.join\(' '\) \}\}/, 'All workshop threads, and each choice of projects');
+  assert.match(read('frontend/src/features/ai/lists.tsx'), /waits=\{\{ list: \[ALL_THREADS, \.\.\.lines\.picked\]\.join\(' '\), prerendered: true \}\}/, 'All workshop threads, and each choice of projects');
+  // Its first render is the document's, and no render of its own follows it:
+  // the list is in every page's document, so every cold load would draw it twice.
+  const rows = read(ROWS);
+  assert.doesNotMatch(rows.replace(/\/\*[\s\S]*?\*\//g, ''), /useSyncExternalStore|useState|useLayoutEffect/);
   // The rows change after the project's name does: until they agree nothing is drawn or kept.
   assert.match(read('frontend/src/features/dev-board/list/board-list.tsx'), /waits=\{\{ list: signedIn && v\.slug === slug \? `app:\$\{slug\}\$\{yoursOn \? ' yours' : ''\}` : null, guess: baseNeeds \}\}/);
   const css = read('public/css/app.css');

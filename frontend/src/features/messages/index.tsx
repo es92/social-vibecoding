@@ -11,6 +11,7 @@ import {
   ArrowsPointingInIcon, ArrowsPointingOutIcon, ChevronLeftIcon, EllipsisHorizontalIcon, ListBulletIcon,
   LockIcon, SearchIcon, UserGroupIcon, XIcon,
 } from '@/components/ui/icons';
+import { Button } from '@/components/ui/button';
 import { useListButton } from '../ai/list-closed';
 import { GroupedList, ListRow, ListRowMeta } from '@/components/ui/grouped-list';
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton';
@@ -104,7 +105,8 @@ import {
   returnPlaceSpent,
   type ComposerScope,
 } from './store';
-import { goToPlace, keepConversationRead, placeIn } from './read-place';
+import { goToPlace, keepConversationRead, keepPlace, placeIn } from './read-place';
+import { ComposerLoading, HeadLoading, LineLoading, MessagesLoading, PrivateThreadLoading, RepliesLoading, ThreadRootLoading } from './messages-loading';
 import { typingLine } from './typing-line';
 import { BotWorkingCard, typingBesides, workingBot } from './bot-working';
 import { DesignPane, DesignViewSwitch, isDesignRoot, isDesignThread, setDesignView, useDesignView } from './design-pane';
@@ -651,7 +653,7 @@ function ConversationList({ drawer = false }: {
         }}
       >
         {snap.loadingList && !snap.listLoaded ? <ConversationRowSkeleton /> : null}
-        {snap.error ? <div className={snap.errorOffline ? 'messages-state' : 'messages-state messages-state-error'}><p>{snap.error}</p><button type="button" onClick={() => void loadConversations(true)}>{t('core:common.tryAgain')}</button></div> : null}
+        {snap.error ? <div className={snap.errorOffline ? 'messages-state' : 'messages-state messages-state-error'}><p>{snap.error}</p><Button variant="unstyled" size="none" ink="none" type="button" onClick={() => void loadConversations(true)}>{t('core:common.tryAgain')}</Button></div> : null}
         {/* Nothing in the list: what the list draws, not what was read.
             #general is always read (every account is in it) and is drawn on
             Homeroom's hub, never here (./inbox.ts), so a new account's
@@ -851,7 +853,7 @@ function ThreadHeader() {
   // Another conversation is another header: a menu left open does not follow.
   useEffect(() => { menu.close(); }, [active?.id]);
   const peer = active ? conversationPeer(active) : null;
-  if (!active) return null;
+  if (!active) return snap.loadingThread ? <HeadLoading /> : null;
   async function blockPeer() {
     if (!peer) return;
     // The menu goes first and focus returns to the ⋯, so the confirm below
@@ -1233,7 +1235,8 @@ function ConversationThread({ embedded = false }: { embedded?: boolean } = {}) {
   // them there (./stick-to-bottom.ts).
   const pinned = useStickToBottom(scroller, !snap.nextAfter);
   const previousLast = useRef<number | null>(null);
-  const initialScroll = useRef<number | null>(null);
+  // Puts back what was in view before an older page was drawn (older(), below).
+  const initialScroll = useRef<(() => void) | null>(null);
   // Whether this conversation was last drawn as a linked window (#2387).
   const wasWindow = useRef(false);
   const conversationId = snap.route.conversationId;
@@ -1267,11 +1270,20 @@ function ConversationThread({ embedded = false }: { embedded?: boolean } = {}) {
   const viewerId = typeof window !== 'undefined' ? Number(window.App?.user?.id) || 0 : 0;
   const unreadRows = useMemo(() => snap.messages.map((message) => messageRow(message, viewerId)), [snap.messages, viewerId]);
   const lineAt = mark ? firstUnreadId(unreadRows, mark.lastReadId) : null;
-  const holdLine = useLineHold(conversationId);
+  const { hold: holdLine, settle: settleLine } = useLineHold(conversationId);
   useIsomorphicLayoutEffect(() => {
     if (!conversationId) return;
     previousLast.current = null; initialScroll.current = null; pinned.current = true; wasWindow.current = false;
   }, [conversationId]);
+  // A conversation read and found empty: a refresh of it re-reads it
+  // silently, as a refresh of one with messages does, and the line that says
+  // it is empty stays.
+  const foundEmpty = useRef<number | null>(null);
+  useIsomorphicLayoutEffect(() => {
+    if (snap.loadingThread && snap.active?.id === conversationId && foundEmpty.current === conversationId) return;
+    foundEmpty.current = conversationId && !snap.loadingThread && !snap.threadError
+      && snap.active?.id === conversationId && !snap.messages.length ? conversationId : null;
+  }, [conversationId, snap.loadingThread, snap.threadError, snap.active, snap.messages]);
 
   // A layout effect, so the scroll lands before the new rows are painted and
   // `pinned` is read before any scroll event can report the grown content.
@@ -1347,6 +1359,21 @@ function ConversationThread({ embedded = false }: { embedded?: boolean } = {}) {
     previousLast.current = last;
   }, [snap.messages, focusId, snap.nextAfter]);
 
+  // And a reader who is not at the bottom stays where they are when an older
+  // page is drawn above them: on the "New" line while it is held where the
+  // opening put it (it can move up to an earlier message the page brought),
+  // else on the messages that were in view. In the same commit, so nothing
+  // is painted out of place and no scroll event reports it. A line still
+  // near the top may have its first message on the page before: with nothing
+  // scrolled, that page is asked for here.
+  useIsomorphicLayoutEffect(() => {
+    const putBack = initialScroll.current;
+    initialScroll.current = null;
+    if (pinned.current) return;
+    if (!settleLine()) putBack?.();
+    else if (putBack) maybeLoadOlder();
+  }, [snap.messages]);
+
   // 14 Dec 2026: where this conversation is read, kept in the top window's
   // history entry a moment after the reader stops scrolling, for Back or
   // Forward to return to (./read-place.ts). At the end only while the
@@ -1385,15 +1412,8 @@ function ConversationThread({ embedded = false }: { embedded?: boolean } = {}) {
     toLatest();
   };
 
-  async function older() {
-    const el = scroller.current;
-    if (el) initialScroll.current = el.scrollHeight;
-    const ok = await loadOlder();
-    requestAnimationFrame(() => {
-      if (el && initialScroll.current !== null) el.scrollTop += el.scrollHeight - initialScroll.current;
-      initialScroll.current = null;
-    });
-    return ok;
+  function older() {
+    return loadOlder(() => { initialScroll.current = scroller.current ? keepPlace(scroller.current) : null; });
   }
 
   // #5019: scrolling up near the top reads the previous page in, one at a
@@ -1475,6 +1495,8 @@ function ConversationThread({ embedded = false }: { embedded?: boolean } = {}) {
   // their own message on its sender's side (#5680), a channel keeps the
   // named-row transcript (#2783) — ./message-row.tsx.
   const kind = snap.active?.kind || 'direct';
+  const firstRead = snap.loadingThread && !snap.messages.length && foundEmpty.current !== conversationId;
+  const listedEmpty = !!snap.active && !snap.active.latestMessage && !snap.active.unreadCount;
   const rows: ReactNode[] = [];
   let previousDay = '';
   let previous: ConversationMessage | null = null;
@@ -1589,16 +1611,25 @@ function ConversationThread({ embedded = false }: { embedded?: boolean } = {}) {
             A refresh of the visible thread — the realtime echo of every send
             is one — re-reads it silently: this row drawn above the messages
             pushed the whole transcript down on each message sent. */}
-        {snap.loadingThread && !snap.messages.length ? <div className="messages-state"><span className="messages-spinner" />{t('messages:thread.loading')}</div> : null}
+        {/* 26 Dec 2026: shaped as messages, from the bottom up (it was a
+            spinner near the top, over a white page). Not for a conversation
+            the list already says holds none: that one keeps the spinner,
+            rather than shapes of messages that will not come. Nor for an
+            invitation, whose messages are not read until it is accepted. */}
+        {firstRead && snap.active?.membershipStatus !== 'invited' ? (
+          listedEmpty
+            ? <div className="messages-state"><span className="messages-spinner" />{t('messages:thread.loading')}</div>
+            : <MessagesLoading label={t('messages:thread.loading')} />
+        ) : null}
         {/* QA 2026-09-24 Q16: a conversation that cannot come back offers the
             way out, not a Try again that reads the same answer. Leaving it
             here is said plainly, in the ordinary state colour: it is what
             the viewer asked for, not an error. */}
-        {snap.threadGone === 'left' ? <div className="messages-state" data-thread-gone="left"><p>{t('messages:thread.left')}</p><button type="button" onClick={() => messagesController.open(null)}>{t('messages:thread.backToMessages')}</button></div> : null}
+        {snap.threadGone === 'left' ? <div className="messages-state" data-thread-gone="left"><p>{t('messages:thread.left')}</p><Button variant="unstyled" size="none" ink="none" type="button" onClick={() => messagesController.open(null)}>{t('messages:thread.backToMessages')}</Button></div> : null}
         {snap.threadError && !snap.messages.length ? <div className={snap.threadErrorOffline ? 'messages-state' : 'messages-state messages-state-error'}><p>{snap.threadError}</p>{snap.threadGone === 'missing'
-          ? <button type="button" onClick={() => messagesController.open(null)}>{t('messages:thread.backToMessages')}</button>
-          : <button type="button" onClick={() => messagesController.route(conversationId)}>{t('core:common.tryAgain')}</button>}</div> : null}
-        {!snap.loadingThread && !snap.threadError && snap.active && snap.active.membershipStatus === 'member' && !snap.messages.length ? <div className="messages-thread-empty"><span aria-hidden="true">👋</span><p>{t('messages:thread.emptyConversation')}</p></div> : null}
+          ? <Button variant="unstyled" size="none" ink="none" type="button" onClick={() => messagesController.open(null)}>{t('messages:thread.backToMessages')}</Button>
+          : <Button variant="unstyled" size="none" ink="none" type="button" onClick={() => messagesController.route(conversationId)}>{t('core:common.tryAgain')}</Button>}</div> : null}
+        {!firstRead && !snap.threadError && snap.active && snap.active.membershipStatus === 'member' && !snap.messages.length ? <div className="messages-thread-empty"><span aria-hidden="true">👋</span><p>{t('messages:thread.emptyConversation')}</p></div> : null}
         {/* #5019: the old button row holds its height and, while loading, the
             "Loading…" line where the button was. The button itself returns
             only to retry a failed load; scrolling up does the rest. */}
@@ -1693,39 +1724,6 @@ function ThreadActivityRow({ replies }: { replies: ConversationMessage[] }) {
  * request's card is the root of its thread, which this pane names by the
  * request ("Dark mode", "Plant Pal first version") over its project.
  */
-/**
- * The thread pane's loading state, at the message row's own geometry
- * (#5219 review). While the replies and, on a request's thread, the request's
- * public discussion are still loading, the pane shows the rows they will
- * arrive as — avatar, head line, words — rather than a blank pane under a
- * line of grey text. The wrapper IS `.messages-message`, not an imitation of
- * it: that class owns the flex, the gap and the row padding in app.css, so
- * the placeholder cannot drift from the row the first time any of those move.
- *
- * Four, because the pane is taller than that on every phone and a thread
- * that stops halfway reads as a short thread rather than a loading one.
- */
-function ReplyRowSkeleton() {
-  const t = useMessages('messages');
-  return (
-    <SkeletonGroup label={t('messages:replies.loading')}>
-      {Array.from({ length: 4 }, (_, i) => (
-        <div key={i} className="messages-message" aria-hidden="true">
-          {/* The md UserAvatar's 36px box: a person's round picture. */}
-          <Skeleton shape="block" className="h-9 w-9 rounded-full" />
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <Skeleton className="w-24" />
-              <Skeleton shape="muted" className="ms-auto w-12" />
-            </div>
-            <Skeleton shape="muted" className={`mt-2 ${i % 2 ? 'w-2/5' : 'w-3/5'}`} />
-          </div>
-        </div>
-      ))}
-    </SkeletonGroup>
-  );
-}
-
 // #5691: the divider between a chat and its open thread. The width is this
 // device's own, under a key of its own, kept
 // between the thread's floor and the room the chat has to keep.
@@ -1892,23 +1890,21 @@ function ReplyThreadPanel({ alone = false, onBack = null }: {
   // replies start: their row under the message the thread hangs off, which
   // can be taller than the allowance on its own (./stick-to-bottom.ts
   // isNearStart). What is on screen stays where it is, as the conversation's
-  // older() keeps it: the scroller's height before the page, the difference
-  // added after. A failed load restores the button as the manual retry,
+  // older() keeps it: the replies in view, measured before the page is drawn
+  // and put back after. A failed load restores the button as the manual retry,
   // until it succeeds or the thread (or its next-earlier cursor) changes.
   const [earlierFailed, setEarlierFailed] = useState(false);
   const earlierRow = useRef<HTMLDivElement>(null);
-  const earlierScroll = useRef<number | null>(null);
+  const earlierScroll = useRef<(() => void) | null>(null);
   useIsomorphicLayoutEffect(() => { earlierScroll.current = null; }, [conversationId, rootId]);
-  async function earlierReplies() {
-    const el = scroller.current;
-    if (el) earlierScroll.current = el.scrollHeight;
-    const ok = await loadOlderReplies();
-    requestAnimationFrame(() => {
-      if (el && earlierScroll.current !== null) el.scrollTop += el.scrollHeight - earlierScroll.current;
-      earlierScroll.current = null;
-    });
-    return ok;
+  function earlierReplies() {
+    return loadOlderReplies(() => { earlierScroll.current = scroller.current ? keepPlace(scroller.current, earlierRow.current) : null; });
   }
+  useIsomorphicLayoutEffect(() => {
+    const putBack = earlierScroll.current;
+    earlierScroll.current = null;
+    if (!pinned.current) putBack?.();
+  }, [thread?.messages]);
   // The latest values the guard reads go through a ref, so the scroll
   // listener below attaches once per thread instead of on every publish.
   const earlierGate = useRef({ nextBefore: thread?.nextBefore || null, loading: !!thread?.loading, earlierFailed });
@@ -2068,7 +2064,9 @@ function ReplyThreadPanel({ alone = false, onBack = null }: {
   // round picture: the conversation's peer carries the platform's `bot`
   // flag, and a roster that only names the bot's handle is marked the same
   // way. With neither, the tile falls back to the thread's initials.
-  const sheet = alone && botChat;
+  // 26 Dec 2026: and before the chat itself has been read, so the thread is
+  // drawn on its page from the start and not first in the pane.
+  const sheet = alone && (botChat || !active);
   const other = active
     ? active.peer && active.peer.id !== meId
       ? active.peer
@@ -2083,13 +2081,26 @@ function ReplyThreadPanel({ alone = false, onBack = null }: {
   const where = started ? (started.appName || started.appSlug || t('messages:newThread.anyProject'))
     : request ? request.project : active ? (kind === 'channel' ? `#${active.channelKey || active.title}` : active.title) : '';
   const replies = thread?.messages || [];
+  // 26 Dec 2026: whether its replies have been read yet. `firstUnreadId` is
+  // taken by the first read that answers and kept through every re-read, so
+  // a thread read and found empty goes on saying so while it is read again.
+  // With no thread at all its conversation is still being read, or could not
+  // be (`unasked`), and then nothing is on its way.
+  const unasked = !thread && !snap.loadingThread && !!(snap.threadError || snap.threadGone);
+  const reading = !unasked && (!thread || (thread.loading && thread.firstUnreadId === undefined));
+  // How many replies the message says it has, when the conversation beside
+  // it has been read. Not in the bot's chat, whose threads count their own.
+  const knownReplies = reading && root && !botChat ? root.thread?.replyCount || 0 : null;
   // 1 Nov 2026: alone in the bot tab's column a thread is named as the tab's
   // list names it (./private-thread-bar.tsx privateThreadTitle). 14 Nov
   // 2026: by the server's name for it when it has one ("Earlier chat",
   // "Plant Pal, first version"), never by the first words under it.
   const aloneTitle = alone
     ? serverThreadName(privateRoot, privateWhere)
-      || privateThreadTitle(root, replies, meId) || (started ? startedThreadTitle(t, started.changeKind) : t('messages:replies.title'))
+      || privateThreadTitle(root, replies, meId) || (started ? startedThreadTitle(t, started.changeKind)
+        // Not read yet: as its row, or the list, names it. With neither, null
+        // while it is read, and the head keeps a bar in the title's place.
+        : serverThreadName(rootId) || (reading ? null : t('messages:replies.title')))
     : null;
   // #6118: the name the reply header ellipsises, computed once for its hint.
   const replyTitle = started ? startedThreadTitle(t, started.changeKind) : request ? botThreadTitle(request) : t('messages:replies.title');
@@ -2206,12 +2217,24 @@ function ReplyThreadPanel({ alone = false, onBack = null }: {
           {/* An error stands in place of the thread (#5219 review): with one,
               the count line would say "No replies yet", which is a different
               answer to the same question, so it waits. */}
-          {thread?.error || (opensWithOwnWords && !counted) ? null : (
-            <div className="messages-reply-count" aria-hidden={!merged.length}>
-              <span>{counted ? t('messages:replies.count', { count: counted }) : thread?.loading ? t('messages:replies.loading') : t('messages:replies.none')}</span>
+          {thread?.error || unasked || (opensWithOwnWords && !counted) ? null : (
+            <div className="messages-reply-count" aria-hidden={!merged.length && !reading}>
+              <span>{counted ? t('messages:replies.count', { count: counted }) : knownReplies ? t('messages:replies.count', { count: knownReplies }) : reading ? t('messages:replies.loading') : t('messages:replies.none')}</span>
             </div>
           )}
-          {thread?.loading && !merged.length && !thread.error ? <ReplyRowSkeleton /> : null}
+          {/* 26 Dec 2026: shaped as messages, where they will be (they were a
+              list's rows, and nothing at all while the conversation was read). */}
+          {reading && !merged.length ? (sheet ? <PrivateThreadLoading /> : <RepliesLoading known={knownReplies} />) : null}
+          {/* The conversation could not be read, so neither was this thread. On
+              a phone it covers the conversation, whose own words say so. */}
+          {unasked ? (
+            <div className={`md:hidden ${snap.threadErrorOffline || snap.threadGone === 'left' ? 'messages-state' : 'messages-state messages-state-error'}`} data-thread-unasked="">
+              <p>{snap.threadGone === 'left' ? t('messages:thread.left') : snap.threadError}</p>
+              <Button variant="unstyled" size="none" ink="none" type="button" onClick={() => (snap.threadGone ? messagesController.open(null) : messagesController.route(conversationId, null, { threadRootId: rootId }))}>
+                {snap.threadGone ? t('messages:thread.backToMessages') : t('core:common.tryAgain')}
+              </Button>
+            </div>
+          ) : null}
           {/* #6148: the row holds its height and, while an earlier page
               loads, the "Loading…" line; the button returns only to retry a
               failed load. Scrolling up to here does the rest. */}
@@ -2227,7 +2250,7 @@ function ReplyThreadPanel({ alone = false, onBack = null }: {
               {discussion?.more ? <a className="messages-load-older" href={issueRefHref(discussion.appSlug, String(discussion.issueNumber))}>{t('messages:replies.discussion.more')}</a> : null}
             </div>
           ) : null}
-          {thread?.error ? <div className={thread.errorOffline ? 'messages-state' : 'messages-state messages-state-error'}><p>{thread.error}</p><button type="button" onClick={() => void loadReplyThread(conversationId, rootId, true)}>{t('core:common.tryAgain')}</button></div> : null}
+          {thread?.error ? <div className={thread.errorOffline ? 'messages-state' : 'messages-state messages-state-error'}><p>{thread.error}</p><Button variant="unstyled" size="none" ink="none" type="button" onClick={() => void loadReplyThread(conversationId, rootId, true)}>{t('core:common.tryAgain')}</Button></div> : null}
           {merged.map((entry) => {
             const divider = tryDivider(entry.message.createdAt);
             if (entry.kind === 'discussion') {
@@ -2340,14 +2363,16 @@ function ReplyThreadPanel({ alone = false, onBack = null }: {
           bar={(
             <ThreadHeadCard
               attrs={{ 'data-reply-head': 'alone' }}
-              tile={<span className="dev-thread-bar-tile dev-thread-bar-face" data-reply-avatar=""><UserAvatar user={face} title={aloneTitle || undefined} size="lg" shape="circle" /></span>}
+              tile={<span className="dev-thread-bar-tile dev-thread-bar-face" data-reply-avatar="">{active
+                ? <UserAvatar user={face} title={aloneTitle || undefined} size="lg" shape="circle" />
+                : <Skeleton shape="circle" className="h-full w-full animate-pulse" />}</span>}
               // #6963: the way back to the list, before the tile (thread-head.tsx).
               lead={showListButton}
               // The lock line is the small line's own part that gives way
               // first in a narrow head, as a request's project does: it is
               // the head's `.messages-thread-sub`, as it was in the pane's.
               line={null}
-              title={<div className="messages-thread-name line-clamp-2 dev-request-bar-title" data-reply-title="" title={aloneTitle || undefined}>{aloneTitle}</div>}
+              title={<div className="messages-thread-name line-clamp-2 dev-request-bar-title" data-reply-title="" title={aloneTitle || undefined}>{aloneTitle || <LineLoading className="w-44" />}</div>}
               sub={(
                 <div className="messages-thread-sub" data-private-thread-sub="">
                   <LockIcon className="dev-thread-bar-lock" aria-hidden="true" />{t('messages:ai.thread.sub')}
@@ -2355,6 +2380,10 @@ function ReplyThreadPanel({ alone = false, onBack = null }: {
               )}
               menu={(
                 <>
+                  {/* 26 Dec 2026: the ⋯'s room until it comes, so a long title
+                      wraps as it will and the replies stay where they land. */}
+                  {!privateWhere && !thread?.error && (reading || privateRoot)
+                    ? <Skeleton shape="circle" className={`h-9 w-9 ${reading ? 'animate-pulse' : 'invisible'}`} aria-hidden="true" data-menu-loading="" /> : null}
                   {isDesignRoot(root) && !snap.route.embedded ? <DesignViewSwitch onView={setDesignView} /> : null}
                   {/* 4 Dec 2026: the Editor button starts the thread's draft, or shows and hides its pane.
                       Where the head has no room for it, it is the ⋯'s first item (editorInMenu). */}
@@ -2469,7 +2498,8 @@ function ReplyThreadPanel({ alone = false, onBack = null }: {
                       {request && !request.firstVersion ? <RequestTag number={request.number} size="head" /> : null}
                       <span className="min-w-0 truncate" title={replyTitle}>{started ? startedThreadTitle(t, started.changeKind) : request ? botThreadTitle(request) : t('messages:replies.title')}</span>
                     </div>
-                    {where ? <div className="messages-thread-sub">{where}</div> : null}
+                    {where ? <div className="messages-thread-sub">{where}</div>
+                      : !active && reading ? <div className="messages-thread-sub"><LineLoading className="w-32" muted /></div> : null}
                   </>
                 )}
               </>
@@ -2517,6 +2547,7 @@ function ReplyThreadPanel({ alone = false, onBack = null }: {
           ) : null}
           <div ref={scroller} className="messages-thread-scroll messages-reply-scroll platform-safe-scroll chat-transcript" aria-live="polite">
             {rootRow}
+            {reading && !root ? <ThreadRootLoading /> : null}
             {repliesPart}
           </div>
           <JumpToLatest scroller={scroller} />
@@ -2674,19 +2705,56 @@ export function ChannelLoading(): ReactNode {
  * a conversation does, rather than standing white. If the page could not
  * learn its chat (./new-thread.tsx ChatOpening), it says so in Messages' own
  * words, with Try again.
+ *
+ * 26 Dec 2026: loading, it is the page the thread will be drawn on
+ * (ReplyThreadPanel's, alone), with its head, its replies and its box on
+ * their way, so the thread arrives in place. It was a spinner on a white
+ * column, then the thread's narrower head, then the page.
  */
 function ChatOpeningLine(): ReactNode {
   const t = useMessages('messages');
   const opening = useContext(ChatOpening);
-  return (
-    <div className="messages-thread-scroll" data-bot-chat-opening="">
-      {opening.failed ? (
+  const scroller = useRef<HTMLDivElement>(null);
+  if (opening.failed) {
+    return (
+      <div className="messages-thread-scroll" data-bot-chat-opening="">
         <div className="messages-state messages-state-error" data-bot-chat-failed="">
           <p>{t('messages:store.error.loadThread')}</p>
-          {opening.retry ? <button type="button" onClick={opening.retry}>{t('core:common.tryAgain')}</button> : null}
+          {opening.retry ? <Button variant="unstyled" size="none" ink="none" type="button" onClick={opening.retry}>{t('core:common.tryAgain')}</Button> : null}
         </div>
-      ) : <div className="messages-state"><span className="messages-spinner" />{t('messages:thread.loading')}</div>}
-    </div>
+      </div>
+    );
+  }
+  return (
+    <aside className="messages-reply-pane platform-kb-column" aria-label={t('messages:replies.paneName')}
+      data-bot-sheet="" data-thread-page-host="" data-bot-chat-opening="">
+      <ThreadPage
+        kind="private"
+        label={t('messages:replies.paneName')}
+        scroller={scroller}
+        scrollClassName="messages-reply-scroll platform-safe-scroll"
+        bar={(
+          <ThreadHeadCard
+            attrs={{ 'data-reply-head': 'alone' }}
+            tile={<span className="dev-thread-bar-tile dev-thread-bar-face"><Skeleton shape="circle" className="h-full w-full animate-pulse" /></span>}
+            title={<div className="messages-thread-name line-clamp-2 dev-request-bar-title"><LineLoading className="w-44" /></div>}
+            sub={(
+              <div className="messages-thread-sub" data-private-thread-sub="">
+                <LockIcon className="dev-thread-bar-lock" aria-hidden="true" />{t('messages:ai.thread.sub')}
+              </div>
+            )}
+            menu={<Skeleton shape="circle" className="h-9 w-9 animate-pulse" aria-hidden="true" data-menu-loading="" />}
+          />
+        )}
+        foot={<ComposerLoading thread />}
+      >
+        <div className="dev-thread-page-post" data-thread-page-post=""><ThreadRootPost as="div" message={false} className="dev-thread-card" attrs={{ 'data-thread-card': '' }}>{null}</ThreadRootPost></div>
+        <div className="dev-thread-page-replies" data-thread-page-replies="">
+          <div className="messages-reply-count" role="status"><span>{t('messages:replies.loading')}</span></div>
+          <PrivateThreadLoading />
+        </div>
+      </ThreadPage>
+    </aside>
   );
 }
 

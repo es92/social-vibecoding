@@ -47,6 +47,7 @@ import {
 } from '../messages/unread-anchor';
 import { ChatComposer, StatusLine, chatScopeKey, type ChatThreadRef } from './composer';
 import { ReplyStarters } from './reply-starters';
+import { TranscriptLoading } from './transcript-loading';
 import { transcriptStore, unreadOpenings } from './transcript-store';
 
 /**
@@ -109,6 +110,18 @@ function ChannelJumpToLatest({ scroller }: { scroller: RefObject<HTMLElement | n
   return <JumpToLatest scroller={scroller} slack={GENERAL_FOLLOW_PX} rows={rows} />;
 }
 
+/**
+ * Rows still to come, in the stream's place until its first page is answered
+ * or fails (`lead.waiting`). Beside `#gc-messages`, which app.css hides
+ * meanwhile, and not in it: the transcript is only mounted once there is
+ * something to draw, and a scroller of grey rows would offer to jump to them.
+ */
+function ChannelWaiting() {
+  const main = useStoreState(transcriptStore).byKey.main;
+  if (!main?.lead.waiting) return null;
+  return <div className="gc-channel-waiting min-h-0 flex-1 overflow-hidden pt-2 pb-3"><TranscriptLoading /></div>;
+}
+
 export interface GeneralChatProps {
   /** The project the chat is; the box posts to it. */
   slug: string;
@@ -147,6 +160,7 @@ export function GeneralChat({ slug, channel = null, readOnly, notice, placeholde
               "A chat's foot", 1 November 2026): the stream ends 12px inside
               #gc-messages (its `pt-2` is its top alone), then the status
               line, then the bar. */}
+          <ChannelWaiting />
           <ChannelUnreadBanner scroller={messages} />
           <div ref={messages} id="gc-messages" className="flex-1 overflow-y-auto pt-2 space-y-0.5 chat-transcript" />
           <ChannelJumpToLatest scroller={messages} />

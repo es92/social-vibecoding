@@ -273,8 +273,12 @@ are in `AGENTS.md` ("Communities own projects"), which every session loads.
   **Needs you** (`#needs`, `features/workshop/index.tsx`, the
   `#workshop-screen` root) is a page under Home, its header's arrow up to
   it: every decision owed across your projects
-  (`GET /api/workshop/needs-feed`), drawn by the review flow. The vote
-  digest opens it.
+  (`GET /api/workshop/needs-feed`), drawn by the review flow, under a list of
+  what else waits on you to act (`needs-act.tsx`). With no such list the
+  vote's card has the way back and the header's arrow steps aside. While it
+  is read it draws the shape this device saw last (`needs-shape.ts`), and it
+  says nothing waits only after a read that found nothing. The vote digest
+  opens it.
   Under 768px the header's name and ⌄ open **Your communities**
   (`features/workshop/community-switcher.tsx`, scope in
   `community-scope.ts`). From 768px the rail is a 212px sidebar of rows

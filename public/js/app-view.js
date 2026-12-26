@@ -5148,6 +5148,124 @@ const AppView = {
     AppView._llmConsentDecline();
   },
 
+  _saveOutgoingFeedScroll() {
+    // Capture the Dev list's scroll position before #app-content is
+    // overwritten. #dev-forum-scroll only exists when the
+    // outgoing view was the card list, so this is a no-op for
+    // topic/chat sub-views. Every back-navigation re-enters
+    // renderDevView, so this single point covers the Back buttons,
+    // browser back/forward, and programmatic navigation alike.
+    //
+    // #3583: UNDER THE PAGE'S OWN PROJECT AND TAB, read off the page itself
+    // (`.dev-ws`'s data-ws-slug / data-ws-tab). App.currentApp is already the
+    // INCOMING app by now: going from one project's page to another's saved
+    // the first one's offset under the second, which then opened scrolled by
+    // it, its hub under its own pinned strip. A list with no page in it (the
+    // loading skeleton) keeps the old key.
+    //
+    // The loading frame startNextProject put up is a list nobody has read:
+    // saved, its 0 would drop the place kept from the last visit.
+    if (AppView._nextProjectFrame) { AppView._nextProjectFrame = false; return; }
+    const outgoingFeed = document.getElementById('dev-forum-scroll');
+    const outgoingScroll = window.PlatformUI?.scrollElement?.(outgoingFeed) || outgoingFeed;
+    const outgoingPage = outgoingFeed?.querySelector?.('.dev-ws[data-ws-slug]') || null;
+    if (outgoingScroll) {
+      AppView._saveFeedScroll(
+        outgoingPage ? outgoingPage.getAttribute('data-ws-slug') : App.currentApp,
+        outgoingScroll.scrollTop,
+        outgoingPage ? (outgoingPage.getAttribute('data-ws-place') || outgoingPage.getAttribute('data-ws-tab')) : null,
+      );
+    }
+  },
+
+  // The frame every card list is drawn in, for the open project.
+  _mountBoardFrame(content) {
+    const react = AppView._reactDevBoard();
+    // The notices above the cards (merges paused, a stalled release, code
+    // changes paused) are stores of their own, and until this project is read
+    // they hold the last one's: say what is known of this one, or nothing.
+    if (AppView._devBoardDrawable()) {
+      AppView._renderMainPauseNotice();
+      AppView._renderReleaseStallNotice();
+      AppView._renderCodePauseNotice();
+    } else {
+      react?.publishMainPause?.({ paused: false });
+      react?.publishReleaseStall?.({ stalled: false });
+      react?.publishCodePause?.({ paused: false, slug: null });
+    }
+    // <DevBoardFrame/> — the header bar (caption, view-mode toggle, the "+"
+    // menu), #dev-forum-scroll, the General-chat card and
+    // the #dev-body host, all React-rendered from this call. Every id, class
+    // string and data-* attribute is the one the template emitted; the wiring
+    // below is untouched, because listeners and `hidden` toggles are the two
+    // mutations the migration sanctions on React-rendered nodes.
+    //
+    // The gate predicates stay HERE: _plusMenuShowsMembers() is the full
+    // creator/admin/collaborator rule and reads AppView.appData, so the
+    // component takes its answer rather than re-deriving it.
+    AppView._reactDevBoard()?.mountBoard(content, {
+      illustrationApp: AppView.appData,
+      canManageIllustration: !!AppView.appData?.can_manage,
+      selfHosted: !!AppView.appData?.self_hosted,
+      readOnly: !!AppView.readOnly,
+      canCollaborate: !!AppView.appData?.can_collaborate,
+      showsMembers: AppView._plusMenuShowsMembers(),
+      cardCls: AppView.DEV_CARD_CLS,
+      cardHoverCls: AppView.DEV_CARD_HOVER_CLS,
+      viewMode: AppView._getViewMode(),
+    });
+  },
+
+  // ANOTHER PROJECT, STRAIGHT FROM THIS ONE (App.navigateToApp). #app-view is
+  // on screen already, so nothing is revealed, and the page in it was kept
+  // until the next project's reads were in. Its rows, its member count and
+  // "What should change in ..." stood under the new project's name for a
+  // second or more; a press on a row opened nothing, and a chat sent from the
+  // box was started for the last project.
+  //
+  // So the page moves to the next project at the switch, as that project's own
+  // loading state (_workshopView is `loading` until its reads are in), and
+  // renderDevView goes on from there. A project's page that is up is moved in
+  // place, never mounted afresh: that is what closes what it holds of the last
+  // one, the item beside the list and the chat's box with it (workshop.tsx,
+  // ANOTHER PROJECT'S WORKSHOP IS ANOTHER CHAT). Anything else on screen, the
+  // running app or the chat archive, is taken down for it, and the App tab and
+  // the archive draw their own.
+  //
+  // Called once the address is the new project's: a panel or a chat open over
+  // the list holds a Back step (lib/back-stack.ts), which is only spent while
+  // the address it was opened at still stands.
+  _nextProjectFrame: false,
+  startNextProject(tab, subTab) {
+    const content = document.getElementById('app-content');
+    const react = AppView._reactDevBoard();
+    if (!content || !react) return;
+    AppView._saveOutgoingFeedScroll();
+    // An item still on its way into the last page's panel opens nowhere.
+    AppView._devTopicAsked = null;
+    const toList = tab === 'dev' && subTab === 'forum';
+    const pageUp = !!document.getElementById('dev-workshop');
+    if (pageUp) react.publishWorkshop(AppView._workshopView());
+    if (pageUp && toList) {
+      AppView._dismissDevModals();
+    } else {
+      AppView._teardownDevRoots();
+      AppView._parkAppFrame();
+      content.replaceChildren();
+    }
+    if (!toList) return;
+    AppView._setSurface('platform');
+    AppView._mountBoardFrame(content);
+    AppView._nextProjectFrame = true;
+    if (!pageUp) react.publishWorkshop(AppView._workshopView());
+    react.mountWorkshop(document.getElementById('dev-workshop'));
+    // At its head: the scroller is the last page's, at that page's offset.
+    // One this project was left at is put back once its list is in.
+    const feed = document.getElementById('dev-forum-scroll');
+    const scroll = window.PlatformUI?.scrollElement?.(feed) || feed;
+    if (scroll) scroll.scrollTop = 0;
+  },
+
   // ── Dev mode (#194, forum revision): one page ──────────────────────
   // subTab ∈ 'forum' | 'chat' | 'topic'. For 'topic', `ref` is the
   // { kind: 'issue'|'proposal'|…, id } the page is about.
@@ -5186,29 +5304,8 @@ const AppView = {
     // lossless instead of a reload.
     AppView._parkAppFrame();
 
-    // Capture the Dev list's scroll position before any branch below
-    // overwrites #app-content. #dev-forum-scroll only exists when the
-    // outgoing view was the card list, so this is a no-op for
-    // topic/chat sub-views. Every back-navigation re-enters
-    // renderDevView, so this single point covers the Back buttons,
-    // browser back/forward, and programmatic navigation alike.
-    //
-    // #3583: UNDER THE PAGE'S OWN PROJECT AND TAB, read off the page itself
-    // (`.dev-ws`'s data-ws-slug / data-ws-tab). App.currentApp is already the
-    // INCOMING app by now: going from one project's page to another's saved
-    // the first one's offset under the second, which then opened scrolled by
-    // it, its hub under its own pinned strip. A list with no page in it (the
-    // loading skeleton) keeps the old key.
-    const outgoingFeed = document.getElementById('dev-forum-scroll');
-    const outgoingScroll = window.PlatformUI?.scrollElement?.(outgoingFeed) || outgoingFeed;
-    const outgoingPage = outgoingFeed?.querySelector?.('.dev-ws[data-ws-slug]') || null;
-    if (outgoingScroll) {
-      AppView._saveFeedScroll(
-        outgoingPage ? outgoingPage.getAttribute('data-ws-slug') : App.currentApp,
-        outgoingScroll.scrollTop,
-        outgoingPage ? (outgoingPage.getAttribute('data-ws-place') || outgoingPage.getAttribute('data-ws-tab')) : null,
-      );
-    }
+    // The offset of the list being left, before any branch below overwrites it.
+    AppView._saveOutgoingFeedScroll();
 
     // Leaving whatever thread surface was open: drop the live render
     // target so incoming thread messages turn into badge bumps.
@@ -5281,27 +5378,7 @@ const AppView = {
     // the board mounts in _repaintDevBody. Resetting on every card-list mount
     // was the cause of filters vanishing on Back / tab switches.
 
-    // <DevBoardFrame/> — the header bar (caption, view-mode toggle, the "+"
-    // menu), #dev-forum-scroll, the General-chat card and
-    // the #dev-body host, all React-rendered from this call. Every id, class
-    // string and data-* attribute is the one the template emitted; the wiring
-    // below is untouched, because listeners and `hidden` toggles are the two
-    // mutations the migration sanctions on React-rendered nodes.
-    //
-    // The gate predicates stay HERE: _plusMenuShowsMembers() is the full
-    // creator/admin/collaborator rule and reads AppView.appData, so the
-    // component takes its answer rather than re-deriving it.
-    AppView._reactDevBoard()?.mountBoard(content, {
-      illustrationApp: AppView.appData,
-      canManageIllustration: !!AppView.appData?.can_manage,
-      selfHosted: !!AppView.appData?.self_hosted,
-      readOnly: !!AppView.readOnly,
-      canCollaborate: !!AppView.appData?.can_collaborate,
-      showsMembers: AppView._plusMenuShowsMembers(),
-      cardCls: AppView.DEV_CARD_CLS,
-      cardHoverCls: AppView.DEV_CARD_HOVER_CLS,
-      viewMode: AppView._getViewMode(),
-    });
+    AppView._mountBoardFrame(content);
 
     // The card area, carried AS A SUBTITLE beside the app's own name, so the
     // chip never stops saying which app you are in.
@@ -10697,6 +10774,8 @@ const AppView = {
     // a row. `known` is a row already in hand (the board's lists), which the
     // panel has always painted from without a read.
     const slugForReads = AppView._topicApp().slug;
+    // The project page it opens on; a host with a project of its own has none.
+    const openedOn = hosted ? null : AppView._devDrawableSlug();
     const known = AppView._findItem(kind, id, AppView._topicApp().loadedSlug);
     // #6827: a change's one page read starts with the panel's own, exactly
     // as a change's address starts it with the page's.
@@ -10768,6 +10847,9 @@ const AppView = {
     } else {
       await itemRead;
     }
+    // Another project was chosen while this was read (startNextProject): the
+    // panel is gone, and the address it would write is the new project's.
+    if (openedOn && AppView._devDrawableSlug() !== openedOn) return;
     if (typeof GroupChat !== 'undefined' && GroupChat.unmountThread) GroupChat.unmountThread();
     AppView._devTopic = { kind, id };
     AppView._devTopicPanelRow = { kind: row.kind, id: row.id, shows: AppView._devTopic };

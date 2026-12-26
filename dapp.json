@@ -1069,7 +1069,7 @@
     {
       "name": "Challenges tab says point challenges are paused, in place of the cards and their summary",
       "path": "/#leaderboard/challenges",
-      "expectSelector": "#leaderboard-screen:not(.hidden) #challenges-root:not(.hidden) #tc-se-grid:not(:has(#tc-se-challenge-summary, [role=progressbar])) [data-challenges-paused]",
+      "expectSelector": "#leaderboard-screen:not(.hidden) #challenges-root:not(.hidden) #tc-se-grid:not(:has(#tc-se-challenge-summary, [role=progressbar], [data-standing-loading], #lb-standing-failed)) [data-challenges-paused]",
       "expectText": "Point challenges are paused for now"
     },
     {
@@ -1166,7 +1166,7 @@
     {
       "name": "A finished start draws no Get started: with both groups done the section is empty, and a quiet week leaves the hero one column with no newest change; one of its actions, the first, is the sun pill",
       "path": "/?demo=1&started=both&week=none",
-      "expectSelector": "#home-body:not(:has(#home-challenges-section, [data-panel-slot=\"challenges\"])) #home-search-bar[data-home-hero]:not(:has([data-home-hero-latest], .gh-pill ~ .gh-pill-sun)):has([data-home-hero-actions] > .gh-pill-sun) > [data-home-hero-aside] > #home-started-section.hidden:empty[data-started-mode=\"done\"]"
+      "expectSelector": "#home-body:not(:has(#home-challenges-section, [data-panel-slot=\"challenges\"])) #home-search-bar[data-home-hero]:not(:has([data-home-hero-latest], .home-beside-wait, [data-waiting], .gh-pill ~ .gh-pill-sun)):has([data-home-hero-actions] > .gh-pill-sun) > [data-home-hero-aside] > #home-started-section.hidden:empty[data-started-mode=\"done\"]"
     },
     {
       "name": "#4455: a change’s page is a Messages thread, in its project’s Workshop panel: no “‹ Workshop” chip (the panel’s × is the way back) and one header pill (the project’s tile first, \"Change #N\", the project and its category, the ⋯ disc, then close; the header draws no arrow), the change as the root post (who, when, the title, its summary as a quote), the Votes card above the Testing card in the layer its steps open, no vote panel of its own under the summary, and the status card over the reply box as the one place to vote (10 Dec 2026) (one thread host, stage 5: at the item’s address, in its project’s Workshop)",
@@ -2247,9 +2247,9 @@
       "expectText": "requests"
     },
     {
-      "name": "A project's Needs you draws the review flow, one change's page at a time",
+      "name": "A project's Needs you draws the review flow, one change's page at a time, with its loading placeholder gone once the votes are read",
       "path": "/?demo=1&ws=needs#app/usernode-2d5619/workshop",
-      "expectSelector": "#dev-workshop [data-rf-project=\"usernode-2d5619\"] [data-review-flow]"
+      "expectSelector": "#dev-workshop [data-rf-project=\"usernode-2d5619\"]:has([data-review-flow]):not(:has(.rf-loading, [data-needs-empty])) [data-rf-page]"
     },
     {
       "name": "Needs you draws the review flow's change card in place in the pane, not over the shell, with no vote-type chips above it: its top row led by its own back, its vote row by the previous-change arrow (#6276; the card redone, Dec 2026); the Communities page's ?ws=needs address lands on it (One Home, #6361; #workshop, the address this check used, is All workshop threads since 11 Dec 2026)",
@@ -2452,7 +2452,7 @@
     {
       "name": "The Notifications sheet renders notification rows (Streamlined Concept)",
       "path": "/?demo=1#notifications",
-      "expectSelector": "#notifications-sheet[data-open]:has([data-notif-id=\"990210\"]) [data-notif-id]",
+      "expectSelector": "#notifications-sheet[data-open]:has([data-notif-id=\"990210\"]):not(:has([data-notifications-loading], #notifications-failed)) [data-notif-id]",
       "expectText": "40 of 50 apps in use."
     },
     {

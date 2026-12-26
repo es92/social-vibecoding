@@ -23,12 +23,17 @@
 
 import { createStore } from '../../lib/plain-store.js';
 import { t } from '../../lib/i18n/runtime';
+import { keepRoom, keptRoom } from '../../lib/kept-room';
+import { fetchWithin, READ_TIMEOUT_MS } from '../../lib/read-timeout';
 import { tokenView } from '../profile/profile-store.js';
 
 export const REVEAL_KEY = 'sv:profile_tokens_revealed';
 
 export const myStandingStore = createStore({
-  /** 'idle' | 'loading' | 'ready' | 'none' — `none` is signed out or no season. */
+  /**
+   * 'idle' | 'loading' | 'ready' | 'none' | 'failed' — `none` is signed out or
+   * no season; `failed` is a first read with no answer, which the card says.
+   */
   status: 'idle',
   ranking: null,
   /** Challenge points credited to the viewer that the standings do not show yet. */
@@ -40,8 +45,10 @@ function readRevealed() {
   try { return localStorage.getItem(REVEAL_KEY) === '1'; } catch (_) { return false; }
 }
 
+// Within the limit every /api/ read has (lib/read-timeout.ts installs it for
+// those alone), so a network that carries nothing ends in the failed state.
 async function fetchData(path) {
-  const res = await fetch(path, { credentials: 'same-origin' });
+  const res = await fetchWithin((input, init) => fetch(input, init), path, { credentials: 'same-origin' }, READ_TIMEOUT_MS);
   if (!res.ok) {
     const err = new Error(`HTTP ${res.status}`);
     err.status = res.status;
@@ -71,6 +78,28 @@ export function ledgerPoints(challenges) {
     const n = Number(c && c.activities_total);
     return sum + (Number.isFinite(n) && n > 0 ? n : 0);
   }, 0);
+}
+
+/** What the card is kept under in lib/kept-room.ts: its height, or that there was none. */
+export const STANDING_ROOM = 'standing';
+
+/**
+ * Whether the card is likely to be drawn, before its read is answered:
+ * 'card', 'none' or 'unknown', and the height it had. From what is already
+ * known: nobody is signed in; the Me page has just read the same ranking; or
+ * this device has drawn the tab for this person before. Somebody with no
+ * place in the standings then gets no placeholder for a card that will not
+ * come.
+ */
+export function standingExpected() {
+  const app = typeof window !== 'undefined' ? window.App : null;
+  if (!app || !app.user) return { card: 'none', height: null };
+  const kept = keptRoom(STANDING_ROOM);
+  const mine = window.Profile && window.Profile._ownCache;
+  const ranking = mine && mine.username === app.user.username && mine.data ? mine.data.ranking : null;
+  if (ranking && !standingIsEmpty(ranking)) return { card: 'card', height: kept ? kept.height : null };
+  if (kept) return { card: kept.as === 'none' ? 'none' : 'card', height: kept.height };
+  return { card: ranking ? 'none' : 'unknown', height: null };
 }
 
 /**
@@ -136,7 +165,7 @@ const MyStanding = {
 
   async load({ quiet = false } = {}) {
     const token = ++MyStanding._token;
-    if (!quiet && myStandingStore.get().status === 'idle') myStandingStore.set({ status: 'loading' });
+    if (!quiet && ['idle', 'failed'].includes(myStandingStore.get().status)) myStandingStore.set({ status: 'loading' });
     try {
       const ranking = await fetchData('/challenges-api/me/ranking?season_id=active');
       // #6735: always ask the ledger how far ahead of the standings the
@@ -152,15 +181,20 @@ const MyStanding = {
       }
       if (token !== MyStanding._token) return;
       myStandingStore.set({ status: 'ready', ranking, pending, revealed: readRevealed() });
-    } catch (_) {
+      // No card for this person: the next visit holds no room for one.
+      if (ranking && !standingView(myStandingStore.get())) keepRoom(STANDING_ROOM, 0, 'none');
+    } catch (err) {
       if (token !== MyStanding._token) return;
+      const refused = [401, 403, 404].includes(err && err.status);
+      const { status } = myStandingStore.get();
       // #7803: a live re-check that fails leaves the numbers already on
-      // screen alone; the next update or check tries again. A first read
-      // (or a pull) keeps the old behaviour.
-      if (quiet) return;
-      // Signed out (401), no season, or a network fault: the card is an
-      // addition to the tab, so it simply is not drawn.
-      myStandingStore.set({ status: 'none', ranking: null, pending: 0 });
+      // screen alone; the next update or check tries again. So does any
+      // later read that got no answer, which says nothing about them.
+      if (status === 'ready' && (quiet || !refused)) return;
+      // Signed out (401) or no season: the card is an addition to the tab,
+      // so it simply is not drawn. With no answer at all it says so.
+      if (refused) myStandingStore.set({ status: 'none', ranking: null, pending: 0 });
+      else if (status !== 'none') myStandingStore.set({ status: 'failed' });
     }
   },
 

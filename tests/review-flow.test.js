@@ -456,8 +456,11 @@ test('the card\'s top row: back out of Needs you, the project and where it stand
   assert.match(css, /\.rf-round \{ position: relative; flex: none; display: grid; place-items: center; width: 36px; height: 36px;[^}]*box-shadow: inset 0 0 0 1px var\(--rf-edge\);/, 'both round buttons 36px and bordered alike');
   assert.match(css, /\.rf-top > \.rf-round::after \{ content: ""; position: absolute; inset: -4px;/, 'pressed at 44');
   assert.match(css, /\.rf-round:disabled \{ opacity: \.4; cursor: default; \}/, 'the previous change greyed out on the first change');
-  // One way out on screen: the shell's own back for the page steps aside while the card's is up.
-  assert.match(css, /body:has\(#workshop-screen:not\(\.hidden\) \[data-workshop-pane="needs"\] \[data-rf-back\]\) #platform-header #back-btn,/);
+  // One way out on screen: the shell's own back for the page steps aside while the card's is up. Not under Needs
+  // you's list of what waits on you to act, where the card is below it, out of view: there the card's steps aside.
+  assert.match(css, /body:has\(#workshop-screen:not\(\.hidden\) \[data-workshop-pane="needs"\] \.rf-page-wrap:not\(\[data-rf-under-list\]\) \[data-rf-back\]\) #platform-header #back-btn,/);
+  assert.match(css, /\n\[data-rf-under-list\] \.rf-top > \.rf-back \{ display: none; \}/);
+  assert.match(read('frontend/src/features/workshop/index.tsx'), /underList=\{hasActs \|\| !!standIn\.current\?\.list\}/);
   // Where the shell's back has a place of its own the card's steps aside instead: the iPhone Duo's strip, and a
   // community's drawer disc on a phone (both go where the card's would).
   assert.match(css, /html\[data-side-strip\] body:not\(:has\(#platform-header\.hidden\)\):has\(#platform-side-strip-back:not\(\.hidden\):not\(\[data-back="close"\]\)\) \.rf-top > \.rf-back \{ display: none; \}/);
@@ -1001,7 +1004,9 @@ test('on a wide window the run is one column as wide as the page', () => {
   assert.match(src, /data-needs-empty="" data-review-flow="">/);
   // #6344: when something waits that the run cannot draw, the same branch
   // lists it rather than saying nothing does.
-  assert.match(src, /if \(onPage\.length && pagesOnly\) \{/);
+  // (A feed that also holds a change opens on it: the run is fixed in the render that has the feed.)
+  assert.match(src, /if \(onPage\.length\) \{/);
+  assert.match(src, /if \(shaped && !list && !error\) \{\s+setList\(shaped\);/);
   assert.match(src, /data-needs-pages=\{onPage\.length\}/);
   assert.match(src, /t\('communities:reel\.pages\.note'\)/);
   assert.match(src, /<div ref=\{anchorRef\} className="rf-run rf-loading" data-review-flow=""/);

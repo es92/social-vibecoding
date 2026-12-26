@@ -70,7 +70,7 @@ test('#general leads with the way back to the Homeroom hub; a conversation leads
   const header = fn(SCREEN, 'ThreadHeader');
   // A hook, so before the header's early return; subscribed, not read once.
   const hook = header.indexOf("const hubBack = generalHubBack(usePlatformSlug(active?.kind === 'channel'));");
-  assert.ok(hook > 0 && hook < header.indexOf('if (!active) return null;'), 'the hook runs before the early return');
+  assert.ok(hook > 0 && hook < header.indexOf('if (!active) return snap.loadingThread ? <HeadLoading /> : null;'), 'the hook runs before the early return');
   // The label and the press come from the one value.
   // 10 Dec 2026 (MESSAGES IS THE WORKSHOP'S CARD): a conversation's head
   // leads with the way back to the list instead, which app.css draws only

@@ -292,3 +292,107 @@ test('from a project\'s Workshop, Back after a link returns to the thread it was
     await ctx.close();
   });
 });
+
+// ── From one project's Workshop straight to another's ────────────────────
+//
+// Row 27 of the loading survey. The next project's answers are held, so what
+// is on screen is what a person sees while it loads: nothing of the last
+// project may be there under the next one's address, and there is no box to
+// start a chat about the last one in.
+const NEXT = '/app/beta/workshop';
+
+/** What stands on the page, taken in the first frame `path` is the address and again whenever asked. */
+const standing = (page, path) => page.waitForFunction((want) => {
+  if (location.pathname !== want) return false;
+  const vis = (e) => !!e && e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().height > 0;
+  return {
+    rows: [...document.querySelectorAll('#app-view [data-ai-line]')].filter(vis).length,
+    heading: vis(document.querySelector('#app-view [data-place-title]')),
+    beside: [...document.querySelectorAll('.dev-ws-side, #dev-ws-chat')].filter(vis).length,
+    boxes: [...document.querySelectorAll('textarea, #dev-kanban-search')].filter(vis).length,
+    placeholder: vis(document.querySelector('#dev-workshop .animate-pulse')),
+    lit: document.querySelector('#platform-tabs [data-rail-open]')?.dataset.railCommunity || null,
+  };
+}, path, { polling: 'raf', timeout: 10_000 }).then((h) => h.jsonValue());
+
+for (const viewport of [{ width: 1600, height: 900 }, { width: 390, height: 844 }]) {
+  const phone = viewport.width < 768;
+  test(`${viewport.width}px: another project's Workshop is its own from the first frame, by a link, by the sidebar's press and by Back`, { timeout: 120_000 }, async (t) => {
+    await withShell(t, async (browser, base) => {
+      const { ctx, page, errors } = await open(browser, viewport);
+      // The viewer's chat with Homeroom bot, which the new chat beside the list is in.
+      await page.route(/\/api\/conversations\/homeroom-bot(\?|$)/, (route) => (route.request().method() === 'POST'
+        ? route.fulfill({ json: { conversationId: CONVERSATION.id } })
+        : route.continue()));
+      let release = null;
+      let held = null;
+      await page.route(/\/api\/apps\/(alpha|beta)[/?]/, async (route) => {
+        if (held && route.request().url().includes(`/api/apps/${held.slug}`)) await held.gate;
+        await route.continue().catch(() => {});
+      });
+      const hold = (slug) => { held = { slug, gate: new Promise((resolve) => { release = resolve; }) }; };
+      const loaded = (slug) => page.waitForFunction((want) => {
+        const vis = (e) => !!e && e.getBoundingClientRect().width > 0;
+        return document.querySelector(`#dev-workshop .dev-ws[data-ws-slug="${want}"]`)
+          && [...document.querySelectorAll('#app-view [data-ai-line]')].some(vis);
+      }, slug, { timeout: 30_000 });
+      const own = async (path, at) => {
+        const empty = { rows: 0, heading: false, beside: 0, boxes: 0, placeholder: true };
+        const { lit, ...first } = await standing(page, path);
+        assert.deepEqual(first, empty, `${at}: the first frame at its address`);
+        if (!phone && lit) assert.equal(path, `/app/${lit}/workshop`, `${at}: the sidebar's lit project`);
+        await page.waitForTimeout(400);
+        const { lit: _lit, ...later } = await standing(page, path);
+        assert.deepEqual(later, empty, `${at}: and while it is read`);
+      };
+
+      // Alpha's Workshop, with a thread open: beside its list, or over it.
+      await page.goto(`${base}/?demo=1#${REQUEST.route}`);
+      await onWorkshop(page, 'alpha', REQUEST.shows, !phone, 'the request');
+
+      hold('beta');
+      await follow(page, '.dev-ws-side .dev-thread-card', '#app/beta/board');
+      await own(NEXT, 'a link from a thread');
+      release();
+      await loaded('beta');
+      if (!phone) {
+        await page.waitForSelector('#dev-ws-chat h2');
+        assert.match(await page.locator('#dev-ws-chat h2').innerText(), /Beta/, 'the new chat beside it is about Beta');
+      }
+
+      hold('alpha');
+      await page.goBack();
+      await own('/app/alpha/workshop', 'Back');
+      release();
+      await onWorkshop(page, 'alpha', REQUEST.shows, !phone, 'Back, once it is read');
+
+      // The sidebar's press, or the phone's picker: App.navigateToApp marked as a tab's.
+      hold('beta');
+      await page.evaluate(() => {
+        window.AppView._landOnTab('beta', 'all');
+        window.App._tabPress = true;
+        try { window.App.navigateToApp('beta', 'dev'); } finally { window.App._tabPress = false; }
+      });
+      await own(NEXT, 'the sidebar');
+      release();
+      await loaded('beta');
+
+      // Left for Home while the next project is read, and back to the first:
+      // the chat beside its list is there, about that project.
+      if (!phone) {
+        hold('alpha');
+        await page.evaluate(() => { window.AppView._landOnTab('alpha', 'all'); window.App.navigateToApp('alpha', 'dev'); });
+        await own('/app/alpha/workshop', 'the first project again');
+        await page.evaluate(() => { window.App.navigateHome(); });
+        await page.waitForTimeout(600);
+        release();
+        await page.evaluate(() => { window.AppView._landOnTab('beta', 'all'); window.App.navigateToApp('beta', 'dev'); });
+        await loaded('beta');
+        await page.waitForSelector('#dev-ws-chat h2', { timeout: 10_000 });
+        assert.match(await page.locator('#dev-ws-chat h2').innerText(), /Beta/, 'never an empty column');
+      }
+      assert.deepEqual(errors, [], 'nothing throws');
+      await ctx.close();
+    });
+  });
+}

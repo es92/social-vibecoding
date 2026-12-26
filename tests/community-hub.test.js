@@ -81,7 +81,7 @@ test('the sidebar reads Home, Messages, Communities, you; the phone\'s bar puts 
   // The channels' count rides the Communities tab, the conversations' the
   // Messages tab, and the Messages store writes both.
   // …and since 1 Dec 2026 the bot's unread messages, which its tab carried.
-  assert.match(TABS, /key === 'workshop' \? \(\s*<TabBadge\s*count=\{communities \+ ai\}\s*id="platform-tabs-badge-communities"/);
+  assert.match(TABS, /key === 'workshop' \? \(\s*<TabBadge\s*count=\{scope\.votesSettled \? communities \+ ai : 0\}\s*id="platform-tabs-badge-communities"/);
   assert.match(STORE, /messages: state\.conversations\s*\.filter\(\(item\) => item\.kind !== 'channel' && !item\.homeroomBot && item\.unreadCount > 0\)\.length,/,
     'the bot\'s chat counts on Communities, not Messages');
   assert.match(STORE, /communities: state\.conversations\.filter\(\(item\) => item\.kind === 'channel' && item\.unreadCount > 0\)\.length\s*\+ state\.discussions\.filter\(\(item\) => item\.section !== 'more' && \(item\.unreadCount \|\| 0\) > 0\)\.length,/);

@@ -464,6 +464,65 @@ test('the hold ends with the reader: a touch, a scroll not its own, or the clock
   }
 });
 
+test('an older page drawn above the line: settled at once, whether or not the browser kept the place itself', () => {
+  const { attachLineHold } = loadTsx(MODULE);
+  for (const anchored of [true, false]) {
+    const { env, sizes } = fakeObservers();
+    const el = fakeScroller({ scrollHeight: 2289, clientHeight: 594, scrollTop: 176 });
+    const line = fakeLine(el, 240);
+    const hold = attachLineHold(el, line, env);
+    // The page: 2000px above the line. Chrome's scroll anchoring moves the
+    // scroller by as much; Safari leaves it.
+    line.at += 2000;
+    el.scrollHeight += 2000;
+    if (anchored) el.scrollTop += 2000;
+    assert.equal(hold.settle(), true, 'the hold lasts');
+    assert.equal(el.scrollTop, 2176, `the line stays where the opening put it, moved for once (browser anchoring ${anchored})`);
+    el.scroll();
+    line.at += 90; // a picture above it, later
+    el.scrollHeight += 90;
+    sizes.callback();
+    assert.equal(el.scrollTop, 2266, 'and is still held');
+  }
+});
+
+test('the hold outlives a scroll that leaves the line where it is, and says when it is over', () => {
+  const { attachLineHold } = loadTsx(MODULE);
+  const { env, sizes } = fakeObservers();
+  const el = fakeScroller({ scrollHeight: 4000, clientHeight: 600, scrollTop: 1436 });
+  const line = fakeLine(el, 1500);
+  const hold = attachLineHold(el, line, env);
+  line.at += 240; // a picture above the line, and the browser's own anchoring for it
+  el.scrollHeight += 240;
+  el.scrollTop += 240;
+  el.scroll();
+  assert.equal(sizes.disconnected, 0, 'the line did not move: nobody scrolled away from it');
+  assert.equal(hold.settle(), true);
+  el.scrollTop = 3000; // Jump to latest, a send
+  el.scroll();
+  assert.equal(sizes.disconnected, 1, 'the line did: over');
+  assert.equal(hold.settle(), false);
+  assert.equal(el.scrollTop, 3000, 'and settling moves nothing any more');
+  hold();
+  assert.equal(sizes.disconnected, 1, 'ending it twice is once');
+});
+
+test('with more unread than one page holds, the line moves up to an earlier message and is followed there', () => {
+  const { attachLineHold } = loadTsx(MODULE);
+  const { env } = fakeObservers();
+  const el = fakeScroller({ scrollHeight: 2289, clientHeight: 594, scrollTop: 20 });
+  const line = fakeLine(el, 84); // above the first message drawn
+  const hold = attachLineHold(el, line, env);
+  // The page brings earlier unread messages: the line is drawn above the
+  // first of those, and the browser kept the place of the message below it.
+  el.scrollHeight += 2000;
+  el.scrollTop += 2000;
+  assert.equal(hold.settle(), true);
+  assert.equal(el.scrollTop, 20);
+  // Near the top again with nothing scrolled, so the page before is asked for.
+  assert.match(THREAD, /if \(!settleLine\(\)\) putBack\?\.\(\);\s*else if \(putBack\) maybeLoadOlder\(\);/);
+});
+
 // ── 6. As drawn ─────────────────────────────────────────────────────────
 
 test('the "New" line, the banner and the jump button, as drawn', () => {

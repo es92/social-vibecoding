@@ -9,9 +9,10 @@
  * Rendered only while the page is open, never in the first render.
  */
 
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 import { GroupedList, ListRow, SectionHeader } from '@/components/ui/grouped-list';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useMessages } from '../../lib/i18n/react';
 import { AppIconContent, appIconKind } from '../apps/app-card-view';
 import { botTabAddress } from '../ai/door';
@@ -41,7 +42,7 @@ export function NeedsActList({ rows, threads }: NeedsActListProps): ReactNode {
   };
   const hrefOf = (row: WorkRow): string => row.href || (row.rootId != null ? botTabAddress({ threadRootId: row.rootId }) : '');
   return (
-    <section>
+    <section data-needs-acts="">
       <SectionHeader className="px-4 pb-2 pt-6">{t('communities:reel.act.title')}</SectionHeader>
       <GroupedList tone="plane" aria-label={t('communities:reel.act.label')} data-needs-act="">
         {rows.map((row) => (
@@ -66,6 +67,25 @@ export function NeedsActList({ rows, threads }: NeedsActListProps): ReactNode {
             subtitle={say(nextWords(th))}
           />
         ))}
+      </GroupedList>
+    </section>
+  );
+}
+
+/** As many rows as fill any screen: the list stops at the window's height (app.css `.needs-load-rows`). */
+export const ROWS_FILL = 40;
+
+/**
+ * The list's place while it is read: its heading's box and its card, with
+ * `rows` rows in it, or a screenful when the number is not known. The rows are
+ * one element whatever their number (app.css `.needs-load-rows`).
+ */
+export function NeedsActLoading({ rows }: { rows: number | null }): ReactNode {
+  return (
+    <section data-needs-acts="" data-needs-loading="" aria-hidden="true">
+      <div className="px-4 pb-2 pt-6"><Skeleton className="my-0.5 w-40" /></div>
+      <GroupedList tone="plane">
+        <div className="needs-load-rows bg-zinc-200 dark:bg-zinc-800" style={{ '--needs-rows': rows ?? ROWS_FILL } as CSSProperties} />
       </GroupedList>
     </section>
   );

@@ -281,12 +281,14 @@ test('a later read: the change on show stays; with nothing on show the page open
   assert.deepEqual(plain(takeRead(skippedEnd, [p(2), p(3)])), { list: [p(1), p(2), p(3)], open: 2 });
 });
 
-test('only a project\'s own run grows', () => {
+test('only a project\'s own run grows, once there is something to vote on', () => {
   const project = FLOW_SRC.slice(FLOW_SRC.indexOf('export function ProjectReviewFlow('));
   assert.match(project, /useEffect\(\(\) => watchProjectFeed\(slug, \{/);
   assert.match(project, /\s+grows\n/, 'the project\'s flow takes in later reads');
   assert.match(FLOW_SRC, /header = 'communities', project, grows = false \}/, 'Needs you\'s own run stays what its first read held');
-  assert.match(FLOW_SRC, /if \(!grows\) return;\s+const took = takeRead\(\{ list, index, done, votes, skipped \}, shaped\);\s+if \(took\.list === list\) return;\s+setList\(took\.list\);/);
+  // …unless it held nothing to vote on: a page that says nothing waits takes
+  // in the vote a later read finds, wherever it is drawn (26 Dec 2026).
+  assert.match(FLOW_SRC, /if \(!grows && list\.some\(votesHere\)\) return;\s+const took = takeRead\(\{ list, index, done, votes, skipped \}, shaped\);\s+if \(took\.list === list\) return;\s+setList\(took\.list\);/);
   assert.match(FLOW_SRC, /if \(took\.open == null\) return;\s+setSheet\('ask'\);\s+setIndex\(took\.open\);\s+setDone\(false\);/);
 });
 

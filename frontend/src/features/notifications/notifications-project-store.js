@@ -19,6 +19,8 @@ export const notificationsProjectStore = createStore({
   name: null,
   /** The first page has been answered: an empty list is then really empty. */
   loaded: false,
+  /** The first page could not be read: the sheet says so, with Try again. */
+  failed: false,
   /** The project's rows, read and unread, newest first; null until then. */
   screenList: null,
   screenCanLoadMore: false,

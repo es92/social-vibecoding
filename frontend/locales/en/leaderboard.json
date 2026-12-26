@@ -731,6 +731,14 @@
     "text": "Your standing",
     "description": "Accessible name of the card at the top of the Challenges tab that shows the viewer's rank and points this season."
   },
+  "standing.loading": {
+    "text": "Loading your standing",
+    "description": "Read out by a screen reader at the top of the Challenges page while the viewer’s own place in the standings is read. Sighted people see grey shapes where the card will be."
+  },
+  "standing.failed": {
+    "text": "Couldn’t load your standing.",
+    "description": "Shown at the top of the Challenges page, in place of the card with the viewer’s own place in the standings, when it could not be read. A Try again button stands under it."
+  },
   "standing.rankOf_one": {
     "text": "<0>#{{rank}}</0> of {{number}} ranked",
     "description": "The \"Your standing\" card at the top of the Challenges tab, e.g. \"#22 of 161 ranked\". <0> wraps the viewer's place, drawn large. {{rank}} is the place, {{number}} how many people the standings rank, already formatted (\"1,284\"); {{count}} is the same number, for the plural. \"Ranked\" because it counts only people with points: the Standings tab's \"167 taking part\" counts everyone enrolled, so the two numbers differ."

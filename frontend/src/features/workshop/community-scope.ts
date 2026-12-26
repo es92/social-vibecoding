@@ -154,6 +154,13 @@ export interface CommunityScopeState {
    * ones'. The Communities tab's badge, and the Needs you tile's.
    */
   badgeNeeds: number | null;
+  /**
+   * Whether the tab may draw its quiet count of unread channels. The votes
+   * take that count's place, so it waits for them: until they are counted,
+   * or their read has failed. It waits for nothing when none waited the last
+   * time this device counted them (`saveList`).
+   */
+  votesSettled: boolean;
   /** Where the open switcher was opened from; null when it is shut. */
   switcher: SwitcherFrom | null;
   /** The opener's box, for a menu that hangs off it on a wide window. */
@@ -161,7 +168,7 @@ export interface CommunityScopeState {
 }
 
 const INITIAL: CommunityScopeState = {
-  slug: null, info: {}, list: null, totalNeeds: null, badgeNeeds: null, switcher: null, anchor: null,
+  slug: null, info: {}, list: null, totalNeeds: null, badgeNeeds: null, votesSettled: false, switcher: null, anchor: null,
 };
 
 export const communityScopeStore = createStore(INITIAL);
@@ -179,6 +186,16 @@ function sums(list: string[], info: Record<string, CommunityInfo>): { totalNeeds
     badgeNeeds += votesWaiting(info[s]);
   }
   return { totalNeeds, badgeNeeds };
+}
+
+/**
+ * Whether the sums mean every community. The list comes back from this device
+ * before any votes are read, and a project's page then tells its own: added
+ * up at that moment, the tab said that one project's votes as if they were
+ * all of them, and changed when the rest were counted.
+ */
+function counted(state: CommunityScopeState): boolean {
+  return state.votesSettled || state.totalNeeds != null;
 }
 
 /**
@@ -240,7 +257,7 @@ export function takeCounts(counts: Counts): void {
     if (!prev) continue;
     info[slug] = derive({ ...prev, ...own(slug) }, info);
   }
-  communityScopeStore.set({ info, ...sums(cur.list, info) });
+  communityScopeStore.set({ info, votesSettled: true, ...sums(cur.list, info) });
   if (cur.slug && info[cur.slug]) saveInfo(info[cur.slug]);
 }
 
@@ -270,7 +287,9 @@ function saveInfo(info: CommunityInfo | null): void {
  * cold paint can draw the desktop sidebar's rows (../nav/rail-communities.tsx)
  * and its "All 31 communities" count at once instead of 185px of rows
  * arriving under the page after GET /api/apps. Names and tiles only: the
- * votes owed are not kept, so a number is never shown before it is read.
+ * votes owed are not kept, so a number is never shown before it is read. The
+ * one thing said of them is whether any waited (`votes`), which no screen
+ * shows: it says whether the tab's unread count has votes to wait for.
  * Written for one viewer, and read back for that viewer alone.
  */
 const LIST_KEY = 'communityScopeList:v1';
@@ -303,11 +322,13 @@ function saveList(viewer: string | null, list: string[], info: Record<string, Co
   try {
     const kept: Record<string, CommunityInfo> = {};
     for (const s of list.flatMap((x) => [x, ...(info[x]?.apps || [])])) if (info[s]) kept[s] = keptInfo(info[s]);
-    window.localStorage.setItem(LIST_KEY, JSON.stringify({ viewer, list, info: kept }));
+    // Not said until they are counted: a face changing writes the list too.
+    const votes = communityScopeStore.get().votesSettled ? sums(list, info).badgeNeeds > 0 : undefined;
+    window.localStorage.setItem(LIST_KEY, JSON.stringify({ viewer, list, info: kept, votes }));
   } catch { /* the rows arrive with the read, as they used to */ }
 }
 
-function readList(viewer: string | null): { list: string[]; info: Record<string, CommunityInfo> } | null {
+function readList(viewer: string | null): { list: string[]; info: Record<string, CommunityInfo>; votes?: boolean } | null {
   if (!viewer) return null;
   try {
     const raw = JSON.parse(window.localStorage.getItem(LIST_KEY) || 'null');
@@ -319,7 +340,7 @@ function readList(viewer: string | null): { list: string[]; info: Record<string,
       info[s] = keptInfo(raw.info[s] as CommunityInfo);
       for (const a of info[s].apps || []) if (raw.info[a]?.slug === a) info[a] = keptInfo(raw.info[a] as CommunityInfo);
     }
-    return { list, info };
+    return { list, info, votes: raw.votes };
   } catch {
     return null;
   }
@@ -357,15 +378,16 @@ export function hydrateCommunityScope(viewer: string | null = null): void {
     }
   }
   let list: string[] | null = null;
+  let noVotes = false;
   if (viewer && listHydratedFor !== viewer && !cur.list) {
     listHydratedFor = viewer;
     const kept = readList(viewer);
     // What anybody has said since wins over the kept copy: a describer, or
     // the chosen community's own description, votes and all.
-    if (kept) { info = { ...kept.info, ...info }; list = kept.list; }
+    if (kept) { info = { ...kept.info, ...info }; list = kept.list; noVotes = kept.votes === false; }
   }
   if (slug) slug = homeOf(slug, info);
-  communityScopeStore.set({ slug, info, ...(list ? { list } : {}) });
+  communityScopeStore.set({ slug, info, ...(list ? { list } : {}), ...(noVotes ? { votesSettled: true } : {}) });
 }
 
 /** The router's word: the tab is now on `slug`'s community, or on All communities. */
@@ -461,7 +483,7 @@ export function describe(slug: string, patch: Partial<CommunityInfo>): void {
   if (home) info[home] = derive(info[home], info);
   // The page up is an app just found to belong to a community: the scope is that.
   const scope = cur.slug === slug && next.home ? next.home : cur.slug;
-  communityScopeStore.set({ slug: scope, info, ...(cur.list ? sums(cur.list, info) : {}) });
+  communityScopeStore.set({ slug: scope, info, ...(cur.list && counted(cur) ? sums(cur.list, info) : {}) });
   if (scope && (scope === slug || scope === home)) saveInfo(info[scope] || null);
 }
 
@@ -624,12 +646,14 @@ export function loadCommunities(force = false): Promise<void> {
       }
       const list = ordered.map((r) => r.slug);
       const slug = cur.slug ? homeOf(cur.slug, info) : cur.slug;
-      communityScopeStore.set({ slug, info, list, ...sums(list, info) });
+      communityScopeStore.set({ slug, info, list, votesSettled: true, ...sums(list, info) });
       if (slug && info[slug]) saveInfo(info[slug]);
       saveList(navStore.get().viewer, list, info);
       loadedAt = Date.now();
     } catch {
-      /* the switcher says it could not load; the tab keeps what it had */
+      // The switcher says it could not load; the tab keeps what it had, and
+      // its unread count has nothing more to wait for.
+      communityScopeStore.set({ votesSettled: true });
     } finally {
       loading = null;
     }
@@ -776,7 +800,7 @@ function rederiveAll(): void {
     if (info[slug] !== entry) changed = true;
   }
   if (!changed) return;
-  communityScopeStore.set({ info, ...(cur.list ? sums(cur.list, info) : {}) });
+  communityScopeStore.set({ info, ...(cur.list && counted(cur) ? sums(cur.list, info) : {}) });
   if (cur.slug && info[cur.slug]) saveInfo(info[cur.slug]);
 }
 

@@ -32,7 +32,11 @@ import { createStore } from '../../lib/plain-store.js';
  * @property {object|null} work  GET /api/ai/work: the viewer's workshop
  *   threads and private threads, read beside the feed so the page can list
  *   everything else waiting on them (NeedsActList). Null until it answers.
- * @property {boolean} feedError  That read failed; the feed says so.
+ * @property {boolean} workError  That read failed, so what else waits is not
+ *   known: an empty feed beside it does not mean nothing does.
+ * @property {boolean} reading  No read of this visit has answered yet.
+ *   What the last visit left is drawn meanwhile, unless it left nothing.
+ * @property {boolean} feedError  The feed's read failed; the feed says so.
  * @property {boolean} feedCapped  The read stopped at its bound.
  */
 
@@ -41,6 +45,8 @@ const INITIAL = {
   open: false,
   feed: null,
   work: null,
+  workError: false,
+  reading: false,
   feedError: false,
   feedCapped: false,
 };

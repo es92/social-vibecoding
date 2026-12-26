@@ -75,7 +75,7 @@ import { threadListPaths } from './tally';
 import { useStoreState } from '../../lib/use-store-state';
 import { useVisibility, useVisibilityHiddenClass } from '../../lib/visibility-store';
 import { closeNewThread, startNewThread, startPendingNewThread, useNewThread, type NewThreadPreset } from '../messages/new-thread';
-import { noteThreadNames } from '../messages/private-thread-bar';
+import { noteRowTitle, noteThreadNames } from '../messages/private-thread-bar';
 import { closeThread, loadConversations, useMessagesSnapshot } from '../messages/store';
 import { sidePanelStore } from '../side-panel/store.js';
 import { columnAddress, columnKey, pageProject, routeOf, type Column, type ColumnDetail } from './column';
@@ -970,7 +970,9 @@ export function AiScreen(): ReactNode {
     return showWsChatOver(() => { sidePanel()?.close?.(); });
   }, [pageOver]);
   // A private thread is the chat's: beside the list, or over it.
-  const openPrivate = (rootId: number) => {
+  // `title` is the row's, for the thread's head while it is read.
+  const openPrivate = (rootId: number, title: string | null) => {
+    noteRowTitle(rootId, title);
     const next = { threadRootId: rootId, focusMessageId: null };
     if (!botId) { go(botTabAddress(next)); return; }
     showAt(next);
@@ -991,7 +993,7 @@ export function AiScreen(): ReactNode {
     seeOpened(openedNeed(row));
     markThreadRead(row.threadId, row.app, row.rootId);
     if (row.rootId) {
-      openPrivate(row.rootId);
+      openPrivate(row.rootId, row.title);
       return;
     }
     // Mobile 04: Reply on a thread somebody named you in opens its page at
@@ -1014,7 +1016,7 @@ export function AiScreen(): ReactNode {
     // #6153: a request filed from a private thread opens that thread, where
     // its design and its story are, rather than the request's page.
     if (th.rootId) {
-      openPrivate(th.rootId);
+      openPrivate(th.rootId, th.title);
       return;
     }
     openPage(th.href, th.app, th.title, aboutRow(th));
@@ -1024,7 +1026,7 @@ export function AiScreen(): ReactNode {
   const openHistory = (row: HistoryRow) => {
     seeOpened(openedHistory(row));
     if (row.rootId) {
-      openPrivate(row.rootId);
+      openPrivate(row.rootId, row.title);
       return;
     }
     openPage(row.href, row.app, row.title, aboutRow({ key: row.key, href: row.href, title: row.title, app: row.app }));

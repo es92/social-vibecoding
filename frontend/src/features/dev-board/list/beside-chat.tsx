@@ -30,7 +30,7 @@ import { EmbeddedConversation } from '../../messages';
 import { EditorInMenu } from '../../messages/editor-button';
 import { keptConversations, openBotConversation } from '../../messages/api';
 import {
-  ChatOpening, NewThreadDocked, NewThreadLook, closeNewThread, newThreadIn, startNewThread, startPendingNewThread, useNewThread, useNewThreadPending,
+  ChatOpening, NewThreadDocked, NewThreadLook, closeNewThread, newThreadIn, startNewThread, startPendingNewThread, useNewThread, useNewThreadCloses, useNewThreadPending,
   type NewThreadPreset,
 } from '../../messages/new-thread';
 import { closeThread, useMessagesSnapshot } from '../../messages/store';
@@ -494,6 +494,8 @@ export function BesideChat({
   // Workshop it was opened from, rather than leaving a new chat nobody asked
   // for in its place: there the column is a visit, not a standing place.
   const hadThread = useRef(false);
+  // Asked again when the new chat is closed under it, seen by a render or not.
+  const closes = useNewThreadCloses();
   useEffect(() => {
     // Before the chat is known, the new chat is the layout effect's below.
     if (botId == null) return;
@@ -523,7 +525,7 @@ export function BesideChat({
     if (blank || newThreadIn() === botId || threadOpen || asked.current) return;
     if (over && closed) { restoreWsList(); return; }
     startNewThread(botId, newChatPreset());
-  }, [botId, slug, blank, threadOpen, snap.route.threadRootId, at, over]);
+  }, [botId, slug, blank, closes, threadOpen, snap.route.threadRootId, at, over]);
   // BEFORE THE CHAT IS KNOWN (11 Dec 2026): the new chat is open in the
   // column from its first frame (a layout effect, so the frame before it is
   // never painted), set as it will be. Typing, the starts, About and Agent
@@ -535,7 +537,7 @@ export function BesideChat({
     if (botId != null) return;
     if (threadAsked) { if (waiting) closeNewThread(); return; }
     if (!waiting) startPendingNewThread(newChatPreset());
-  }, [botId, waiting, threadAsked]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [botId, waiting, closes, threadAsked]); // eslint-disable-line react-hooks/exhaustive-deps
   // THE ADDRESS FOLLOWS THE THREAD (7 Dec 2026), as the side panel's follows
   // its item (#6110, public/js/app-view.js). A row, a door or a new chat's
   // first message makes the column's thread the address

@@ -1209,8 +1209,10 @@ export function jumpToPresent(): void {
 
 // #5019: resolves `true` when a page was read (or there was nothing to read),
 // `false` only when the request failed — the caller offers the button back as
-// a manual retry on `false`.
-export async function loadOlder(): Promise<boolean> {
+// a manual retry on `false`. `beforeDraw` runs once the page is read, just
+// before it is drawn: what the caller measures then is what it adds rows to,
+// however far the reader scrolled while the page was on its way.
+export async function loadOlder(beforeDraw?: () => void): Promise<boolean> {
   const conversationId = state.route.conversationId;
   if (!conversationId || !state.nextBefore || state.loadingOlder) return true;
   publish({ loadingOlder: true });
@@ -1219,6 +1221,7 @@ export async function loadOlder(): Promise<boolean> {
     if (state.route.conversationId !== conversationId) return true;
     const known = new Set(state.messages.map((message) => message.id));
     const older = page.messages.filter((message) => !known.has(message.id));
+    beforeDraw?.();
     publish({
       messages: [...older, ...state.messages].sort(transcriptOrder),
       nextBefore: page.nextBefore,
@@ -3006,7 +3009,7 @@ export async function loadReplyThread(conversationId: number, rootId: number, fo
  * place: the pane offers "Load earlier replies" back as the retry, as a
  * conversation's top does (#5019).
  */
-export async function loadOlderReplies(): Promise<boolean> {
+export async function loadOlderReplies(beforeDraw?: () => void): Promise<boolean> {
   const thread = state.thread;
   if (!thread || !thread.nextBefore || thread.loading) return true;
   publish({ thread: { ...thread, loading: true } });
@@ -3015,6 +3018,7 @@ export async function loadOlderReplies(): Promise<boolean> {
     const now = state.thread;
     if (!now || now.rootId !== thread.rootId) return true;
     const known = new Set(now.messages.map((item) => item.id));
+    beforeDraw?.();
     publish({
       thread: {
         ...now,

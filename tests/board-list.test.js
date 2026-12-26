@@ -427,7 +427,12 @@ test('a private thread opens beside the list, and New chat beside it from the he
   assert.match(chat, /if \(blank \|\| newThreadIn\(\) === botId \|\| threadOpen \|\| asked\.current\) return;\s*if \(over && closed\) \{ restoreWsList\(\); return; \}\s*startNewThread\(botId, newChatPreset\(\)\);/);
   // 11 Dec 2026: before the chat is known, from the column's first frame
   // (BEFORE THE CHAT IS KNOWN, ../../messages/new-thread.tsx).
-  assert.match(chat, /useLayoutEffect\(\(\) => \{\s*if \(botId != null\) return;\s*if \(threadAsked\) \{ if \(waiting\) closeNewThread\(\); return; \}\s*if \(!waiting\) startPendingNewThread\(newChatPreset\(\)\);\s*\}, \[botId, waiting, threadAsked\]\);/);
+  assert.match(chat, /useLayoutEffect\(\(\) => \{\s*if \(botId != null\) return;\s*if \(threadAsked\) \{ if \(waiting\) closeNewThread\(\); return; \}\s*if \(!waiting\) startPendingNewThread\(newChatPreset\(\)\);\s*\}, \[botId, waiting, closes, threadAsked\]\);/);
+  // And again whenever it is closed under the column, also when no render saw
+  // it open: opened and closed in one commit, it left the column empty (the
+  // whole way there: tests/thread-links-browser.test.js, another project's Workshop).
+  assert.match(chat, /const closes = useNewThreadCloses\(\);/);
+  assert.match(chat, /\}, \[botId, slug, blank, closes, threadOpen, snap\.route\.threadRootId, at, over\]\);/);
   assert.match(chat, /const newChatPreset = \(\): NewThreadPreset => presetRef\.current\?\.\(\) \?\? \{ project: slug, builder: 'homeroom' \};/);
   // 10 Dec 2026: All workshop threads mounts this same column, under its own name ('ai'), so the two take turns.
   assert.match(read('frontend/src/features/ai/index.tsx'), /<BesideChat\s+botId=\{botId\}\s+failed=\{botFailed\}\s+onRetry=\{retryBot\}\s+threadWaiting=\{threadWaiting\}\s+slug=\{null\}\s+project=\{picked\.length === 1 \? picked\[0\] : null\}\s+host=\{AI_CHAT_HOST\}/);

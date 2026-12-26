@@ -1300,39 +1300,196 @@ test('the overlay is inset by the grid’s ASYMMETRIC padding', () => {
   assert.match(CSS, /min-width: 640px\)[\s\S]*?\.home-grid-overlay \{[^}]*inset: 0\.5rem 0\.75rem 0\.75rem;/);
 });
 
-// ── Live reflow across the 640px boundary ─────────────────────────────
+// ── Pinned apps follows the room it has ───────────────────────────────
 //
-// Every item's cell is an INLINE grid-column/grid-row written at render
-// time. The CSS switches columns on its own (grid-cols-4 sm:grid-cols-5,
-// plus the media-queried --home-cell-h) but those inline placements do
-// not: without a resize handler, widening a narrowed desktop window keeps
-// the 4-column arrangement inside a 5-column grid — a dead trailing
-// column, widgets spanning 4 of 5 — until some unrelated event happens to
-// re-render. These pin the handler AND the rule that it never writes.
+// Every icon's cell is an INLINE grid-column/grid-row written at render time,
+// and from 768px the CSS makes as many 104px columns as the row holds. Until
+// something drew the grid again, a window made narrower left the last icons
+// past the card and the window, and one made wider left columns empty. These
+// pin what draws it again (the window's size, and Home's own width, which
+// folding the side menu changes), what does not, and that none of it writes.
 
-// A helper: render() needs real DOM, so drive _applyColumnCount with
-// render stubbed out and count the re-renders.
-function watchRenders(Home) {
-  const calls = [];
-  Home.render = () => { calls.push(Home.currentCols()); };
-  return calls;
+// Home from 768px with `count` pinned apps in a list `list` px wide. `resize`
+// is the window's own event; `fold` changes Home's width and leaves the
+// window alone, as the side menu does. Frames run when `frame()` is called.
+function wideHome({ count = 18, list = 1056, width = 1920 } = {}) {
+  const h = makeHome({ width });
+  const { Home, sandbox, gridStore } = h;
+  const el = { clientWidth: list };
+  const frames = [];
+  const watching = [];
+  sandbox.document.getElementById = (id) => (id === 'app-list' ? el : null);
+  sandbox.matchMedia = (q) => ({ matches: q === '(min-width: 768px)' && sandbox.innerWidth >= 768 });
+  sandbox.requestAnimationFrame = (fn) => frames.push(fn);
+  sandbox.ResizeObserver = class {
+    constructor(cb) { this.cb = cb; }
+    observe(target) { watching.push({ target, cb: this.cb }); }
+    disconnect() { watching.length = 0; }
+  };
+  const slugs = Array.from({ length: count }, (_, i) => `app-${i}`);
+  Home._apps = slugs.map((slug) => app(slug));
+  Home._appsLoaded = true;
+  // Stored with a hole after every third app, as a phone may leave it.
+  Home._layouts = { 4: slugs.map((slug, i) => {
+    const n = i + Math.floor(i / 3);
+    return { type: 'app', slug, col: n % 4, row: Math.floor(n / 4) };
+  }) };
+  Home._layoutFetchedAt = Date.now();
+  const frame = () => { frames.splice(0).forEach((fn) => fn()); };
+  return {
+    ...h, el, frames, frame, watching, slugs,
+    stored: JSON.stringify(Home._layouts),
+    resize: (w, listW) => { sandbox.innerWidth = w; el.clientWidth = listW; h.fireResize(); frame(); },
+    fold: (listW) => { el.clientWidth = listW; watching.forEach((o) => o.cb()); },
+    cells: () => [...gridStore.get().items].map((it) => `${it.app.slug}@${it.placement.col},${it.placement.row}`),
+    more: () => vm.runInContext('chromeStore', sandbox).get().moreCount,
+    wrote: () => h.fetchCalls.filter((c) => c.method !== 'GET').length,
+  };
 }
 
+// The first two rows of `cols` columns, in the stored order.
+const twoRows = (slugs, cols) => slugs.slice(0, cols * 2)
+  .map((slug, i) => `${slug}@${i % cols},${Math.floor(i / cols)}`);
 
+test('a resized window lays the icons out in the columns that fit, in the same order, and saves nothing', () => {
+  const h = wideHome();
+  h.Home.render();
+  assert.deepEqual(h.cells(), twoRows(h.slugs, 9), 'nine columns at 1920');
+  assert.equal(h.more(), 0);
 
+  h.resize(1280, 884);
+  assert.deepEqual(h.cells(), twoRows(h.slugs, 7), 'seven fit at 1280');
+  assert.equal(h.more(), 18, 'the rows folded away are behind Show all');
+  h.resize(1024, 628);
+  assert.deepEqual(h.cells(), twoRows(h.slugs, 5));
+  h.resize(1920, 1056);
+  assert.deepEqual(h.cells(), twoRows(h.slugs, 9), 'and wider again');
 
+  assert.equal(JSON.stringify(h.Home._layouts), h.stored, 'the stored arrangement keeps its cells and its holes');
+  assert.equal(h.wrote(), 0);
 
+  // A width with room for the same columns draws nothing.
+  let draws = 0;
+  const render = h.Home.render;
+  h.Home.render = () => { draws += 1; render.call(h.Home); };
+  h.resize(1900, 1050);
+  assert.equal(draws, 0);
+});
 
+test('a window taken across 768px goes between the icons and the stored four columns', () => {
+  const h = wideHome();
+  // A member still on the waitlist has no New project button, so nothing else
+  // about the grid says the width was crossed (and their folded grid ends one
+  // app early, where the New project tile would be).
+  h.sandbox.App.user.privateMember = true;
+  h.Home.render();
+  h.resize(700, 644);
+  const phone = [...h.gridStore.get().items].map((it) => it.placement);
+  assert.ok(phone.every((p) => p.col < 4), 'four columns under 768px');
+  assert.deepEqual([phone[3].col, phone[3].row], [0, 1], 'the stored cells, holes and all');
+  h.resize(844, 628);
+  assert.deepEqual(h.cells(), twoRows(h.slugs, 5).slice(0, -1));
+  assert.equal(h.wrote(), 0);
+});
 
+test('folding the side menu lays them out before the next frame, or in it where the page scrolls', () => {
+  const h = wideHome({ list: 884, width: 1280 });
+  const screen = { id: 'home-screen' };
+  const stop = h.Home.watchWidth(screen);
+  assert.equal(h.watching[0].target, screen);
+  h.fold(884);
+  assert.equal(h.gridStore.get().ready, false, 'nothing is drawn ahead of the first paint');
 
+  h.Home.render();
+  h.fold(1056);
+  assert.equal(h.frames.length, 0);
+  assert.deepEqual(h.cells(), twoRows(h.slugs, 9), 'drawn at once');
 
+  // A tablet scrolls the page, and Home is as tall as what it holds.
+  h.sandbox.PlatformUI.scrollElement = () => ({ id: 'page' });
+  h.fold(884);
+  assert.deepEqual(h.cells(), twoRows(h.slugs, 9));
+  h.frame();
+  assert.deepEqual(h.cells(), twoRows(h.slugs, 7), 'drawn in the next frame');
+  assert.equal(h.wrote(), 0);
 
+  // Hidden behind another screen it measures nothing, and keeps what it has.
+  h.fold(0);
+  h.frame();
+  assert.deepEqual(h.cells(), twoRows(h.slugs, 7));
+  stop();
+  assert.equal(h.watching.length, 0);
 
+  // Before keepHomeAnchor, whose place is measured on the new rows.
+  const index = read('frontend/src/features/home/index.tsx');
+  const watch = index.indexOf('Home?.watchWidth?.(screenRef.current), []);');
+  assert.ok(watch > 0 && watch < index.indexOf('keepHomeAnchor(screenRef.current), []);'));
+});
 
-function HomeLayoutBreakpoint() {
-  const m = LAYOUT_SRC.match(/BREAKPOINT_PX:\s*(\d+)/);
-  return m ? Number(m[1]) : null;
-}
+test('Show all and Edit stay as they were through a resize', () => {
+  const h = wideHome();
+  h.Home._appsExpanded = true;
+  h.Home.render();
+  h.resize(1280, 884);
+  assert.equal(h.cells().length, 18, 'every app is still shown');
+  assert.equal(h.cells()[17], 'app-17@3,2');
+  assert.equal(vm.runInContext('chromeStore', h.sandbox).get().canFold, true, 'and can be folded');
+
+  h.Home._appsExpanded = false;
+  h.Home.setEditing(true);
+  h.resize(1024, 628);
+  assert.equal(h.gridStore.get().editing, true);
+  assert.equal(h.cells()[17], 'app-17@2,3');
+  assert.equal(h.wrote(), 0);
+});
+
+test('a resize during a drag waits for its end, and the next drag counts the new columns', () => {
+  const h = wideHome();
+  h.Home.setEditing(true);
+  const list = { querySelectorAll: () => [], appendChild: () => {} };
+  h.Home._attachGridPlacement(list, true);
+  const { opts } = h.attachCalls[0];
+  const seen = [];
+  h.Home._showGridOverlay = (el, cols) => seen.push(cols);
+  const tile = { dataset: { slug: 'app-0' } };
+
+  opts.onLift(tile);
+  h.resize(1280, 884);
+  assert.equal(h.cells()[8], 'app-8@8,0', 'the icons hold still under the drag');
+  opts.onSettle(false);
+  assert.equal(h.cells()[8], 'app-8@1,1', 'and are laid out when it ends');
+  assert.equal(h.wrote(), 0, 'let go where it was, nothing is saved');
+
+  // The number of icons is the same, so the grid keeps this attachment.
+  opts.onLift(tile);
+  assert.deepEqual(seen, [9, 7]);
+  opts.onPlace(tile, { col: 0, row: 1 });
+  opts.onSettle(true);
+  const order = h.cells().map((c) => c.split('@')[0]);
+  assert.deepEqual([order[0], order[7]], ['app-7', 'app-0'], 'dropped on the first icon of the second row of seven');
+  const put = h.fetchCalls.find((c) => c.method === 'PUT').body;
+  assert.equal(put.cols, 4, 'saved as the stored four columns');
+  assert.deepEqual(put.items.map((it) => it.slug), order);
+});
+
+test('a resize leaves a search and a failed load as they are', () => {
+  const h = wideHome();
+  h.Home.watchWidth({ id: 'home-screen' });
+  h.Home._query = 'app-1';
+  h.Home.render();
+  const results = h.gridStore.get().items;
+  h.fold(628);
+  h.frame();
+  assert.equal(h.gridStore.get().items, results, 'the results flow at any width');
+
+  const notice = { text: "Couldn't load your apps", tone: 'error' };
+  h.gridStore.set({ view: 'grid', items: [], notice });
+  h.resize(1280, 884);
+  h.fold(628);
+  h.resize(700, 644);
+  h.frame();
+  assert.equal(h.gridStore.get().notice, notice, 'the card and its Try again stay');
+});
 
 // ── The staging demo tiles are placed, not dropped ────────────────────
 //
@@ -1568,7 +1725,8 @@ test('render() and load() are the only publishers of the grid model', () => {
   const code = HOME_SRC
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/^[ \t]*\/\/.*$/gm, '');
-  const sites = [...code.matchAll(/gridStore\.\w+\(/g)].map((m) => m.index);
+  // Reading it (_followSize) publishes nothing.
+  const sites = [...code.matchAll(/gridStore\.(?!get\()\w+\(/g)].map((m) => m.index);
   assert.equal(sites.length, 3,
     'a new gridStore write needs its own drag guard — see the note above');
   // Each one is inside load() (its two failure paths) or render() (the paint).

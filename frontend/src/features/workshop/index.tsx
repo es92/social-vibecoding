@@ -40,7 +40,7 @@
  * class has exactly one owner.
  */
 
-import { useRef } from 'react';
+import { useDeferredValue, useEffect, useRef } from 'react';
 import { flushSync } from 'react-dom';
 
 import { useStoreState } from '../../lib/use-store-state';
@@ -53,10 +53,11 @@ import {
   publishVoteSaved,
   voteSavedStore,
 } from '../dev-board/card/cards-store';
-import { takeCounts } from './community-scope';
+import { communityScopeStore, takeCounts } from './community-scope';
 import type { NeedsFeedItem } from './needs-reel';
-import { ReviewFlow } from '../review-flow/review-flow';
-import { NeedsActList } from './needs-act';
+import { ReviewFlow, type Placeholder } from '../review-flow/review-flow';
+import { NeedsActList, NeedsActLoading } from './needs-act';
+import { keepNeedsShape, keptNeedsShape, type NeedsShape } from './needs-shape';
 import { needsBand } from '../ai/tally';
 import type { AiThread, AiWork, NeedItem, WorkRow } from '../ai/model';
 import { titledWork } from '../ai/desk';
@@ -74,6 +75,8 @@ type WorkshopState = {
   open: boolean;
   feed: NeedsFeedItem[] | null;
   work: AiWork | null;
+  workError?: boolean;
+  reading?: boolean;
   feedError: boolean;
   feedCapped: boolean;
 };
@@ -91,6 +94,26 @@ function leaveNeeds(): void {
   else window.location.hash = '';
 }
 
+/**
+ * A list this long fills a phone's screen and most of a computer's, so
+ * nothing under it is drawn while it loads.
+ */
+const LIST_FILLS = 8;
+
+/**
+ * Pure: what the page draws while it is read. A list, as long as it was last
+ * time or a screenful when this device does not know (`rows`), and under a
+ * short one, or in its place, what the review flow stands in with.
+ * `waiting` is the votes counted so far in this visit, which are newer than
+ * what was kept; null before they are.
+ */
+export function needsPlaceholder(kept: NeedsShape, waiting: number | null): { list: boolean; rows: number | null; flow: Placeholder } {
+  const list = kept.acts !== 0;
+  if (list && (kept.acts === null || kept.acts >= LIST_FILLS)) return { list, rows: kept.acts, flow: 'none' };
+  const votes = waiting === null ? kept.votes !== false : waiting > 0;
+  return { list, rows: kept.acts, flow: votes ? 'card' : list ? 'none' : 'empty' };
+}
+
 export function WorkshopScreen() {
   const screenRef = useRef<HTMLElement | null>(null);
   const state = useStoreState(workshopStore) as WorkshopState;
@@ -100,7 +123,25 @@ export function WorkshopScreen() {
   const actRows: WorkRow[] = band.rows.filter((row) => !row.key.startsWith('need:'));
   const actThreads: AiThread[] = band.threads;
   const hasActs = actRows.length > 0 || actThreads.length > 0;
-  const feedEmpty = Array.isArray(state.feed) && state.feed.length === 0 && !state.feedError;
+  // LOADING UNTIL A READ HAS ANSWERED, and only with nothing to draw: what the
+  // last visit left stays up while it is read again. A visit that left the
+  // page empty says nothing until this one's read has said the same.
+  const loading = state.open && (state.feed === null || (!!state.reading && state.feed.length === 0 && !hasActs));
+  // Under a list the votes come a moment after it: the list is what is in
+  // view, and drawing the vote's card with it held the list back.
+  const feed = loading ? null : state.feed;
+  const feedNext = useDeferredValue(feed);
+  const votesFeed = hasActs ? feedNext : feed;
+  const standIn = useRef<ReturnType<typeof needsPlaceholder> | null>(null);
+  if (!state.open || votesFeed) standIn.current = null;
+  else if (!standIn.current) standIn.current = needsPlaceholder(keptNeedsShape(), communityScopeStore.get().totalNeeds);
+  const feedEmpty = !loading && Array.isArray(state.feed) && state.feed.length === 0 && !state.feedError;
+  // Nothing to vote on, and what else waits could not be read: not "caught up".
+  const failed = state.feedError || (feedEmpty && !!state.workError);
+  const acts = actRows.length + actThreads.length;
+  const votes = !!state.feed?.length;
+  const read = state.open && !loading && !state.reading && !state.feedError && !state.workError;
+  useEffect(() => { if (read) keepNeedsShape(acts, votes); }, [read, acts, votes]);
 
   return (
     <main
@@ -122,11 +163,14 @@ export function WorkshopScreen() {
             cold document as small as it was. */}
         {state.open ? (
           <div data-workshop-pane="needs">
-            {hasActs ? <NeedsActList rows={actRows} threads={actThreads} /> : null}
+            {hasActs ? <NeedsActList rows={actRows} threads={actThreads} />
+              : loading && standIn.current?.list ? <NeedsActLoading rows={standIn.current.rows} /> : null}
             {!(feedEmpty && hasActs) ? (
               <ReviewFlow
-                items={state.feed}
-                error={state.feedError}
+                items={votesFeed}
+                error={!loading && failed}
+                placeholder={standIn.current?.flow}
+                underList={hasActs || !!standIn.current?.list}
                 capped={state.feedCapped}
                 onDone={leaveNeeds}
                 onAnswered={({ on, id, epoch }) => (on === 'decision' ? workshopController.answeredGov(id) : workshopController.answered(id, epoch))}
@@ -294,7 +338,7 @@ async function workFrom(res: Response | null): Promise<AiWork | null> {
  */
 export const workshopController = {
   open() {
-    workshopStore.set({ open: true });
+    workshopStore.set({ open: true, reading: true });
     // #5164: the quiet refresh runs for as long as the page is showing.
     startWatch();
     return workshopController.reload();
@@ -374,7 +418,7 @@ export const workshopController = {
       await takeCountsFrom(countsRes);
       const [read, work] = await Promise.all([feedFrom(feedRes), workFrom(workRes)]);
       if (!workshopStore.get().open || !read) return;
-      workshopStore.set({ feed: read.feed, feedError: false, feedCapped: read.capped, ...(work ? { work } : {}) });
+      workshopStore.set({ feed: read.feed, reading: false, feedError: false, feedCapped: read.capped, ...(work ? { work, workError: false } : {}) });
     } catch {
       // Offline is a state, not a crash: the page keeps what it had.
     }
@@ -415,7 +459,10 @@ export const workshopController = {
       if (!workshopStore.get().open) return;
       workshopStore.set({
         feed: read ? read.feed : [],
-        work,
+        // A read that failed leaves the list as the last one left it.
+        work: work || workshopStore.get().work,
+        workError: !work,
+        reading: false,
         feedError: !read,
         feedCapped: read ? read.capped : false,
       });
@@ -424,7 +471,7 @@ export const workshopController = {
       // The feed says it could not load, and offers the read again.
     }
     if (!workshopStore.get().open) return;
-    workshopStore.set({ feed: read ? read.feed : [], work: null, feedError: !read, feedCapped: read ? read.capped : false });
+    workshopStore.set({ feed: read ? read.feed : [], workError: true, reading: false, feedError: !read, feedCapped: read ? read.capped : false });
   },
 };
 

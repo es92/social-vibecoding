@@ -474,7 +474,7 @@ test('the thread pane reads the two lists as one transcript, counted together, a
   // their own words, which name it: they are not a reply, and with nothing
   // else in it yet there is no count line.
   assert.match(screen, /const opensWithOwnWords = sheet && !!root && !rootRow\s+&& merged\[0\]\?\.kind === 'reply' && merged\[0\]\.message\.sender\.id === meId;/);
-  assert.match(screen, /\{thread\?\.error \|\| \(opensWithOwnWords && !counted\) \? null : \(/);
+  assert.match(screen, /\{thread\?\.error \|\| unasked \|\| \(opensWithOwnWords && !counted\) \? null : \(/);
   assert.match(screen, /discussion\?\.more \? <a className="messages-load-older" href=\{issueRefHref\(discussion\.appSlug/);
   assert.match(screen, /<MessageComposer threadRootId=\{rootId\} scroller=\{scroller\} \/>/,
     'the composer is untouched: replies still go in the private thread');

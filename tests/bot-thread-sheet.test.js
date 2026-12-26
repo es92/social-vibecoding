@@ -30,10 +30,14 @@ const row = read('frontend/src/features/messages/message-row.tsx');
 const css = read('public/css/app.css');
 
 test('only the bot tab\'s alone pane is the sheet', () => {
-  assert.match(messages, /const sheet = alone && botChat;/,
+  // 26 Dec 2026: before the chat has been read too, so the thread does not
+  // start in the pane and move to its page.
+  assert.match(messages, /const sheet = alone && \(botChat \|\| !active\);/,
     'the sheet is the thread alone in the bot tab\'s column, and only that');
   assert.match(messages, /data-bot-sheet=\{sheet \? '' : undefined\}/);
-  assert.equal((messages.match(/data-bot-sheet/g) || []).length, 1,
+  // The other is what stands there until the page knows its chat (ChatOpeningLine).
+  assert.match(messages, /data-bot-sheet="" data-thread-page-host="" data-bot-chat-opening=""/);
+  assert.equal((messages.match(/data-bot-sheet/g) || []).length, 2,
     'no other pane — Messages, a channel\'s thread, a project\'s — is marked');
 });
 
