@@ -26,6 +26,15 @@ export interface LoadingFace {
   icon_emoji?: string | null;
 }
 
+/** The round arrow that leads a card's top row and leaves the page, the same on the vote's card and here. */
+export function CardBack({ label, onBack }: { label: string; onBack: () => void }): ReactNode {
+  return (
+    <button type="button" className="rf-round rf-back" data-rf-back="" aria-label={label} onClick={onBack}>
+      <ChevronLeftIcon aria-hidden="true" width={18} height={18} strokeWidth="2.4" />
+    </button>
+  );
+}
+
 export function LoadingCard({ pageRef, safeRef, beside, underList, app, backName, onBack }: {
   /** The card and its probe, measured as the vote's card is (review-flow.tsx `measure`). */
   pageRef: RefObject<HTMLDivElement | null>;
@@ -43,9 +52,7 @@ export function LoadingCard({ pageRef, safeRef, beside, underList, app, backName
       <div ref={pageRef} className="rf-page">
         <div ref={safeRef} className="rf-safe-probe" aria-hidden="true" />
         <div className="rf-top">
-          <button type="button" className="rf-round rf-back" data-rf-back="" aria-label={backName} onClick={onBack}>
-            <ChevronLeftIcon aria-hidden="true" width={18} height={18} strokeWidth="2.4" />
-          </button>
+          <CardBack label={backName} onBack={onBack} />
           <p className="rf-top-where">
             {app ? (
               <>

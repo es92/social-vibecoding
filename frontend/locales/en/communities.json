@@ -216,8 +216,8 @@
     "description": "Vote button on a proposal in the Needs you feed of the Communities screen: votes against the change going in."
   },
   "reel.error": {
-    "text": "Couldn't load what is waiting on you. Each project's own Needs you page still has it.",
-    "description": "Shown in place of the Needs you feed on the Communities screen when it could not be loaded. Needs you is also the name of a tab on every project's page, which lists the same votes for that project."
+    "text": "Couldn't load what is waiting on you.",
+    "description": "Shown in place of the votes on Needs you, both the page for every project and one project's own page, when they could not be loaded. A Try again button stands under it."
   },
   "reel.loading": {
     "text": "Loading what needs you",

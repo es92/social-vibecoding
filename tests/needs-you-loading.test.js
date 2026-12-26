@@ -183,3 +183,32 @@ test('the tab draws the unread count once the votes are settled, not before', ()
   scope.communityScopeStore.set({ votesSettled: true });
   assert.equal(badge(), '46');
 });
+
+test('Try again asks for the current answer, with the placeholder up until it lands', async () => {
+  fakeWindow();
+  const { WorkshopScreen, workshopController, workshopStore } = loadTsx(PAGE);
+  workshopStore.set({ feed: null });
+  const html = () => renderToHtml(createElement(WorkshopScreen, {}));
+  let ok = false;
+  let asked = [];
+  globalThis.fetch = async (url, opts) => {
+    asked.push([String(url), opts && opts.cache]);
+    if (String(url).startsWith('/api/workshop/needs-feed')) return { ok, json: async () => ({ items: [item(1)], max: 60 }) };
+    return { ok: true, json: async () => ({ counts: {} }) };
+  };
+  await workshopController.open();
+  assert.match(html(), /role="alert"[^>]*data-needs-error=""/);
+  assert.match(html(), /<button[^>]*data-needs-retry=""[^>]*>Try again<\/button>/);
+
+  ok = true;
+  asked = [];
+  const read = workshopController.retry();
+  assert.doesNotMatch(html(), /data-needs-error=""/);
+  assert.match(html(), /class="rf-run rf-loading"/);
+  await read;
+  // A saved copy could be from before a vote (#5462), so the read passes it by.
+  assert.deepEqual(asked.filter(([url]) => /needs-feed/.test(url)).map(([, cache]) => cache), ['no-cache']);
+  assert.equal(workshopStore.get().feed.length, 1);
+  assert.equal(workshopStore.get().feedError, false);
+  workshopController.close();
+});

@@ -26,6 +26,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { FIXTURE, launch, server, shellBuilt } = require('./lib/fixture-shell');
+const { message } = require('./lib/platform-i18n');
 
 // The fixture's project: its slug, and the name its answers give it.
 const ALPHA = { slug: 'alpha', name: 'Homeroom', icon_url: null, icon_emoji: null };
@@ -87,7 +88,9 @@ test('Needs you holds its place while it loads, and says nothing waits only once
     const ctx = await browser.newContext({ ...context, timezoneId: 'UTC', locale: 'en-US', serviceWorkers: 'block', reducedMotion: 'reduce' });
     const page = await ctx.newPage();
     let letGo;
-    const gate = new Promise((resolve) => { letGo = resolve; });
+    let gate;
+    const hold = () => { gate = new Promise((resolve) => { letGo = resolve; }); };
+    hold();
     const reply = (key) => async (route) => {
       await gate;
       const a = answers[key];
@@ -98,7 +101,7 @@ test('Needs you holds its place while it loads, and says nothing waits only once
     await page.route('**/api/workshop/needs-feed**', reply('feed'));
     await page.route('**/api/apps/alpha/promoted**', (route) => route.fulfill({
       contentType: 'application/json',
-      body: JSON.stringify({ ...PROMOTED, promoted: answers.feed.items?.length ? [CHANGE] : [] }),
+      body: JSON.stringify({ ...PROMOTED, promoted: answers.feed.items?.length === 0 ? [] : [CHANGE] }),
     }));
     await page.addInitScript((shape) => {
       window.sawEmpty = 0;
@@ -114,7 +117,7 @@ test('Needs you holds its place while it loads, and says nothing waits only once
     await page.waitForTimeout(150);
     const read = () => page.evaluate(boxes);
     return {
-      page, read, answers,
+      page, read, answers, hold,
       letGo: async (until) => { letGo(); await page.waitForSelector(until, { timeout: 15000 }); await page.waitForTimeout(150); return read(); },
       sawEmpty: () => page.evaluate(() => window.sawEmpty),
       close: () => ctx.close(),
@@ -159,23 +162,49 @@ test('Needs you holds its place while it loads, and says nothing waits only once
     } finally { await p.close(); }
   });
 
-  await t.test('a first read that failed says so, and a later one opens on its votes', async () => {
-    for (const [address, again] of [
-      [PROJECT, () => window.dispatchEvent(new CustomEvent('homeroom-bot-work-changed', { detail: { slug: 'alpha', app: 'alpha' } }))],
-      [NEEDS, () => window.UsernodeReact.workshop.refreshNeeds()],
-    ]) {
+  await t.test('a first read that failed says so with a way to try again, and trying again opens on the votes', async () => {
+    for (const address of [PROJECT, NEEDS]) {
       const p = await open(address, PHONE, { feed: 500 });
       try {
         const failed = await p.letGo('[data-needs-error]');
         assert.equal(failed.placeholder, false);
-        assert.doesNotMatch(failed.words, /caught up/);
-        if (address === PROJECT) continue;
+        // The project's page and Needs you read the same address, so neither
+        // sends a person to the other.
+        assert.equal(await p.page.locator('[data-needs-error]').innerText(), `${message('communities:reel.error')}\n\n${message('core:common.tryAgain')}`);
+        assert.equal(message('communities:reel.error'), "Couldn't load what is waiting on you.");
+
+        // Pressed while it still cannot be read: the placeholder while it
+        // asks, and the same line again.
+        const again = p.page.getByRole('alert').getByRole('button', { name: message('core:common.tryAgain') });
+        p.hold();
+        await again.click();
+        await p.page.waitForSelector('.rf-loading', { state: 'attached' });
+        assert.equal((await p.read()).error, null, 'the line goes while it is read again');
+        assert.equal((await p.letGo('[data-needs-error]')).error, failed.error);
+
+        // And once it can be: the votes, where the placeholder stood.
         p.answers.feed = feed(2);
-        await p.page.evaluate(again);
-        await p.page.waitForSelector('[data-rf-page]', { timeout: 10000 });
-        assert.equal(await p.sawEmpty(), 0, 'it did not go from the error to "caught up"');
+        p.hold();
+        await again.click();
+        await p.page.waitForSelector('.rf-loading', { state: 'attached' });
+        const asking = await p.read();
+        const votes = await p.letGo('[data-rf-page]');
+        assert.equal(votes.card, asking.card, 'the card did not move');
+        assert.equal(votes.error, null);
+        assert.equal(await p.sawEmpty(), 0, 'it never said "caught up"');
       } finally { await p.close(); }
     }
+  });
+
+  await t.test('a first read that failed gives way to a later one nobody asked for', async () => {
+    const p = await open(NEEDS, PHONE, { feed: 500 });
+    try {
+      await p.letGo('[data-needs-error]');
+      p.answers.feed = feed(2);
+      await p.page.evaluate(() => window.UsernodeReact.workshop.refreshNeeds());
+      await p.page.waitForSelector('[data-rf-page]', { timeout: 10000 });
+      assert.equal(await p.sawEmpty(), 0, 'it did not go from the error to "caught up"');
+    } finally { await p.close(); }
   });
 
   await t.test('a page that found nothing opens on a vote a later read finds', async () => {
