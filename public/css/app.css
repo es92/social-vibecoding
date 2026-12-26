@@ -42405,8 +42405,8 @@ html[data-page-root="messages-screen"] #messages-screen.hidden { display: block;
     display: block; position: fixed; inset: 0; z-index: 45; pointer-events: none;
     background: transparent;
   }
-  html[data-page-outline]:not([data-page-outline="plain"]) :is(#app-view, #messages-screen, #workshop-screen) { visibility: hidden; }
-  html[data-page-outline] body > .dev-ws-side { visibility: hidden; }
+  html[data-page-outline]:not([data-page-outline="plain"]) :is(#app-view, #messages-screen, #workshop-screen) { opacity: 0 !important; pointer-events: none; }
+  html[data-page-outline] body > .dev-ws-side { opacity: 0 !important; pointer-events: none; }
   html[data-page-outline="thread"] #page-outline [data-outline="thread"],
   html[data-page-outline="change"] #page-outline [data-outline="change"],
   html[data-page-outline="hub"] #page-outline [data-outline="hub"],
@@ -42600,8 +42600,8 @@ html.dark .po-t-opening > * { color: #f4f2df; }
   html[data-page-outline="conversation"] [data-outline-wide="conversation"], html[data-page-outline="reply"] [data-outline-wide="reply"],
   html[data-page-outline="settings"] [data-outline-wide="settings"], html[data-page-outline="app"] [data-outline-wide="app"] { display: block; }
   /* What the page draws of its own meanwhile, for another layout. */
-  html[data-page-outline]:not([data-page-outline="plain"]) :is(#app-content, #messages-screen > *, #workshop-screen > *, #settings-root > *) { visibility: hidden; }
-  html[data-page-outline="app"] #app-frame-host { visibility: hidden; }
+  html[data-page-outline]:not([data-page-outline="plain"]) :is(#app-content, #messages-screen > *, #workshop-screen > *, #settings-root > *) { opacity: 0 !important; pointer-events: none; }
+  html[data-page-outline="app"] #app-frame-host { opacity: 0 !important; pointer-events: none; }
   /* The real sidebar is in: its stand-in goes. */
   body:has(> #platform-tabs) [data-po="rail"] { display: none; }
   /* The bar until the browser has read the sidebar: it is another bar without it. */

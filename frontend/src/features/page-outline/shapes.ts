@@ -291,10 +291,10 @@ const REPLY_PHONE: Region[] = [
 ];
 /** Your own page at 1280 and wider: a face of 192px beside the name, two columns under it. Narrower, its head and one column. */
 const YOU: Region[] = [
-  { id: 'you', when: 'wide', box: 'left:var(--po-rail);right:0;top:0;bottom:0;max-width:1036px;margin-inline:auto', bars: [
+  { id: 'you', when: 'wide', box: 'left:var(--po-rail);right:0;top:0;bottom:0', bars: [
     { x: 60, y: 104, w: 192, h: 192 }, { x: 280, y: 119, w: 280, h: 32, rad: 7 }, { x: 280, y: 175, w: 330, h: 32, rad: 7 }, { x: 280, y: 226, w: 170, h: 13 }, { x: 280, y: 259, w: 384, h: 12, t: 0.7 }, { x: 280, y: 283, w: 418, h: 12, t: 0.7 }, { x: 280, y: 340, w: 330, h: 10, t: 0.7 },
-    { x: 725, y: 120, w: 148, h: 44 }, { x: 900, y: 134, w: 86, h: 15, t: 0.7 }, { x: 734, y: 321, w: 30, h: 18, rad: 5 }, { x: 728, y: 349, w: 42, h: 10, t: 0.7 }, { x: 904, y: 321, w: 30, h: 18, rad: 5 }, { x: 888, y: 349, w: 64, h: 10, t: 0.7 },
-    { x: 446, y: 401, w: 63, h: 14, t: 0.7 }, { x: 554, y: 401, w: 66, h: 14, t: 0.7 }, { x: 664, y: 401, w: 70, h: 14, t: 0.7 }, { x: 779, y: 401, w: 42, h: 14, t: 0.7 }, { x: 865, y: 401, w: 60, h: 14, t: 0.7 }, { x: 438, y: 436, w: 566, h: 1, t: 'line' },
+    { r: 163, y: 120, w: 148, h: 44 }, { r: 50, y: 134, w: 86, h: 15, t: 0.7 }, { r: 272, y: 321, w: 30, h: 18, rad: 5 }, { r: 266, y: 349, w: 42, h: 10, t: 0.7 }, { r: 102, y: 321, w: 30, h: 18, rad: 5 }, { r: 84, y: 349, w: 64, h: 10, t: 0.7 },
+    { x: 446, y: 401, w: 63, h: 14, t: 0.7 }, { x: 554, y: 401, w: 66, h: 14, t: 0.7 }, { x: 664, y: 401, w: 70, h: 14, t: 0.7 }, { x: 779, y: 401, w: 42, h: 14, t: 0.7 }, { x: 865, y: 401, w: 60, h: 14, t: 0.7 }, { x: 438, y: 436, w: '54%', h: 1, t: 'line' },
     { x: 52, y: 541, w: 104, h: 16, rad: 5 },
   ] },
   { id: 'you-1', in: 'you', when: 'wide', box: 'left:36px;width:360px;top:387px;height:134px', radius: '20px', ground: 'card', line: true, bars: [{ x: 16, y: 18, w: 38, h: 38 }, { x: 66, y: 21, w: 130, h: 12 }, { x: 66, y: 44, w: 70, h: 10, t: 0.7 }, { x: 16, y: 84, w: 150, h: 12 }, { x: 16, y: 106, w: 230, h: 10, t: 0.7 }] },
