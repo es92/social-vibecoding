@@ -1733,7 +1733,7 @@ export function AiCards(props: AiBandsProps): ReactNode {
       onToggle={(key, next) => botTabCards.setCardOpen(key, next)}
       narrowed={narrowed}
       // The rows drawn while Needs you is read: this list's, and each choice of projects its own.
-      waits={{ list: [ALL_THREADS, ...lines.picked].join(' ') }}
+      waits={{ list: [ALL_THREADS, ...lines.picked].join(' '), prerendered: true }}
       none={none}
       since={newSince}
       failed={failed}

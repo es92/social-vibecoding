@@ -1037,6 +1037,9 @@ test('Needs you holds its rows\' place from the first paint until they are in, a
       needs: at(section.querySelector('.board-card-head')),
       others: at(document.querySelector('#ai-board-list [data-ai-sheet="others"] .board-card-head')),
       wait: wait ? Math.round(wait.getBoundingClientRect().height) : null,
+      // What it costs while the page is drawing the rows: neither a pulse nor a picture.
+      moves: wait ? wait.getAnimations({ subtree: true }).length : 0,
+      pictures: wait ? ['::before', '::after'].filter((part) => { const at = getComputedStyle(wait, part); return /url\(/.test(at.backgroundImage + at.maskImage + at.webkitMaskImage); }).length : 0,
       rows: [...section.querySelectorAll('[data-ai-row]')].filter((row) => !row.closest('[data-ai-group-rest]')).length,
       retry: !!section.closest('.ai-lists').querySelector('[data-ai-retry]'),
     };
@@ -1080,6 +1083,7 @@ test('Needs you holds its rows\' place from the first paint until they are in, a
       mode = 'hold';
       const fresh = await arrive(page);
       assert.ok(fresh.wait > 100 && fresh.rows === 0, `${at}, first visit: a few rows stand from the first paint (${fresh.wait}px)`);
+      assert.deepEqual([fresh.moves, fresh.pictures], [0, 0], `${at}: they stand still and load no picture, which made the first row late on a slow phone`);
       assert.deepEqual(await look(page), fresh, `${at}, first visit: hydration keeps them`);
       release('answer');
       await rowsIn(page);
