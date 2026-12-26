@@ -697,7 +697,66 @@
           }
         }
         if (any) root.classList.add('first-paint-reserved');
+        // PROTOTYPE: the hero's row of buttons and Get started, held as this
+        // device last drew them, and the greeting from the saved session, so
+        // Pinned apps does not start 200px higher and move down.
+        if (Number(r.heroButtons) > 0) root.setAttribute('data-hold-buttons', String(Math.min(2, r.heroButtons)));
+        if (Number(r.heroStarted) > 0) { root.setAttribute('data-hold-started', ''); root.style.setProperty('--hold-started', Number(r.heroStarted) + 'px'); }
+        var who = (JSON.parse(localStorage.getItem('usernode.session.v1')) || {}).user || {};
+        var said = String(who.displayName || '').replace(/^\s*\[[^\]]*\]/, '').trim().split(/\s+/)[0] || who.username || '';
+        var hour = new Date().getHours();
+        if (said && (root.lang || 'en').slice(0, 2) === 'en') root.style.setProperty('--hold-greeting', JSON.stringify((hour < 12 ? 'Good morning, ' : hour < 18 ? 'Good afternoon, ' : 'Good evening, ') + said));
       } catch (_) { /* nothing kept: the skeletons keep their own shape */ }
+    })();
+  </script>
+  <script>
+    // PROTOTYPE (loading placeholder survey): the outline of the page this
+    // address opens, from the first paint (features/page-outline/). Without
+    // it every address paints Home's placeholder until app.js has run, then
+    // an empty ground until the page's first reads are in. Signed in only,
+    // as the boxes above. Under 768px the page's outline is drawn; wider,
+    // Home is only not drawn ('plain').
+    (function () {
+      try {
+        if (!localStorage.getItem('usernode.session.v1')) return;
+        var root = document.documentElement;
+        if (root.classList.contains('first-session-boot')) return;
+        var frag = String(location.hash || '').replace(/^#/, '');
+        var at = frag || (location.pathname + location.search).replace(/^\//, '');
+        var path = at.split('?')[0].replace(/\/$/, '');
+        var ws = (at.match(/[?&]ws=([a-z:-]+)/) || [])[1] || '';
+        var shape = null; var place = '';
+        var m;
+        if (!path || path === 'home' || path === 'notifications') return;
+        if ((m = path.match(/^app\/([^/]+)\/dev\/(issues|changes|proposals|shared|governance)\/\d+/))) {
+          shape = m[2] === 'issues' || m[2] === 'governance' ? 'thread' : 'change'; place = 'Workshop';
+        } else if ((m = path.match(/^app\/([^/]+)\/(?:workshop|board|dev)$/))) {
+          if (ws === 'status' || ws === 'discussion' || ws === 'settings') { shape = 'hub'; place = 'Hub'; }
+          else if (ws === 'needs') { shape = 'review'; place = 'Needs you'; }
+          else { shape = 'workshop'; place = 'Workshop'; }
+        } else if ((m = path.match(/^app\/([^/]+)\/dev\/hub$/)) || (m = path.match(/^apps\/([^/]+)$/))) { shape = 'hub'; place = 'Hub'; }
+        else if ((m = path.match(/^app\/([^/]+)$/)) && localStorage.getItem('homeroom:project-name:' + decodeURIComponent(m[1])) !== 'Homeroom') shape = 'app';
+        else if (/^messages\/\d+/.test(path)) shape = 'conversation';
+        else if (path === 'needs') shape = 'needs';
+        else if (path === 'settings') shape = 'settings';
+        else shape = 'plain';
+        if (shape !== 'plain' && window.matchMedia('(min-width: 768px)').matches) shape = 'plain';
+        if (m && shape !== 'plain') {
+          var slug = decodeURIComponent(m[1]);
+          var bar = JSON.parse(localStorage.getItem('homeroom:project-bar:' + slug) || 'null');
+          if (bar && /^#[0-9a-f]{6}$/i.test(bar.c)) {
+            root.style.setProperty('--community-tint', bar.c);
+            root.setAttribute('data-community-tint', '');
+          }
+          if (shape !== 'app') root.setAttribute('data-nav-drawer', '');
+          var name = localStorage.getItem('homeroom:project-name:' + slug);
+          if (name) root.style.setProperty('--page-outline-name', JSON.stringify(name));
+          root.style.setProperty('--page-outline-place', JSON.stringify(place));
+          if (shape === 'app' && name) root.style.setProperty('--page-outline-letter', JSON.stringify(name.slice(0, 1).toUpperCase()));
+        }
+        root.setAttribute('data-page-outline', shape);
+        if (path === 'communities' || path === 'messages') root.setAttribute('data-page-root', path + '-screen');
+      } catch (_) { /* the page draws itself, as before */ }
     })();
   </script>
   <script>

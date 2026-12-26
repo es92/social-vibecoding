@@ -92,8 +92,8 @@ export function barColorSource(t: { slug: string | null; iconUrl?: string | null
 const BOOT_GRACE_MS = 1500;
 
 export function useCommunityHeaderTint(): string | null {
-  const { slug, iconUrl, iconEmoji, iconColor, pending } = useStoreState(improveStore) as {
-    slug: string | null; iconUrl: string | null; iconEmoji: string | null; iconColor: string | null; pending?: boolean;
+  const { slug, name, communityName, iconUrl, iconEmoji, iconColor, pending } = useStoreState(improveStore) as {
+    slug: string | null; name?: string | null; communityName?: string | null; iconUrl: string | null; iconEmoji: string | null; iconColor: string | null; pending?: boolean;
   };
   const { screen } = useStoreState(navStore) as { screen: string | null };
   const inView = screen === 'app-view';
@@ -121,7 +121,11 @@ export function useCommunityHeaderTint(): string | null {
       root.setAttribute('data-project-color', '');
       root.setAttribute('data-project-ink', ink);
       // Kept only from the app's own record.
-      if (live && slug && !pending) keepBarColor(slug, live, dark, ink);
+      if (live && slug && !pending) {
+        keepBarColor(slug, live, dark, ink);
+        // PROTOTYPE: what the bar called it, for the next cold load's outline.
+        try { window.localStorage.setItem(`homeroom:project-name:${slug}`, String(communityName || name || '')); } catch { /* best effort */ }
+      }
       return undefined;
     }
     // In the app view while its project loads, the colour it shows stays.

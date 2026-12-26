@@ -111,7 +111,9 @@ export function ListCard({
   const loading = count == null;
   // Open while it has something; a card that holds nothing, or is still
   // being read, is its head alone.
-  const shown = !loading && some && (open || held);
+  // PROTOTYPE: a card that opens by itself (Needs you) holds rows while it is read.
+  const holds = loading && id === 'needs';
+  const shown = holds || (!loading && some && (open || held));
   const toggles = !loading && some && !held;
   // Once opened, the rows stay, folded while shut, so the section can fold
   // them away as it unfolded them.

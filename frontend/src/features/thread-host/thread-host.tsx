@@ -48,12 +48,13 @@
  * block gives way to it.
  */
 
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import { useMessages } from '../../lib/i18n/react';
 import { callAppView } from '../dev-board/card/fold';
 import { DetailSlot } from '../detail/detail-slot';
 import type { DetailSurface } from '../ai/detail';
+import { ThreadOutline } from '../page-outline/outlines';
 import { claimThreadHost } from './host-actions';
 import { useThreadReadFailure } from './read-failure';
 import { ThreadFailed, type ThreadFailedBack } from './thread-failed';
@@ -98,6 +99,21 @@ export interface ThreadHostProps {
 export function ThreadHost({ item, surface, className, pageClassName, onClose, project, back = null }: ThreadHostProps): ReactNode {
   const t = useMessages('project');
   const failure = useThreadReadFailure(item.kind, item.id);
+  // PROTOTYPE (loading placeholder survey): the page's outline until the page
+  // is in its host, with the title the tapped row said.
+  const pageRef = useRef<HTMLDivElement>(null);
+  const [drawn, setDrawn] = useState(false);
+  useLayoutEffect(() => {
+    setDrawn(false);
+    const host = pageRef.current;
+    if (!host) return undefined;
+    const look = () => { if (host.querySelector('.messages-thread-header')) { setDrawn(true); watcher.disconnect(); } };
+    const watcher = new MutationObserver(look);
+    watcher.observe(host, { childList: true, subtree: true });
+    look();
+    return () => watcher.disconnect();
+  }, [item.kind, item.id]);
+  const known = callAppView('_knownTitle', item.kind, item.id) as string | null;
   // Mount the page once the host is in the document, and take it down with
   // the host (or before the next item's).
   //
@@ -154,7 +170,8 @@ export function ThreadHost({ item, surface, className, pageClassName, onClose, p
   return (
     <div className={className}>
       {failure ? <ThreadFailed className="thread-host-failed" failure={failure} onRetry={askAgain} back={back} /> : null}
-      <div key={`${item.kind}:${item.id}`} id="dev-topic-thread" className={pageClassName} hidden={!!failure} />
+      {!drawn && !failure ? <div className={`${pageClassName} thread-host-outline`} aria-hidden="true"><ThreadOutline title={known} steps={item.kind === 'proposal'} /></div> : null}
+      <div key={`${item.kind}:${item.id}`} ref={pageRef} id="dev-topic-thread" className={pageClassName} hidden={!!failure} />
       {/* #4875, #6230: the detail column's slot. In halves the page and
           the plan share the host; where the view's room holds them side by
           side, they stand side by side. React owns it

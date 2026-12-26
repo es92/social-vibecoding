@@ -69,6 +69,8 @@ export const notificationsStore = createStore({
    * of history reads as the drawer having lost it.
    */
   caughtUp: false,
+  /** PROTOTYPE: a read of the feed has come back, whatever it said. */
+  everRead: false,
   /** How many read notifications the older view would reveal. */
   olderCount: 0,
   /** Whether the older ones are currently revealed. Per drawer open. */

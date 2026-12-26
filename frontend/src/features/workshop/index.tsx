@@ -57,6 +57,7 @@ import { takeCounts } from './community-scope';
 import type { NeedsFeedItem } from './needs-reel';
 import { ReviewFlow } from '../review-flow/review-flow';
 import { NeedsActList } from './needs-act';
+import { NeedsOutline } from '../page-outline/outlines';
 import { needsBand } from '../ai/tally';
 import type { AiThread, AiWork, NeedItem, WorkRow } from '../ai/model';
 import { titledWork } from '../ai/desk';
@@ -120,7 +121,8 @@ export function WorkshopScreen() {
             across your projects, one per screen, newest first. All client
             data, so it renders only while the page is open, which keeps the
             cold document as small as it was. */}
-        {state.open ? (
+        {state.open && state.feed === null && !state.feedError ? <div className="-mt-5"><NeedsOutline /></div> : null}
+        {state.open && (state.feed !== null || state.feedError) ? (
           <div data-workshop-pane="needs">
             {hasActs ? <NeedsActList rows={actRows} threads={actThreads} /> : null}
             {!(feedEmpty && hasActs) ? (

@@ -414,6 +414,8 @@ export function TopicFigures({ slug, topic }: {
     return () => { ctl?.abort(); };
   }, [slug, key, shows, figureList]);
 
+  // PROTOTYPE: a topic that names figures holds their strip while they are read.
+  if (shows && !data) return <section className="dev-ws-figs" aria-hidden="true" data-figs-outline=""><div className="dev-ws-figs-head"><span className="block h-3 w-24 rounded bg-zinc-200/70 dark:bg-zinc-800/70" /></div><p className="dev-ws-figs-folded"><span className="block h-[14px] w-full rounded bg-zinc-200/70 dark:bg-zinc-800/70" /><span className="mt-1 block h-[14px] w-3/4 rounded bg-zinc-200/70 dark:bg-zinc-800/70" /></p></section>;
   if (!shows || !data) return null;
   return <TopicFiguresView handle={topic.handle} data={data} />;
 }

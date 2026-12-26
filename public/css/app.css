@@ -42390,3 +42390,161 @@ html:root :is(html[data-ws-chat-over] > body, body:has(.dev-ws[data-ws-view="lis
     border-radius: var(--ws-card-r);
   }
 }
+
+/* ── THE OUTLINE OF THE PAGE A LINK OPENS (prototype, loading placeholder
+   survey; frontend/src/features/page-outline/). One of the page outlines in
+   the document, over the page under the header, while <html
+   data-page-outline> names it. The page's own classes draw it. ── */
+#page-outline { display: none; }
+#page-outline [data-outline] { display: none; }
+html[data-page-outline] #home-screen { display: none; }
+html[data-page-root="communities-screen"] #communities-screen.hidden,
+html[data-page-root="messages-screen"] #messages-screen.hidden { display: block; }
+@media (max-width: 767.98px) {
+  html[data-page-outline]:not([data-page-outline="plain"]) #page-outline {
+    display: block; position: fixed; inset: 0; z-index: 45; pointer-events: none;
+    background: transparent;
+  }
+  html[data-page-outline]:not([data-page-outline="plain"]) :is(#app-view, #messages-screen, #workshop-screen) { visibility: hidden; }
+  html[data-page-outline] body > .dev-ws-side { visibility: hidden; }
+  html[data-page-outline="thread"] #page-outline [data-outline="thread"],
+  html[data-page-outline="change"] #page-outline [data-outline="change"],
+  html[data-page-outline="hub"] #page-outline [data-outline="hub"],
+  html[data-page-outline="workshop"] #page-outline [data-outline="workshop"],
+  html[data-page-outline="review"] #page-outline [data-outline="review"],
+  html[data-page-outline="needs"] #page-outline [data-outline="needs"],
+  html[data-page-outline="settings"] #page-outline [data-outline="settings"],
+  html[data-page-outline="app"] #page-outline [data-outline="app"],
+  html[data-page-outline="conversation"] #page-outline [data-outline="conversation"] { display: block; }
+  .page-outline-page { position: absolute; inset-inline: 0; top: 48px; bottom: calc(56px + env(safe-area-inset-bottom, 0px)); overflow: hidden; }
+  html:is([data-page-outline="needs"], [data-page-outline="conversation"]) .page-outline-page { top: 48px; }
+  #page-outline [data-outline="conversation"] { height: 100%; background: #fff; }
+  #page-outline :is([data-outline="thread"], [data-outline="change"]) { height: 100%; }
+  html.dark #page-outline [data-outline="conversation"] { background: #18181b; }
+  /* The bar's left part, as the project's own header draws it: back, the
+     name this device kept, and the place the address names. */
+  .page-outline-bar { display: none; }
+}
+/* The bar while an outline is up: the kept colour, 48px as a project's bar
+   is, and the project's name in place of the Homeroom wordmark. */
+@media (max-width: 767.98px) {
+  html:is([data-page-outline="thread"], [data-page-outline="change"], [data-page-outline="hub"], [data-page-outline="workshop"], [data-page-outline="review"]) body #platform-header { height: 48px; }
+  html[data-community-tint]:is([data-page-outline="thread"], [data-page-outline="change"], [data-page-outline="hub"], [data-page-outline="workshop"], [data-page-outline="review"]) body #platform-header#platform-header#platform-header#platform-header { background: var(--community-tint) !important; color: #fff; clip-path: inset(0); border-radius: 0; }
+  html:is([data-page-outline="thread"], [data-page-outline="change"], [data-page-outline="hub"], [data-page-outline="workshop"], [data-page-outline="review"]) #platform-header :is(.platform-header-left, #header-title) { visibility: hidden; }
+  html:is([data-page-outline="thread"], [data-page-outline="change"], [data-page-outline="hub"], [data-page-outline="workshop"], [data-page-outline="review"]) .page-outline-bar {
+    display: block; position: absolute; top: 0; inset-inline-start: 0; width: 280px; height: 48px; color: #fff;
+  }
+  .page-outline-back { position: absolute; inset-inline-start: 8px; top: 6px; width: 36px; height: 36px; border-radius: 999px; background: #fff; }
+  .page-outline-back::after { content: ''; position: absolute; inset-inline-start: 14px; top: 13px; width: 9px; height: 9px; border: solid #18181b; border-width: 0 0 2px 2px; transform: rotate(45deg); }
+  .page-outline-name { position: absolute; inset-inline-start: 50px; top: 7px; width: 220px; font-size: 15px; line-height: 20px; font-weight: 650; }
+  .page-outline-name::before { content: var(--page-outline-name, ''); display: block; min-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .page-outline-name::after { content: var(--page-outline-place, ''); display: block; font-size: 11px; line-height: 14px; font-weight: 400; opacity: .8; }
+}
+.thread-host-outline { position: absolute !important; inset: 0; z-index: 1; pointer-events: none; }
+/* The thread's outline, at the head card's and the first card's own boxes. */
+.to-page { position: relative; height: 100%; }
+#page-outline .to-page { height: calc(100% - 20px); margin-top: 20px; }
+.dev-ws-side:has(.thread-host-outline) .dev-ws-side-bar { display: none; }
+.to-card { position: absolute; inset: 0 12px 0; background: #fff; border-radius: 12px 12px 0 0; box-shadow: inset 0 0 0 1px var(--app-sheet-line); }
+html.dark .to-card, html.dark .to-composer { background: #18181b; }
+.to-head { position: relative; padding: 72px 16px 12px; border-bottom: 1px solid var(--app-sheet-line); }
+.to-round { position: absolute; top: 16px; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 999px; color: #3f3f46; }
+html.dark .to-round { color: #d4d4d8; }
+.to-round svg { width: 20px; height: 20px; }
+.to-list { inset-inline-start: 16px; }
+.to-close { inset-inline-end: 16px; }
+.to-more { inset-inline-end: 77px; width: 34px; height: 34px; gap: 2.5px; box-shadow: inset 0 0 0 1px var(--app-sheet-line); }
+.to-more i { width: 3px; height: 3px; border-radius: 9px; background: currentColor; }
+.to-tile { position: absolute; top: 14px; inset-inline-start: 64px; width: 44px; height: 44px; border-radius: 12px; background: #e4e4e7; overflow: hidden; }
+html.dark .to-tile { background: #27272a; }
+.to-kicker { display: flex; align-items: center; gap: 8px; height: 24px; font-size: 12px; line-height: 18px; }
+.to-pill { width: 96px; height: 24px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--app-sheet-line); }
+.to-title { margin-top: 4px; font-size: 18px; line-height: 25px; font-weight: 700; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.to-steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 24px; height: 24px; }
+.to-steps span { display: flex; flex-direction: column; gap: 6px; }
+.to-steps i { height: 4px; border-radius: 9px; background: #e4e4e7; }
+.to-steps b { width: 28px; height: 9px; border-radius: 4px; background: rgb(228 228 231 / .7); }
+html.dark :is(.to-steps i, .to-steps b) { background: #27272a; }
+.to-body { padding: 20px 16px; font-size: 15px; line-height: 24px; }
+.to-block { display: block; height: 144px; margin: 20px 0; border-radius: 16px; background: rgb(228 228 231 / .6); }
+html.dark .to-block { background: rgb(39 39 42 / .7); }
+.to-composer { position: absolute; inset: auto 12px 0; height: 80px; padding: 12px 16px; background: #fff; border-top: 1px solid var(--app-sheet-line); border-radius: 16px 16px 0 0; }
+.to-composer span { display: block; height: 44px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--app-sheet-line), 0 1px 4px rgb(0 0 0 / .08); }
+#page-outline [data-outline="hub"] { padding: 11px 16px 0; }
+[data-hub-outline] .apb.dev-ws-hero { display: block; padding: 14px; }
+[data-hub-outline] .apb-pic { display: block; width: 100%; height: 206px; margin: 0; }
+[data-hub-outline] .apb-pic > div { width: 100%; height: 100%; aspect-ratio: auto; background: rgb(0 0 0 / .13); box-shadow: inset 0 0 0 3px rgb(255 255 255 / .75); }
+[data-hub-outline] .apb-words { display: block; width: 100%; max-width: none; padding: 2px 4px 4px; margin: 16px 0 0; }
+[data-hub-outline] .apb-words > * + * { margin-top: 12px; }
+[data-hub-outline] .dev-ws-hero-name { min-height: 71px; display: flex; align-items: center; }
+[data-hub-outline] .apb-chip { min-height: 28px; }
+.dev-ws-outline-counts { display: grid; grid-template-columns: 1fr 1fr; margin-top: 10px; height: 82px; border-radius: 20px; background: var(--dc-sheet-solid); box-shadow: inset 0 0 0 1px var(--app-sheet-line); }
+.dev-ws-outline-counts > span { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; font-size: 13px; line-height: 16px; }
+.dev-ws-outline-counts > span + span { border-inline-start: 1px solid var(--app-sheet-line); }
+.dev-ws-outline-counts b { font-size: 20px; line-height: 24px; }
+[data-hub-outline] > * + * { margin-top: 10px; }
+/* The Workshop's outline, at the boxes the page has on a phone. */
+[data-workshop-outline] { padding: 11px 24px 0; background: var(--ws-panel, #fdfcf3); min-height: 100vh; }
+[data-workshop-outline] .dev-ws-allbar { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+[data-workshop-outline] .dev-ws-switch { height: 36px; align-self: flex-start !important; margin-inline: 0 !important; order: 0 !important; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 1px var(--app-sheet-line); }
+[data-workshop-outline] .dev-ws-newchat { height: 40px; display: block; }
+[data-workshop-outline] .dev-ws-newchat > button { width: 100%; height: 40px; display: flex !important; flex-direction: row !important; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+[data-workshop-outline] .dev-ws-newchat > button svg { display: block; width: 19px; height: 19px; margin: 0; }
+.dev-ws-outline-search { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 12px; border-radius: 12px; background: #fff; box-shadow: inset 0 0 0 1px var(--app-sheet-line); font-size: 14px; color: #71717a; white-space: nowrap; overflow: hidden; margin-top: 2px; }
+.dev-ws-outline-filter { height: 30px; display: flex; align-items: center; padding-inline: 8px; }
+.dev-ws-outline-head { height: 32px; margin-top: 12px; padding-inline-start: 26px; display: flex; align-items: center; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #52525b; }
+[data-outline-row] { height: 48px; }
+.rf-page-outline { background: #fff; border-radius: 12px; margin: 11px 4px 0; box-shadow: inset 0 0 0 1px var(--app-sheet-line);
+  height: 716px; padding: 16px 16px 0; display: flex; flex-direction: column; gap: 16px; }
+.rf-page-outline .rf-top { height: 36px; }
+.rf-page-outline .rf-page-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 16px; }
+.messages-outline-pane { height: 100%; flex-direction: column; }
+.messages-outline-pane .messages-thread-scroll { flex: 1; min-height: 0; overflow: hidden; }
+.messages-outline-bubbles { min-height: 100%; display: flex; flex-direction: column; justify-content: flex-end; }
+:is(.messages-reply-scroll, .messages-reply-pane) .messages-outline-bubbles { justify-content: flex-start; min-height: 0; }
+.messages-bubble-outline { height: 60px; opacity: .75; }
+.messages-bubble-outline[data-w="0"] { width: 278px; }
+.messages-bubble-outline[data-w="1"] { width: 230px; margin-inline-start: auto; }
+.messages-bubble-outline[data-w="2"] { width: 200px; height: 38px; }
+
+.settings-outline { padding: 14px 12px 0; }
+.settings-outline-title { font-size: 28px; line-height: 36px; }
+.settings-outline-sub { font-size: 14px; line-height: 20px; margin-top: 2px; }
+.settings-outline-search { display: block; height: 40px; margin: 16px 0 4px; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 1px var(--app-sheet-line); }
+.settings-outline-head { padding: 12px 8px 8px; font-size: 16px; line-height: 20px; }
+/* Messages on a phone before the bundle: one column, the list (prototype). */
+@media (max-width: 767.98px) {
+  html:root #messages-screen .messages-layout:not(.messages-layout-embedded):not(.messages-drawer) > .messages-thread-pane { display: none; }
+  html:root #messages-screen .messages-layout:not(.messages-layout-embedded):not(.messages-drawer) > .messages-list-pane { width: 100%; max-width: none; flex: 1 1 100%; }
+}
+/* Home's hero, held as this device last drew it (prototype; head.html). */
+.home-hold-greeting, .home-hold-buttons, .home-hold-started { display: none; }
+html[style*="--hold-greeting"] .home-hero-words:not(:has([data-home-hero-title])) .home-hold-greeting { display: block; }
+.home-hold-greeting::before { content: var(--hold-greeting, ''); }
+html[data-hold-buttons] .home-hero-words:has(.home-hero-actions:empty) .home-hold-buttons,
+html[data-hold-buttons] .home-hero-words:not(:has(.home-hero-actions)) .home-hold-buttons { display: flex; gap: 8px; }
+html[data-hold-buttons] .home-hero-words:has(.home-hero-actions:empty) .home-hero-actions { display: none; }
+.home-hold-buttons span { flex: 1; height: 44px; border-radius: 999px; background: rgb(255 255 255 / .55); }
+html[data-hold-buttons="1"] .home-hold-buttons span + span { display: none; }
+html[data-hold-started] .home-hero-aside:has(#home-started-section:not([data-started-mode])) { display: block !important; }
+html[data-hold-started] .home-hero-aside:has(#home-started-section:not([data-started-mode])) .home-hold-started { display: flex; flex-direction: column; gap: 8px; height: var(--hold-started); }
+.home-hold-started .home-hold-title { height: 32px; width: 45%; border-radius: 6px; background: rgb(255 255 255 / .5); margin-bottom: 8px; }
+.home-hold-started .home-hold-card { flex: 1; border-radius: 16px; background: rgb(255 255 255 / .75); }
+html.dark :is(.home-hold-buttons span, .home-hold-started span) { background: rgb(255 255 255 / .12); }
+
+/* An app's address: the launch screen a tile opens it with, from the first paint (prototype). */
+@media (max-width: 767.98px) {
+  html[data-page-outline="app"] .page-outline-page { top: 0; bottom: 0; background: #fffeea; }
+  html.dark[data-page-outline="app"] .page-outline-page { background: #0b0d1b; }
+  html[data-page-outline="app"] #page-outline [data-outline="app"] { height: 100%; }
+}
+.app-outline { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 0 32px; text-align: center; }
+.app-outline-tile { display: flex; align-items: center; justify-content: center; width: 64px; height: 64px; border-radius: 14px; background: #fff; box-shadow: inset 0 0 0 1px var(--app-sheet-line); font-size: 24px; font-weight: 700; color: #71717a; }
+.app-outline-tile::before { content: var(--page-outline-letter, ''); }
+.app-outline-name { font-size: 15px; line-height: 20px; min-height: 20px; }
+.app-outline-name::before { content: var(--page-outline-name, ''); }
+.app-outline-says { font-size: 13px; line-height: 18px; opacity: .6; }
+.app-outline-says::before { content: 'Opening…'; }
+
+.dev-ws-topic-channel { position: relative; }
+.topic-room-outline { position: absolute; inset-inline: 0; padding-top: 8px; pointer-events: none; }

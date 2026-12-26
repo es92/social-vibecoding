@@ -76,6 +76,7 @@
  * Under the cards, the messages the search found (`found`), then the tray.
  */
 
+import { CardRowsOutline } from '../../page-outline/outlines';
 import { useEffect, useState, type ReactNode, type Ref } from 'react';
 
 import { useMessages } from '../../../lib/i18n/react';
@@ -299,7 +300,7 @@ export function TaskCards({
       {top}
       {card('needs', needs.held, (
         <div ref={needs.ref as Ref<HTMLDivElement>} {...needs.handlers}>
-          <BandRows lines={needs.held} first={first(needsFirst)} more={more.needs || null} older />
+          {ready.needs ? <BandRows lines={needs.held} first={first(needsFirst)} more={more.needs || null} older /> : <CardRowsOutline n={6} />}
         </div>
       ))}
       {cardShown('others', others.held.length, !!more.others || !!extra.others, ready.others)

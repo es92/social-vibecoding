@@ -204,6 +204,8 @@ export function HomeScreen() {
           <section id="home-search-bar" className="gh-hero home-hero" data-home-hero="" data-revealed="true">
             <div className="home-hero-words">
               <HeroGreeting />
+              {/* PROTOTYPE: held as this device last drew them (head.html, app.css). */}
+              <div className="home-hold-greeting gh-hero-title home-hero-title" aria-hidden="true" />
               <div className="relative home-hero-search">
                 <SearchIcon
                   className="home-hero-search-glyph absolute start-4 top-1/2 -translate-y-1/2 pointer-events-none"
@@ -229,9 +231,11 @@ export function HomeScreen() {
                 <HeroSearchKey />
               </div>
               <HeroActions />
+              <div className="home-hold-buttons" aria-hidden="true"><span /><span /></div>
             </div>
             <div className="home-hero-aside" data-home-hero-aside="">
               <StartedSection />
+              <div className="home-hold-started" aria-hidden="true"><span className="home-hold-title" /><span className="home-hold-card" /><span className="home-hold-card" /></div>
               <HeroLatest />
             </div>
           </section>

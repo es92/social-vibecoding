@@ -62,6 +62,7 @@
  * only when it is shown again.
  */
 
+import { hintThreadTitle } from '../messages/title-hint';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
@@ -1009,6 +1010,7 @@ export function AiScreen(): ReactNode {
     if (openPage(href, row.app, row.title, aboutRow(row)) && messageId && slug) sidePanel()?.revealMessage?.(slug, messageId);
   };
   const openThread = (th: AiThread) => {
+    hintThreadTitle(th.rootId, (th as any).title);
     seeOpened(openedThread(th));
     markThreadRead(th.threadId, th.app, th.rootId);
     // #6153: a request filed from a private thread opens that thread, where

@@ -290,6 +290,7 @@ const Notifications = {
           // that could not be read must not leave the sheet shut over the
           // page. `_maybeShotOpen` runs once per load and is a no-op without
           // a `?shot=` naming the sheet.
+          Notifications._store?.set({ everRead: true });
           Notifications._maybeShotOpen();
           return false;
         }
@@ -343,6 +344,7 @@ const Notifications = {
       // there is no "before presenting" to render at, and no cost to keeping
       // the store current. The payoff is that the drawer opens onto CURRENT
       // rows instead of last-open's.
+      Notifications._store?.set({ everRead: true });
       Notifications._renderSaved();
       Notifications._renderInvites();
       Notifications._renderList();

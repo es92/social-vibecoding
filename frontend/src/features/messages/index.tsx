@@ -14,6 +14,8 @@ import {
 import { useListButton } from '../ai/list-closed';
 import { GroupedList, ListRow, ListRowMeta } from '@/components/ui/grouped-list';
 import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton';
+import { BubblesOutline } from '../page-outline/outlines';
+import { threadTitleHint } from './title-hint';
 import { cardRunLabel, cardRunStarts } from '../../lib/card-runs';
 import { useComposerKeyboard } from '../../lib/composer-keyboard';
 import { dirSign, ownDirection } from '../../lib/i18n/direction';
@@ -650,7 +652,7 @@ function ConversationList({ drawer = false }: {
           if (e.target === e.currentTarget && snap.route.conversationId) openConversation(null);
         }}
       >
-        {snap.loadingList && !snap.listLoaded ? <ConversationRowSkeleton /> : null}
+        {!snap.listLoaded && !snap.error ? <ConversationRowSkeleton /> : null}
         {snap.error ? <div className={snap.errorOffline ? 'messages-state' : 'messages-state messages-state-error'}><p>{snap.error}</p><button type="button" onClick={() => void loadConversations(true)}>{t('core:common.tryAgain')}</button></div> : null}
         {/* Nothing in the list: what the list draws, not what was read.
             #general is always read (every account is in it) and is drawn on
@@ -1387,11 +1389,31 @@ function ConversationThread({ embedded = false }: { embedded?: boolean } = {}) {
 
   async function older() {
     const el = scroller.current;
-    if (el) initialScroll.current = el.scrollHeight;
+    // What stays where it is: the "New" line while it is on screen, else the
+    // first message in view. Read by its place and not by how much taller the
+    // transcript became: the line's own hold (./unread-anchor.ts) has already
+    // moved the scroller for the rows added above it, and adding that height
+    // a second time took the reader past the messages they had not read.
+    const kept = () => {
+      if (!el) return null;
+      const box = el.getBoundingClientRect();
+      const seen = (node: Element | null) => {
+        const at = node?.getBoundingClientRect();
+        return !!at && at.bottom > box.top && at.top < box.bottom;
+      };
+      if (seen(unreadLine.current)) return { row: unreadLine.current as Element, line: true };
+      const row = Array.from(el.querySelectorAll('.messages-message[data-message-id]')).find(seen);
+      return row ? { row, line: false } : null;
+    };
+    const before = kept();
+    const topOf = (node: Element) => node.getBoundingClientRect().top - (el?.getBoundingClientRect().top || 0);
+    const at = before ? topOf(before.row) : 0;
     const ok = await loadOlder();
     requestAnimationFrame(() => {
-      if (el && initialScroll.current !== null) el.scrollTop += el.scrollHeight - initialScroll.current;
-      initialScroll.current = null;
+      const row = before?.line ? unreadLine.current : before?.row;
+      if (!el || !row?.isConnected) return;
+      const drift = topOf(row) - at;
+      if (Math.abs(drift) >= 1) el.scrollTop += drift;
     });
     return ok;
   }
@@ -1589,7 +1611,7 @@ function ConversationThread({ embedded = false }: { embedded?: boolean } = {}) {
             A refresh of the visible thread — the realtime echo of every send
             is one — re-reads it silently: this row drawn above the messages
             pushed the whole transcript down on each message sent. */}
-        {snap.loadingThread && !snap.messages.length ? <div className="messages-state"><span className="messages-spinner" />{t('messages:thread.loading')}</div> : null}
+        {snap.loadingThread && !snap.messages.length ? <><div className="sr-only" role="status">{t('messages:thread.loading')}</div><BubblesOutline /></> : null}
         {/* QA 2026-09-24 Q16: a conversation that cannot come back offers the
             way out, not a Try again that reads the same answer. Leaving it
             here is said plainly, in the ordinary state colour: it is what
@@ -2089,10 +2111,10 @@ function ReplyThreadPanel({ alone = false, onBack = null }: {
   // "Plant Pal, first version"), never by the first words under it.
   const aloneTitle = alone
     ? serverThreadName(privateRoot, privateWhere)
-      || privateThreadTitle(root, replies, meId) || (started ? startedThreadTitle(t, started.changeKind) : t('messages:replies.title'))
+      || privateThreadTitle(root, replies, meId) || (started ? startedThreadTitle(t, started.changeKind) : threadTitleHint(rootId) || t('messages:replies.title'))
     : null;
   // #6118: the name the reply header ellipsises, computed once for its hint.
-  const replyTitle = started ? startedThreadTitle(t, started.changeKind) : request ? botThreadTitle(request) : t('messages:replies.title');
+  const replyTitle = started ? startedThreadTitle(t, started.changeKind) : request ? botThreadTitle(request) : threadTitleHint(rootId) || t('messages:replies.title');
   // A plan in a request's thread carries the step of the card it hangs off (./bot-plan.tsx).
   const cardId = root && isActivityMessage(root) ? root.id : null;
   // 14 Nov 2026: A FIRST VERSION'S PLAN IS A REPLY OF ITS OWN THREAD. With no
@@ -2208,10 +2230,10 @@ function ReplyThreadPanel({ alone = false, onBack = null }: {
               answer to the same question, so it waits. */}
           {thread?.error || (opensWithOwnWords && !counted) ? null : (
             <div className="messages-reply-count" aria-hidden={!merged.length}>
-              <span>{counted ? t('messages:replies.count', { count: counted }) : thread?.loading ? t('messages:replies.loading') : t('messages:replies.none')}</span>
+              <span>{counted ? t('messages:replies.count', { count: counted }) : !thread || thread.loading ? t('messages:replies.loading') : t('messages:replies.none')}</span>
             </div>
           )}
-          {thread?.loading && !merged.length && !thread.error ? <ReplyRowSkeleton /> : null}
+          {(!thread || (thread.loading && !thread.error)) && !merged.length ? <><div className="sr-only" role="status">{t('messages:replies.loading')}</div><BubblesOutline n={3} /></> : null}
           {/* #6148: the row holds its height and, while an earlier page
               loads, the "Loading…" line; the button returns only to retry a
               failed load. Scrolling up to here does the rest. */}
@@ -2467,7 +2489,7 @@ function ReplyThreadPanel({ alone = false, onBack = null }: {
                   <>
                     <div className="messages-thread-name flex min-w-0 items-center gap-2">
                       {request && !request.firstVersion ? <RequestTag number={request.number} size="head" /> : null}
-                      <span className="min-w-0 truncate" title={replyTitle}>{started ? startedThreadTitle(t, started.changeKind) : request ? botThreadTitle(request) : t('messages:replies.title')}</span>
+                      <span className="min-w-0 truncate" title={replyTitle}>{started ? startedThreadTitle(t, started.changeKind) : request ? botThreadTitle(request) : threadTitleHint(rootId) || t('messages:replies.title')}</span>
                     </div>
                     {where ? <div className="messages-thread-sub">{where}</div> : null}
                   </>
@@ -2622,7 +2644,7 @@ export function AppReplyThreadPane({ slug, rootId, ready, readOnly, where, close
       <HeadRow
         text={(
           <>
-            <div className="messages-thread-name">{t('messages:replies.title')}</div>
+            <div className="messages-thread-name">{threadTitleHint((snap.route as any)?.threadRootId) || t('messages:replies.title')}</div>
             <div className="messages-thread-sub">{where}</div>
           </>
         )}
@@ -2663,7 +2685,7 @@ export function ChannelLoading(): ReactNode {
   const t = useMessages('messages');
   return (
     <div className="messages-thread-scroll" data-channel-loading="">
-      <div className="messages-state"><span className="messages-spinner" />{t('messages:thread.loading')}</div>
+      <><div className="sr-only" role="status">{t('messages:thread.loading')}</div><BubblesOutline /></>
     </div>
   );
 }
@@ -2685,7 +2707,7 @@ function ChatOpeningLine(): ReactNode {
           <p>{t('messages:store.error.loadThread')}</p>
           {opening.retry ? <button type="button" onClick={opening.retry}>{t('core:common.tryAgain')}</button> : null}
         </div>
-      ) : <div className="messages-state"><span className="messages-spinner" />{t('messages:thread.loading')}</div>}
+      ) : <><div className="sr-only" role="status">{t('messages:thread.loading')}</div><BubblesOutline /></>}
     </div>
   );
 }

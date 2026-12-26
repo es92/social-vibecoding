@@ -94,6 +94,7 @@ import { GUEST_HOW_ID, GUEST_SHARED_ID, GuestBarSearch, GuestHero, scrollToPart 
 import { guestSearchFrom, withGuestSearch } from '../guest/search-history';
 import { type GuestIntent } from '../guest/guest-project';
 import { GuestProjectPage } from '../guest/guest-project-page';
+import { HubOutline } from '../dev-board/workshop/hub-outline';
 import { type GuestApp, NEW_ACCOUNTS_WAIT, isTemplate, newAccountsWait, projectHash } from '../guest/guest-data';
 import { startFromTemplate } from '../templates/start';
 import { TemplateUseBar } from '../templates/template-ui';
@@ -1875,11 +1876,13 @@ export function LandingScreen() {
   // ../guest/guest-communities.tsx): the same bar, the Browse menu with
   // Private communities as its page, and Home's footer.
   const guestGroupsPage = groupsPage && !openApp;
-  const guestHPage = guestHomePage || guestProjectPage || guestGroupsPage;
+  // PROTOTYPE: a project's link wears the page's own bar while it is read.
+  const guestProjectPending = guestPages && linkPending && !openApp && !gate;
+  const guestHPage = guestHomePage || guestProjectPage || guestGroupsPage || guestProjectPending;
   // Inside the Homeroom app #apps is the app's own Discover, under its
   // back-arrow bar with no search: there a project page's bar keeps no H
   // search or How it works, or the words typed would be lost (review, 9 Dec 2026).
-  const guestBarH = guestTop && (guestHomePage || ((guestProjectPage || guestGroupsPage) && !(storyOn && inApp)));
+  const guestBarH = guestTop && (guestHomePage || guestProjectPending || ((guestProjectPage || guestGroupsPage) && !(storyOn && inApp)));
   // The bar's search, on a project's page and the page about private
   // communities: Home's own is in Discover more shared apps since H12 (17
   // Dec 2026, ../guest/shared-apps.tsx), so Home's bar has none.
@@ -2667,6 +2670,7 @@ export function LandingScreen() {
           {storyFront ? (
             <Story primaryClass={PRIMARY_PILL} welcomeEmail={releaseEmail} onStart={() => setSheet('start')} onSignIn={() => setSheet('signin')} lookAround />
           ) : null}
+          {guestProjectPending ? <div className="gh-page" data-guest-h=""><div className="px-4 pt-4"><span className="mb-3 block h-9 w-40 rounded-full bg-white shadow-[inset_0_0_0_1px_var(--app-sheet-line)] dark:bg-zinc-900" /><HubOutline others={false} counts={false} /></div></div> : null}
           {guestPages && guestProject ? (
             <GuestProjectPage
               app={guestProject}

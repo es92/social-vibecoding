@@ -10633,6 +10633,14 @@ const AppView = {
     if (!row) return;
     try { window.UsernodeReact?.devBoard?.publishThreadRead?.(row.kind, Number(row.id), null); } catch (_) { /* nothing was shown */ }
   },
+  // The title of an item this page already holds a row of, or null: what the
+  // thread's outline says while the thread is read (thread-host.tsx).
+  _knownTitle(kind, id) {
+    try {
+      const row = AppView._findItem(kind, id, AppView._topicApp().loadedSlug);
+      return (row && (row.pr_title || row.title || row.issue_title)) || null;
+    } catch (_) { return null; }
+  },
   async openTopicInPanel(kind, id, project) {
     if (!kind || !id) return;
     // 14 Dec 2026: the head card's ⋯, its attribute chips and "How voting

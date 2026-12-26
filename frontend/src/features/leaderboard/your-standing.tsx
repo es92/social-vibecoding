@@ -85,6 +85,19 @@ function Token({ token }: { token: TokenView }): ReactNode {
   );
 }
 
+function StandingOutline(): ReactNode {
+  const bar = 'block rounded bg-zinc-200 dark:bg-zinc-800';
+  return (
+    <section className="mb-4 rounded-2xl bg-white p-4 dark:bg-zinc-900 animate-pulse" aria-hidden="true" data-standing-outline="">
+      <span className={`${bar} h-7 w-1/2`} />
+      <span className={`${bar} mt-2 h-4 w-2/5`} /><span className={`${bar} mt-2 h-4 w-3/5`} />
+      <span className={`${bar} mt-2 h-3 w-full`} /><span className={`${bar} mt-1.5 h-3 w-11/12`} /><span className={`${bar} mt-1.5 h-3 w-4/5`} />
+      <span className={`${bar} mt-6 h-4 w-1/3`} /><span className={`${bar} mt-3 h-3 w-full`} /><span className={`${bar} mt-1.5 h-3 w-3/4`} />
+      <span className={`${bar} mt-3 h-8 w-20 rounded-full`} />
+    </section>
+  );
+}
+
 export function YourStanding(): ReactNode {
   const state = useStoreState(myStandingStore);
   // Subscribed before the view is built: its lines are read as it is.
@@ -93,7 +106,7 @@ export function YourStanding(): ReactNode {
   // that moves with every snapshot.
   useEffect(() => { void MyStanding.load(); }, []);
   const view = standingView(state) as StandingView | null;
-  if (!view) return null;
+  if (!view) return (state as any)?.status === 'idle' || (state as any)?.status === 'loading' ? <StandingOutline /> : null;
   return (
     <section id="lb-your-standing" aria-label={t('leaderboard:standing.label')} className="mb-4 rounded-2xl bg-white p-4 dark:bg-zinc-900">
       <p className={LINE}>

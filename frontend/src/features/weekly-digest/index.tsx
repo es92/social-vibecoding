@@ -211,21 +211,15 @@ export function WeeklyDigestScreen() {
         {state.open ? (
           <div data-weekly-digest-pane="">
             {state.loading && !state.data ? (
-              <SkeletonGroup label={t('loading')} className="pt-3">
-                {[0, 1].map((i) => (
-                  <div key={i} className="mb-5">
-                    <Skeleton shape="muted" className="mx-4 mb-2 w-24" />
+              // PROTOTYPE: the line of dates, then the rows' own boxes.
+              <SkeletonGroup label={t('loading')}>
+                <p className="px-4 pb-2 text-[13px]"><Skeleton shape="muted" className="inline-block w-3/4 align-middle" /></p>
+                {[4, 3].map((rows, i) => (
+                  <div key={i}>
+                    <SectionHeader><Skeleton shape="muted" className="inline-block w-24 align-middle" /></SectionHeader>
                     <GroupedList>
-                      {[0, 1, 2].map((r) => (
-                        <div
-                          key={r}
-                          className={r < 2
-                            ? 'border-b border-[color:var(--app-sheet-line)] px-4 py-3'
-                            : 'px-4 py-3'}
-                        >
-                          <Skeleton shape="line" className="mb-2 w-3/4" />
-                          <Skeleton shape="muted" className="w-1/3" />
-                        </div>
+                      {Array.from({ length: rows }, (_, r) => (
+                        <ListRow key={r} title={<Skeleton className={r % 2 ? 'w-4/5' : 'w-3/4'} />} subtitle={<Skeleton shape="muted" className="w-1/3" />} />
                       ))}
                     </GroupedList>
                   </div>

@@ -4745,6 +4745,7 @@ const App = {
   // address back in place once it opens (AppView._followPanelAddress), so
   // the address is the item's and a fresh load of it draws the same.
   _leaveTopicForWorkshop(slug, ref) {
+    App._outlineNext = ref && ref.kind === 'issue' || ref && ref.kind === 'gov' ? 'thread' : 'change';
     if (typeof AppView === 'undefined' || !ref) return false;
     const kind = ref.kind === 'session' ? 'proposal' : ref.kind;
     if (kind !== 'issue' && kind !== 'proposal' && kind !== 'gov') return false;
@@ -9390,6 +9391,24 @@ const App = {
       // the app is not available. The App tab only: a Dev view names itself.
       // With no launcher row (offline, nothing has listed the apps yet) the
       // name this device remembers says it instead of the screen you left.
+      // PROTOTYPE (loading placeholder survey): a project page opened from
+      // another screen shows its own outline, with the name and colour its
+      // card or row had, until it is drawn (features/page-outline/).
+      if (initialRoute.tab === 'dev') {
+        let known = null;
+        try { known = AppView.launchRecordFor?.(slug) || App._rememberedAppRecord(slug); } catch (_) { known = null; }
+        const next = App._outlineNext; App._outlineNext = null;
+        let place = null;
+        try { place = AppView._workshopTab?.(slug); } catch (_) { place = null; }
+        const outline = next || (place === 'needs' ? 'review' : place === 'all' || place === 'workshop' ? 'workshop' : place === 'status' || place === 'settings' || !place ? 'hub' : null);
+        let color = null;
+        try { color = JSON.parse(localStorage.getItem(`homeroom:project-bar:${slug}`) || 'null')?.c || null; } catch (_) { color = null; }
+        if (outline) window.UsernodePageOutline?.show?.(outline, {
+          name: known && known.name, color,
+          place: outline === 'hub' ? 'Hub' : outline === 'review' ? 'Needs you' : 'Workshop',
+        });
+        if (known && known.name && !known.self_hosted) App.ImproveStatus.setPendingApp(known);
+      }
       if (initialRoute.tab === 'app') {
         let named = null;
         try { named = AppView.launchRecordFor?.(slug) || App._rememberedAppRecord(slug); } catch (_) { named = null; }

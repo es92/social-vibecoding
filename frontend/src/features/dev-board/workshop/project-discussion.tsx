@@ -78,7 +78,7 @@
  * handed to the history as markers: nothing was posted for them.
  */
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode, useLayoutEffect } from 'react';
 
 import { XIcon } from '@/components/ui/icons';
 import { type CommunityPayload, type PlaceChannel } from './community-card';
@@ -118,6 +118,40 @@ function embeddable(channel: Channel | null): boolean {
  * #general, on Homeroom's page (`#messages/<id>`) — or null for an app's own
  * channel, and for none.
  */
+/**
+ * PROTOTYPE (loading placeholder survey): rows over the room while its
+ * messages are read. The room says nothing at all until they are in: a white
+ * sheet that reads as an empty channel.
+ */
+function RoomRowsOutline({ host, topic }: { host: { current: HTMLDivElement | null }; topic: number | string | null | undefined }): ReactNode {
+  const [top, setTop] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const el = host.current;
+    if (!el) return undefined;
+    const look = () => {
+      const settled = el.querySelector('.messages-message, .gc-channel-empty, .gc-history-error');
+      setTop(settled ? null : el.offsetTop);
+      if (settled) watch.disconnect();
+    };
+    const watch = new MutationObserver(look);
+    watch.observe(el, { childList: true, subtree: true });
+    look();
+    return () => watch.disconnect();
+  }, [host, topic]);
+  if (top == null) return null;
+  const bar = 'block rounded bg-zinc-200 dark:bg-zinc-800';
+  return (
+    <div className="topic-room-outline animate-pulse" style={{ top }} aria-hidden="true">
+      {[0, 1, 2, 3, 4].map((i) => (
+        <div key={i} className="flex gap-3 px-3 py-2.5">
+          <span className="h-9 w-9 shrink-0 rounded-full bg-zinc-200 dark:bg-zinc-800" />
+          <span className="min-w-0 flex-1"><span className={`${bar} h-3.5 ${i % 2 ? 'w-32' : 'w-44'}`} /><span className={`${bar} mt-2 h-3.5 opacity-70 ${['w-5/6', 'w-3/5', 'w-11/12'][i % 3]}`} /></span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function generalRoom(data: CommunityPayload | null | undefined): number | null {
   const channel = data?.channel || null;
   if (!channel || embeddable(channel)) return null;
@@ -377,6 +411,7 @@ function TopicChannel({ slug, name, data, topic, readOnly, onPlace }: {
       {/* The host's class string is constant and its subtree is the group
           chat's: the one-owner rule, satisfied at this boundary. */}
       <div ref={host} className="dev-ws-discussion-host dev-ws-topic-host" data-topic-channel={topic.id} />
+      <RoomRowsOutline host={host} topic={topic.id} />
       {thread ? (
         <AppReplyThreadPane
           key={`${thread.rootId}:${thread.key}`}

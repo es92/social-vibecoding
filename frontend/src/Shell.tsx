@@ -66,6 +66,7 @@
 import { Button } from '@/components/ui/button';
 import { AdminScreen } from './features/admin';
 import { AppViewIsland } from './features/app-frame';
+import { PageOutlines } from './features/page-outline/outlines';
 import { ProfileScreen } from './features/profile';
 import { LandingScreen } from './features/auth/landing';
 import { WaitingScreen } from './features/auth/waiting';
@@ -418,6 +419,8 @@ export function Shell() {
           #app-content write — see features/app-frame/app-frame.tsx.
       */}
       <Island name="AppViewIsland"><AppViewIsland /></Island>
+      {/* The outline of the page a link opens, shown by <html data-page-outline> (prototype). */}
+      <Island name="PageOutlines"><PageOutlines /></Island>
       {/*
           #platform-side-panel — the panel BESIDE a running app, on a
           desktop-width window (features/side-panel/). While an app runs on

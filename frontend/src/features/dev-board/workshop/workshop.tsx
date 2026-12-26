@@ -78,6 +78,9 @@ import { useDevActions } from '../actions-store';
 import { callAppView } from '../card/fold';
 import { savedVoteKey, type DevCardModel, type DevKanbanView, type DevWorkshopView, type ListRow, type WorkshopTheme } from '../card/model';
 import { CardSkeleton } from '../card/skeleton';
+import { ReviewOutline, WorkshopOutline } from '../../page-outline/outlines';
+import { HubOutline } from './hub-outline';
+import { primeAsks } from '../../notify-ask/ask-state';
 import { useWorkshopGroup } from './group-mode-store';
 import { communityScopeStore, describe as describeCommunity, describeApps, openSwitcher } from '../../workshop/community-scope';
 import { registerLevel } from '../../workshop/tab-ladder';
@@ -87,7 +90,7 @@ import {
 } from './community-card';
 import { HubHomeChip } from './hub-home-chip';
 import {
-  FirstVersionCard, ForYouCard, FromVersionsCard, HubSkeleton, PopularityCard, RecentlyLive, TopicsCard, UpdateCard, CharterCard, hubAlone, owesVote,
+  FirstVersionCard, ForYouCard, FromVersionsCard, PopularityCard, RecentlyLive, TopicsCard, UpdateCard, CharterCard, hubAlone, owesVote,
 } from './hub-cards';
 import { ContributorsCard } from './hub-cards';
 import { CommunityAsk } from '../../notify-ask/community-ask';
@@ -2342,11 +2345,18 @@ export function DevWorkshop(): ReactNode {
   // (./project-discussion.tsx), and keeps that one state until its messages
   // are in. The other places keep the card list, which is their shape.
   const pending = v.loading || communityPending(v.slug || '');
+  // PROTOTYPE: the hub's ask is decided while the hub loads, so it is drawn with it.
+  useEffect(() => { primeAsks(); }, []);
   const channelHere = isChannelPlace(tab);
   // The Hub, or its settings, which are drawn on it.
   const hubUp = tab === 'status' || tab === 'settings';
   if (pending && (!v.slug || (!hubUp && !channelHere))) {
-    return <div ref={hostRef}><CardSkeleton n={4} label={t('project:page.loading')} /></div>;
+    return (
+      <div ref={hostRef}>
+        <div className="sr-only" role="status">{t('project:page.loading')}</div>
+        {tab === 'needs' ? <ReviewOutline /> : tab === 'all' || tab === 'workshop' ? <WorkshopOutline /> : <CardSkeleton n={4} label={t('project:page.loading')} />}
+      </div>
+    );
   }
   const nextUp = v.nextUp && v.nextUp.t === 'card' ? v.nextUp : null;
   const slug = v.slug || '';
@@ -2560,7 +2570,7 @@ export function DevWorkshop(): ReactNode {
           it. Above 700px the bar is not sticky and overlays nothing, so
           app.css takes the clearance back off. */}
       <div className="dev-ws-tabbody">
-      {hubUp && pending ? <HubSkeleton others={hubSkeletonOthers(slug)} /> : null}
+      {hubUp && pending ? <><div className="sr-only" role="status">{t('project:page.loading')}</div><HubOutline info={communityScopeStore.get().info[slug] || null} picture={!actions.selfHosted} others={hubSkeletonOthers(slug)} /></> : null}
       {hubUp ? (pending ? null : (
       <>
       {/* ── The banner: what it is, who it is for, who is around ──

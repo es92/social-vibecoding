@@ -1447,7 +1447,8 @@ export function PlatformTabs() {
             */}
             {key === 'workshop' ? (
               <TabBadge
-                count={communities + ai}
+                // PROTOTYPE: the unread count gives way to the votes count, so it waits until that is known.
+                count={scope.badgeNeeds == null ? 0 : communities + ai}
                 id="platform-tabs-badge-communities"
                 label={ai && !communities ? t('core:tabs.unreadAi') : t('core:tabs.unreadChannels')}
                 title={ai ? t('core:tabs.unreadAiTitle', { count: ai }) : undefined}

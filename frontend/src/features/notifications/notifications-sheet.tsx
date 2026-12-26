@@ -263,6 +263,28 @@ function kit(): any {
  * today's calendar day (or later) in the zone picked in Settings › Language
  * (#6479), else the device's, as the Unread sections (groupOlderByTime) read it.
  */
+/** The feed's first rows while its first read is on the way: "You're all caught up" is an answer, so it waits for one. */
+function NotificationRowsOutline(): ReactNode {
+  return (
+    <div className="animate-pulse px-3 pt-4" aria-hidden="true" data-notifications-outline="">
+      {[0, 1, 2, 3].map((i) => (
+        <div key={i} className="mb-6">
+          <div className="mb-2 h-3 w-24 rounded bg-zinc-200/70 dark:bg-zinc-800/70" />
+          <div className="flex gap-3 rounded-2xl p-4 shadow-[inset_0_0_0_1px_var(--app-sheet-line)]">
+            <span className="h-10 w-10 shrink-0 rounded-xl bg-zinc-200 dark:bg-zinc-800" />
+            <span className="min-w-0 flex-1">
+              <span className="mt-1 block h-3 w-1/3 rounded bg-zinc-200/70 dark:bg-zinc-800/70" />
+              <span className="mt-2.5 block h-3.5 w-full rounded bg-zinc-200 dark:bg-zinc-800" />
+              <span className="mt-2 block h-3.5 w-2/3 rounded bg-zinc-200 dark:bg-zinc-800" />
+              <span className="mt-3 block h-3 w-1/2 rounded bg-zinc-200/70 dark:bg-zinc-800/70" />
+            </span>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function splitToday<T extends { at: number }>(entries: readonly T[], now: Date = new Date(Date.now())): { today: T[]; earlier: T[] } {
   const today: T[] = [];
   const earlier: T[] = [];
@@ -1747,6 +1769,7 @@ export function NotificationsSheetView({ sheet }: {
   const feedSnap = useStoreState(notificationsStore);
   const projectSnap = useStoreState(notificationsProjectStore) as { name?: string | null; loaded?: boolean };
   const snap = (filtered ? projectSnap : feedSnap) as {
+    everRead?: boolean;
     screenList: ScreenRowView[] | null;
     screenCanLoadMore?: boolean;
     loadingMore: boolean;
@@ -2468,7 +2491,7 @@ export function NotificationsSheetView({ sheet }: {
         </>
       ) : allSections.map(renderOlderSection))}
       {/* #7884: one project's list says it is empty only once it has been read. */}
-      {!searching && !isThreads && !entries.length && !(filtered && !projectSnap.loaded) ? (
+      {!searching && !isThreads && !entries.length && !filtered && !snap.everRead ? <NotificationRowsOutline /> : !searching && !isThreads && !entries.length && !(filtered && !projectSnap.loaded) ? (
         <p className="px-4 py-8 text-sm text-zinc-500 text-center">
           {tab === 'unread' ? t('notifications:sheet.empty.unread')
             : kindOn ? t('notifications:sheet.empty.kind') : t('notifications:sheet.empty.other')}

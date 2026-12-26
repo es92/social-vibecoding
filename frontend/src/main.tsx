@@ -77,6 +77,7 @@ import { installWarmSaved } from './features/shell/warm-saved';
 import { registerServiceWorker } from './lib/service-worker';
 import { applyNavSnapshot, applyShellSnapshot } from './lib/shell-snapshot-apply';
 import { installFirstPaintReserve } from './lib/first-paint-reserve';
+import { installPageOutline } from './features/page-outline/store';
 import { installBootRecovery } from './lib/boot-recovery';
 import { installJoinRequired } from './lib/join-required';
 import { installBotVerifyRequired } from './lib/bot-verify-required';
@@ -292,6 +293,7 @@ bootStep('hydrate', () => {
     hydrateRoot(document.body, <Shell />);
   });
 });
+bootStep('page outline', () => { installPageOutline(); });
 
 // ── The bar catches up here, and not one line earlier ──────────────────
 //

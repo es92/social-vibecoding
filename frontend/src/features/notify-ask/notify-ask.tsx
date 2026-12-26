@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useLayoutEffect, useRef, useState } from 'react';
 
 import { Button, buttonVariants } from '@/components/ui/button';
 import { BellIcon, CheckIcon } from '@/components/ui/icons';
@@ -111,7 +111,7 @@ export function NotifyAsk({ moment, project = '', small = false, tone = 'plane',
   const [sheet, setSheet] = useState(false);
   const release = useRef<(() => void) | null>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     let live = true;
     const letGo = claimAsk(moment);
     if (!letGo) return undefined;

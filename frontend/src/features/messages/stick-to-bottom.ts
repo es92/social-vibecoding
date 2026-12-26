@@ -164,7 +164,12 @@ export function attachStickToBottom(
     // reader: not the reader leaving the bottom, so it stays pinned. This
     // runs after the assignment above so the reader's own scroll, which is
     // always above that point, keeps un-pinning exactly as it did.
-    if (!pinned.current && atPresent.current && followedAt !== null && el.scrollTop >= followedAt) pinned.current = true;
+    // At that point and nowhere else: "at or past it" also read as a follow
+    // when the conversation opened at its first unread message (the last
+    // follow was of an empty transcript, at 0) and when earlier messages
+    // drawn above moved the reader's place past the old bottom, and the next
+    // change of size then took them to the newest message.
+    if (!pinned.current && atPresent.current && followedAt !== null && Math.abs(el.scrollTop - followedAt) <= 1) pinned.current = true;
   };
   el.addEventListener('scroll', onScroll, { passive: true });
   const Sizes = env.ResizeObserver;

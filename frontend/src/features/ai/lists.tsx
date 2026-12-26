@@ -56,7 +56,9 @@ import type { ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Chip, FadeRail as KindRail } from '@/components/ui/chip';
-import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton';
+import { SkeletonGroup } from '@/components/ui/skeleton';
+import { CardRowsOutline } from '../page-outline/outlines';
+import { tappedTitle } from '../messages/title-hint';
 import {
   ChatIcon, CheckIcon, ChevronDownIcon, ClockIcon, LockIcon, SearchIcon, UserGroupIcon, UserIcon, XIcon,
 } from '@/components/ui/icons';
@@ -211,7 +213,7 @@ function RowButton({ line, inLitRow = false, striped = false }: { line: Line; in
       type="button"
       className={line.lit ? (inLitRow ? LIT_INK_ROW : LIT_ROW) : line.closes ? CLOSE_ROW : striped ? STRIPE_ROW : ROW}
       data-ai-striped={!line.lit && !line.closes && striped ? '' : undefined}
-      onClick={line.open}
+      onClick={() => { tappedTitle(line.title); line.open(); }}
       title={tooltip}
       data-ai-line={line.kind}
       data-ai-closes={line.closes ? String(line.closes) : undefined}
@@ -676,12 +678,9 @@ export function ListsFailed({ failed, onRetry }: { failed: 'unreachable' | 'fail
 }
 
 /** Two rows' lines while a band's rows are on their way: two bars, no more. */
-export function LoadingLines({ label, ...props }: { label: string } & React.HTMLAttributes<HTMLDivElement>): ReactNode {
+export function LoadingLines({ label, rows = 6, ...props }: { label: string; rows?: number } & React.HTMLAttributes<HTMLDivElement>): ReactNode {
   return (
-    <SkeletonGroup label={label} className="flex flex-col gap-8 px-3 py-4" {...props}>
-      <Skeleton className="w-1/2" />
-      <Skeleton className="w-2/5" />
-    </SkeletonGroup>
+    <SkeletonGroup label={label} {...props}><CardRowsOutline n={rows} /></SkeletonGroup>
   );
 }
 

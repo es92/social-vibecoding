@@ -374,7 +374,54 @@ function ActivityCard({ activity }: { activity: ActivityCardView | null }): Reac
  * column grid the loaded page uses (below lg it is the same single column),
  * so the page does not jump when the data arrives.
  */
-function ProfileSkeleton(): ReactNode {
+const PB = 'inline-block max-w-full rounded bg-zinc-200 align-top dark:bg-zinc-800';
+const PS = 'inline-block max-w-full rounded bg-zinc-200/70 align-top dark:bg-zinc-800/70';
+const nb = '\u00a0';
+/** PROTOTYPE: your page's head as it lands: a face beside the name and bio, the two buttons, the figures, then cards. */
+function OwnProfileOutline(): ReactNode {
+  const t = useMessages('profile');
+  return (
+    <SkeletonGroup label={t('profile:screen.loading')}>
+      <div data-own-profile-outline="" className="relative" style={{ minHeight: 700 }}>
+        <span className="absolute start-0 top-1 h-[84px] w-[84px] rounded-full bg-zinc-200 dark:bg-zinc-800" />
+        <div style={{ paddingInlineStart: 103, paddingTop: 2 }}>
+          <div className="text-[23px] leading-7"><span className={`${PB} w-48`}>{nb}</span></div>
+          <div className="mt-1 text-[14px] leading-5"><span className={`${PS} w-28`}>{nb}</span></div>
+          <div className="mt-2 text-[15px] leading-[22px]"><span className={`${PS} w-full`}>{nb}</span><br /><span className={`${PS} w-4/5`}>{nb}</span></div>
+          <div className="mt-6 text-[13px] leading-5"><span className={`${PS} w-3/4`}>{nb}</span><br /><span className={`${PS} w-1/2`}>{nb}</span></div>
+        </div>
+        <div className="mt-6 flex gap-2"><span className="h-11 w-[147px] rounded-full bg-zinc-200 dark:bg-zinc-800" /><span className="h-11 w-11 rounded-full bg-zinc-200 dark:bg-zinc-800" /></div>
+        <div className="mt-6 grid grid-cols-2">
+          {[0, 1].map((i) => <div key={i} className="flex flex-col items-center py-3"><span className={`${PB} w-8 text-[22px] leading-7`}>{nb}</span><span className={`${PS} mt-1 w-14 text-xs leading-4`}>{nb}</span></div>)}
+        </div>
+        {[136, 162, 220].map((h, i) => <div key={i} className={`${PLANE_CARD} mt-6 p-5`} style={{ height: h }}><span className={`${PB} w-28 text-[17px] leading-6`}>{nb}</span><br /><span className={`${PS} mt-4 w-3/4 text-sm leading-5`}>{nb}</span></div>)}
+      </div>
+    </SkeletonGroup>
+  );
+}
+
+/** PROTOTYPE: another person's page is one card: a cover, a face, a name and two buttons. */
+function PersonOutline(): ReactNode {
+  const t = useMessages('profile');
+  return (
+    <SkeletonGroup label={t('profile:screen.loading')}>
+      <div className={`${PLANE_CARD} overflow-hidden`} data-person-outline="">
+        <div className="h-[86px] bg-zinc-200/70 dark:bg-zinc-800/70" />
+        <div className="flex gap-4 p-5">
+          <span className="h-20 w-20 shrink-0 rounded-full bg-zinc-200 dark:bg-zinc-800" />
+          <div className="min-w-0 flex-1">
+            <div className="text-[21px] leading-7"><span className={`${PB} w-5/6`}>{nb}</span></div>
+            <div className="mt-1 text-[13px] leading-5"><span className={`${PS} w-2/3`}>{nb}</span></div>
+            <span className="mt-4 block h-8 w-24 rounded-full bg-zinc-200 dark:bg-zinc-800" />
+          </div>
+          <span className="h-9 w-20 shrink-0 rounded-full bg-zinc-200 dark:bg-zinc-800" />
+        </div>
+      </div>
+    </SkeletonGroup>
+  );
+}
+
+export function ProfileSkeleton(): ReactNode {
   const t = useMessages('profile');
   return (
     <SkeletonGroup label={t('profile:screen.loading')}>
@@ -458,7 +505,7 @@ export function ProfileRoot(): ReactNode {
   const onHistoryTab = tab === 'changes' || tab === 'requests' || tab === 'votes';
 
   if (view.kind === 'empty') return null;
-  if (view.kind === 'loading') return <ProfileSkeleton />;
+  if (view.kind === 'loading') return /^#profile\/./.test(window.location.hash) ? <PersonOutline /> : <OwnProfileOutline />;
   // signedOut is checked BEFORE error — see buildProfileView. A lapsed session
   // is a normal state, and the connection-error copy blames the network for it.
   if (view.kind === 'signedOut') {

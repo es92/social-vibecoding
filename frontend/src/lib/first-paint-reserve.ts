@@ -52,6 +52,9 @@ export interface Reserve {
   homeDiscover?: number;
   /** #home-challenges-section. */
   homeChallenges?: number;
+  /** PROTOTYPE: how many buttons the hero's row had (votes, New project), and Get started's height. */
+  heroButtons?: number;
+  heroStarted?: number;
   /** #platform-rail-communities: the desktop sidebar's community rows. */
   railCommunities?: number;
 }
@@ -111,6 +114,9 @@ export function measure(doc: Document = document): Reserve {
   if (grid.ready && grid.view === 'grid' && !grid.notice && !grid.editing && panelsStore.get().painted
       && !home?._appsExpanded && !(home?._query || '').trim()) {
     out.homeApps = heightOf(doc.getElementById('home-apps-section'));
+    out.heroButtons = doc.querySelector('[data-home-hero-actions]')?.childElementCount || 0;
+    const begun = doc.getElementById('home-started-section');
+    out.heroStarted = shown(begun) ? heightOf(begun) : 0;
     out.homeDiscover = heightOf(doc.getElementById('home-discover-section'));
     out.homeChallenges = heightOf(doc.getElementById('home-challenges-section'));
   }
@@ -138,7 +144,7 @@ export function installFirstPaintReserve(): void {
     if (!frame) frame = window.requestAnimationFrame(record);
   };
   const observer = new window.ResizeObserver(schedule);
-  for (const id of ['home-apps-section', 'home-discover-section', 'home-challenges-section', 'platform-rail-communities']) {
+  for (const id of ['home-started-section', 'home-apps-section', 'home-discover-section', 'home-challenges-section', 'platform-rail-communities']) {
     const el = document.getElementById(id);
     if (el) observer.observe(el);
   }

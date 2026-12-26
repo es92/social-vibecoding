@@ -48,6 +48,7 @@
  * React owns everything under `#dev-board-list`.
  */
 
+import { hintThreadTitle } from '../../messages/title-hint';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 
@@ -373,7 +374,7 @@ export function BoardList({ slug, openKey = null, openRef, openThread, weeks = [
     waiting,
     live,
     openRow: (row: WorkRow) => follow(row.href, row.rootId),
-    openThread: (th: AiThread) => follow(th.href, th.rootId ?? null),
+    openThread: (th: AiThread) => { hintThreadTitle(th.rootId, th.title || (th as any).name || null); follow(th.href, th.rootId ?? null); },
     onDone: markedDone,
     onDismiss: dismissNamed,
     picked: [slug],

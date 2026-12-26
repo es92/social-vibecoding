@@ -293,3 +293,6 @@ export function resetAskStateForTests(): void {
   storeUrls = null;
   held.clear();
 }
+
+/** PROTOTYPE (loading placeholder survey): start both reads as a project page opens, so the ask is drawn with the page. */
+export function primeAsks(): void { void readAskState(); void readStoreUrls(); }
