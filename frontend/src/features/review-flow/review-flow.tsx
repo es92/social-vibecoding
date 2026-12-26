@@ -783,6 +783,9 @@ export function ReviewFlow({ items, error, onRetry, capped, onDone, doneLabel, o
   const where = slug || EVERY_PROJECT;
   const came = useRef(keptPlace(where));
   useEffect(() => { dropPlace(where); }, [where]);
+  // The card whose page they went to. Back here, it goes on by itself if it
+  // no longer waits (below `moveOn`).
+  const opened = useRef<string | null>(came.current ? came.current.at : null);
   const views = useRef<Record<string, View>>({});
   const busy = useRef(false);
   // #6919: which way the next move slides the page. Back sets it just before
@@ -994,6 +997,8 @@ export function ReviewFlow({ items, error, onRetry, capped, onDone, doneLabel, o
   // side.
   const goTo = (n: number) => {
     if (busy.current || !item) return;
+    opened.current = null;
+    dropPlace(where);
     const dir = slide.current;
     slide.current = 1;
     // Forward goes to the change it came back from before it looks for a new
@@ -1021,6 +1026,12 @@ export function ReviewFlow({ items, error, onRetry, capped, onDone, doneLabel, o
     slide.current = -1;
     goTo(prev.index);
   };
+  // MOVE ON FROM A CARD THEY ANSWERED ON ITS PAGE. A card that stops waiting
+  // while it is read stays where it is; the one whose page they just came back
+  // from has been dealt with, so the run goes on to the next.
+  useEffect(() => {
+    if (item && opened.current === item.key && gone[item.key]) goNext();
+  }, [gone]); // eslint-disable-line react-hooks/exhaustive-deps
   const skip = () => {
     if (!item) return;
     const now = { ...passed, [item.key]: true };
@@ -1044,11 +1055,15 @@ export function ReviewFlow({ items, error, onRetry, capped, onDone, doneLabel, o
     whenDone(sliding, settle, PUSH_MS);
   }, [from && from.index, index]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** Out of Needs you by its own way back: the next visit starts at the top. */
+  const leave = () => { dropPlace(where); onDone(); };
+
   /* ── A card that opens its page ── */
   // The way back is this run (./run-place.ts), and a mention's page opens at
   // the message that named the person (group-chat.js revealInThread).
   const openTask = () => {
     if (!item?.task) return;
+    opened.current = item.key;
     keepPlace(where, { at: item.key, order: run.map((it) => it.key), skipped: Object.keys({ ...skipped, ...dismissed }) });
     if (item.task.reveal && item.app) {
       (window as unknown as { GroupChat?: { revealInThread?: (slug: string, id: number) => void } }).GroupChat?.revealInThread?.(item.app.slug, item.task.reveal);
@@ -1158,7 +1173,7 @@ export function ReviewFlow({ items, error, onRetry, capped, onDone, doneLabel, o
       const rest = item && votes[item.key] ? 'voted' : 'ask';
       if (sheetOpen(sheet) || panelOpen(sheet)) setSheet(rest);
       else if (desc) toggleDesc();
-      else onDone();
+      else leave();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
@@ -1270,7 +1285,7 @@ export function ReviewFlow({ items, error, onRetry, capped, onDone, doneLabel, o
         {/* The top row: back out of Needs you, the project and where this change stands in the run, and ⌄. */}
         <div className="rf-top" data-rf-top="">
           {/* The page's way back (the chevron the shell's back disc draws): Home, or the project's hub. Its name says which. */}
-          <CardBack label={backName} onBack={onDone} />
+          <CardBack label={backName} onBack={leave} />
           <p className="rf-top-where" data-rf-where="">
             {item.app ? (
               <span className="app-icon-tile rf-top-tile" data-icon={appIconKind(item.app as never)} aria-hidden="true">

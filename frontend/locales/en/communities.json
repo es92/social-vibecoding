@@ -1007,6 +1007,10 @@
     "text": "Versions",
     "description": "On Needs you, on a card for something that is not a vote. Small heading in its box, over the changes to pick from."
   },
+  "review.task.box.close": {
+    "text": "Close the request",
+    "description": "On Needs you, on a card for something that is not a vote. Last line of its box over the changes to pick from, when closing the request instead of making any of them is one of the choices."
+  },
   "review.task.box.more_one": {
     "text": "{{count}} more",
     "description": "On Needs you, on a card for something that is not a vote. Last line of its box: how many more lines or checks its page lists."

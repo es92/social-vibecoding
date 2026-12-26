@@ -72,7 +72,7 @@ export function TaskBox({ box }: { box: NeedsBox }): ReactNode {
         {box.lines.map((v, i) => (
           <Line key={i} mark={letter(i)} text={v.title || t('communities:reel.fallbackTitle.change')} sub={v.by ? t('communities:review.desc.by', { name: v.by }) : null} />
         ))}
-        {box.close ? <Line mark={letter(box.lines.length)} text={t('communities:reel.ballot.close')} /> : null}
+        {box.close ? <Line mark={letter(box.lines.length)} text={t('communities:review.task.box.close')} /> : null}
       </ul>
     );
   } else if (box.kind === 'messages') {

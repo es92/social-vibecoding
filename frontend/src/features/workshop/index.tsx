@@ -56,7 +56,6 @@ import {
 import { communityScopeStore, takeCounts } from './community-scope';
 import type { NeedsFeedItem } from './needs-reel';
 import { ReviewFlow, type Placeholder } from '../review-flow/review-flow';
-import { EVERY_PROJECT, keptPlace } from '../review-flow/run-place';
 import { keepNeedsShape, keptNeedsShape, type NeedsShape } from './needs-shape';
 import { useNeedsSeen } from './needs-seen';
 import { workshopStore } from './workshop-store.js';
@@ -107,12 +106,7 @@ export function WorkshopScreen() {
   // LOADING UNTIL A READ HAS ANSWERED, and only with nothing to draw: what the
   // last visit left stays up while it is read again. A visit that left the
   // page empty says nothing until this one's read has said the same.
-  // Back from the page a card opened, that card may be answered: what the last
-  // visit left would show it again for a moment, so the read decides.
-  const back = useRef<boolean | null>(null);
-  if (!state.open) back.current = null;
-  else if (back.current === null) back.current = !!keptPlace(EVERY_PROJECT);
-  const loading = state.open && (state.feed === null || (!!state.reading && (state.feed.length === 0 || back.current === true)));
+  const loading = state.open && (state.feed === null || (!!state.reading && state.feed.length === 0));
   const feed = loading ? null : state.feed;
   const standIn = useRef<Placeholder | null>(null);
   if (!state.open || feed) standIn.current = null;
