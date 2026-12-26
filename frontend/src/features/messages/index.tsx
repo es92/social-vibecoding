@@ -2644,7 +2644,7 @@ export function AppReplyThreadPane({ slug, rootId, ready, readOnly, where, close
       <HeadRow
         text={(
           <>
-            <div className="messages-thread-name">{threadTitleHint((snap.route as any)?.threadRootId) || t('messages:replies.title')}</div>
+            <div className="messages-thread-name">{t('messages:replies.title')}</div>
             <div className="messages-thread-sub">{where}</div>
           </>
         )}
