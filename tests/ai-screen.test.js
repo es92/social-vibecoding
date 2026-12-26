@@ -158,7 +158,7 @@ test('Needs you: the feed, then the bot\'s plans waiting for Build it, then priv
   assert.doesNotMatch(index, /openBotRequest/, 'no row opens Main Chat at a plan');
   // 24 Nov 2026 (mobile 04): a thread somebody named you in opens at the
   // message that named you (group-chat.js revealInThread), on the same page.
-  assert.match(index, /const openRow = \(row: WorkRow\) => \{\s+seeOpened\(openedNeed\(row\)\);\s+markThreadRead\(row\.threadId, row\.app, row\.rootId\);\s+if \(row\.rootId\) \{\s+openPrivate\(row\.rootId\);\s+return;\s+\}[\s\S]*?const messageId = row\.named\?\.messageId;\s+const slug = row\.app\?\.slug;\s+if \(messageId && slug\) \(window as any\)\.GroupChat\?\.revealInThread\?\.\(slug, messageId\);[\s\S]*?const href = row\.fixChange && row\.href \? withFixFlag\(row\.href, row\.fixChange\) : row\.href;\s+if \(openPage\(href, row\.app, row\.title, aboutRow\(row\)\) && messageId && slug\) sidePanel\(\)\?\.revealMessage\?\.\(slug, messageId\);\s+\};/,
+  assert.match(index, /const openRow = \(row: WorkRow\) => \{\s+seeOpened\(openedNeed\(row\)\);\s+markThreadRead\(row\.threadId, row\.app, row\.rootId\);\s+if \(row\.rootId\) \{\s+openPrivate\(row\.rootId, row\.title\);\s+return;\s+\}[\s\S]*?const messageId = row\.named\?\.messageId;\s+const slug = row\.app\?\.slug;\s+if \(messageId && slug\) \(window as any\)\.GroupChat\?\.revealInThread\?\.\(slug, messageId\);[\s\S]*?const href = row\.fixChange && row\.href \? withFixFlag\(row\.href, row\.fixChange\) : row\.href;\s+if \(openPage\(href, row\.app, row\.title, aboutRow\(row\)\) && messageId && slug\) sidePanel\(\)\?\.revealMessage\?\.\(slug, messageId\);\s+\};/,
     'every other row opens its own page, and opening it clears what is new');
   // Private threads: a lock on the tile, and where they stand.
   assert.deepEqual([rows[5].who, words(rows[5].sub)], ['solo', 'Only you · Not in a community yet']);
@@ -2005,7 +2005,7 @@ test('a thread opens on this page: beside the list in its column, or over the li
   assert.doesNotMatch(src, /enterTopicFrom|const BOT_PAGE/, 'no page of its own to come back here from');
   assert.equal(loadTsx('frontend/src/features/ai/door.ts').BOT_TAB, '#workshop');
   // #6153: a request filed from a private thread opens that thread first.
-  assert.match(src, /const openThread = \(th: AiThread\) => \{(\s+\/\/[^\n]*)*\s+seeOpened\(openedThread\(th\)\);\s+markThreadRead\(th\.threadId, th\.app, th\.rootId\);(\s+\/\/[^\n]*)*\s+if \(th\.rootId\) \{\s+openPrivate\(th\.rootId\);\s+return;\s+\}\s+openPage\(th\.href, th\.app, th\.title, aboutRow\(th\)\);/,
+  assert.match(src, /const openThread = \(th: AiThread\) => \{(\s+\/\/[^\n]*)*\s+seeOpened\(openedThread\(th\)\);\s+markThreadRead\(th\.threadId, th\.app, th\.rootId\);(\s+\/\/[^\n]*)*\s+if \(th\.rootId\) \{\s+openPrivate\(th\.rootId, th\.title\);\s+return;\s+\}\s+openPage\(th\.href, th\.app, th\.title, aboutRow\(th\)\);/,
     'In progress, Waiting and Live this week');
   assert.match(src, /if \(openPage\(href, row\.app, row\.title, aboutRow\(row\)\) && messageId && slug\) sidePanel\(\)\?\.revealMessage\?\.\(slug, messageId\);\s+\};/, 'and Needs you');
   // isTopicHref, which said whether a link opened a topic for its origin to
@@ -2013,8 +2013,8 @@ test('a thread opens on this page: beside the list in its column, or over the li
   // with the topic origin in stage 7 of one thread host.
   assert.equal(loadTsx(MODEL).isTopicHref, undefined);
   // A private thread is the column's: the panel gives its place back first (showAt).
-  assert.match(src, /const openPrivate = \(rootId: number\) => \{\s+const next = \{ threadRootId: rootId, focusMessageId: null \};[\s\S]{0,160}showAt\(next\);\s+\};/);
-  assert.match(src, /const openRow = \(row: WorkRow\) => \{\s+seeOpened\(openedNeed\(row\)\);\s+markThreadRead\(row\.threadId, row\.app, row\.rootId\);\s+if \(row\.rootId\) \{\s+openPrivate\(row\.rootId\);\s+return;\s+\}/);
+  assert.match(src, /const openPrivate = \(rootId: number, title: string \| null\) => \{\s+noteRowTitle\(rootId, title\);\s+const next = \{ threadRootId: rootId, focusMessageId: null \};[\s\S]{0,160}showAt\(next\);\s+\};/);
+  assert.match(src, /const openRow = \(row: WorkRow\) => \{\s+seeOpened\(openedNeed\(row\)\);\s+markThreadRead\(row\.threadId, row\.app, row\.rootId\);\s+if \(row\.rootId\) \{\s+openPrivate\(row\.rootId, row\.title\);\s+return;\s+\}/);
   // The panel may stand beside the AI tab's page, and stays while it is up.
   const controller = read('frontend/src/features/side-panel/controller.ts');
   // 18 Nov 2026: only there; it no longer stands beside a running app.

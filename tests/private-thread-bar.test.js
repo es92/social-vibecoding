@@ -502,6 +502,41 @@ test('a thread the server names is headed by that name, from its row or from whe
 // #6784 (17 Nov 2026): a project was made from the thread's plan, so its head
 // says what it made and links it, ahead of the filed line, and New project is
 // gone (its state is filed, which no door survives).
+test('26 Dec 2026: a thread takes the title of the row pressed to open it, until it says its own', () => {
+  const before = globalThis.window;
+  try {
+    globalThis.window = { App: { user: { id: 7 } } };
+    const bar = loadTsx(BAR);
+    bar.noteRowTitle(61, '  Votes this week ');
+    assert.equal(bar.serverThreadName(61), 'Votes this week', 'while where it stands is unread');
+    assert.equal(bar.serverThreadName(62), null, 'no other thread takes it');
+    assert.equal(bar.serverThreadName(null), null);
+    assert.equal(bar.serverThreadName(61, { state: 'open', title: 'Votes last week' }), 'Votes last week', 'its own name wins');
+    assert.equal(bar.serverThreadName(61, { state: 'open' }), null, 'once read with no name of its own, its words name it');
+    bar.noteRowTitle(62, 'Style directions');
+    assert.equal(bar.serverThreadName(61), null, 'kept for the last row pressed alone');
+    bar.noteRowTitle(63, '');
+    assert.equal(bar.serverThreadName(62), null, 'a row with no title leaves none behind');
+
+    // Another account on the same page starts with no names at all.
+    bar.noteRowTitle(61, 'Votes this week');
+    bar.noteThreadName(64, 'Earlier chat');
+    globalThis.window.App.user = { id: 8 };
+    assert.equal(bar.serverThreadName(61), null);
+    assert.equal(bar.serverThreadName(64), null);
+    globalThis.window.App.user = { id: 7 };
+    assert.equal(bar.serverThreadName(61), null, 'nor does the first account find them again');
+  } finally { globalThis.window = before; }
+
+  // Every row that opens a private thread hands its title over: All workshop
+  // threads' and a project's Workshop's.
+  assert.match(read('frontend/src/features/ai/index.tsx'), /const openPrivate = \(rootId: number, title: string \| null\) => \{\s+noteRowTitle\(rootId, title\);/);
+  const list = read('frontend/src/features/dev-board/list/board-list.tsx');
+  assert.match(list, /if \(rootId\) \{\s+noteRowTitle\(rootId, title\);/);
+  assert.match(list, /follow\(row\.href, row\.rootId, row\.title\)/);
+  assert.match(list, /follow\(th\.href, th\.rootId \?\? null, th\.title\)/);
+});
+
 test('#6784: a thread made into a project says so, with a link, and offers no New project', () => {
   const where = {
     state: 'filed', kind: 'idea', made: true, mine: true,
