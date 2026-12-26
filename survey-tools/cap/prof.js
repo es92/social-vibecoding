@@ -1,0 +1,10 @@
+// where the main thread's time goes on the cold change link, on each copy
+const {chromium}=require('playwright');const createProxy=require('./proxy');const fs=require('fs');
+(async()=>{for(const T of (process.argv[2]||'3000,3001').split(',').map(Number)){const b=await chromium.launch({args:['--ignore-certificate-errors']});const px=await createProxy(T);const o='https://localhost:'+px.port;const st=JSON.parse(fs.readFileSync('../state'+T+'/member.json'));st.origins.forEach(x=>{x.origin=o});
+const c=await b.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,storageState:st,serviceWorkers:'block',ignoreHTTPSErrors:true});const p0=await c.newPage();await p0.goto(o+'/app/usernode-2d5619/workshop');await p0.waitForTimeout(3500);await p0.close();
+const pg=await c.newPage();if(process.env.INIT)await pg.addInitScript(process.env.INIT);px.set({delay:400});const cdp=await c.newCDPSession(pg);await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
+await b.startTracing(pg,{categories:['devtools.timeline','disabled-by-default-devtools.timeline']});
+const t0=Date.now();pg.goto(o+'/app/usernode-2d5619/dev/proposals/33').catch(()=>{});await pg.waitForSelector('body > .dev-ws-side #dev-topic-thread .messages-thread-header',{state:'visible',timeout:15000}).catch(()=>{});const t1=Date.now()-t0;
+const tr=JSON.parse((await b.stopTracing()).toString());const by={};const main={};for(const e of tr.traceEvents)if(e.ph==='X'&&e.dur){const k=e.pid+':'+e.tid;if(e.name==='FunctionCall'||e.name==='EvaluateScript')main[k]=(main[k]||0)+e.dur}
+const M=Object.entries(main).sort((a,b)=>b[1]-a[1])[0][0];const n={};for(const e of tr.traceEvents)if(e.ph==='X'&&e.dur&&e.pid+':'+e.tid===M&&/^(Layout|UpdateLayoutTree|RecalculateStyles|Paint|PrePaint|Layerize|Commit|TimerFire|FunctionCall|FireAnimationFrame|EvaluateScript|RunMicrotasks|ParseHTML|HitTest|IntersectionObserverController::computeIntersections|RunTask)$/.test(e.name)){by[e.name]=(by[e.name]||0)+e.dur/1000;n[e.name]=(n[e.name]||0)+1}
+console.log(T,'page in',t1,Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+' '+Math.round(v)+' ('+n[k]+')').join(', '));await b.close();px.close()}})()

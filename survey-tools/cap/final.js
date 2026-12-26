@@ -1,0 +1,23 @@
+const B={dpr:2,cpu:4,delay:400};
+const c=(id,path,o={})=>({id,path,dur:8500,primeMs:3500,...B,...o});
+const w=(id,from,go,o={})=>({id,warm:true,from,go:Array.isArray(go)?go:[{click:go}],dur:5500,settle:4500,...B,...o});
+const row='[data-ai-line], .space-y-2.animate-pulse > div, [data-outline-row]';
+const thread={head:'.dev-ws-side #dev-topic-thread .messages-thread-header, .to-head',body:'#dev-topic-thread .dev-thread-card, .to-body'};
+const hub={banner:'[data-ws-hub-skeleton], [data-app-banner], [data-hub-outline] .apb',foryou:'#dev-workshop .dev-ws-foryou, #page-outline .dev-ws-foryou, [data-hub-outline] .dev-ws-foryou',counts:'[data-ws-hub-popularity], .dev-ws-outline-counts',ask:'[data-notify-ask]',bar:'#platform-header'};
+const HUB='/app/staging-demo-discussion/workshop?ws=status',WS='/app/usernode-2d5619/workshop';
+const home={apps:'#home-apps-section',search:'.home-hero-search',started:'#home-started-section, .home-hold-started'};
+const RES={'usernode.first-paint.v1':JSON.stringify({sizes:{'390x844|normal':{at:1,homeApps:407.5,homeDiscover:0,homeChallenges:0,railCommunities:0,heroButtons:2,heroStarted:178}}})};
+module.exports={
+ i:[w('preview-tap','/app/usernode-2d5619/workshop?ws=status',[{js:'[data-ws-hub-needs-open]'}],{track:{title:'.rf-title, [data-rf-body]'}}),c('review-cold','/app/usernode-2d5619/workshop?ws=needs',{keepBar:true,prime:WS,track:{title:'.rf-title, [data-rf-body]'}}),w('hubhome-tap','/#communities',[{hash:'#app/usernode-2d5619/workshop?ws=status'}],{track:hub})],
+ h:[w('conv-unread','/#messages','[data-inbox-row="person:21"]',{track:{msg:'#messages-screen .messages-message'}}),w('ws-tap','/app/usernode-2d5619/workshop?ws=status',[{js:'[data-ws-workshop-row]'}],{track:{row}})],
+ a:[w('thread-tap',WS,[{js:'[data-ai-line=need]'}],{track:thread}),w('thread-link','/',[{hash:'#app/usernode-2d5619/dev/proposals/33'}],{track:thread}),w('hub-tap','/#communities','[data-home-community=staging-demo-discussion]',{track:hub}),
+    w('ws-link','/',[{hash:'#app/usernode-2d5619/workshop'}],{track:{row,newchat:'.dev-ws-newchat'}}),w('home-tab','/#communities','#platform-tab-home',{track:home,ls:RES}),w('conv-tap','/#messages','[data-inbox-row="person:21"]',{track:{msg:'#messages-screen .messages-message',box:'#messages-screen .messages-thread-pane .messages-composer'}})],
+ b:[w('needs-tap','/','[data-home-hero-votes]',{track:{row:'[data-needs-act] .ui-lrow, [data-needs-outline] .ui-lrow',back:'#back-btn'}}),w('review-tap','/',[{hash:'#app/usernode-2d5619/workshop?ws=needs'}],{track:{title:'.rf-title'}}),w('threads-tap','/#communities','a[href="#workshop"][data-board-card-door]',{track:{row,others:'[data-ai-sheet=others]'}}),
+    w('priv-tap',WS,[{js:'[data-ai-line=private]'}],{track:{msg:'[id^=messages-message-], [data-bubbles-outline]'}}),w('leader','/#profile',[{hash:'#leaderboard'}],{track:{paused:'[data-challenges-paused]'}}),w('me-tap','/','#platform-tab-me',{track:{face:'#profile-screen [class*=rounded-full]'}}),w('topic','/app/usernode-2d5619/workshop?ws=status',[{hash:'#app/usernode-2d5619/dev/c/onboarding'}],{track:{room:'.dev-ws-topic-host',msg:'.dev-ws-topic-host .messages-message'}}),w('person','/',[{hash:'#profile/staging-demo-general-ada'}],{})],
+ c:[c('hub-cold',HUB,{track:hub,keepBar:true,prime:HUB}),c('change-cold','/app/usernode-2d5619/dev/proposals/33',{track:thread,keepBar:true,prime:WS}),c('request-cold','/app/usernode-2d5619/dev/issues/900001',{track:thread,keepBar:true,prime:WS})],
+ d:[c('ws-cold',WS,{track:{row,newchat:'.dev-ws-newchat'},keepBar:true,prime:WS}),c('home-cold','/',{track:home,keepBar:true,ls:RES}),c('decision-cold','/app/usernode-2d5619/dev/governance/6',{track:thread,keepBar:true,prime:WS})],
+ e:[c('msgs-cold','/#messages',{track:{list:'.messages-list-pane',row:'#messages-screen .ui-lrow'}}),c('conv-cold','/#messages/21',{track:{msg:'#messages-screen .messages-message'}}),c('notif-cold','/#notifications',{}),c('reply-cold','/#messages/25/thread/211',{})],
+ f:[c('prefs-cold','/#settings',{}),c('so-cold','/app/staging-demo-chess-arena/workshop',{state:'none',nofiles:true}),c('app-cold','/app/staging-demo-vote-row',{fakeUrl:'staging-demo-vote-row',keepBar:true,prime:'/app/staging-demo-vote-row/workshop?ws=status'}),c('week-cold','/#week',{track:{row:'#weekly-digest-screen .ui-lrow, #weekly-digest-screen .ui-glist > div'}})],
+ g:[c('comm-cold','/#communities',{}),c('threads-cold','/#workshop',{track:{row}}),c('needs-cold','/#needs',{}),c('topic-cold','/#app/usernode-2d5619/dev/c/onboarding',{keepBar:true,prime:WS})],
+};
+if(require.main===module){const g=process.argv[2];require('fs').writeFileSync('fin-'+g+'.json',JSON.stringify(module.exports[g]))}
