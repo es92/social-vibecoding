@@ -302,7 +302,7 @@ test('the invite list’s loading, error and empty states', () => {
   const loading = render({ ...INVITES_VIEW, invites: { state: 'loading' } });
   assert.match(loading, /data-tc-invites/);
   assert.match(loading, /Your invites/);
-  assert.match(loading, /animate-pulse/);
+  assert.match(loading, /loading-shape/);
   assert.doesNotMatch(loading, /@evan|@ocank14/);
   // Error: the list says so, and offers a retry.
   const error = render({ ...INVITES_VIEW, invites: { state: 'error' } });
@@ -412,7 +412,7 @@ test('#7152: the report list stands above See your feedback and What counted', (
 test('#7152: the list’s loading, error and empty states', () => {
   const loading = render({ ...VIEW, items: { state: 'loading', kind: 'feedback', weekly: true } });
   assert.match(loading, /data-tc-items/);
-  assert.match(loading, /animate-pulse/);
+  assert.match(loading, /loading-shape/);
   const error = render({ ...VIEW, items: { state: 'error', kind: 'proposals', weekly: false } });
   assert.match(error, /Couldn&#x27;t load this list\./);
   assert.match(error, /id="tc-se-items-retry"[^>]*>Try again<\/button>/);

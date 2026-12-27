@@ -310,7 +310,7 @@ const standing = (page, path) => page.waitForFunction((want) => {
     heading: vis(document.querySelector('#app-view [data-place-title]')),
     beside: [...document.querySelectorAll('.dev-ws-side, #dev-ws-chat')].filter(vis).length,
     boxes: [...document.querySelectorAll('textarea, #dev-kanban-search')].filter(vis).length,
-    placeholder: vis(document.querySelector('#dev-workshop .animate-pulse')),
+    placeholder: vis(document.querySelector('#dev-workshop .loading-shape')),
     lit: document.querySelector('#platform-tabs [data-rail-open]')?.dataset.railCommunity || null,
   };
 }, path, { polling: 'raf', timeout: 10_000 }).then((h) => h.jsonValue());

@@ -171,7 +171,7 @@ export function MoreList({ apps, joined, failed = false, query, label, kind = nu
     );
   } else if (!apps) {
     body = (
-      <div className="animate-pulse" aria-label={ta('auth:guest.loading')}>
+      <div className="loading-shape" aria-label={ta('auth:guest.loading')}>
         <ul className="cm-grid home-h-grid" data-cm-grid="join">
           {[0, 1, 2, 3].map((i) => (
             <li key={i} className="home-h-gitem" data-loading="">

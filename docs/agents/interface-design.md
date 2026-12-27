@@ -416,6 +416,15 @@ same applies to any element the kit or `app.css` writes classes to at runtime
 — use the `useHiddenClass` / `useClassToggle` refs in
 `frontend/src/lib/legacy-dom.ts`, never a rendered `className`.
 
+### A loading placeholder stands still
+
+What stands for content that is still loading does not move, on any screen:
+no pulse and no shimmer. Draw it with `Skeleton` and `SkeletonGroup`
+(`frontend/@/components/ui/skeleton.tsx`, whose header says why), or give a
+hand-drawn one the class `loading-shape`. Motion is for something that is
+running: the bot's dots, a step being built, a status dot.
+`tests/screen-skeletons.test.js` holds the list.
+
 ### The loading placeholder of a page a link opens
 
 - **A link shows the shape of its page from the first paint, and nothing else

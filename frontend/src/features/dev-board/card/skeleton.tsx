@@ -70,7 +70,7 @@ function SkeletonCard({ i }: { i: number }): ReactNode {
 }
 
 /**
- * `n` placeholder cards, pulsing together. `label` is what a screen reader
+ * `n` placeholder cards. `label` is what a screen reader
  * hears — the surfaces pass something more specific than "Loading" where
  * they can, since the board announces four of these at once.
  */
@@ -78,7 +78,7 @@ export function CardSkeleton({ n, label }: { n: number; label: string }): ReactN
   return (
     <>
       <div className="sr-only" role="status">{label}</div>
-      <div className="space-y-2 animate-pulse" aria-hidden="true">
+      <div className="space-y-2 loading-shape" aria-hidden="true">
         {Array.from({ length: n }, (_, i) => <SkeletonCard key={i} i={i} />)}
       </div>
     </>
@@ -86,13 +86,13 @@ export function CardSkeleton({ n, label }: { n: number; label: string }): ReactN
 }
 
 /**
- * A count that has not arrived yet: a short pulsing bar where the `· 12`
+ * A count that has not arrived yet: a short bar where the `· 12`
  * goes. Rendering `· 0` instead is the specific lie this replaces.
  */
 export function CountSkeleton(): ReactNode {
   return (
     <span
-      className="inline-block align-middle w-4 h-3 rounded bg-zinc-200 dark:bg-zinc-800 animate-pulse"
+      className="inline-block align-middle w-4 h-3 rounded bg-zinc-200 dark:bg-zinc-800 loading-shape"
       aria-hidden="true"
     ></span>
   );
@@ -118,5 +118,5 @@ export function skeletonListHtml(n: number): string {
   let rows = '';
   for (let i = 0; i < n; i += 1) rows += cardHtml(i);
   return `<div class="sr-only" role="status">${htmlText('project:kanban.skeleton.loading')}</div>`
-    + `<div class="space-y-2 animate-pulse" aria-hidden="true">${rows}</div>`;
+    + `<div class="space-y-2 loading-shape" aria-hidden="true">${rows}</div>`;
 }

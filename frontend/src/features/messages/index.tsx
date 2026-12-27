@@ -2365,7 +2365,7 @@ function ReplyThreadPanel({ alone = false, onBack = null }: {
               attrs={{ 'data-reply-head': 'alone' }}
               tile={<span className="dev-thread-bar-tile dev-thread-bar-face" data-reply-avatar="">{active
                 ? <UserAvatar user={face} title={aloneTitle || undefined} size="lg" shape="circle" />
-                : <Skeleton shape="circle" className="h-full w-full animate-pulse" />}</span>}
+                : <Skeleton shape="circle" className="h-full w-full loading-shape" />}</span>}
               // #6963: the way back to the list, before the tile (thread-head.tsx).
               lead={showListButton}
               // The lock line is the small line's own part that gives way
@@ -2383,7 +2383,7 @@ function ReplyThreadPanel({ alone = false, onBack = null }: {
                   {/* 26 Dec 2026: the ⋯'s room until it comes, so a long title
                       wraps as it will and the replies stay where they land. */}
                   {!privateWhere && !thread?.error && (reading || privateRoot)
-                    ? <Skeleton shape="circle" className={`h-9 w-9 ${reading ? 'animate-pulse' : 'invisible'}`} aria-hidden="true" data-menu-loading="" /> : null}
+                    ? <Skeleton shape="circle" className={`h-9 w-9 ${reading ? 'loading-shape' : 'invisible'}`} aria-hidden="true" data-menu-loading="" /> : null}
                   {isDesignRoot(root) && !snap.route.embedded ? <DesignViewSwitch onView={setDesignView} /> : null}
                   {/* 4 Dec 2026: the Editor button starts the thread's draft, or shows and hides its pane.
                       Where the head has no room for it, it is the ⋯'s first item (editorInMenu). */}
@@ -2736,14 +2736,14 @@ function ChatOpeningLine(): ReactNode {
         bar={(
           <ThreadHeadCard
             attrs={{ 'data-reply-head': 'alone' }}
-            tile={<span className="dev-thread-bar-tile dev-thread-bar-face"><Skeleton shape="circle" className="h-full w-full animate-pulse" /></span>}
+            tile={<span className="dev-thread-bar-tile dev-thread-bar-face"><Skeleton shape="circle" className="h-full w-full loading-shape" /></span>}
             title={<div className="messages-thread-name line-clamp-2 dev-request-bar-title"><LineLoading className="w-44" /></div>}
             sub={(
               <div className="messages-thread-sub" data-private-thread-sub="">
                 <LockIcon className="dev-thread-bar-lock" aria-hidden="true" />{t('messages:ai.thread.sub')}
               </div>
             )}
-            menu={<Skeleton shape="circle" className="h-9 w-9 animate-pulse" aria-hidden="true" data-menu-loading="" />}
+            menu={<Skeleton shape="circle" className="h-9 w-9 loading-shape" aria-hidden="true" data-menu-loading="" />}
           />
         )}
         foot={<ComposerLoading thread />}

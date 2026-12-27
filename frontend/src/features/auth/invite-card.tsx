@@ -331,7 +331,7 @@ function Picture({ project }: { project: NonNullable<InvitePreview['project']>; 
 
 /**
  * Where the cards will be while the preview is on its way: the first card's
- * tile and two lines, and the picture's frame, breathing on one clock. It
+ * tile and two lines, and the picture's frame. It
  * stands in for the landing's pitch, which an invited visitor should not see
  * first.
  */
