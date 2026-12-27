@@ -99,10 +99,12 @@ export function PagePlaceholder(): ReactNode {
       </div>
       {/* A topic's channel, as it draws itself before the project's record is
           read (../dev-board/workshop/project-discussion.tsx): its line, the
-          room its figures took here last, and the sheet of messages. */}
+          room its figures and its open problems took here last, and the
+          sheet of messages. */}
       <div className="page-ph-topic">
         <i className="page-ph-topic-line" />
-        <i className="page-ph-topic-figs" />
+        <i className="page-ph-topic-strip page-ph-topic-figs" />
+        <i className="page-ph-topic-strip page-ph-topic-problems" />
         <i className="page-ph-topic-sheet dc-lift dc-lift-session" />
       </div>
       {/* The Hub, its banner in the banner's own classes (../guest/project-card.tsx). */}

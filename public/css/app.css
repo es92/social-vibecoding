@@ -41378,21 +41378,29 @@ html[data-page-placeholder-own] .page-ph-hub-below > i:first-child { margin-top:
 .page-ph-hub-below > i::before { -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><rect width='100%25' height='82' rx='20'/><rect y='112' width='100%25' height='126' rx='20'/></svg>"); }
 #page-placeholder .page-ph-hub-below > i + i { display: none; }
 
-/* ── A topic's channel ── Its line, its figures at the height they took here
-   last (none where this device has not drawn them), and the sheet of
-   messages, as project-discussion.tsx TopicChannelLoading draws them. */
-.page-ph-topic { position: absolute; inset: 11px 0 0; }
+/* ── A topic's channel ── Its line, its figures and its open problems at the
+   height they took here last (none where this device has not drawn them), and
+   the sheet of messages, as project-discussion.tsx TopicChannelLoading draws
+   them. Who gives way to whom is the page's own ("THE CHANNEL KEEPS ITS
+   ROOM"), and so is the one line each of the two is on a phone. */
+.page-ph-topic { position: absolute; inset: 11px 0 0; container-type: inline-size; }
 html[data-page-placeholder="topic"] .page-ph-topic { display: flex; flex-direction: column; }
 .page-ph-topic > i { position: relative; flex: none; }
 .page-ph-topic > .page-ph-topic-line { height: 18px; margin-bottom: 8px; }
 .page-ph-topic > .page-ph-topic-line::after { -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><rect x='12' y='4' width='176' height='10' rx='4' fill-opacity='.7'/></svg>"); }
-.page-ph-topic > .page-ph-topic-figs { height: var(--page-ph-figs); margin-bottom: 10px; }
-html:not([data-page-placeholder-figs]) .page-ph-topic > .page-ph-topic-figs { display: none; }
-.page-ph-topic > .page-ph-topic-figs::before { content: ''; position: absolute; inset: 32px 0 0; border: 1px solid var(--app-sheet-line); border-radius: 20px; background: var(--dc-sheet-solid); }
+.page-ph-topic > .page-ph-topic-strip { flex: 0 9999 auto; min-height: 120px; margin-bottom: 10px; }
+.page-ph-topic > .page-ph-topic-figs { height: var(--page-ph-figs); }
+.page-ph-topic > .page-ph-topic-problems { height: var(--page-ph-problems); }
+html[data-page-placeholder-figs="folded"] .page-ph-topic > .page-ph-topic-figs,
+html[data-page-placeholder-problems="1"] .page-ph-topic > .page-ph-topic-problems { flex: none; min-height: 0; }
+html:is(:not([data-page-placeholder-figs]), [data-page-placeholder-figs="none"]) .page-ph-topic > .page-ph-topic-figs,
+html:is(:not([data-page-placeholder-problems]), [data-page-placeholder-problems="0"]) .page-ph-topic > .page-ph-topic-problems { display: none; }
+.page-ph-topic > .page-ph-topic-strip::before { content: ''; position: absolute; inset: 32px 0 0; border: 1px solid var(--app-sheet-line); border-radius: 20px; background: var(--dc-sheet-solid); }
 html[data-page-placeholder-figs="folded"] .page-ph-topic > .page-ph-topic-figs::before { content: none; }
 .page-ph-topic > .page-ph-topic-figs::after { -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><rect x='12' y='10' width='96' height='10' rx='4' fill-opacity='.7'/></svg>"); }
+.page-ph-topic > .page-ph-topic-problems::after { -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><pattern id='r' y='32' width='100%25' height='68' patternUnits='userSpaceOnUse'><rect x='16' y='18' height='12' rx='4' style='width:calc(60%25 - 19px)'/><rect x='16' y='40' height='10' rx='4' fill-opacity='.7' style='width:calc(40%25 - 13px)'/><rect x='16' y='67' width='100%25' height='1' fill-opacity='.6'/></pattern><rect x='12' y='10' width='96' height='10' rx='4' fill-opacity='.7'/><rect y='32' width='100%25' height='100%25' fill='url(%23r)'/></svg>"); }
 html[data-page-placeholder-figs="folded"] .page-ph-topic > .page-ph-topic-figs::after { -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><rect x='12' y='10' width='96' height='10' rx='4' fill-opacity='.7'/><rect x='12' y='42' height='10' rx='4' fill-opacity='.7' style='width:min(100%25 - 24px, 448px)'/></svg>"); }
-.page-ph-topic > .page-ph-topic-sheet { flex: 1 1 0; min-height: 0; }
+.page-ph-topic > .page-ph-topic-sheet { flex: 1 1 13rem; min-height: 0; }
 .page-ph-topic > .page-ph-topic-sheet::after { -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><circle cx='30' cy='35' r='18'/><rect x='60' y='23' width='112' height='10' rx='4' fill-opacity='.7'/><rect x='60' y='45' height='12' rx='4' fill-opacity='.7' style='width:min(78%25 - 56px, 416px)'/><rect x='60' y='67' height='12' rx='4' fill-opacity='.7' style='width:min(50%25 - 36px, 416px)'/><circle cx='30' cy='125' r='18'/><rect x='60' y='113' width='112' height='10' rx='4' fill-opacity='.7'/><rect x='60' y='135' height='12' rx='4' fill-opacity='.7' style='width:min(50%25 - 36px, 416px)'/><circle cx='30' cy='193' r='18'/><rect x='60' y='181' width='112' height='10' rx='4' fill-opacity='.7'/><rect x='60' y='203' height='12' rx='4' fill-opacity='.7' style='width:min(78%25 - 56px, 416px)'/><rect x='60' y='225' height='12' rx='4' fill-opacity='.7' style='width:calc(40%25 - 29px)'/><circle cx='30' cy='283' r='18'/><rect x='60' y='271' width='112' height='10' rx='4' fill-opacity='.7'/><rect x='60' y='293' height='12' rx='4' fill-opacity='.7' style='width:calc(40%25 - 29px)'/></svg>"); }
 
 /* ── A running app ── */
@@ -41596,6 +41604,7 @@ html:root[data-page-placeholder="settings"] #settings-root#settings-root > .sett
   .page-ph-topic > .page-ph-topic-line::after { -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><rect x='4' y='4' width='176' height='10' rx='4' fill-opacity='.7'/></svg>"); }
   .page-ph-topic > .page-ph-topic-figs::after { -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><rect x='4' y='10' width='96' height='10' rx='4' fill-opacity='.7'/></svg>"); }
   html[data-page-placeholder-figs="folded"] .page-ph-topic > .page-ph-topic-figs::after { -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><rect x='4' y='10' width='96' height='10' rx='4' fill-opacity='.7'/><rect x='4' y='42' height='10' rx='4' fill-opacity='.7' style='width:min(100%25 - 8px, 448px)'/></svg>"); }
+  .page-ph-topic > .page-ph-topic-problems::after { -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><pattern id='r' y='32' width='100%25' height='68' patternUnits='userSpaceOnUse'><rect x='16' y='18' height='12' rx='4' style='width:calc(60%25 - 19px)'/><rect x='16' y='40' height='10' rx='4' fill-opacity='.7' style='width:calc(40%25 - 13px)'/><rect x='16' y='67' width='100%25' height='1' fill-opacity='.6'/></pattern><rect x='4' y='10' width='96' height='10' rx='4' fill-opacity='.7'/><rect y='32' width='100%25' height='100%25' fill='url(%23r)'/></svg>"); }
   .page-ph-topic > .page-ph-topic-sheet::after { -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><circle cx='34' cy='35' r='18'/><rect x='64' y='23' width='112' height='10' rx='4' fill-opacity='.7'/><rect x='64' y='45' height='12' rx='4' fill-opacity='.7' style='width:min(78%25 - 62px, 416px)'/><rect x='64' y='67' height='12' rx='4' fill-opacity='.7' style='width:calc(50%25 - 40px)'/><circle cx='34' cy='125' r='18'/><rect x='64' y='113' width='112' height='10' rx='4' fill-opacity='.7'/><rect x='64' y='135' height='12' rx='4' fill-opacity='.7' style='width:calc(50%25 - 40px)'/><circle cx='34' cy='193' r='18'/><rect x='64' y='181' width='112' height='10' rx='4' fill-opacity='.7'/><rect x='64' y='203' height='12' rx='4' fill-opacity='.7' style='width:min(78%25 - 62px, 416px)'/><rect x='64' y='225' height='12' rx='4' fill-opacity='.7' style='width:calc(40%25 - 32px)'/><circle cx='34' cy='283' r='18'/><rect x='64' y='271' width='112' height='10' rx='4' fill-opacity='.7'/><rect x='64' y='293' height='12' rx='4' fill-opacity='.7' style='width:calc(40%25 - 32px)'/></svg>"); }
   .page-ph-hub { inset-inline-start: var(--ph-start); padding: 33px 28px 0; }
   .page-ph-hub > .page-ph-hub-back, .page-ph-hub > .apb, .page-ph-hub > .page-ph-hub-below { max-width: 1132px; margin-inline: auto; }
@@ -41615,6 +41624,23 @@ html:root[data-page-placeholder="settings"] #settings-root#settings-root > .sett
   }
   html:root[data-page-placeholder="messages"]:not([data-page-placeholder-room="over"]) body #messages-screen#messages-screen > .messages-layout[data-messages-card][data-messages-room]:not([data-messages-composing]) > .messages-thread-pane.messages-new-pane { display: flex; }
   html:root[data-page-placeholder="messages"]:not([data-page-placeholder-room="over"]) body #messages-screen#messages-screen > .messages-layout[data-messages-card][data-messages-room] > .messages-new-pane > .messages-new-top { display: none; }
+}
+/* A topic's figures and its open problems are a line each on a phone, and
+   share a row on one held sideways, as on the page ("ON A PHONE THE FIGURES
+   ARE ONE LINE"). Homeroom's own topics have figures, so there the line is
+   held on a first visit too. */
+@media (max-width: 767.98px), (max-height: 500px) {
+  #page-placeholder .page-ph-topic > .page-ph-topic-strip { flex: none; min-height: 0; }
+  #page-placeholder .page-ph-topic > .page-ph-topic-strip::before { content: ''; inset: 0; }
+  #page-placeholder .page-ph-topic > .page-ph-topic-strip::after { -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><svg y='50%25' overflow='visible'><rect x='17' y='-5' height='10' rx='4' fill-opacity='.7' style='width:calc(50%25 - 17px)'/></svg></svg>"); }
+  html[data-page-placeholder-own]:not([data-page-placeholder-figs]) .page-ph-topic > .page-ph-topic-figs { display: block; height: calc(max(44px, 2.75rem) + 2px); }
+}
+@container (max-width: 22em) {
+  html[data-page-placeholder-own]:not([data-page-placeholder-figs]) .page-ph-topic > .page-ph-topic-figs { height: calc(max(56px, 3.5rem) + 2px); }
+}
+@media (min-width: 600px) and (max-height: 500px) {
+  html[data-page-placeholder-figs][data-page-placeholder-problems]:not([data-page-placeholder-figs="none"], [data-page-placeholder-problems="0"]) .page-ph-topic > .page-ph-topic-strip { width: calc(50% - 5px); }
+  html[data-page-placeholder-figs][data-page-placeholder-problems]:not([data-page-placeholder-figs="none"], [data-page-placeholder-problems="0"]) .page-ph-topic > .page-ph-topic-problems { position: absolute; inset: 26px 0 auto auto; }
 }
 @media (min-width: 768px) and (max-width: 1023.98px) {
   /* The sidebar is its strip at these widths once app.js has run

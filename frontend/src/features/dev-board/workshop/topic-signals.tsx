@@ -157,10 +157,12 @@ const SECTION = '[.dev-ws-discussion-threaded>&]:hidden';
  * The section itself, from a payload's list: the label over the card and a
  * row per problem. Nothing for an empty list. Pure.
  */
-export function TopicSignalsView({ slug, handle, signals, open, onToggle }: StripOpen & {
+export function TopicSignalsView({ slug, handle, signals, room = null, open, onToggle }: StripOpen & {
   slug: string;
   handle: string;
   signals: TopicSignal[];
+  /** Keep the strip's height under this name (signalsRoom), for the next wait. */
+  room?: string | null;
 }): ReactNode {
   const t = useMessages('project');
   if (!signals.length) return null;
@@ -174,6 +176,8 @@ export function TopicSignalsView({ slug, handle, signals, open, onToggle }: Stri
       open={open}
       onToggle={onToggle}
       gives={signals.length > 1}
+      room={room}
+      as={String(signals.length)}
       marks={{ 'data-topic-signals': handle }}
     >
       <GroupedList tone="plane" className="dev-ws-topic-strip-card mx-0">
@@ -183,7 +187,7 @@ export function TopicSignalsView({ slug, handle, signals, open, onToggle }: Stri
   );
 }
 
-/** What a topic's list is kept under in lib/kept-room.ts: how many it had. Pure. */
+/** What a topic's list is kept under in lib/kept-room.ts, as how many it had. Pure. */
 export function signalsRoom(slug: string, handle: string): string {
   return `topic-signals:${slug}/${handle}`;
 }
@@ -192,7 +196,8 @@ export function signalsRoom(slug: string, handle: string): string {
  * The list's place while it is read, for a topic this device has seen a list
  * for; nothing for any other. Few people are sent one (today only full
  * admins), and a place held for everybody would close again on the rest. A
- * row is as tall whatever it says, so the number of rows is all it needs.
+ * row is as tall whatever it says, so the number of rows is all it needs. The
+ * kept height is for the outline drawn before any of this runs (head.html).
  */
 export function TopicSignalsLoading({ slug, handle }: { slug: string; handle: string }): ReactNode {
   const rows = Number(keptRoom(signalsRoom(slug, handle))?.as) || 0;
@@ -231,9 +236,9 @@ export function TopicSignals({ slug, topic, open, onToggle }: StripOpen & {
   useEffect(() => {
     if (!slug || !key) return undefined;
     const room = signalsRoom(slug, topic.handle);
-    // For the next visit. Nothing is written for a topic that never had one.
-    const seen = (count: number) => { if (count || keptRoom(room)) keepRoom(room, 0, String(count)); };
-    if (!live) { seen(0); return undefined; }
+    // No place is held next time. Nothing is written for a topic that never had a list.
+    const none = () => { if (keptRoom(room)) keepRoom(room, 0, '0'); };
+    if (!live) { none(); return undefined; }
     let current = true;
     const ctl = typeof AbortController === 'function' ? new AbortController() : null;
     fetch(signalsUrl(slug, key), ctl ? { signal: ctl.signal } : undefined)
@@ -243,7 +248,7 @@ export function TopicSignals({ slug, topic, open, onToggle }: StripOpen & {
         if (!current) return;
         if (!body || body.topic !== key || !Array.isArray(body.signals)) throw new Error('no list');
         const list = body.signals as TopicSignal[];
-        seen(list.length);
+        if (!list.length) none();
         setSignals(list);
       })
       .catch(() => { if (current) setSignals([]); });
@@ -255,5 +260,5 @@ export function TopicSignals({ slug, topic, open, onToggle }: StripOpen & {
 
   if (!live) return null;
   if (!signals) return <TopicSignalsLoading slug={slug} handle={topic.handle} />;
-  return <TopicSignalsView slug={slug} handle={topic.handle} signals={signals} open={open} onToggle={onToggle} />;
+  return <TopicSignalsView slug={slug} handle={topic.handle} signals={signals} room={signalsRoom(slug, topic.handle)} open={open} onToggle={onToggle} />;
 }

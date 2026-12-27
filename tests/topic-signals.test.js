@@ -363,11 +363,14 @@ test('the list\'s place is held while it is read only where this device has seen
   assert.match(html, /<div class="dev-ws-topic-strip-line"><div class="[^"]*\bloading-shape\b/, 'the line on a phone');
   assert.equal((html.match(/ui-lrow-t /g) || []).length, 3, 'a row each on a wider page');
   assert.doesNotMatch(html, /animate-pulse/, 'it stands still');
-  // Only a topic that has had one is written down, and an empty list, or a
-  // topic that is retired, takes the place away again.
+  // Only a list that is drawn is written down, as how many it had, and an
+  // empty one, or a topic that is retired, takes the place away again.
   const src = read(SECTION);
-  assert.match(src, /if \(count \|\| keptRoom\(room\)\) keepRoom\(room, 0, String\(count\)\);/);
-  assert.match(src, /if \(!live\) \{ seen\(0\); return undefined; \}/);
+  assert.match(src, /room=\{room\}\s*as=\{String\(signals\.length\)\}/);
+  assert.match(src, /const none = \(\) => \{ if \(keptRoom\(room\)\) keepRoom\(room, 0, '0'\); \};/);
+  assert.match(src, /if \(!live\) \{ none\(\); return undefined; \}/);
+  assert.match(src, /if \(!list\.length\) none\(\);/);
+  assert.match(read('frontend/src/features/dev-board/workshop/topic-strip.tsx'), /useKeepRoom\(strip, open \? null : room, as, cardCut\);/, 'an open line\'s height is not kept: the next visit starts closed');
   const channel = read('frontend/src/features/dev-board/workshop/project-discussion.tsx');
   assert.match(channel, /<TopicFiguresLoading [^>]*\/>\s*<TopicSignalsLoading slug=\{slug\} handle=\{handle\} \/>/, 'before the project\'s record is read too');
 });

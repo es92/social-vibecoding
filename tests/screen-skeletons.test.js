@@ -98,8 +98,6 @@ const RUNNING = {
   'frontend/src/features/header/node-pill-row.tsx': [1, 'the node\'s dot while it connects'],
   'frontend/src/features/messages/bot-track.tsx': [1, 'the step of a change being worked on now'],
 };
-/** Placeholders that may still pulse until their own change is in. Remove the line with that change. */
-const NOT_YET = new Set(['frontend/src/features/dev-board/workshop/topic-figures.tsx']);
 
 test('no loading placeholder moves: what pulses says that something is running, and is on this list', () => {
   const files = [];
@@ -113,7 +111,7 @@ test('no loading placeholder moves: what pulses says that something is running, 
   const pulses = {};
   for (const file of files) {
     const n = (code(read(file)).match(/animate-(?:pulse|\[pulse)/g) || []).length;
-    if (n && !NOT_YET.has(file)) pulses[file] = n;
+    if (n) pulses[file] = n;
   }
   assert.deepEqual(pulses, Object.fromEntries(Object.entries(RUNNING).map(([file, [n]]) => [file, n])),
     'a placeholder for content still loading stands still: draw it with SkeletonGroup, or give it `loading-shape` '

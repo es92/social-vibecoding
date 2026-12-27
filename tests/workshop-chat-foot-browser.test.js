@@ -4,6 +4,7 @@
 // test:changed: when frontend/src/features/dev-board/workshop/topic-figures.tsx (the first of them)
 // test:changed: when frontend/src/features/dev-board/workshop/topic-signals.tsx (the second)
 // test:changed: when public/css/app.css (who gives way to whom)
+// test:changed: when frontend/src/features/page-placeholder/page-placeholder.tsx (the outline of the channel)
 
 // THE CHAT OVER THE WORKSHOP RESTS ON ITS CARD'S FOOT (iPhone Duo held
 // sideways, 10 Dec 2026; public/css/app.css).
@@ -32,6 +33,8 @@
 // The strip is drawn by its own component, from the server's demo answers.
 // The third test adds the topic's open problems, which come between the two:
 // six of them did the same.
+// The fourth lays the outline drawn before the code runs (#page-placeholder)
+// over the page: its strips and its sheet are where the page's are.
 //
 // Skipped (with the reason) where Chromium cannot launch.
 //
@@ -405,6 +408,58 @@ test('nor do its open problems take the messages\' room: a line on a phone, a li
           assert.ok(m.problems.bottom >= m.row.bottom, `${at}: a whole row at least`);
           assert.deepEqual((await measure(size, html + waiting(n))).problems, m.problems, `${at}: the place held is the list's`);
         }
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
+test('the outline drawn before the code runs has the strips and the sheet where the page has them', async (t) => {
+  const bench = await channelPage(t);
+  if (!bench) return;
+  const { browser, page, measure } = bench;
+  const outline = fs.readFileSync(path.join(ROOT, 'frontend/src/features/page-placeholder/page-placeholder.tsx'), 'utf8')
+    .match(/<div className="page-ph-topic">([\s\S]*?)<\/div>/)[1].replace(/className="([^"]+)" \/>/g, 'class="$1"></i>');
+  assert.equal(outline.match(/<i class/g).length, 4, 'its line, two strips and the sheet');
+  const figures = renderToHtml(createElement(TopicFiguresView, { handle: 'x', data: { topic: 'x', ...topicFigures.demoFiguresFor(TOPICS[0].figures) } }));
+  const problems = (n) => renderToHtml(createElement(TopicSignalsView, {
+    slug: 'demo',
+    handle: 'x',
+    signals: Array.from({ length: n }, (_, i) => ({ id: i + 1, kind: 'x', title: 'Sample problem', who: 'bot', whoText: 'Homeroom bot is on it', state: 'open', since: '2026-12-26T10:00:00.000Z', lastSeen: '2026-12-26T12:00:00.000Z', occurrences: 1, issueNumber: null, adminSection: null })),
+  }));
+  try {
+    for (const size of [...phones, ...sideways, ...computers]) {
+      for (const n of [0, 1, 6]) {
+        await measure(size, figures + (n ? problems(n) : ''));
+        const { real, drawn } = await page.evaluate(({ html, count }) => {
+          const root = document.documentElement;
+          const channel = document.querySelector('.dev-ws-topic-channel');
+          const { left, top, width, height } = channel.getBoundingClientRect();
+          const tops = (list) => list.map((el) => {
+            const box = el && el.getClientRects().length ? el.getBoundingClientRect() : null;
+            return box && [box.left - left, box.top - top, box.width, box.height].map(Math.round);
+          });
+          const strips = ['.dev-ws-figs', '[data-topic-signals]'].map((sel) => channel.querySelector(sel));
+          const real = tops([...strips, channel.querySelector('.dev-ws-topic-host')]);
+          // What lib/kept-room.ts keeps: the strip's height with what scrolls in its card.
+          const kept = strips.map((el) => { const card = el && el.querySelector('.dev-ws-topic-strip-card'); return el ? el.getBoundingClientRect().height + card.scrollHeight - card.clientHeight : 0; });
+          root.setAttribute('data-page-placeholder', 'topic');
+          root.setAttribute('data-page-placeholder-figs', 'tiles');
+          if (count) root.setAttribute('data-page-placeholder-problems', count); else root.removeAttribute('data-page-placeholder-problems');
+          root.style.setProperty('--page-ph-figs', `${kept[0]}px`);
+          root.style.setProperty('--page-ph-problems', `${kept[1]}px`);
+          document.body.insertAdjacentHTML('beforeend', `<div id="page-placeholder" style="display: block; position: fixed; left: ${left}px; top: ${top}px; width: ${width}px; height: ${height}px"><div class="page-ph-topic" style="inset: 0; width: auto">${html}</div></div>`);
+          const drawn = tops([...document.querySelectorAll('.page-ph-topic > :is(.page-ph-topic-strip, .page-ph-topic-sheet)')]);
+          for (const name of ['', '-figs', '-problems']) root.removeAttribute(`data-page-placeholder${name}`);
+          return { real, drawn };
+        }, { html: outline, count: n });
+        const at = `${n} problems at ${size.join('x')}`;
+        assert.equal(!!drawn[1], n > 0, `${at}: ${n ? 'their place is drawn' : 'nothing is drawn for them'}`);
+        real.forEach((box, i) => {
+          if (!box) return;
+          box.forEach((v, j) => assert.ok(Math.abs(v - drawn[i][j]) <= 2, `${at}: ${['the figures', 'the problems', 'the messages'][i]} at ${drawn[i]}, on the page at ${box}`));
+        });
       }
     }
   } finally {

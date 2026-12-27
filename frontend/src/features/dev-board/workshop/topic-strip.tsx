@@ -73,7 +73,8 @@ export function TopicStrip({ className, label, heading, line, toggle, open = fal
   children: ReactNode;
 }): ReactNode {
   const strip = useRef<HTMLElement | null>(null);
-  useKeepRoom(strip, room, as, cardCut);
+  // An open line is not kept: the next visit starts closed.
+  useKeepRoom(strip, open ? null : room, as, cardCut);
   const panel = useId();
   return (
     <section

@@ -792,6 +792,7 @@
       var PINS = 'data-page-placeholder-pins';
       var JOINED = 'data-page-placeholder-joined';
       var FIGS = 'data-page-placeholder-figs';
+      var PROBLEMS = 'data-page-placeholder-problems';
       // A page's own reads are given up after 15 s (lib/read-timeout.ts),
       // and the page then says so. This is the floor under that.
       var LIMIT_MS = 20000;
@@ -861,14 +862,16 @@
         root.setAttribute(JOINED, Math.min(had.joined, 12));
       }
 
-      // The room a topic's figures took here last, at this width
-      // (lib/kept-room.ts, dev-board/workshop/topic-figures.tsx).
-      function figures(slug, topic) {
+      // The room a topic's figures and its open problems took here last, at
+      // this width (lib/kept-room.ts, dev-board/workshop/topic-strip.tsx).
+      function strips(slug, topic) {
         var kept = topic && mine('usernode.kept-room.v1');
-        var room = kept && kept.rooms && kept.rooms['topic-figures:' + slug + '/' + topic + '|' + window.outerWidth + '|' + (root.getAttribute('data-text-size') || 'normal')];
+        [['topic-figures:', '--page-ph-figs', FIGS], ['topic-signals:', '--page-ph-problems', PROBLEMS]].forEach(function (s) {
+          var room = kept && kept.rooms && kept.rooms[s[0] + slug + '/' + topic + '|' + window.outerWidth + '|' + (root.getAttribute('data-text-size') || 'normal')];
+          prop(s[1], room ? Number(room[0]) + 'px' : '');
+          if (room) root.setAttribute(s[2], String(room[1]).split(':')[0]); else root.removeAttribute(s[2]);
+        });
         prop('--page-ph-topic', topic ? quoted(topic) : '');
-        prop('--page-ph-figs', room ? Number(room[0]) + 'px' : '');
-        if (room) root.setAttribute(FIGS, String(room[1]).split(':')[0]); else root.removeAttribute(FIGS);
       }
 
       // What this device already keeps of a project for the person signed
@@ -981,7 +984,7 @@
         if (!cold) wear(found.slug);
         root.setAttribute(ROOM, roomFor(start));
         listWidth(found.page, roomFor(start));
-        figures(found.slug, found.topic);
+        strips(found.slug, found.topic);
         if (found.page === 'communities') cards();
         root.toggleAttribute(COLD, !!cold);
         root.toggleAttribute('data-page-placeholder-steps', !!found.steps);
@@ -1002,7 +1005,7 @@
       }
 
       function strip() {
-        [ATTR, ROOM, COLD, OWN, ALONE, BARE, APPS, ABOUT, PINS, JOINED, FIGS, 'data-page-placeholder-steps'].forEach(function (a) { root.removeAttribute(a); });
+        [ATTR, ROOM, COLD, OWN, ALONE, BARE, APPS, ABOUT, PINS, JOINED, FIGS, PROBLEMS, 'data-page-placeholder-steps'].forEach(function (a) { root.removeAttribute(a); });
       }
 
       // Every element of the document is here now, so the sidebar's own width counts.
