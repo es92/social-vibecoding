@@ -253,7 +253,7 @@ test('the precached document names the platform, and does not guess a theme', ()
   //    grid, including the empty one a brand new account has.
   assert.match(readPublic('index.html'), /id="app-list"[^>]*>\s*<div class="sr-only" role="status">Loading your apps<\/div>/,
     'the prerendered grid ships the placeholders, not a blank');
-  assert.match(readPublic('index.html'), /id="app-list"[\s\S]{0,400}?tile-skeleton[\s\S]{0,400}?animate-pulse/,
+  assert.match(readPublic('index.html'), /id="app-list"[\s\S]{0,400}?tile-skeleton[\s\S]{0,400}?loading-shape/,
     'and they pulse, so the first painted frame says the grid is coming');
   assert.doesNotMatch(readPublic('index.html'), /id="app-list"[^>]*data-view=/,
     'and carries no data-view until the grid has rendered once');

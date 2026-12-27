@@ -352,8 +352,7 @@ test('before the answer, the pane is its own rows in grey, never a one-line note
   assert.doesNotMatch(html, /Making your link…/, 'the short note the sheet went up at is gone');
   assert.match(html, />Invite people to Notes</, 'the title is known, so it is the real one');
   assert.match(html, /role="status">Making your link</, 'said once, to a screen reader');
-  assert.match(html, /class="animate-pulse motion-reduce:animate-none" aria-hidden="true"/,
-    'the pulse stops under reduced motion');
+  assert.match(html, /class="loading-shape" aria-hidden="true"/, 'the shared placeholder, which stands still');
   assert.doesNotMatch(read('frontend/src/features/app-context/invite-pane.tsx'), /Making your link…/);
 });
 

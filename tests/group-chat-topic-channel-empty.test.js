@@ -202,7 +202,7 @@ test('V05: the board and the panel keep "4 / 3"; the chat\'s row no longer draws
     });
     return renderToHtml(createElement(GeneralChat, { slug: 'demo', readOnly: true }));
   };
-  const LOADING = /<div class="gc-channel-waiting[^"]*"><div class="sr-only" role="status">[^<]*<\/div><div class="animate-pulse[^"]*" aria-hidden="true" data-transcript-loading="">[\s\S]*<div id="gc-messages"/;
+  const LOADING = /<div class="gc-channel-waiting[^"]*"><div class="sr-only" role="status">[^<]*<\/div><div class="[^"]*loading-shape" aria-hidden="true" data-transcript-loading="">[\s\S]*<div id="gc-messages"/;
   const EMPTY = /data-channel-empty=/;
 
   test('a channel waits for its first page from its first frame, and only an answer says it is empty', async () => {

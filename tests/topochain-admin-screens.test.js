@@ -931,7 +931,7 @@ test('the shared list, skeleton, empty and error helpers exist and are used ever
     uiTsx.indexOf('export function EmptyState('));
   assert.match(skeleton, /className="sr-only" role="status">Loading…/,
     '...and it lives inside Skeleton, announced as a status');
-  assert.match(skeleton, /animate-pulse/, 'sighted users get the pulsing placeholder bars');
+  assert.match(skeleton, /loading-shape/, 'sighted users get the placeholder bars');
   assert.ok((allScreens.match(/<Skeleton\b/g) || []).length >= 10,
     'every async screen renders a skeleton while it fetches');
 

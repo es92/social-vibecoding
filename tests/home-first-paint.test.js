@@ -146,7 +146,7 @@ test('Challenges\', the inbox\'s and Featured\'s placeholders hold what lands un
   assert.match(CSS, /\.wip-head-more:has\(> \.wip-fold-pill\) \{ gap: 0\.625rem; padding-block: 0\.1875rem; \}/);
   assert.ok(CSS.includes('html:root #home-screen #home-apps-section > .home-area-label .wip-head-more { margin-block: -0.1875rem; }'));
   // The placeholder's leading line is named in the heading's own rules, on a phone and from 768px.
-  const lead = 'html:root #messages-screen .messages-list-pane .messages-list-scroll > .animate-pulse::before';
+  const lead = 'html:root #messages-screen .messages-list-pane .messages-list-scroll > .loading-shape::before';
   const head = 'html:root #messages-screen .messages-list-pane .messages-section-head';
   assert.ok(CSS.includes(`${lead} { content: "\\00A0"; display: block; }`), 'an empty line, a block');
   assert.ok(CSS.includes(`${head},\n${lead} {\n  padding: 15px 6px 8px;`), 'the heading\'s box on a phone');
@@ -155,6 +155,20 @@ test('Challenges\', the inbox\'s and Featured\'s placeholders hold what lands un
   // are 200px and the others' 181px, More apps' own.
   assert.ok(CSS.includes('.home-h-grid .cm-card-skel[data-cm-size="lead"] .cm-card-skel-body { height: 200px; }'));
   assert.ok(CSS.includes('.home-h-grid .cm-card-skel-body { height: 181px; }'));
+});
+
+// 27 Dec 2026: a placeholder stands still, and a cover over an empty card read as a finished card with nothing in it.
+test('an app card on its way draws what every loaded card has, on the elements it already had', () => {
+  const { CommunityCardSkeleton } = loadTsx('frontend/src/features/communities/card.tsx');
+  assert.equal(renderToHtml(createElement(CommunityCardSkeleton, {})),
+    '<span class="cm-card cm-card-skel" aria-hidden="true"><span class="cm-card-pic"></span><span class="cm-card-skel-body"></span></span>');
+  const at = CSS.indexOf('.home-h-grid .cm-card-skel-body {\n');
+  const words = CSS.slice(at, CSS.indexOf('}', at));
+  // The name, the members and the collaborators' line, each with its two round ends, and the face.
+  assert.equal((words.match(/radial-gradient\(/g) || []).length, 7);
+  assert.equal((words.match(/linear-gradient\(/g) || []).length, 3);
+  assert.match(CSS, /\.home-h-grid \.cm-card-skel-body::before \{\s*content: ""; position: absolute; top: calc\(-1 \* var\(--sk-up\)\);/, 'the icon, over the cover\'s foot');
+  assert.match(CSS, /\.gh-shared-grid \.cm-card-skel \.cm-card-pic::after \{/, 'the signed-out list has it in the cover\'s middle');
 });
 
 test('the head and the module keep the same record: key, size and property names', () => {
@@ -441,7 +455,7 @@ test('each part waits as itself: in its own classes, with nothing to read out, a
   const latest = html(hero.HeroLatestView, { painted: false, startedShown: false, week: null });
   assert.match(latest, /^<div class="home-latest home-beside-wait" data-home-latest-wait="" aria-hidden="true"><span class="home-latest-picture"><\/span><span class="home-latest-words">[\s\S]*<span class="home-latest-line">/);
   // The launch cover waits for a pulse to stop (native-chrome.js), and must not wait for these.
-  for (const part of [started, latest, row]) assert.doesNotMatch(part, /animate-pulse/);
+  for (const part of [started, latest, row]) assert.doesNotMatch(part, /loading-shape/);
   assert.equal(html(StartedSectionView, { painted: true, started: null }).includes('home-beside-wait'), false);
   assert.equal(html(hero.HeroLatestView, { painted: true, startedShown: false, week: null }), '');
   assert.match(read('frontend', 'src', 'features', 'home', 'hero.tsx'), /waiting=\{!grid\.ready\}/, 'the grid always becomes ready, a failed read included');
@@ -642,14 +656,14 @@ test('before the first paint each section holds a skeleton, and Challenges holds
   assert.match(challenges, /<span class="invisible">Challenges<\/span>/,
     'the heading keeps its box, and no word that would change when the view lands');
   assert.equal((challenges.match(/h-\[104px\] rounded-3xl/g) || []).length, 3, 'three card skeletons');
-  assert.match(challenges, /animate-pulse/, 'what the app\'s launch cover waits to see gone');
+  assert.match(challenges, /loading-shape/, 'what the app\'s launch cover waits to see gone');
 
   // Discover's section went with Home's Discover lane (One Home, #6361).
   assert.equal(mod.DiscoverSectionView, undefined);
 
   const after = renderToHtml(createElement(mod.ChallengesSectionView, { painted: true, discover: null, challenges: null }));
   assert.match(after, /class="hidden px-3 pb-3"/, 'painted with nothing: hidden, as before');
-  assert.doesNotMatch(after, /animate-pulse|home-section-pending/);
+  assert.doesNotMatch(after, /loading-shape|home-section-pending/);
 });
 
 // ── 2c. Communities to join holds its place from the first paint ───────
@@ -678,8 +692,8 @@ test('Communities to join draws its placeholders while the directory loads', () 
     apps: null, failed: false, exclude: new Set(), signedIn: true, query: '', onRetry: () => {},
   }));
   assert.match(html, /<section id="home-join-section"[^>]*aria-busy="true"/);
-  assert.match(html, /class="wip-filterbar animate-pulse" data-loading=""/, 'the filter line holds the chips\' place');
-  assert.match(html, /<div data-home-join-featured="" data-loading="" class="[^"]*animate-pulse"/,
+  assert.match(html, /class="wip-filterbar loading-shape" data-loading=""/, 'the filter line holds the chips\' place');
+  assert.match(html, /<div data-home-join-featured="" data-loading="" class="[^"]*loading-shape"/,
     'Featured holds its cards\' place');
   // The four plain card placeholders, in the grid that will hold the list:
   // the list's own (Home's More apps list, more-list.tsx, 15 Dec 2026), under
@@ -687,7 +701,7 @@ test('Communities to join draws its placeholders while the directory loads', () 
   // `data-cm-size="lead"`; the empty probe grid comes before them and has no cards.)
   const list = html.slice(html.indexOf('data-more-list=""'));
   assert.match(list, /data-home-join-rest="">More communities<\/h3>/, 'the list\'s head is drawn while it loads');
-  const grid = /<div class="animate-pulse" aria-label="[^"]*"><ul class="cm-grid home-h-grid" data-cm-grid="join">([\s\S]*?)<\/ul>/.exec(list);
+  const grid = /<div class="loading-shape" aria-label="[^"]*"><ul class="cm-grid home-h-grid" data-cm-grid="join">([\s\S]*?)<\/ul>/.exec(list);
   assert.ok(grid, 'the loading grid is drawn');
   assert.equal((grid[1].match(/class="cm-card cm-card-skel"/g) || []).length, 4, 'four card placeholders');
   assert.doesNotMatch(grid[1], /data-cm-size/, 'the plain ones, not Featured\'s larger ones');

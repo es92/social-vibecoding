@@ -2286,7 +2286,7 @@
     // DRAWN means four things at once:
     //   - the document is parsed and no boot hold is up (the head's
     //     `first-session-boot` and `language-pending` hide the body);
-    //   - no skeleton is on screen in a screen root: no `.animate-pulse`
+    //   - no skeleton is on screen in a screen root: no `.loading-shape`
     //     placeholder inside a visible <main>, which is how Home's grid,
     //     its Discover and Challenges sections (features/home/panels/
     //     sections.tsx) and every SkeletonGroup draw "not yet";
@@ -2336,11 +2336,12 @@
           }
           return false;
         };
-        // Screen roots only. The header's node pill pulses a live dot, and
-        // a dialog's spinner is not the first screen.
-        const pulses = doc.querySelectorAll('main .animate-pulse');
-        for (let i = 0; i < pulses.length; i += 1) {
-          if (onScreen(pulses[i])) return false;
+        // Screen roots only: a dialog's placeholder is not the first screen.
+        // `loading-shape` is the mark every placeholder carries
+        // (frontend/@/components/ui/skeleton.tsx).
+        const shapes = doc.querySelectorAll('main .loading-shape');
+        for (let i = 0; i < shapes.length; i += 1) {
+          if (onScreen(shapes[i])) return false;
         }
         const images = doc.querySelectorAll('main img');
         for (let i = 0; i < images.length; i += 1) {

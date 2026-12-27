@@ -29,5 +29,5 @@ export function NeedsWait({ rows, label }: { rows: NeedsRows | 'document'; label
   const style = rows === 'document' ? undefined : {
     '--needs-two': rows.two, '--needs-three': rows.three, '--needs-more': rows.more ? 1 : 0,
   } as CSSProperties;
-  return <SkeletonGroup label={label} className="needs-wait text-zinc-200 dark:text-zinc-800" style={style} data-needs-wait="" />;
+  return <SkeletonGroup label={label} className="needs-wait animate-none text-zinc-200 dark:text-zinc-800" style={style} data-needs-wait="" />;
 }

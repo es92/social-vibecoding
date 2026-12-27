@@ -1480,7 +1480,7 @@ test('Needs you, while it is read, is its rows\' placeholder; folded, searched, 
   const reading = render({});
   // One element for all of them, said once to a screen reader. The first
   // render is the prerender's: it has no numbers, so app.css gives it no height.
-  assert.match(reading.needs, /<div class="board-card-fold" data-fold="open" data-wait=""><div class="board-card-fold-in"><div class="pt-1"><div class="sr-only" role="status">Reading needs<\/div><div class="animate-pulse needs-wait [^"]*" aria-hidden="true" data-needs-wait=""><\/div><\/div><\/div><\/div>/);
+  assert.match(reading.needs, /<div class="board-card-fold" data-fold="open" data-wait=""><div class="board-card-fold-in"><div class="pt-1"><div class="sr-only" role="status">Reading needs<\/div><div class="needs-wait animate-none [^"]*" aria-hidden="true" data-needs-wait=""><\/div><\/div><\/div><\/div>/);
   assert.equal((reading.html.match(/data-needs-wait/g) || []).length, 1, 'Needs you\'s alone: every other section being read is its head');
   assert.match(reading.html, /data-ai-sheet="needs" data-board-card="shut"/, 'there is nothing to open or fold yet');
   assert.doesNotMatch(reading.needs, /data-board-card-toggle/);
