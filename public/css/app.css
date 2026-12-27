@@ -30550,10 +30550,8 @@ span.rf-load-bar:not(.rf-top-tile) { display: inline-block; max-width: 100%; hei
 .rf-vrow > span.rf-prev { opacity: .4; }
 /* The picture is most of the card, so it is a lighter grey than the bars. */
 .rf-picture.rf-load-bar { background: color-mix(in srgb, var(--rf-ink) 6%, transparent); }
-/* The page that says nothing waits, before its read has said so. Its line
-   for every project takes two lines on a phone. */
+/* The page that says nothing waits, before its read has said so. */
 [data-needs-loading-empty] .wip-caught-mark { background: var(--rf-load); box-shadow: none; }
-@media (max-width: 440px) { [data-needs-loading-empty="all"] .wip-caught-text { min-height: 3em; } }
 .rf-end { display: flex; flex-direction: column; align-items: center; padding: 28px 8px 8px; text-align: center; }
 .rf-end-mark { width: 48px; height: 48px; border-radius: 999px; background: var(--lit-tint); color: var(--lit-ink); display: grid; place-items: center; }
 .rf-end-line { margin: 14px 0 20px; font-size: 15px; line-height: 21px; color: var(--rf-muted); }
@@ -30605,7 +30603,7 @@ span.rf-load-bar:not(.rf-top-tile) { display: inline-block; max-width: 100%; hei
    page steps aside while it is up (one way out on screen, as the admin
    console's bar does). Only while a card with its back shows; the end, the
    empty line and a hidden pane leave the header's back where it was. */
-body:has(#workshop-screen:not(.hidden) [data-workshop-pane="needs"] .rf-page-wrap:not([data-rf-under-list]) [data-rf-back]) #platform-header #back-btn,
+body:has(#workshop-screen:not(.hidden) [data-workshop-pane="needs"] [data-rf-back]) #platform-header #back-btn,
 body:has(#dev-workshop:not(.hidden) .dev-ws[data-ws-tab="needs"] [data-rf-back]) #platform-header #back-btn { display: none; }
 /* …except on the iPhone Duo held sideways, where every screen's back is the
    disc at the top of the side strip, under the clock, as the phone's own apps
@@ -30619,11 +30617,6 @@ body:has(#dev-workshop:not(.hidden) .dev-ws[data-ws-tab="needs"] [data-rf-back])
    Hub", the one place the card's back goes: every place of a community has
    its back there, and a back in the page steps aside to it, as a request's
    chip and the plan's do (ONE BACK WHERE THE DRAWER LENDS ITS DISC). */
-/* …and on Needs you's own page under its list of what waits on you to act
-   (review-flow.tsx `data-rf-under-list`): the card is then below the list,
-   often a long way down, and its back took the bar's arrow away with it, so
-   the page had no way back in view. The bar keeps it. */
-[data-rf-under-list] .rf-top > .rf-back { display: none; }
 html:root body:has(#platform-header [data-nav-drawer-back]) .rf-top > .rf-back { display: none; }
 .rf-round:active:not(:disabled) { scale: .94; }
 .rf-round:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -30676,6 +30669,33 @@ button.rf-summary:active .rf-claim { color: var(--rf-ink); }
    gets. One hairline, the one the strip's tiles wear. */
 .rf-picture { position: relative; flex: 1 1 0; min-height: 140px; border-radius: 16px; overflow: hidden; isolation: isolate; }
 .rf-picture::after { content: ''; position: absolute; inset: 0; z-index: 4; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--rf-line); pointer-events: none; }
+/* A card that is not a vote (features/review-flow/task-box.tsx) has a box
+   there: what it is about, as tall as that is, up to the room the picture
+   would have. The card and its buttons never move for it. What does not fit
+   fades out at its foot, and the main button opens all of it. */
+.rf-box-room { flex: 1 1 0; min-height: 140px; display: flex; flex-direction: column; }
+.rf-box { flex: 0 1 auto; min-height: 0; box-sizing: border-box; padding: 16px 16px 18px; overflow: hidden; border-radius: 16px; box-shadow: inset 0 0 0 1px var(--rf-line); color: var(--rf-ink); }
+.rf-box[data-cut] { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 56px), transparent); }
+.rf-box-head { margin: 0 0 12px; font-size: 13px; font-weight: 650; line-height: 18px; color: var(--rf-muted); }
+.rf-box > ol, .rf-box > ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 16px; }
+.rf-box-line { display: flex; align-items: flex-start; gap: 12px; }
+.rf-box-n { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-top: -2px; border-radius: 9999px; box-shadow: inset 0 0 0 1px var(--rf-edge); font-size: 13px; font-weight: 650; line-height: 1; }
+.rf-box-x { flex: none; display: grid; place-items: center; width: 18px; height: 18px; margin-top: 1px; border-radius: 9999px; background: var(--state-blocked-bg); color: var(--state-blocked); }
+.rf-box-words { flex: 1; min-width: 0; }
+.rf-box-text, .rf-box-sub { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.rf-box-text { -webkit-line-clamp: 3; font-size: 15px; font-weight: 600; line-height: 20px; }
+.rf-box-sub { -webkit-line-clamp: 2; margin-top: 2px; font-size: 14px; line-height: 19px; color: var(--rf-muted); }
+.rf-box-more { margin: 14px 0 0; padding-inline-start: 36px; font-size: 14px; line-height: 19px; color: var(--rf-muted); }
+.rf-box-said { margin: 0; font-size: 15px; line-height: 21px; overflow-wrap: anywhere; }
+.rf-box-msg { display: flex; align-items: flex-start; gap: 10px; margin-inline: -6px; padding: 10px; border-radius: 14px; }
+.rf-box-msg + .rf-box-msg { margin-top: 4px; }
+.rf-box-msg:first-of-type { margin-top: -4px; }
+.rf-box-msg[data-named] { margin-bottom: -6px; background: var(--rf-fill); }
+.rf-box-face { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9999px; background: var(--lit-tint); color: var(--lit-ink); font-size: 14px; font-weight: 650; line-height: 1; }
+.rf-box-who { margin: 0; font-size: 14px; font-weight: 650; line-height: 20px; overflow-wrap: anywhere; }
+.rf-box-who > span { display: inline-block; margin-inline-start: 6px; font-size: 13px; font-weight: 400; color: var(--rf-muted); }
+/* The message before the one that names them gives way first. */
+.rf-box-msg:not([data-named]) .rf-box-said { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 /* While a Yes or No panel takes the foot, the picture gives way past its
    least rather than being cut: on a short window nothing else moves. */
 .rf-page:has(> .rf-sheet-rest .rf-panel) .rf-picture { min-height: 0; }
@@ -30810,6 +30830,10 @@ button.rf-summary:active .rf-claim { color: var(--rf-ink); }
 /* Yes and No: equal widths. Yes is the card's main action, filled; No is
    plain, bordered. */
 .rf-choice { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+/* A card that is not a vote: one main button, a link to the page it is
+   answered on, in the place of the two. */
+.rf-choice[data-rf-one] { grid-template-columns: 1fr; }
+.rf-choice[data-rf-one] > a { box-sizing: border-box; text-decoration: none; }
 .rf-vote-btn { position: relative; min-width: 0; height: 48px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 9999px; font-size: 17px; font-weight: 650; line-height: 1; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color .2s, color .2s, box-shadow .2s, scale .12s ease-out; }
 /* With the previous change in the row a narrow phone leaves each answer about
    100px: a longer answer (a just-you project's "Don't approve") takes a

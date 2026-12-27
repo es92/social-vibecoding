@@ -35,20 +35,18 @@ export function CardBack({ label, onBack }: { label: string; onBack: () => void 
   );
 }
 
-export function LoadingCard({ pageRef, safeRef, beside, underList, app, backName, onBack }: {
+export function LoadingCard({ pageRef, safeRef, beside, app, backName, onBack }: {
   /** The card and its probe, measured as the vote's card is (review-flow.tsx `measure`). */
   pageRef: RefObject<HTMLDivElement | null>;
   safeRef: RefObject<HTMLDivElement | null>;
   /** From 1280px what a change does is a card of its own beside it. */
   beside: boolean;
-  /** Under a list, where the way back is the bar's. */
-  underList: boolean;
   app?: LoadingFace | null;
   backName: string;
   onBack: () => void;
 }): ReactNode {
   return (
-    <div className="rf-page-wrap" data-rf-loading-card="" data-rf-beside={beside ? '' : undefined} data-rf-under-list={underList ? '' : undefined}>
+    <div className="rf-page-wrap" data-rf-loading-card="" data-rf-beside={beside ? '' : undefined}>
       <div ref={pageRef} className="rf-page">
         <div ref={safeRef} className="rf-safe-probe" aria-hidden="true" />
         <div className="rf-top">

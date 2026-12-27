@@ -2247,9 +2247,10 @@
       "expectText": "requests"
     },
     {
-      "name": "A project's Needs you draws the review flow, one change's page at a time, with its loading placeholder gone once the votes are read",
-      "path": "/?demo=1&ws=needs#app/usernode-2d5619/workshop",
-      "expectSelector": "#dev-workshop [data-rf-project=\"usernode-2d5619\"]:has([data-review-flow]):not(:has(.rf-loading, [data-needs-empty])) [data-rf-page]"
+      "name": "A project's Needs you draws the review flow, one card at a time, with its loading placeholder gone once it is read; what waits there and is not a vote is a card too: a plan shows its steps and one button, Review plan, where a vote has Yes and No (26 Dec 2026)",
+      "path": "/?ws=needs#app/staging-demo-tool-library/workshop",
+      "expectSelector": "#dev-workshop [data-rf-project=\"staging-demo-tool-library\"]:has([data-review-flow]):not(:has(.rf-loading, [data-needs-empty])) [data-rf-page]:has([data-rf-box=\"plan\"]):not(:has([data-rf-vote])) [data-rf-vrow] a[data-rf-act]",
+      "expectText": "Review plan"
     },
     {
       "name": "Needs you draws the review flow's change card in place in the pane, not over the shell, with no vote-type chips above it: its top row led by its own back, its vote row by the previous-change arrow (#6276; the card redone, Dec 2026); the Communities page's ?ws=needs address lands on it (One Home, #6361; #workshop, the address this check used, is All workshop threads since 11 Dec 2026)",
@@ -2821,7 +2822,7 @@
     {
       "name": "Needs you (#needs) is the review flow, one change's card in the pane with its vote row at its foot (#6276; One Home, #6361; the card redone, Dec 2026)",
       "path": "/?demo=1&shot=needs-approve#needs",
-      "expectSelector": "#workshop-screen:not(.hidden) [data-workshop-pane=\"needs\"] [data-rf-page] [data-rf-vote=\"yes\"]",
+      "expectSelector": "#workshop-screen:not(.hidden) [data-workshop-pane=\"needs\"] [data-rf-page] [data-rf-vrow] :is([data-rf-vote=\"yes\"], a[data-rf-act])",
       "expectText": "Skip"
     },
     {

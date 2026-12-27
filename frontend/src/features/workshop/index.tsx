@@ -1,6 +1,6 @@
 /**
- * `#workshop-screen` — Needs you: every decision owed by you, across all of
- * your projects, as one page (`#needs`).
+ * `#workshop-screen` — Needs you: everything that stops until you act, across
+ * all of your projects, as one page (`#needs`).
  *
  * ── What is left of the Communities screen (One Home, #6361) ───────────
  *
@@ -23,10 +23,10 @@
  *
  * ── The feed ────────────────────────────────────────────────────────────
  *
- * GET /api/workshop/needs-feed (src/routes/workshop-overview.js): every
- * decision owed by you across your projects, newest first, drawn by the
- * review flow (../review-flow/): a page per change with a before/after
- * picture and a vote bar. GET /api/workshop/counts is read beside it for the
+ * GET /api/workshop/needs-feed?cards=1 (src/services/needs-cards.js): every
+ * vote and answer owed by you, and every plan, hand-back, fix and mention
+ * that waits on you, newest first, drawn by the review flow (../review-flow/)
+ * as one card each. GET /api/workshop/counts is read beside it for the
  * one count of votes waiting (`takeCounts`, ./community-scope.ts), which
  * Home's tile and the tab badge read: a vote cast here lowers both.
  *
@@ -46,7 +46,7 @@ import { flushSync } from 'react-dom';
 import { useStoreState } from '../../lib/use-store-state';
 import { sharedJson } from '../../lib/shared-read';
 import { useVisibilityHiddenClass } from '../../lib/visibility-store';
-import { voteMoved, withoutClosedVote } from '../../lib/work-state';
+import { asksMoved, voteMoved, withoutClosedVote } from '../../lib/work-state';
 import { WORK_CHANGED_EVENT } from '../messages/bot-shared';
 import {
   newlySavedVotes,
@@ -145,6 +145,7 @@ export function WorkshopScreen() {
               onAnswered={({ on, id, epoch }) => (on === 'decision' ? workshopController.answeredGov(id) : workshopController.answered(id, epoch))}
               onRetracted={({ on, id }) => workshopController.retracted(id, on)}
               onSettled={({ on, id }) => (on === 'decision' ? workshopController.answeredGov(id) : workshopController.settled(id))}
+              onDismissed={() => void workshopController.refreshNeeds()}
             />
           </div>
         ) : null}
@@ -258,6 +259,14 @@ function takeCountsBody(data: any): void {
   if (data && data.counts && typeof data.counts === 'object') takeCounts(data.counts);
 }
 
+/**
+ * The address of the page's run: everything that waits on the viewer, as
+ * cards in order (src/services/needs-cards.js), in one read.
+ */
+function runPath(demo: string): string {
+  return `/api/workshop/needs-feed${demo ? `${demo}&` : '?'}cards=1`;
+}
+
 /** The feed read, or null when it failed. */
 async function feedFrom(res: Response | null): Promise<{ feed: NeedsFeedItem[]; capped: boolean } | null> {
   if (!res || !res.ok) return null;
@@ -265,7 +274,7 @@ async function feedFrom(res: Response | null): Promise<{ feed: NeedsFeedItem[]; 
   if (!data || !Array.isArray(data.items)) return null;
   // A vote to close or reopen a request is titled from its data (lib/vote-title.ts).
   const feed = stripAnswered(withVoteTitles(data.items as NeedsFeedItem[]));
-  return { feed, capped: Number(data.max) > 0 && feed.length >= Number(data.max) };
+  return { feed, capped: typeof data.capped === 'boolean' ? data.capped : Number(data.max) > 0 && feed.length >= Number(data.max) };
 }
 
 /**
@@ -369,7 +378,7 @@ export const workshopController = {
       // answer, not the worker's saved copy.
       const [countsRes, feedRes] = await Promise.all([
         fetch(`/api/workshop/counts${demo}`, { cache: 'no-cache' }).catch(() => null),
-        fetch(`/api/workshop/needs-feed${demo}`, { cache: 'no-cache' }).catch(() => null),
+        fetch(runPath(demo), { cache: 'no-cache' }).catch(() => null),
       ]);
       if (!workshopStore.get().open) return;
       await takeCountsFrom(countsRes);
@@ -417,23 +426,25 @@ export const workshopController = {
         : sharedJson(`/api/workshop/counts${demo}`);
       const [countsBody, feedRes] = await Promise.all([
         countsRead.catch(() => null),
-        fetch(`/api/workshop/needs-feed${demo}`, opts).catch(() => null),
+        fetch(runPath(demo), opts).catch(() => null),
       ]);
       takeCountsBody(countsBody);
       read = await feedFrom(feedRes);
       if (!workshopStore.get().open) return;
-      workshopStore.set({
-        feed: read ? read.feed : [],
-        reading: false,
-        feedError: !read,
-        feedCapped: read ? read.capped : false,
-      });
-      return;
+      if (read) {
+        workshopStore.set({ feed: read.feed, reading: false, feedError: false, feedCapped: read.capped });
+        return;
+      }
     } catch {
-      // The feed says it could not load, and offers the read again.
+      // Offline is a state, not a crash (below).
     }
     if (!workshopStore.get().open) return;
-    workshopStore.set({ feed: read ? read.feed : [], reading: false, feedError: !read, feedCapped: read ? read.capped : false });
+    // A READ THAT FAILED TAKES NOTHING AWAY. What the last visit left stays
+    // up, as it does when a quiet read fails, and the next one brings what is
+    // new. With nothing to keep the page says it could not load, and offers
+    // the read again.
+    const kept = workshopStore.get().feed || [];
+    workshopStore.set({ feed: kept, reading: false, feedError: kept.length === 0 });
   },
 };
 
@@ -472,19 +483,23 @@ voteSavedStore.subscribe(() => {
 // page being left and opened again. A burst of pushes reads it once.
 let voteNewsTimer: ReturnType<typeof setTimeout> | null = null;
 export const VOTE_NEWS_READ_MS = 400;
-// Whether each change's vote was open, as the pushes this page heard said.
+// Whether each change's vote was open, and whether each item waited on
+// somebody, as the pushes this page heard said.
 const votesHeard = new Map<number, boolean>();
-/** Whether a work_state push moved a change's vote, opened or closed (lib/work-state.ts voteMoved). */
-export function isVoteNews(detail: unknown): boolean {
-  return voteMoved(detail, votesHeard);
+const asksHeard = new Map<string, boolean>();
+/** Whether a work_state push moved what waits on people: a change's vote, or a plan, a hand-back or a fix (lib/work-state.ts). */
+export function isNeedsNews(detail: unknown): boolean {
+  const vote = voteMoved(detail, votesHeard);
+  const ask = asksMoved(detail, asksHeard);
+  return vote || ask;
 }
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener(WORK_CHANGED_EVENT, (event) => {
     const state = workshopStore.get();
     const feed = withoutClosedVote(state.feed, (event as CustomEvent).detail);
     if (feed !== state.feed) workshopStore.set({ feed });
-    // Heard every time, so what each change's vote was stays current.
-    const news = isVoteNews((event as CustomEvent).detail);
+    // Heard every time, so what each item stood at stays current.
+    const news = isNeedsNews((event as CustomEvent).detail);
     if (feed === state.feed && !news) return;
     if (!workshopStore.get().open || voteNewsTimer !== null) return;
     voteNewsTimer = setTimeout(() => {

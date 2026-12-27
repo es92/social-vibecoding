@@ -243,13 +243,12 @@ are in `AGENTS.md` ("Communities own projects"), which every session loads.
   `summary-card.tsx` `SummaryCard`, 10 Dec 2026; side by side from 768px,
   stacked on a phone): its number, its name over one grey line of what the
   number is made of, a bar of those parts, a chevron. **Needs you**, in the
-  accent, opens `#needs` and counts what that page lists (its feed,
-  `readNeedsFeed`, the decisions owed to you: votes, answers to Homeroom
-  bot's questions), and **All workshop threads**, in ink, opens
+  accent, opens `#needs` and counts the decisions on that page (its feed,
+  `readNeedsFeed`: votes, answers to Homeroom bot's questions) and, beside
+  them, work to act on, and **All workshop threads**, in ink, opens
   `#workshop` and counts what its cards hold, by the page's own reads
   and rules (`features/ai/tally.ts` `threadsTally`: need you, running,
-  waiting, done this week). The Community's Needs you card also counts work to
-  act on, which `#needs` does not list. The two pins are separate acts
+  waiting, done this week). The two pins are separate acts
   and neither joins: you may pin what you have not joined. Joining pins the
   community (`communities.join`); leaving unpins it and keeps the app's
   pin. Signed out, the landing is the guest's Home, its pins kept on the
@@ -271,9 +270,17 @@ are in `AGENTS.md` ("Communities own projects"), which every session loads.
   and `tab-bar.tsx` hands screen readers and the Tab key that order.
   **Needs you** (`#needs`, `features/workshop/index.tsx`, the
   `#workshop-screen` root) is a page under Home, its header's arrow up to
-  it: every decision owed across your projects
-  (`GET /api/workshop/needs-feed`), drawn by the review flow. The vote's card
-  has the way back and the header's arrow steps aside. While it is read it
+  it: everything that stops until you act, across your projects, as one run
+  of cards, newest first (`GET /api/workshop/needs-feed?cards=1`,
+  `services/needs-cards.js`), drawn by the review flow. A vote's card has Yes
+  and No; a plan, a request handed back, a change of yours that needs a fix, a
+  mention, and a plan in one of your private threads each have one button that
+  opens the page it waits on (`features/review-flow/task.ts`). A request
+  nobody started, a change you left and any other private thread are not in
+  it. A project's own Needs you is the same run with that project's cards.
+  Opening a card's page and coming back finds the run where it was
+  (`run-place.ts`). A card has the way back and the header's arrow steps
+  aside. While it is read it
   draws the shape this device saw last (`needs-shape.ts`), and it says nothing
   waits only after a read that found nothing. The vote digest opens it.
   Under 768px the header's name and ⌄ open **Your communities**

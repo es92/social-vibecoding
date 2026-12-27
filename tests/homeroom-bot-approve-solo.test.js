@@ -399,7 +399,9 @@ test('#4313: the demo feed has one Just-you card, and its follow-ups are answere
   // The declared check draws the review flow's change page in the pane.
   const check = require('../dapp.json').tests.find((t) => /shot=needs-approve/.test(t.path));
   assert.ok(check, 'a declared check rides ?shot=needs-approve');
-  assert.match(check.expectSelector, /\[data-rf-page\] \[data-rf-vote="yes"\]$/);
+  // Its first card is whatever has waited least: a vote's Yes, or the one
+  // button of a card that is not a vote (26 Dec 2026).
+  assert.match(check.expectSelector, /\[data-rf-page\] \[data-rf-vrow\] :is\(\[data-rf-vote="yes"\], a\[data-rf-act\]\)$/);
   assert.equal(check.expectText, 'Skip');
   assert.ok(check.expectSelector.length < 256);
   function reel() { return loadTsx('frontend/src/features/workshop/needs-reel.tsx'); }
