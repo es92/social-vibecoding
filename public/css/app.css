@@ -24357,22 +24357,21 @@ html[data-browser-scroller] .dev-ws[data-ws-tab^="c:"] {
   height: var(--ws-fit);
   min-height: var(--ws-fit);
 }
-/* ON A PHONE THE NOTICES ABOVE IT TAKE THEIR ROOM FROM THE CHANNEL. `--ws-fit`
-   counts the page's own chrome and not a notice over the tab (merges paused,
-   a release that has not gone live), so each one put the message box under
-   the tab bar by its own height. So the page is as tall as the screen (the
-   8px is #dev-body's padding over the tab), and the flex chain hands the tab
-   what the notices leave, as in the native layout. The tab gets no less than
-   the topic's line, its figures' line, a message or two and the box need:
-   with less room than that the page scrolls. */
-@media (max-width: 767.98px), (max-height: 500px) {
-  html[data-browser-scroller="dev-forum-scroll"] #dev-forum-scroll:has(> #dev-body > #dev-workshop > .dev-ws[data-ws-tab^="c:"]) {
-    min-height: calc(100dvh - var(--browser-banner-h, 0px) - var(--platform-header-h, 56px) - var(--platform-safe-top, 0px) + 8px);
-  }
-  html[data-browser-scroller="dev-forum-scroll"] #dev-body:has(> #dev-workshop > .dev-ws[data-ws-tab^="c:"]) { flex: 1 0 17rem; }
-  html[data-browser-scroller="dev-forum-scroll"] .dev-ws[data-ws-tab^="c:"] { height: auto; min-height: 0; }
-  html[data-browser-scroller="dev-forum-scroll"] .dev-ws-topic-channel { min-height: 0; }
+/* THE NOTICES ABOVE IT TAKE THEIR ROOM FROM THE CHANNEL, in a phone's or a
+   tablet's browser. `--ws-fit` counts the page's own chrome and not a notice
+   over the tab (merges paused, a release that has not gone live), so each one
+   put the message box under the page's foot by its own height. So the page is
+   as tall as the screen (the 8px is #dev-body's padding over the tab), and
+   the flex chain hands the tab what the notices leave, as in the native
+   layout. The tab gets no less than the topic's line, its figures' line, a
+   message or two and the box need: with less room than that the page
+   scrolls. */
+html[data-browser-scroller="dev-forum-scroll"] #dev-forum-scroll:has(> #dev-body > #dev-workshop > .dev-ws[data-ws-tab^="c:"]) {
+  min-height: calc(100dvh - var(--browser-banner-h, 0px) - var(--platform-header-h, 56px) - var(--platform-safe-top, 0px) + 8px);
 }
+html[data-browser-scroller="dev-forum-scroll"] #dev-body:has(> #dev-workshop > .dev-ws[data-ws-tab^="c:"]) { flex: 1 0 17rem; }
+html[data-browser-scroller="dev-forum-scroll"] .dev-ws[data-ws-tab^="c:"] { height: auto; min-height: 0; }
+html[data-browser-scroller="dev-forum-scroll"] .dev-ws-topic-channel { min-height: 0; }
 @media (max-height: 500px) {
   html[data-browser-scroller="dev-forum-scroll"] #dev-body:has(> #dev-workshop > .dev-ws[data-ws-tab^="c:"]) { flex-basis: 15rem; }
 }
@@ -24702,6 +24701,8 @@ html[data-browser-scroller] .dev-ws[data-ws-tab^="c:"] {
   background: var(--dc-sheet-solid);
 }
 .dev-ws-figs-tiles > .dev-ws-fig { box-shadow: -1px -1px 0 0 var(--app-sheet-line); }
+/* Right to left the tile before it is on its other side, and covered the line. */
+html[dir="rtl"] .dev-ws-figs-tiles > .dev-ws-fig { box-shadow: 1px -1px 0 0 var(--app-sheet-line); }
 .dev-ws-fig {
   display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0;
   padding: 12px 16px 14px;

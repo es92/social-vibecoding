@@ -176,9 +176,9 @@ const { TopicFiguresView, TopicFiguresLoading } = loadTsx('frontend/src/features
 const TOPICS = JSON.parse(fs.readFileSync(path.join(ROOT, 'dapp.json'), 'utf8')).topics.filter((t) => (t.figures || []).length);
 
 /** The page of a topic's channel: its line, `strip`, and the room with a list and a message box, under notices of these heights. */
-function channelHtml(strip, { textSize, notices = [] } = {}) {
+function channelHtml(strip, { textSize, notices = [], dir = 'ltr' } = {}) {
   return `<!doctype html>
-<html lang="en" dir="ltr" data-browser-scroller="dev-forum-scroll"${textSize ? ` data-text-size="${textSize}"` : ''}>
+<html lang="en" dir="${dir}" data-browser-scroller="dev-forum-scroll"${textSize ? ` data-text-size="${textSize}"` : ''}>
 <head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/app.css">
 <style>*, ::before, ::after { box-sizing: border-box; } body, p { margin: 0; }</style></head>
 <body>
@@ -256,11 +256,11 @@ test('a topic\'s messages and message box keep their room under its figures, fol
     }
 
     // NOTICES OVER THE PAGE (merges paused, a release that has not gone live)
-    // take their height from the channel in a phone's browser. Each pushed the
-    // message box under the tab bar by its own height.
+    // take their height from the channel in a phone's or a tablet's browser.
+    // Each pushed the message box under the page's foot by its own height.
     const data = { topic: 'x', ...topicFigures.demoFiguresFor(TOPICS[0].figures) };
     const strip = renderToHtml(createElement(TopicFiguresView, { handle: 'x', data }));
-    for (const [width, height] of phones) {
+    for (const [width, height] of [...phones, [820, 1180], [1180, 820]]) {
       const none = await measure({ width, height }, strip);
       for (const notices of [[90], [90, 100]]) {
         const at = `${width}x${height} under ${notices.length} of them`;
@@ -269,8 +269,23 @@ test('a topic\'s messages and message box keep their room under its figures, fol
         assert.ok(m.list >= 50, `${at}: ${m.list}px of messages`);
         if (height > 600) assert.equal(m.screen, none.screen, `${at}: the page is no taller`);
       }
-      const tall = await measure({ width, height }, strip, { notices: [600] });
+      const tall = await measure({ width, height }, strip, { notices: [height] });
       assert.ok(tall.screen > none.screen && tall.box <= tall.page + 1, `${width}x${height}: with no room left the page grows, and its foot is still the message box's`);
+    }
+
+    // RIGHT TO LEFT the line reads from its other side, the arrow at its end,
+    // and the first figure is at the start of its row.
+    for (const dir of ['ltr', 'rtl']) {
+      await measure({ width: 390, height: 844 }, strip.replace('data-figs-as=', 'data-figs-open="" data-figs-as='), { dir });
+      const at = await page.evaluate(() => {
+        const box = (sel) => document.querySelector(sel).getBoundingClientRect();
+        return {
+          words: box('.dev-ws-figs-line-text').left, arrow: box('.dev-ws-figs-line > svg').left,
+          first: box('.dev-ws-fig').left, second: box('.dev-ws-fig + .dev-ws-fig').left,
+          line: getComputedStyle(document.querySelector('.dev-ws-fig')).boxShadow.match(/(-?1)px -1px/)[1],
+        };
+      });
+      assert.deepEqual([at.arrow > at.words, at.second > at.first, at.line], dir === 'ltr' ? [true, true, '-1'] : [false, false, '1'], dir);
     }
 
     // A LONG TRANSLATION is cut at its end, or takes the second line where
