@@ -416,6 +416,30 @@ same applies to any element the kit or `app.css` writes classes to at runtime
 — use the `useHiddenClass` / `useClassToggle` refs in
 `frontend/src/lib/legacy-dom.ts`, never a rendered `className`.
 
+### The loading placeholder of a page a link opens
+
+- **A link shows the shape of its page from the first paint, and nothing else
+  until that page is in.** `window.PagePlaceholder` (`frontend/src/head.html`)
+  reads the address and names the page on `<html data-page-placeholder>`;
+  `app.css` ("THE LOADING PLACEHOLDER OF THE PAGE A LINK OPENS") draws it from
+  `features/page-placeholder/`: a thread, the Workshop, the Hub, a running
+  app, Settings and Messages. The page takes it off as it draws itself, and
+  App.js when the address turns out to lead somewhere else. A thread opened
+  inside Homeroom gets the same shape from its host
+  (`features/thread-host/thread-host.tsx`), with the title its row had.
+- **Change one of these pages' layout and change its shape with it.** Compare
+  the first paint with the loaded page at 390, 767, 768, 900 and 1280px, light
+  and dark.
+- **One element for a block, one picture for the lines in it.** Loading
+  restyles every element about a hundred times, so a shape made of ordinary
+  boxes makes the page arrive later. Measure before and after when you add
+  to one.
+- **It says only what is known before anything has loaded:** the project's
+  name, icon and colour, its description, whether its first version is still
+  being made and the apps beside it, as this device keeps them for the person
+  signed in (`features/workshop/community-scope.ts` `keptInfo`). Somebody
+  signed out never sees one.
+
 ### The console is React — add a section the same way
 
 **Every admin section renders from React.** `admin-console.js` is a chassis

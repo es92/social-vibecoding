@@ -1037,6 +1037,7 @@
         Settings._anchor = null;
         Settings._renderNav();
         Settings._renderContent();
+        window.PagePlaceholder?.drop?.('settings');
         Settings._syncChrome();
         return;
       }
@@ -1044,6 +1045,7 @@
       Settings._section = valid ? target.page : fallback;
       Settings._anchor = valid ? target.anchor : null;
       Settings.setSection(Settings._section, { writeHash: false, anchor: Settings._anchor });
+      window.PagePlaceholder?.drop?.('settings');
       // Runs after app.js's own setHeaderTitle, so on a mobile deep link the
       // header ends up showing the section's name rather than "Settings".
       Settings._syncChrome();

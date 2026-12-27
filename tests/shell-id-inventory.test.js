@@ -1443,6 +1443,10 @@ const ADDED_IDS = {
   // empty; HomePanels fills it after the first paint, for a member who has
   // not finished the steps or closed it.
   'home-started-section': 'Get started, the section in #home-row above #home-challenges-section (data-panel-slot="started"): a card for Explore & contribute and one for Build & collaborate, or the one line of a finished start. dapp.json\'s Get started checks select on it.',
+  // The loading placeholder of the page a link opens
+  // (features/page-placeholder/). Not drawn (app.css) until head.html or
+  // app.js names a page on <html data-page-placeholder>.
+  'page-placeholder': 'the loading placeholder\'s shapes: a thread, the Workshop, the Hub and a running app, over the page until it has drawn itself. Decoration (aria-hidden, no pointer events); app.css draws the one that <html data-page-placeholder> names.',
 };
 
 test('the shell still carries every id in the frozen baseline', () => {

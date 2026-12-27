@@ -2878,6 +2878,10 @@ export function MessagesScreen() {
   const snap = useMessagesSnapshot();
   const designView = useDesignView();
   useVisibilityHiddenClass(screenRef, 'messages-screen', false);
+  // Until now the document's own list was laid out for the window by its
+  // loading placeholder's rules (window.PagePlaceholder, ../../head.html);
+  // from here the room it measures does (`data-messages-room`).
+  useIsomorphicLayoutEffect(() => { (window as any).PagePlaceholder?.drop?.('messages'); }, []);
   useEffect(() => initializeMessagesStore(), []);
   // #3407: and again when #general's hub becomes known (store.ts).
   useEffect(() => followPlatformSlug(), []);

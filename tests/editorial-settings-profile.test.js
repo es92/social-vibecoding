@@ -11,11 +11,15 @@
 //      name the top bar already says.
 //
 // It also holds the two things the block leans on in the markup: Settings'
-// head and the hooks on the profile card.
+// head and the hooks on the profile card. And, in Chromium on the shell as
+// built, that Settings' parts keep to their cards beside the list of pages
+// (skipped, with the reason, where Chromium or the built shell is missing).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+
+const { launch, server, shellBuilt } = require('./lib/fixture-shell');
 
 const read = (...parts) => fs.readFileSync(path.join(__dirname, '..', ...parts), 'utf8');
 const css = read('public', 'css', 'app.css');
@@ -29,9 +33,9 @@ function block() {
   return css.slice(css.indexOf('*/', start) + 2, css.lastIndexOf('/*', end)).replace(/\/\*[\s\S]*?\*\//g, '');
 }
 
-/** Every `selector { body }` of the block, media queries flattened. */
+/** Every `selector { body }` of the block, media and container queries flattened. */
 function rules() {
-  const flat = block().replace(/@media[^{]*\{/g, '').replace(/\}\s*\}/g, '}');
+  const flat = block().replace(/@(?:media|container)[^{]*\{/g, '').replace(/\}\s*\}/g, '}');
   return [...flat.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
     .map((m) => ({ selector: m[1].trim().replace(/\s+/g, ' '), body: m[2] }));
 }
@@ -411,4 +415,67 @@ test('Settings stands on Profile\'s grid and head', () => {
   assert.equal(declared(groupName, 'font-size'), '1.125rem', 'a step under a card\'s heading');
   assert.equal(declared('html:root #settings-mobile-menu-host .ui-cap button', 'text-transform'), 'none',
     'the phone\'s fold button loses its capitals too');
+});
+
+// Beside the sidebar and the list of pages, the open page has about 270px in
+// a window of 1024px. The profile form went by the window's width, so there
+// its fields were 24px wide and its buttons ran past the card up to 1200px;
+// at a larger Text size the list took the whole row up to 1440px.
+const WINDOWS = [768, 1024, 1100, 1150, 1200, 1280];
+const DEVICE = { key: 'firefox-windows', count: 1, browser: 'firefox', os: 'windows', signedInAt: '2026-11-19T10:00:00Z', lastUsedAt: '2026-12-01T10:00:00Z', current: true };
+const ANSWERS = [['/api/me/phones', { devices: [] }], ['/api/me/browser-sessions', { devices: [DEVICE] }]];
+
+test('Settings\' parts keep to their cards beside the list of pages', { timeout: 120000 }, async (t) => {
+  if (!shellBuilt()) { t.skip('the shell is not built (npm run ensure:shell)'); return; }
+  const { browser, skip } = await launch();
+  if (skip) { t.skip(skip); return; }
+  const { srv, wss } = server(new Map(ANSWERS), [], []);
+  await new Promise((resolve) => srv.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${srv.address().port}`;
+  t.after(async () => { await browser.close(); wss.close(); srv.close(); });
+
+  for (const size of ['normal', 'xxlarge']) {
+    await t.test(`at the ${size} Text size`, async () => {
+      const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
+      try {
+        if (size !== 'normal') await ctx.addInitScript((value) => localStorage.setItem('homeroom:text-size', value), size);
+        const page = await ctx.newPage();
+        for (const [part, ready] of [['account', '#settings-profile-details-name'], ['connectors', '#connector-url'], ['phones', '#settings-browsers-list .ui-pill']]) {
+          await page.goto(`${base}/?demo=1#settings/${part}`);
+          await page.locator(ready).waitFor({ state: 'visible', timeout: 20000 });
+          for (const width of WINDOWS) {
+            await page.setViewportSize({ width, height: 900 });
+            const seen = await page.evaluate(() => {
+              const shown = (el) => el.checkVisibility({ visibilityProperty: true });
+              const past = [];
+              for (const card of document.querySelectorAll('#settings-section-content > [data-settings-section]')) {
+                if (!shown(card)) continue;
+                const edge = card.getBoundingClientRect();
+                for (const el of card.querySelectorAll('input, textarea, button, a, p, code, .ui-lrow-t, .ui-lrow-s, .ui-pill')) {
+                  const box = el.getBoundingClientRect();
+                  if (!shown(el) || el.closest('.sr-only, pre') || box.width <= 2) continue;
+                  if (box.right > edge.right + 1 || box.left < edge.left - 1) past.push(`${el.id || el.className || el.tagName}: ${Math.round(box.right - edge.right)}px`);
+                }
+              }
+              const wide = (selector) => { const el = document.querySelector(selector); return el && shown(el) ? Math.round(el.getBoundingClientRect().width) : null; };
+              const tag = document.querySelector('#settings-browsers-list .ui-pill');
+              const name = tag && shown(tag) ? tag.closest('.ui-lrow-t') : null;
+              return {
+                past,
+                fields: ['#settings-profile-details-name', '#settings-profile-details-handle', '#settings-profile-details-bio', '#connector-url'].map(wide).filter((w) => w !== null),
+                cut: name ? name.scrollWidth - name.clientWidth : 0,
+              };
+            });
+            const at = `${part}, ${width}px wide, ${size} text`;
+            assert.deepEqual(seen.past, [], `${at}: nothing runs past its card`);
+            assert.equal(seen.fields.length, { account: 3, connectors: 1, phones: 0 }[part], `${at}: its fields are drawn`);
+            for (const w of seen.fields) assert.ok(w >= 120, `${at}: a field is wide enough to read (${w}px)`);
+            assert.ok(seen.cut <= 1, `${at}: "This browser" is shown whole`);
+          }
+        }
+      } finally {
+        await ctx.close();
+      }
+    });
+  }
 });

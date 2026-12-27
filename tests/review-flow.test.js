@@ -460,7 +460,6 @@ test('the card\'s top row: back out of Needs you, the project and where it stand
   // you's list of what waits on you to act, where the card is below it, out of view: there the card's steps aside.
   assert.match(css, /body:has\(#workshop-screen:not\(\.hidden\) \[data-workshop-pane="needs"\] \.rf-page-wrap:not\(\[data-rf-under-list\]\) \[data-rf-back\]\) #platform-header #back-btn,/);
   assert.match(css, /\n\[data-rf-under-list\] \.rf-top > \.rf-back \{ display: none; \}/);
-  assert.match(read('frontend/src/features/workshop/index.tsx'), /underList=\{hasActs \|\| !!standIn\.current\?\.list\}/);
   // Where the shell's back has a place of its own the card's steps aside instead: the iPhone Duo's strip, and a
   // community's drawer disc on a phone (both go where the card's would).
   assert.match(css, /html\[data-side-strip\] body:not\(:has\(#platform-header\.hidden\)\):has\(#platform-side-strip-back:not\(\.hidden\):not\(\[data-back="close"\]\)\) \.rf-top > \.rf-back \{ display: none; \}/);

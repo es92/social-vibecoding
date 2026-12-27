@@ -4707,6 +4707,12 @@ const AppView = {
   renderAppTab() {
     const content = document.getElementById('app-content');
     const appData = AppView.appData;
+    // An app a link opened is under its loading placeholder
+    // (window.PagePlaceholder), which goes once this render is over, whatever
+    // it draws: before the browser paints. The app's frame then has the same
+    // picture for a cover until it has loaded, as one opened from Home does.
+    const fromLink = !!window.PagePlaceholder?.up?.();
+    if (fromLink) queueMicrotask(() => window.PagePlaceholder.drop());
 
     // Streamlined Concept: coming back from Activity / Board (which title
     // themselves) the header returns to the app's name — the use state the
@@ -4939,7 +4945,8 @@ const AppView = {
     // #685: this render DOES replace the frame, so the announcement goes.
     AppView._issueStateSource = null;
 
-    frame.mount({ slug: appData.slug, faded: false, title: appData.name || '' });
+    if (fromLink) frame.mount({ slug: appData.slug, cover: AppView._coverDescriptor(appData), faded: true, title: appData.name || '' });
+    else frame.mount({ slug: appData.slug, faded: false, title: appData.name || '' });
     // #970: full-bleed frame; the insets go to the app instead.
     AppView._setSurface('app');
     // #7881: this frame is the open's, and its document is still to load.
@@ -4958,6 +4965,13 @@ const AppView = {
       AppView.scheduleSafeAreaBroadcast();
       AppView._offlineCacheFrameLoaded();
     });
+    if (fromLink) {
+      // The cover's own ladder (beginLaunch): off as the app loads, and Try
+      // again when it cannot.
+      AppView._launchId += 1;
+      AppView._launchRetry = { launchId: AppView._launchId, slug: appData.slug };
+      AppView._watchLaunchLoad(frame.frame(), AppView._launchId);
+    }
     AppView._watchOfflineCacheOpen(appData.slug, iframeSrc);
     frame.setSrc(iframeSrc, { granted: AppView._grantedNow(), build: AppView.buildFor(appData.slug) });
     // A fresh load is of the build that is live now, so an offer to reload
@@ -5901,6 +5915,16 @@ const AppView = {
   // this phone saved none: not "no such change" (the native-offline proposal).
   CHANGE_UNREACHABLE: 'unreachable',
 
+  // The session of the change with pull request number `pr`, as one of the
+  // lists this page holds for `slug` has it, or null.
+  _listedChange(slug, pr) {
+    if (!pr || !AppView._boardListsHold(slug)) return null;
+    for (const list of [AppView._proposals, AppView._mySessions, AppView._sharedSessions, AppView._merged]) {
+      const row = (list || []).find((p) => p && Number(p.pr_number) === Number(pr) && (p.row_type || 'pr') === 'pr');
+      if (row && Number.isInteger(Number(row.id))) return Number(row.id);
+    }
+    return null;
+  },
   // #4367: the session a change's pull request number names on this app, or
   // null — from the server, which applies the proposal page's own visibility.
   // With no answer (offline, a server that is down) the number this phone
@@ -5922,6 +5946,9 @@ const AppView = {
       } catch (_) { /* nothing saved */ }
       return AppView.CHANGE_UNREACHABLE;
     };
+    // A row of a list on screen says it already, so the page opens at once.
+    const listed = AppView._listedChange(slug, pr);
+    if (listed) return keep(listed);
     // #6827: a change page's own read (started when the route named the
     // change) already answered this, so the address costs no second read.
     try {
@@ -10714,6 +10741,12 @@ const AppView = {
     if (!row) return;
     try { window.UsernodeReact?.devBoard?.publishThreadRead?.(row.kind, Number(row.id), null); } catch (_) { /* nothing was shown */ }
   },
+  // The title of an item one of this page's lists holds, or null: what the
+  // thread's placeholder says while the thread is read (thread-host.tsx).
+  _knownTitle(kind, id) {
+    const row = AppView._findItem(kind, id, AppView._topicApp().loadedSlug);
+    return (row && (row.pr_title || row.title)) || null;
+  },
   async openTopicInPanel(kind, id, project) {
     if (!kind || !id) return;
     // 14 Dec 2026: the head card's ⋯, its attribute chips and "How voting
@@ -12719,6 +12752,11 @@ const AppView = {
         want('categories') ? AppView._loadAppCategories(pager) : KEEP,
       ]);
       if (!AppView._mergedPagerActive(pager)) return null;
+      // What decides the Hub's notification card goes out now, while the page
+      // is drawn from these, so the Hub is drawn with the card or without it
+      // (features/notify-ask/ask-state.ts). Not beside them: over HTTP/1.1
+      // they have every connection the browser opens.
+      if (phased) window.UsernodeReact?.notifyAsk?.prime?.();
       const failed = results.find((result) => result.status === 'rejected');
       if (failed) throw failed.reason;
       const [ghRes, issuesRes, promotedRes, orderRes] = results.map((result) => result.value);
@@ -29907,6 +29945,10 @@ const AppView = {
   // innerHTML: the board frame's legacy-owned #dev-body, or the topic
   // page's slot. `idBase` names the card and its button (`${idBase}-retry`).
   _renderAppUnavailable(host, idBase, onRetry) {
+    // Nothing a link was opening is coming: its placeholder goes, and so does
+    // the cover a thread's link keeps over this page on a phone.
+    window.PagePlaceholder?.drop?.();
+    App._dropBootItemOver?.();
     host.innerHTML = `
       <div id="${idBase}" class="flex h-full min-h-0 flex-col items-center justify-center gap-3 px-6 py-10 text-center">
         <p class="text-sm text-zinc-600 dark:text-zinc-300">${PlatformI18n.htmlText('changes:appUnavailable.message')}</p>

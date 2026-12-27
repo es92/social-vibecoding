@@ -38,10 +38,42 @@ import type { FriendState } from '../friends/api';
 import { PersonAvatar } from '@/components/ui/feed';
 import { PLANE_FILL } from '@/components/ui/grouped-list';
 import { CheckIcon } from '@/components/ui/icons';
+import { Skeleton, SkeletonText } from '@/components/ui/skeleton';
 
 function ReportForm({ username }: { username: string }): ReactNode {
   const t = useMessages('profile');
   return <div id="public-profile-report" className="mt-4 text-sm"><button type="button" className="min-h-[44px] text-red-700 dark:text-red-400" onClick={() => openReport({ targetType: 'user', target: username, label: `@${username}` })}>{t('profile:public.report')}</button></div>;
+}
+
+/**
+ * The card while the person is read, in the card's own boxes (app.css dresses
+ * it by its id): the band, the 80px picture, the name over the @handle, and
+ * two lines of bio. `other` draws Message and the friend button, which only
+ * somebody signed in and looking at another person is offered.
+ */
+export function PublicProfilePlaceholder({ other }: { other: boolean }): ReactNode {
+  return (
+    <div id="public-profile-card" className={`rounded-2xl ${PLANE_FILL} p-5`}>
+      <div className="profile-banner-band !bg-zinc-200/70 dark:!bg-zinc-800/70" />
+      <div className="flex items-start gap-4">
+        <Skeleton shape="circle" className="h-20 w-20" />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start gap-3">
+            <div className="min-w-0 flex-1">
+              <h2 className="text-xl font-bold"><SkeletonText className="h-4 w-24" /></h2>
+              <div className="text-sm"><SkeletonText shape="muted" className="w-20" /></div>
+            </div>
+            {other ? <Skeleton shape="block" className="h-[2.125rem] w-20 rounded-full" /> : null}
+          </div>
+          {other ? <Skeleton shape="block" className="mt-3 h-[2.125rem] w-24 rounded-full" /> : null}
+          <div className="mt-3 text-sm">
+            <SkeletonText shape="muted" className="w-full" />
+            <SkeletonText shape="muted" className="w-2/3" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export function PublicProfileCard({

@@ -176,3 +176,188 @@ test('the snapshot read is a boolean question, never an identity one', () => {
   assert.ok(!/isAdmin|hasPlatformAccess/.test(body),
     'no privilege is derived from it');
 });
+
+// ── The loading placeholder of the page a link opens (26 Dec 2026) ─────
+//
+// The head names the page an address opens on <html data-page-placeholder>
+// before the first paint (`window.PagePlaceholder`, frontend/src/head.html),
+// and the boot step above keeps it only while that page is the one coming.
+// The drawing is tests/side-panel-native-browser.test.js's.
+
+const HEAD = read('frontend/src/head.html');
+const SCOPE = 'ab'.repeat(32);
+const saved = (user, cacheScope = SCOPE) => JSON.stringify({ user: { id: 7, username: 'ada', ...user }, cacheScope });
+
+/** The head's script on one address: the attributes and properties it left on <html>, and its object. */
+function placeholderAt(address, { session = saved({}), cookie = `usernode_api_scope=${SCOPE}`, width = 390, kept = {}, classes = [], state = null } = {}) {
+  const blocks = [...HEAD.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+  const src = blocks.find((b) => b.includes('window.PagePlaceholder = '));
+  assert.ok(src, 'the head has the loading placeholder\'s script');
+  const url = new URL(address, 'http://homeroom.test');
+  const attrs = new Map();
+  const props = new Map();
+  const timers = [];
+  const store = { 'usernode.session.v1': session, ...kept };
+  const heard = {};
+  const window = { innerWidth: width, addEventListener: (type, fn) => { heard[type] = fn; } };
+  vm.runInNewContext(src, {
+    window, URLSearchParams, JSON, Map,
+    location: { hash: url.hash, pathname: url.pathname, search: url.search, protocol: 'http:' },
+    history: { state },
+    localStorage: { getItem: (k) => store[k] ?? null },
+    setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
+    clearTimeout() {},
+    document: {
+      cookie,
+      getElementById: () => null,
+      documentElement: {
+        classList: { contains: (c) => classes.includes(c) },
+        style: { setProperty: (k, v) => props.set(k, v), removeProperty: (k) => props.delete(k) },
+        getAttribute: (k) => attrs.get(k) ?? null,
+        hasAttribute: (k) => attrs.has(k),
+        setAttribute: (k, v) => attrs.set(k, String(v)),
+        removeAttribute: (k) => attrs.delete(k),
+        toggleAttribute: (k, on) => { if (on) attrs.set(k, ''); else attrs.delete(k); },
+      },
+    },
+  });
+  return { attrs, props, timers, window, error: heard.error, api: window.PagePlaceholder, page: attrs.get('data-page-placeholder') ?? null };
+}
+
+const LINKS = [
+  ['/app/alpha/dev/changes/12', 'thread', 'app-view'],
+  ['/#app/alpha/dev/issues/12', 'thread', 'app-view'],
+  ['/app/alpha/dev/proposals/12/3', 'thread', 'app-view'],
+  ['/app/alpha/dev/governance/4', 'thread', 'app-view'],
+  ['/app/alpha/dev/hub', 'hub', 'app-view'],
+  ['/#apps/alpha', 'hub', 'app-view'],
+  ['/app/alpha/workshop', 'workshop', 'app-view'],
+  ['/app/alpha/workshop?ws=status', 'hub', 'app-view'],
+  ['/app/alpha', 'app', 'app-view'],
+  ['/#messages', 'messages', 'messages-screen'],
+  ['/#settings', 'settings', 'settings-screen'],
+];
+
+test('an address names the placeholder of the page it opens, and the boot step keeps that one', () => {
+  const screenFor = bootScreenFor();
+  const at = APP.indexOf('App._PLACEHOLDER_SCREEN = ');
+  assert.ok(at > -1, 'App._placeholderOver not found');
+  const over = APP.slice(at, APP.indexOf('\n};', at) + 3);
+  for (const [address, page, screen] of LINKS) {
+    const got = placeholderAt(address);
+    assert.equal(got.page, page, `${address}: ${page}`);
+    const url = new URL(address, 'http://homeroom.test');
+    assert.equal(screenFor(url.hash, url.pathname, true), screen, `${address}: the router's page is on ${screen}`);
+    const sandbox = { App: {}, window: { PagePlaceholder: got.api } };
+    vm.runInNewContext(over, sandbox);
+    sandbox.App._placeholderOver(screen);
+    assert.equal(got.api.up(), page, `${address}: kept while its own screen is shown`);
+    sandbox.App._placeholderOver('auth-landing-screen');
+    assert.equal(got.api.up(), null, `${address}: off when another screen is shown instead`);
+  }
+  assert.equal(placeholderAt('/app/alpha/dev/governance/4').attrs.has('data-page-placeholder-steps'), false, 'a decision has no steps');
+  assert.equal(placeholderAt('/app/alpha/dev/issues/4').attrs.has('data-page-placeholder-steps'), true, 'a request has');
+  // A reload comes back to the place the entry was left on.
+  assert.equal(placeholderAt('/app/alpha/workshop', { state: { __unProjectTab: { slug: 'alpha', tab: 'status' } } }).page, 'hub');
+  // What it has no shape for is left as it was: Home, or what the page draws.
+  for (const address of ['/', '/#communities', '/#settings/privacy', '/#messages/42', '/app/alpha/dev/sessions/4', '/app/alpha/workshop?ws=members', '/#admin']) {
+    assert.equal(placeholderAt(address).page, null, `${address}: no placeholder`);
+  }
+});
+
+test('nobody signed out sees a placeholder, and no other person\'s projects are named in one', () => {
+  const link = '/app/alpha/dev/changes/12';
+  for (const [why, options] of [
+    ['no saved session', { session: null }],
+    ['a session kept for another cookie', { cookie: `usernode_api_scope=${'cd'.repeat(32)}` }],
+    ['no cookie', { cookie: '' }],
+    ['the waiting room', { session: saved({ hasPlatformAccess: false }) }],
+    ['the first session\'s own screen is next', { classes: ['first-session-boot'] }],
+  ]) assert.equal(placeholderAt(link, options).page, null, why);
+  assert.equal(placeholderAt('/?panel=1#app/alpha/dev/changes/12').page, null, 'the side panel\'s own document');
+
+  const list = (viewer) => ({ 'communityScopeList:v1': JSON.stringify({ viewer, info: { alpha: { name: 'Alpha', iconUrl: '/icons/a.png' } } }) });
+  assert.equal(placeholderAt(link, { kept: list('ada') }).props.get('--page-ph-name'), '"Alpha"', 'the name this device keeps for the sidebar');
+  assert.equal(placeholderAt(link, { kept: list('ada') }).props.get('--page-ph-icon'), 'url("/icons/a.png")');
+  assert.equal(placeholderAt(link, { kept: list('grace') }).props.has('--page-ph-name'), false, 'kept for somebody else: not said');
+  const odd = { 'communityScopeList:v1': JSON.stringify({ viewer: 'ada', info: { alpha: { name: 'A"b', iconUrl: 'https://elsewhere.test/x.png' } } }) };
+  assert.equal(placeholderAt(link, { kept: odd }).props.get('--page-ph-name'), '"A\\"b"', 'a name is one quoted string');
+  assert.equal(placeholderAt(link, { kept: odd }).props.has('--page-ph-icon'), false, 'an icon is this site\'s own');
+});
+
+test('the Hub\'s placeholder has a picture, its words and its apps as the project list on this device says', () => {
+  const at = (info) => {
+    const got = placeholderAt('/app/alpha/dev/hub', { kept: { 'communityScopeList:v1': JSON.stringify({ viewer: 'ada', info: { alpha: { name: 'Alpha', ...info } } }) } });
+    return { bare: got.attrs.has('data-page-placeholder-bare'), apps: got.attrs.get('data-page-placeholder-apps') ?? null, about: got.props.get('--page-ph-about') ?? null, got };
+  };
+  const said = (info) => { const { got, ...rest } = at(info); return rest; };
+  assert.deepEqual(said({}), { bare: false, apps: null, about: null }, 'a list kept before it said more: a picture, as ever');
+  assert.deepEqual(said({ about: 'Swap "cuttings"' }), { bare: false, apps: null, about: '"Swap \\"cuttings\\""' }, 'its words, one quoted string');
+  assert.equal(said({ firstVersion: 'building' }).bare, true, 'no app to picture while the first version is made');
+  assert.equal(said({ firstVersion: 'live' }).bare, false, 'one once it is live');
+  assert.equal(said({ selfHosted: true }).bare, true, 'Homeroom\'s own has none');
+  assert.deepEqual(said({ apps: ['b', 'c'] }), { bare: true, apps: '3', about: null }, 'the apps beside it and itself, in place of a picture');
+  assert.equal(said({ apps: Array(12).fill('b') }).apps, '8', 'as many as are drawn');
+  assert.equal(said({ apps: [] }).bare, false);
+  const { got } = at({ apps: ['b'], about: 'Words' });
+  got.api.drop('hub');
+  assert.deepEqual([...got.attrs.keys()].filter((k) => k.startsWith('data-page-placeholder')), [], 'nothing of it is left');
+  assert.equal(placeholderAt('/app/alpha/dev/hub').attrs.has('data-page-placeholder-bare'), false, 'a project this device does not know');
+});
+
+test('a description is drawn as it was written, and only for the person whose list it is in', () => {
+  const kept = (about) => ({ 'communityScopeList:v1': JSON.stringify({ viewer: 'ada', info: { alpha: { name: 'Private\nplans', audience: 'invited', about } } }) });
+  const drawn = (about, options = {}) => placeholderAt('/app/alpha/dev/hub', { kept: kept(about), ...options }).props;
+  // CSS reads \n as the letter n: a break must be a space before it gets there.
+  assert.equal(drawn('One\nline,\r\n\tthen "two" \\ 🧹').get('--page-ph-about'), '"One line, then \\"two\\" \\\\ 🧹"');
+  assert.equal(drawn('Words').get('--page-ph-name'), '"Private plans"');
+  const other = placeholderAt('/app/alpha/dev/hub', { kept: { 'communityScopeList:v1': kept('Secret')['communityScopeList:v1'].replace('"ada"', '"grace"') } });
+  assert.equal(other.props.has('--page-ph-about'), false, 'kept for somebody else');
+  assert.equal(other.attrs.has('data-page-placeholder-about'), false);
+  assert.equal(drawn('Secret', { session: null }).has('--page-ph-about'), false, 'signed out');
+  // Said once, by the page: a screen reader passes over the whole placeholder.
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'frontend/src/features/page-placeholder/page-placeholder.tsx'), 'utf8'),
+    /<div id="page-placeholder" aria-hidden="true">/);
+});
+
+test('a page takes off its own placeholder only, and none outlives the limit', () => {
+  const got = placeholderAt('/app/alpha/dev/changes/12', { width: 1280 });
+  assert.equal(got.attrs.get('data-page-placeholder-room'), 'wide', 'the list beside it, as the page will be laid out');
+  assert.equal(placeholderAt('/app/alpha/dev/changes/12', { width: 900 }).attrs.get('data-page-placeholder-room'), 'compact');
+  assert.equal(placeholderAt('/app/alpha/dev/changes/12', { width: 768 }).attrs.get('data-page-placeholder-room'), 'over');
+  assert.equal(got.api.drop('hub workshop'), false, 'the Workshop under a thread leaves the thread\'s up');
+  assert.equal(got.page && got.api.up(), 'thread');
+  assert.equal(got.api.drop('thread'), true);
+  assert.deepEqual([...got.attrs.keys()].filter((k) => k.startsWith('data-page-placeholder')), [], 'nothing of it is left');
+  const late = placeholderAt('/app/alpha/dev/changes/12');
+  assert.equal(late.timers.length, 1);
+  assert.equal(late.timers[0].ms, 20000, 'whatever happens, within 20 s');
+  late.timers[0].fn();
+  assert.equal(late.api.up(), null);
+});
+
+test('a shell whose code does not start keeps no placeholder', () => {
+  const link = '/app/alpha/dev/changes/12';
+  for (const [why, event] of [
+    ['app.js did not load', { target: { src: 'http://homeroom.test/js/app.js?v=old' } }],
+    ['the bundle did not load', { target: { src: 'http://homeroom.test/shell/assets/shell.old.js' } }],
+    ['app.js threw as it ran', { filename: 'http://homeroom.test/js/app.js' }],
+    ['the bundle threw as it ran', { filename: 'http://homeroom.test/shell/assets/shell.js' }],
+  ]) {
+    const got = placeholderAt(link);
+    got.error(event);
+    assert.equal(got.api.up(), null, why);
+  }
+  // A picture that is missing, another script, or an error once the app is
+  // running is no reason to: the page is still coming.
+  const got = placeholderAt(link);
+  got.window.App = {};
+  got.window.__unBoot = { steps: [{ step: 'hydrate' }] };
+  for (const event of [
+    { target: { src: 'http://homeroom.test/app-icons/x.png' } },
+    { target: { src: 'http://homeroom.test/js/wallet-sheet.js' } },
+    { filename: 'http://homeroom.test/js/app.js' },
+    { filename: 'http://homeroom.test/shell/assets/shell.js' },
+  ]) got.error(event);
+  assert.equal(got.api.up(), 'thread');
+});

@@ -66,6 +66,7 @@ import { useKeyboardSurface } from '../../lib/keyboard-surface';
 import { useIsomorphicLayoutEffect } from '../../lib/legacy-dom';
 import { useMountedOnReveal } from '../../lib/mount-on-reveal';
 import { useStoreState } from '../../lib/use-store-state';
+import { SettingsPlaceholder } from '../page-placeholder/page-placeholder';
 // The EAGER half of the module: publishes window.Settings with the boot-time
 // surface (refresh() and the per-navigation no-ops) and loads the rest —
 // ./settings.js via ./mount, and the sixteen panes — as one lazy chunk on the
@@ -132,6 +133,11 @@ export function SettingsScreen() {
   useIsomorphicLayoutEffect(() => {
     if (mounted) ensureSettings();
   }, [mounted]);
+  // Its loading placeholder goes as Settings.open() draws the page
+  // (./settings.js), or here, when the page says that it could not load.
+  useIsomorphicLayoutEffect(() => {
+    if (failed) (window as any).PagePlaceholder?.drop?.('settings');
+  }, [failed]);
 
   // WITH THE KEYS UP, THE FORM STAYS ON SCREEN (phone review #14, 23 Nov
   // 2026). A tap on a field here is focused without iOS's pan, which carried
@@ -176,6 +182,7 @@ export function SettingsScreen() {
           </div>
         </header>
         <div className="lg:flex lg:items-start lg:gap-6">
+          <SettingsPlaceholder />
           {/*
               Desktop sidebar menu, from lg (1024px; settings.js
               DESKTOP_MEDIA says why not md). Below it there is no nav here:

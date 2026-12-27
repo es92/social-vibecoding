@@ -43,6 +43,17 @@ test('the resolved type is stamped on the screen element', () => {
     'a missing/odd screen element must not throw mid-navigation');
 });
 
+test('a page a link opens is a cut: its loading placeholder is up already', () => {
+  // 26 Dec 2026: from 768px the entry's transition faded the placeholder out
+  // and in again (window.PagePlaceholder, frontend/src/head.html).
+  const typeWith = (up) => {
+    const App = new Function('window', `const App = { ${entryTransition()}\n  }, _isRailSwitch: () => false, _isPhoneLayout: () => false }; return App;`)({ PagePlaceholder: { up: () => up } });
+    return App._entryTransition('zoom-in', null, false);
+  };
+  assert.equal(typeWith('thread'), 'none');
+  assert.equal(typeWith(null), 'zoom-in', 'and an entry from inside keeps its own');
+});
+
 // ── Every screen entry routes through it ───────────────────────────────
 
 test('all eleven screen transitions go through App._entryTransition', () => {

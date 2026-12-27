@@ -1510,6 +1510,24 @@ test('the bridge refuses to act on a frame it does not own', async () => {
   bridge.coverFailed(true); // none of these may throw
 });
 
+test('an app a link opened keeps its cover until it has loaded, and its loading placeholder goes', async () => {
+  // 26 Dec 2026: a link to a running app was Home, a blank page, then a white
+  // frame while the app loaded.
+  const h = await makeHarness();
+  const dropped = [];
+  h.sandbox.queueMicrotask = queueMicrotask;
+  h.sandbox.window.PagePlaceholder = { up: () => (dropped.length ? null : 'app'), drop: () => dropped.push(1) };
+  h.AppView.renderAppTab();
+  assert.equal(h.store.get().cover?.name, h.record.name, 'the cover an app opens with from Home');
+  assert.equal(h.store.get().slug, SLUG);
+  await Promise.resolve();
+  assert.equal(dropped.length, 1, 'the placeholder goes as the cover stands in its place');
+  // Opened from inside, with nothing up: as before, no cover on this path.
+  const inside = await makeHarness();
+  inside.AppView.renderAppTab();
+  assert.ok(!inside.store.get().cover);
+});
+
 // ── 2. STRUCTURAL: what makes React keep the element ─────────────────────
 
 test('the island renders one iframe, keyed only by slug, with no src prop', () => {

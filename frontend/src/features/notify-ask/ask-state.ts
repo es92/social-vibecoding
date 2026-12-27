@@ -11,6 +11,10 @@
  *   - this device: a phone (a store link) or a computer (a code to scan).
  * One write: POST /api/me/notification-asks, with the answer.
  *
+ * What has been read is also kept as plain values (planAskNow), for a card
+ * that has to be drawn with the page around it or not at all: they are asked
+ * for as a project's page is read, before its hub is drawn (primeAsks).
+ *
  * And one rule that is not the account's but the page's: one card per
  * moment (claimAsk), so a moment drawn in two places asks once.
  */
@@ -40,6 +44,7 @@ interface NotifyAskHost {
     notifyWhenReady?(): Promise<{ outcome?: string; settings?: boolean }>;
   };
   usernode?: { isNative?: boolean; openNotificationSettings?(): Promise<unknown> };
+  App?: { user?: { id?: unknown } | null };
   UITelemetry?: {
     attempt?(event: string, fields: Record<string, unknown>): unknown;
     outcome?(attempt: unknown, outcome: string, fields?: Record<string, unknown>): void;
@@ -51,6 +56,20 @@ function host(): NotifyAskHost {
 }
 
 let answers: Promise<AskState | null> | null = null;
+/** The answers once read, for planAskNow. */
+let answersNow: AskState | null = null;
+/** The account `answers` belong to: a page can outlive a session. */
+let answersOf: unknown = null;
+
+function viewer(): unknown {
+  return typeof window === 'undefined' ? null : host().App?.user?.id ?? null;
+}
+
+function keepAnswers(state: AskState | null): void {
+  answers = state ? Promise.resolve(state) : null;
+  answersNow = state;
+  answersOf = viewer();
+}
 
 function asState(body: unknown): AskState | null {
   const b = body as Partial<AskState> | null;
@@ -58,21 +77,43 @@ function asState(body: unknown): AskState | null {
   return { asks: b.asks, phone: b.phone === true, email: b.email === true };
 }
 
+/**
+ * How a read made ahead of its card is sent. Over HTTP/1.1 a browser opens
+ * about six connections at a time to one server; when they are all taken,
+ * a low-priority read waits behind the page's own.
+ */
+const AHEAD = { priority: 'low' } as const;
+
 /** The account's answers, read once per page (null: signed out, or unread). */
-export function readAskState(): Promise<AskState | null> {
+export function readAskState(ahead = false): Promise<AskState | null> {
+  if (answers && answersOf !== viewer()) keepAnswers(null);
   if (!answers) {
-    answers = fetch('/api/me/notification-asks', { credentials: 'same-origin' })
+    const read = fetch('/api/me/notification-asks', { credentials: 'same-origin', ...(ahead ? AHEAD : {}) })
       .then((res) => (res.ok ? res.json() : null))
       .then(asState)
       .catch(() => null);
+    answers = read;
+    answersOf = viewer();
     // An unread answer is read again next time rather than kept.
-    void answers.then((state) => { if (!state) answers = null; });
+    void read.then((state) => {
+      if (answers !== read) return;
+      answersNow = state;
+      if (!state) answers = null;
+    });
   }
   return answers;
 }
 
-/** Record an answer. Best effort: an unrecorded answer is asked again next page. */
+/**
+ * Record an answer. Best effort: an unrecorded answer is asked again next
+ * page. On this page it holds from the tap, so a hub drawn again before the
+ * server has answered does not ask a second time.
+ */
 export async function recordAsk(surface: AskSurface, moment: NotifyMoment, answer: AskAnswer): Promise<void> {
+  if (answersNow) {
+    const others = answersNow.asks.filter((a) => a.surface !== surface || a.moment !== moment);
+    keepAnswers({ ...answersNow, asks: [...others, { surface, moment, answer }] });
+  }
   try {
     const res = await fetch('/api/me/notification-asks', {
       method: 'POST',
@@ -81,23 +122,60 @@ export async function recordAsk(surface: AskSurface, moment: NotifyMoment, answe
       body: JSON.stringify({ surface, moment, answer }),
     });
     const state = res.ok ? asState(await res.json()) : null;
-    answers = state ? Promise.resolve(state) : null;
+    if (state) keepAnswers(state);
   } catch (err) {
     console.warn('[notify-ask] answer not recorded:', err);
-    answers = null;
   }
 }
 
 let storeUrls: Promise<StoreUrls | null> | null = null;
+/** The store links once read, for planAskNow. */
+let storeUrlsNow: StoreUrls | null = null;
 
-function readStoreUrls(): Promise<StoreUrls | null> {
+function readStoreUrls(ahead = false): Promise<StoreUrls | null> {
   if (!storeUrls) {
-    storeUrls = fetch('/api/public/mobile-app')
+    const read = fetch('/api/public/mobile-app', ahead ? AHEAD : undefined)
       .then((res) => (res.ok ? res.json() : null))
       .then((body: StoreUrls | null) => (body && typeof body === 'object' ? body : null))
       .catch(() => null);
+    storeUrls = read;
+    // A read that failed is made again next time rather than kept.
+    void read.then((urls) => {
+      if (storeUrls !== read) return;
+      storeUrlsNow = urls;
+      if (!urls) storeUrls = null;
+    });
   }
   return storeUrls;
+}
+
+/**
+ * The phone's permission as last read, and when, for planAskNow. It can
+ * change outside this page, so a reading is used for PHONE_FRESH_MS and no
+ * longer, and not once the app has been left (for the phone's settings, say).
+ */
+let phoneNow: { reading: NativePermission; at: number } | null = null;
+export const PHONE_FRESH_MS = 30_000;
+function forgetPhone(): void { phoneNow = null; }
+
+/** When the phone was last asked, so parts of one page mounting together ask once. */
+let phoneAsked = 0;
+const PHONE_SHARED_MS = 5_000;
+
+/** In the Homeroom app: the phone's permission, read afresh every time. */
+async function readPhone(): Promise<NativePermission> {
+  const chrome = host().NativeChrome;
+  if (!chrome || typeof chrome.notifyAskPermission !== 'function') return { isNative: true };
+  phoneAsked = Date.now();
+  const read = await chrome.notifyAskPermission()
+    .catch((): NativePermission => ({ isNative: true, permission: null, canRequest: false }));
+  phoneNow = { reading: read, at: Date.now() };
+  if (typeof document !== 'undefined') document.addEventListener?.('visibilitychange', forgetPhone, { once: true });
+  return read;
+}
+
+function inApp(): boolean {
+  return host().usernode?.isNative === true;
 }
 
 /** Only an http(s) link is ever an href: the URLs are an admin's free text. */
@@ -143,17 +221,8 @@ export interface AskContext {
   links: StoreLink[];
 }
 
-/** Everything the ask needs, and whether to ask. Never throws. */
-export async function planAsk(moment: NotifyMoment): Promise<AskContext> {
-  const h = host();
-  const isNative = !!(h.usernode && h.usernode.isNative === true);
-  const [state, native, urls] = await Promise.all([
-    readAskState(),
-    isNative && h.NativeChrome && typeof h.NativeChrome.notifyAskPermission === 'function'
-      ? h.NativeChrome.notifyAskPermission().catch((): NativePermission => ({ isNative: true, permission: null, canRequest: false }))
-      : Promise.resolve({ isNative } as NativePermission),
-    isNative ? Promise.resolve(null) : readStoreUrls(),
-  ]);
+function contextOf(moment: NotifyMoment, state: AskState | null, native: NativePermission, urls: StoreUrls | null): AskContext {
+  const isNative = inApp();
   const os = isNative ? null : detectMobileOs(navigator.userAgent, navigator.maxTouchPoints || 0);
   const links = appLinks(urls, os);
   const plan = decideNotifyAsk({
@@ -165,6 +234,38 @@ export async function planAsk(moment: NotifyMoment): Promise<AskContext> {
     appToGet: links.length > 0,
   });
   return { plan, native, os, links };
+}
+
+/** Everything the ask needs, and whether to ask. Never throws. */
+export async function planAsk(moment: NotifyMoment): Promise<AskContext> {
+  const isNative = inApp();
+  const [state, native, urls] = await Promise.all([
+    readAskState(),
+    isNative ? readPhone() : Promise.resolve({ isNative } as NativePermission),
+    isNative ? Promise.resolve(null) : readStoreUrls(),
+  ]);
+  return contextOf(moment, state, native, urls);
+}
+
+/**
+ * Start what the ask needs before the page it belongs to is drawn, for
+ * somebody signed in. No page waits for it, and what has been read on this
+ * page already is not asked for again. Settles when what it started is in.
+ */
+export async function primeAsks(): Promise<void> {
+  if (viewer() === null) return;
+  const reads: Promise<unknown>[] = [readAskState(true)];
+  if (!inApp()) reads.push(readStoreUrls(true));
+  else if (Date.now() - phoneAsked > PHONE_SHARED_MS) reads.push(readPhone());
+  await Promise.all(reads);
+}
+
+/** planAsk from what has been read already, or null while any of it has not. */
+export function planAskNow(moment: NotifyMoment): AskContext | null {
+  if (!answersNow || answersOf !== viewer()) return null;
+  if (!inApp()) return storeUrlsNow ? contextOf(moment, answersNow, { isNative: false }, storeUrlsNow) : null;
+  if (!phoneNow || Date.now() - phoneNow.at > PHONE_FRESH_MS) return null;
+  return contextOf(moment, answersNow, phoneNow.reading, null);
 }
 
 /** What the phone said: allowed, refused, not the Homeroom app, or unreadable. */
@@ -228,6 +329,8 @@ function withinLimit<T>(promise: Promise<T>, ms: number): Promise<T | null> {
 export async function askOs(limitMs: number = ASK_OS_LIMIT_MS): Promise<{ outcome: AskOutcome; settings: boolean }> {
   const chrome = host().NativeChrome;
   if (!chrome || typeof chrome.notifyWhenReady !== 'function') return { outcome: 'no-app', settings: false };
+  // The phone is about to be asked: what it said before no longer holds.
+  phoneNow = null;
   try {
     const answer = await withinLimit(chrome.notifyWhenReady(), limitMs);
     const outcome = answer?.outcome;
@@ -289,7 +392,10 @@ export function claimAsk(moment: NotifyMoment): (() => void) | null {
 
 /** Tests only: forget what this page has read and claimed. */
 export function resetAskStateForTests(): void {
-  answers = null;
+  keepAnswers(null);
   storeUrls = null;
+  storeUrlsNow = null;
+  phoneNow = null;
+  phoneAsked = 0;
   held.clear();
 }

@@ -135,10 +135,11 @@ export function useCommunityHeaderTint(): string | null {
     if (seenView.current || !root.hasAttribute('data-project-color')) { clear(); return undefined; }
     // A reload of a project's address: the router shows another screen for a
     // moment first, and the colour head.html put back stays through that, but
-    // only while the address still names the project and for a moment at most.
+    // only while the address still names the project and for a moment at most,
+    // or as long as the loading placeholder of its page is up (head.html).
     const settle = () => {
       if (seenView.current) return true;
-      if (!addressSlug() || performance.now() > BOOT_GRACE_MS) { clear(); return true; }
+      if (!addressSlug() || (performance.now() > BOOT_GRACE_MS && !(window as any).PagePlaceholder?.up?.())) { clear(); return true; }
       return false;
     };
     if (settle()) return undefined;

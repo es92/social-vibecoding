@@ -270,10 +270,24 @@ test('the topic page looks a PR number up on the server, and a miss is no sessio
   assert.equal(await miss.av._sessionIdForChange(4509), null);
 });
 
+test('a number one of this page\'s lists has is answered from the list, with no read', async () => {
+  // 26 Dec 2026: a tapped row's change is on screen already, and its page
+  // opened only once the server had named it again.
+  const { av, fetched } = loadAppView();
+  av._boardListsHold = (slug) => slug === 'notes';
+  av._merged = [{ id: 31, pr_number: 4509, row_type: 'close_issue' }];
+  av._proposals = [{ id: 7296, pr_number: 4509 }];
+  assert.equal(await av._sessionIdForChange(4509), 7296);
+  assert.deepEqual(fetched, []);
+  av._boardListsHold = () => false;
+  await av._sessionIdForChange(4509);
+  assert.deepEqual(fetched, ['/api/apps/notes/changes/4509'], 'another project\'s lists say nothing about this one');
+});
+
 test('a changes/<N> link with no change on this app opens nothing beside the list', () => {
   const src = read('frontend/src/features/dev-board/workshop/workshop.tsx');
   const take = src.slice(src.indexOf("const ref = callAppView('_takeResumedPanel', slug)"));
-  assert.match(take, /if \(live && slug === v\.slug && Number\.isSafeInteger\(id\) && id > 0\) setSideItem\(door \? \{ kind, id, door \} : \{ kind, id \}\);\s+else dropBootItemOver\(\);/,
+  assert.match(take, /if \(live && slug === v\.slug && Number\.isSafeInteger\(id\) && id > 0\) setSideItem\(door \? \{ kind, id, door \} : \{ kind, id \}\);\s+else dropThreadCovers\(\);/,
     'no session for the number: the list stays, with nothing opened over it');
 });
 

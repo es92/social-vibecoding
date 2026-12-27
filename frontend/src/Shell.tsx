@@ -73,6 +73,7 @@ import { WaitlistScreen } from './features/auth/waitlist';
 import { MoreScreen } from './features/auth/more';
 import { DevConsolePanel } from './features/dev-console';
 import { HomeScreen } from './features/home';
+import { PagePlaceholder } from './features/page-placeholder/page-placeholder';
 import { OnboardingTour } from './features/home/tour';
 import { FirstSession } from './features/first-session';
 import { InvitePreview } from './features/invite-preview';
@@ -167,6 +168,13 @@ export function Shell() {
           by the drawer's "Platform version" row (which turns into a
           tappable "<sha> · reload") or by pull-to-refresh.
       */}
+      {/*
+          #page-placeholder: the loading placeholder of the page a link opens,
+          drawn over the page while <html data-page-placeholder> names one
+          (`window.PagePlaceholder`, frontend/src/head.html). Before the
+          screen roots, so it is in the document by the first paint.
+      */}
+      <Island name="PagePlaceholder"><PagePlaceholder /></Island>
       {/*
           Home screen: the launcher grid a signed-in viewer lands on — the
           pull-to-reveal search bar, the iOS widget strip, #app-list itself and

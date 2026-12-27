@@ -258,7 +258,8 @@ test('a framed conversation hands a link to an item up, and the top window follo
 
 test('the column draws the thread in the shared host, with its own project, keyed by both', () => {
   const panel = read('frontend/src/features/side-panel/side-panel.tsx');
-  assert.match(panel, /\{s\.native \? \(\s*<ColumnThread thread=\{s\.native\} \/>\s*\) : s\.frameSrc \? \(\s*<iframe/);
+  // The row's title, for the thread's loading placeholder, once it is this route's.
+  assert.match(panel, /\{s\.native \? \(\s*<ColumnThread thread=\{s\.native\} title=\{s\.label && s\.label\.route === s\.route \? s\.label\.text : null\} \/>\s*\) : s\.frameSrc \? \(\s*<iframe/);
   const column = read('frontend/src/features/side-panel/column-thread.tsx');
   assert.match(column, /<ThreadHost\s+key=\{`\$\{ready\.project\.slug\}:\$\{ready\.item\.kind\}:\$\{ready\.item\.id\}`\}\s+item=\{ready\.item\}\s+project=\{ready\.project\}/,
     'another project\'s #7 is a fresh host');

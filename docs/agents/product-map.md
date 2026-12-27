@@ -248,9 +248,8 @@ are in `AGENTS.md` ("Communities own projects"), which every session loads.
   bot's questions), and **All workshop threads**, in ink, opens
   `#workshop` and counts what its cards hold, by the page's own reads
   and rules (`features/ai/tally.ts` `threadsTally`: need you, running,
-  waiting, done this week). The two Needs you numbers
-  can differ: the page's own Needs you also holds your work nobody started,
-  plans and replies. The two pins are separate acts
+  waiting, done this week). The Community's Needs you card also counts work to
+  act on, which `#needs` does not list. The two pins are separate acts
   and neither joins: you may pin what you have not joined. Joining pins the
   community (`communities.join`); leaving unpins it and keeps the app's
   pin. Signed out, the landing is the guest's Home, its pins kept on the
@@ -273,12 +272,10 @@ are in `AGENTS.md` ("Communities own projects"), which every session loads.
   **Needs you** (`#needs`, `features/workshop/index.tsx`, the
   `#workshop-screen` root) is a page under Home, its header's arrow up to
   it: every decision owed across your projects
-  (`GET /api/workshop/needs-feed`), drawn by the review flow, under a list of
-  what else waits on you to act (`needs-act.tsx`). With no such list the
-  vote's card has the way back and the header's arrow steps aside. While it
-  is read it draws the shape this device saw last (`needs-shape.ts`), and it
-  says nothing waits only after a read that found nothing. The vote digest
-  opens it.
+  (`GET /api/workshop/needs-feed`), drawn by the review flow. The vote's card
+  has the way back and the header's arrow steps aside. While it is read it
+  draws the shape this device saw last (`needs-shape.ts`), and it says nothing
+  waits only after a read that found nothing. The vote digest opens it.
   Under 768px the header's name and ⌄ open **Your communities**
   (`features/workshop/community-switcher.tsx`, scope in
   `community-scope.ts`). From 768px the rail is a 212px sidebar of rows

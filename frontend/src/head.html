@@ -741,6 +741,221 @@
     })();
   </script>
   <script>
+    // THE LOADING PLACEHOLDER OF THE PAGE A LINK OPENS.
+    //
+    // The prerendered document is Home's, so a link opened while Homeroom
+    // was not running drew Home's placeholder whatever page it named, and
+    // then nothing until that page's first reads were in. This reads the
+    // address before the first paint and names the page on <html>
+    // (`data-page-placeholder`); app.css then draws that page's shape
+    // (features/page-placeholder/) and leaves Home's undrawn. The page takes
+    // it off as it draws itself, or as it says that it cannot.
+    //
+    // Outside the bundle, like the theme: it has to run before <body> is
+    // parsed, and app.js and the bundle's pages both use it. An address it
+    // does not know keeps what the document shows, which is Home.
+    window.PagePlaceholder = (function () {
+      var ATTR = 'data-page-placeholder';
+      var ROOM = 'data-page-placeholder-room';
+      var COLD = 'data-page-placeholder-cold';
+      var OWN = 'data-page-placeholder-own';
+      var ALONE = 'data-page-placeholder-alone';
+      var BARE = 'data-page-placeholder-bare';
+      var APPS = 'data-page-placeholder-apps';
+      var ABOUT = 'data-page-placeholder-about';
+      // A page's own reads are given up after 15 s (lib/read-timeout.ts),
+      // and the page then says so. This is the floor under that.
+      var LIMIT_MS = 20000;
+      var HEX = /^#[0-9a-f]{6}$/i;
+      var timer = 0;
+      var root = document.documentElement;
+
+      function query(at) {
+        try { return new URLSearchParams(at.split('?')[1] || ''); } catch (e) { return new Map(); }
+      }
+
+      // The page an address opens: `{ page, slug, steps }`, or null for one
+      // with no shape here. The router's reading (App.restoreFromHash): a
+      // fragment wins over the clean path. `tab` is the place the history
+      // entry was left on (AppView.WORKSHOP_TAB_STATE_KEY), which a reload
+      // comes back to: a project's places share one address.
+      function pageOf(hash, pathname, search, tab) {
+        var frag = String(hash || '').replace(/^#/, '');
+        var at = frag || String(pathname || '').replace(/^\//, '') + String(search || '');
+        var path = at.split('?')[0].replace(/\/+$/, '');
+        if (path === 'messages' || path === 'settings') return { page: path };
+        var hub = path.match(/^apps\/([a-z0-9][a-z0-9-]{0,254})$/);
+        if (hub) return { page: 'hub', slug: hub[1] };
+        var m = path.match(/^app\/([a-z0-9][a-z0-9-]{0,254})(?:\/(.+))?$/);
+        if (!m) return null;
+        var rest = m[2] || 'app';
+        if (rest === 'app') return { page: 'app', slug: m[1] };
+        if (rest === 'dev/hub') return { page: 'hub', slug: m[1] };
+        var item = rest.match(/^dev\/(issues|changes|proposals|shared|governance)\/\d{1,10}(?:\/|$)/);
+        if (item) return { page: 'thread', slug: m[1], steps: item[1] !== 'governance' };
+        if (rest !== 'workshop' && rest !== 'board' && rest !== 'dev') return null;
+        var place = query(at).get('ws') || (tab && tab.slug === m[1] ? tab.tab : '') || 'workshop';
+        if (place === 'status') return { page: 'hub', slug: m[1] };
+        return place === 'workshop' || place === 'all' ? { page: 'workshop', slug: m[1] } : null;
+      }
+
+      function read(key) {
+        try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return null; }
+      }
+
+      // What this device already keeps of a project for the person signed
+      // in: its name and icon (the sidebar's, features/workshop/
+      // community-scope.ts, written for one viewer) and its bar's colour
+      // (features/header/community-tint.ts). Nothing is stored for this.
+      function known(slug) {
+        var session = read('usernode.session.v1');
+        var list = read('communityScopeList:v1');
+        var viewer = session && session.user && session.user.username;
+        var info = viewer && list && list.viewer === viewer && list.info ? list.info[slug] : null;
+        return { info: info || null, bar: read('homeroom:project-bar:' + slug) };
+      }
+
+      function prop(name, value) {
+        if (value) root.style.setProperty(name, value); else root.style.removeProperty(name);
+      }
+
+      // A CSS string. JSON writes a line break as \n and CSS reads that as
+      // the letter n, so whitespace is one space first.
+      function quoted(text) { return JSON.stringify(String(text).replace(/[\s\x00-\x1f\x7f]+/g, ' ')); }
+
+      function dress(slug) {
+        var k = slug ? known(slug) : { info: null, bar: null };
+        var info = k.info || {};
+        var name = info.communityName || info.name;
+        prop('--page-ph-name', name ? quoted(name) : '');
+        prop('--page-ph-emoji', info.iconEmoji && !info.iconUrl ? quoted(info.iconEmoji) : '');
+        prop('--page-ph-icon', /^\/[\w./?=&%-]+$/.test(info.iconUrl || '') ? 'url("' + info.iconUrl + '")' : '');
+        prop('--page-ph-tint', k.bar && HEX.test(k.bar.c) ? k.bar.c : '');
+        root.toggleAttribute(OWN, !!info.selfHosted);
+        root.toggleAttribute(ALONE, info.memberCount === 1);
+        // The Hub's banner has a picture only where there is one app to open
+        // (dev-board/workshop/community-card.tsx): none on Homeroom's own, none
+        // while the first version is being made, and a community's apps are a
+        // row under the words instead.
+        var apps = info.apps && info.apps.length ? Math.min(info.apps.length + 1, 8) : 0;
+        root.toggleAttribute(BARE, !!(info.selfHosted || apps || (info.firstVersion && info.firstVersion !== 'live')));
+        if (apps) root.setAttribute(APPS, apps); else root.removeAttribute(APPS);
+        prop('--page-ph-about', info.about ? quoted(info.about) : '');
+        root.toggleAttribute(ABOUT, !!info.about);
+      }
+
+      // The project's colour on the desktop's bar, for a page opened from
+      // another one: a document has it from the script above.
+      function wear(slug) {
+        var bar = slug ? read('homeroom:project-bar:' + slug) : null;
+        if (!bar || !HEX.test(bar.c) || !HEX.test(bar.d)) return;
+        root.style.setProperty('--project-color', bar.c);
+        root.style.setProperty('--project-color-dark', bar.d);
+        root.setAttribute('data-project-color', '');
+        root.setAttribute('data-project-ink', bar.ink === 'dark' ? 'dark' : 'light');
+      }
+
+      // Whether the Workshop's list has room beside it, as side-room.ts's
+      // sideRoomFor says: `start` is the width of the sidebar.
+      function roomFor(start) {
+        var w = window.innerWidth;
+        if (w < 768) return '';
+        return w >= 1180 ? 'wide' : w - start - 20 >= 700 ? 'compact' : 'over';
+      }
+
+      // The list beside it at the width this person dragged it to, kept
+      // apart for a wide and a compact room (dev-board/workshop/
+      // side-divider.tsx, messages/list-divider.tsx).
+      function listWidth(page, room) {
+        var compact = room === 'compact';
+        var key = page === 'messages' ? (compact ? 'messages-list-width-compact-v1' : 'messages-list-width-v1')
+          : compact ? 'homeroom:ws-side-list-w-compact' : 'homeroom:ws-side-list-w';
+        var px = Math.round(Number(read(key)));
+        prop('--page-ph-list-w', px >= 260 ? px + 'px' : '');
+      }
+
+      function up() { return root.getAttribute(ATTR); }
+
+      // Up, for the page `found` names. `cold`: the document is opening on
+      // it, so the sidebar may not be parsed yet; it is 64px wide under
+      // 1024px and 244px from there, as every document starts with.
+      function show(found, cold) {
+        if (!found) return false;
+        dress(found.slug);
+        // Homeroom's own address runs no app: it opens the place last left
+        // (AppView._workshopTab).
+        if (found.page === 'app' && root.hasAttribute(OWN)) {
+          var left = null;
+          try { left = localStorage.getItem('devWorkshopTab:' + found.slug); } catch (e) { /* its Hub */ }
+          found = left === 'all' || left === 'workshop' ? { page: 'workshop' } : !left || left === 'status' ? { page: 'hub' } : null;
+          if (!found) { strip(); return false; }
+        }
+        var bar = cold ? null : document.getElementById('platform-tabs');
+        var start = bar ? bar.offsetWidth : window.innerWidth < 1024 ? 64 : 244;
+        if (!cold) wear(found.slug);
+        root.setAttribute(ROOM, roomFor(start));
+        listWidth(found.page, roomFor(start));
+        root.toggleAttribute(COLD, !!cold);
+        root.toggleAttribute('data-page-placeholder-steps', !!found.steps);
+        root.setAttribute(ATTR, found.page);
+        clearTimeout(timer);
+        timer = setTimeout(function () { drop(); }, LIMIT_MS);
+        return true;
+      }
+
+      // Off, now that one of `pages` (names, with a space between) has drawn
+      // itself. With none named, whichever is up.
+      function drop(pages) {
+        var now = up();
+        if (!now || (pages && String(pages).split(' ').indexOf(now) === -1)) return false;
+        clearTimeout(timer);
+        strip();
+        return true;
+      }
+
+      function strip() {
+        [ATTR, ROOM, COLD, OWN, ALONE, BARE, APPS, ABOUT, 'data-page-placeholder-steps'].forEach(function (a) { root.removeAttribute(a); });
+      }
+
+      // Every element of the document is here now, so the sidebar's own width counts.
+      function parsed() { root.removeAttribute(COLD); }
+
+      // Only where a signed-in page is coming. Nobody signed out sees one: no
+      // saved session, or one kept for another session's cookie, which
+      // app.js is about to drop (App.readSessionSnapshot).
+      function signedIn() {
+        var saved = read('usernode.session.v1');
+        if (!saved || !saved.user || !saved.user.id || saved.user.hasPlatformAccess === false) return false;
+        var name = location.protocol === 'http:' ? 'usernode_api_scope=' : '__Host-usernode_api_scope=';
+        return document.cookie.split(';').some(function (c) { return c.trim() === name + saved.cacheScope; });
+      }
+
+      // The app's own code did not start (app.js or the bundle did not load,
+      // or threw as it ran: an old copy after a release, a lost connection).
+      // Nothing is coming to take the placeholder off, so it goes now, and
+      // the page stands as the document has it while lib/boot-recovery.ts
+      // asks for a fresh copy.
+      function onScriptError(e) {
+        var el = e.target;
+        var from = String((el && el.src) || e.filename || '');
+        var bundle = /\/shell\/assets\//.test(from);
+        if (!bundle && !/\/js\/app\.js/.test(from)) return;
+        var ran = bundle ? ((window.__unBoot || {}).steps || []).some(function (s) { return s.step === 'hydrate'; }) : !!window.App;
+        if ((el && el.src) || !ran) drop();
+      }
+
+      try {
+        window.addEventListener('error', onScriptError, true);
+        if (!root.classList.contains('first-session-boot') && !/[?&]panel=1(?:&|$)/.test(location.search) && signedIn()) {
+          var state = history.state;
+          show(pageOf(location.hash, location.pathname, location.search, state && state.__unProjectTab), true);
+        }
+      } catch (e) { /* storage blocked: the page draws itself, as before */ }
+
+      return { pageOf: pageOf, up: up, show: show, drop: drop, parsed: parsed };
+    }());
+  </script>
+  <script>
     // ── The boot record: what went wrong, for an inspector to read ───────
     //
     // When the boot fails, it fails INVISIBLY: every island is left as the

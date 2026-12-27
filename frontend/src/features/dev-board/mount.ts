@@ -63,6 +63,7 @@ import type { DevKanbanView, DevWorkshopView } from './card/model';import { DevW
 import { openPrivateRequest } from './workshop/private-request-door';
 import { TopicHead } from './topic/topic-head';
 import { peekChangePage, peekChangeProposal, prefetchChangePage, prefetchThread } from './topic/thread-items';
+import { prefetchCommunity } from './workshop/community-card';
 import { topicHeadStore, type TopicHeadState } from './topic/topic-store';
 import { publishRequestThread } from './topic/request-model';
 import { askVotesInView } from './topic/votes-in-view';
@@ -111,6 +112,8 @@ export interface DevBoardBridge {
    * and its proposal) when the route names it, beside the app's own read.
    */
   prefetchChangePage(slug: string | null, number: number | null): Promise<unknown> | null;
+  /** Ask for a project's community record as its page is opened, not once the page has mounted. */
+  prefetchCommunity(slug: string | null): void;
   /** #6827: that read's answer, once it settled within its 10 s. */
   peekChangePage(slug: string | null, number: number | null): { sessionId: number; request: number | null; proposal: any; context: any } | null;
   /** #6827: the proposal row that answer carried, by the change's id. */
@@ -205,6 +208,7 @@ permissionConsentModalStore.setFlush(flushSync);
 export const devBoardBridge: DevBoardBridge = {
   prefetchThread,
   prefetchChangePage,
+  prefetchCommunity,
   peekChangePage,
   peekChangeProposal,
   mountBoard(host, options) {

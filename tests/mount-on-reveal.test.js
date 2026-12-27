@@ -212,8 +212,14 @@ test('the prerendered document is a fraction of what it was', () => {
   // Filters dialog, which prerenders, always draws the Kind select now (a
   // label, the field and its five options), where it was drawn only once the
   // new Workshop's switch was read. The document stood at 1231.
+  //
+  // 1250 → 1325 with the loading placeholders of the pages links open (26 Dec
+  // 2026, features/page-placeholder/): the first paint of a link has to be in
+  // the document. A thread, the Workshop, the Hub, a running app and Settings
+  // are 54 elements between them, one to a card, their lines one picture
+  // each. Main stood at 1243; the rest of the headroom is for ordinary edits.
   const html = read('public/index.html');
   const elements = (html.match(/<[a-zA-Z]/g) || []).length;
-  assert.ok(elements < 1250,
+  assert.ok(elements < 1325,
     `public/index.html carries ${elements} elements; the two mount-on-reveal interiors alone were 681`);
 });

@@ -126,7 +126,8 @@ export function SidePanel(): ReactNode {
   // screen as a framed one is.
   const shown = s.open && (!!s.frameSrc || !!s.native);
   useHiddenClass(rootRef, !shown);
-  useHiddenClass(loadingRef, !s.loading);
+  // A thread this column draws itself has its own shape while it loads (./column-thread.tsx).
+  useHiddenClass(loadingRef, !s.loading || !!s.native);
 
   // React detaches the old frame's ref before it attaches a new one, so this
   // always holds the frame on screen, or null.
@@ -186,7 +187,7 @@ export function SidePanel(): ReactNode {
             keyboard is reported here, so the app beside it puts its field
             away too (the kit, native.js; request #4314). */}
         {s.native ? (
-          <ColumnThread thread={s.native} />
+          <ColumnThread thread={s.native} title={s.label && s.label.route === s.route ? s.label.text : null} />
         ) : s.frameSrc ? (
           <iframe
             key={s.frameKey}

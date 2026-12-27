@@ -140,14 +140,15 @@ test('each stands in for what that screen actually renders', () => {
   assert.match(KUDOS, /shape="block" className="w-12 h-6 rounded-full"/,
     'and the kudos pill — a row whose right edge is empty and then suddenly '
     + 'is not is the jump this avoids');
-  // Profile is the prototype's Me: the card, three stat cards, then two lists
-  // of rows with a tile — and all of them are stood in for.
-  assert.match(PROFILE, /shape="circle" className="w-14 h-14"/, 'profile: the card’s 56px avatar');
-  assert.match(PROFILE, /shape="block" className="w-24 h-8 rounded-full"/,
-    'and the Edit button, which is the widest thing in the identity row');
-  assert.match(PROFILE, /grid grid-cols-3 gap-2/, 'the three stat cards, in their own grid');
-  assert.match(PROFILE, /shape="block" className="w-11 h-11 rounded-xl"/,
-    'and the rows’ leading tile, the 44px IconTile the More and contributions rows draw');
+  // Your profile is drawn by its own parts while it loads, with your picture,
+  // name and bio already in them (tests/me-page.test.js). Another person's is
+  // one card, in that card's boxes.
+  const card = read('frontend/src/features/profile/public-profile-card.tsx');
+  const person = card.slice(card.indexOf('export function PublicProfilePlaceholder('), card.indexOf('export function PublicProfileCard('));
+  assert.match(person, /shape="circle" className="h-20 w-20"/, 'profile: the card’s 80px picture');
+  assert.match(person, /className="profile-banner-band /, 'under the band');
+  assert.match(PROFILE, /<PublicProfilePlaceholder other=\{view\.other\} \/>/);
+  assert.doesNotMatch(PROFILE, /<Skeleton /, 'and no second drawing of your own page');
 });
 
 // ── The fourth: the Challenges pane (#2440) ────────────────────────────

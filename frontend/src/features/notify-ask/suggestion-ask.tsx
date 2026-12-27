@@ -1,5 +1,6 @@
 import { createStore } from '../../lib/plain-store.js';
 import { useStoreState } from '../../lib/use-store-state';
+import { primeAsks } from './ask-state';
 import { NotifyAsk } from './notify-ask';
 
 /*
@@ -31,7 +32,8 @@ export function hideSuggestionAsk(): void {
 if (typeof window !== 'undefined') {
   const w = window as unknown as { UsernodeReact?: Record<string, unknown> };
   w.UsernodeReact = w.UsernodeReact || {};
-  w.UsernodeReact.notifyAsk = { showSuggestion: showSuggestionAsk, hideSuggestion: hideSuggestionAsk };
+  // `prime` is a project page's, as it reads its board (AppView._fetchDevData).
+  w.UsernodeReact.notifyAsk = { showSuggestion: showSuggestionAsk, hideSuggestion: hideSuggestionAsk, prime: primeAsks };
 }
 
 export function SuggestionAsk() {

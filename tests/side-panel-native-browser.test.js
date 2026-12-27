@@ -403,3 +403,250 @@ test('a reload, or the address in a new tab, keeps the request, the change or th
     await new Promise((resolve) => srv.close(resolve));
   }
 });
+
+// ── The loading placeholder (26 Dec 2026, features/page-placeholder/) ──
+//
+// A link to a thread painted Home's placeholder, then a blank page, then the
+// Workshop or a blank sheet, and the thread last; a tapped row opened a blank
+// sheet. Read here on every frame of a real load: what stands where the page
+// will be.
+
+/** Records, in the page, each thing drawn in turn: a frame at a time, from the first with its shapes and its sidebar parsed. */
+function watchFrames() {
+  window.__seen = [];
+  const drawn = (sel) => [...document.querySelectorAll(sel)].some((el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true }));
+  const look = () => {
+    if (document.getElementById('platform-tabs')) {
+      const now = drawn('#dev-topic-thread .dev-request-bar .messages-thread-name') ? 'the thread'
+        : drawn('#page-placeholder .page-ph-thread, .thread-host-loading .page-ph-thread') ? 'its placeholder'
+          : drawn('#home-screen') ? 'Home' : drawn('#dev-app-unavailable') ? 'could not be loaded' : 'nothing';
+      if (window.__seen[window.__seen.length - 1] !== now) window.__seen.push(now);
+    }
+    requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+}
+
+async function linkShell(run) {
+  const { browser, skip } = await launch();
+  if (skip) return skip;
+  const sockets = [];
+  const log = [];
+  const { srv, wss } = server(new Map(), sockets, log);
+  await new Promise((resolve) => srv.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${srv.address().port}`;
+  // A browser that has been here: its session saved against the scope cookie.
+  const open = async (width, height) => {
+    const ctx = await browser.newContext({ viewport: { width, height }, serviceWorkers: 'block' });
+    await ctx.addCookies([{ name: 'usernode_api_scope', value: 'ab'.repeat(32), url: base }]);
+    const page = await ctx.newPage();
+    await page.goto(`${base}/?demo=1`);
+    await page.waitForFunction(() => { try { return !!localStorage.getItem('usernode.session.v1'); } catch { return false; } }, null, { timeout: 30_000 });
+    await page.goto('about:blank');
+    await page.addInitScript(watchFrames);
+    return { ctx, page };
+  };
+  try { await run({ base, open, log }); } finally {
+    await browser.close();
+    for (const s of sockets) s.ws.terminate();
+    wss.close();
+    await new Promise((resolve) => srv.close(resolve));
+  }
+  return null;
+}
+
+test('a link to a thread draws the thread\'s placeholder from the first paint until the thread is in', { timeout: 300_000 }, async (t) => {
+  if (!shellBuilt()) { t.skip('the shell is not built (npm run ensure:shell)'); return; }
+  const skip = await linkShell(async ({ base, open }) => {
+    for (const [width, height, route] of [
+      [390, 844, 'changes/900143'], [390, 844, 'issues/900003'],
+      [767, 800, 'changes/900143'], [768, 800, 'changes/900143'], [1280, 800, 'changes/900143'],
+    ]) {
+      const at = `${route} at ${width}px`;
+      const { ctx, page } = await open(width, height);
+      const errors = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.goto(`${base}/app/alpha/dev/${route}?demo=1`);
+      await page.waitForFunction(() => window.__seen.includes('the thread'), null, { timeout: 30_000 });
+      await page.waitForTimeout(300);
+      assert.deepEqual(await page.evaluate(() => window.__seen), ['its placeholder', 'the thread'], `${at}: no other page and no blank step on the way`);
+      assert.deepEqual(await page.evaluate(() => [document.documentElement.getAttribute('data-page-placeholder'), !!document.querySelector('.thread-host-loading')]),
+        [null, false], `${at}: and nothing of it left`);
+      assert.deepEqual(errors, [], `${at}: nothing throws`);
+      await ctx.close();
+    }
+  });
+  if (skip) t.skip(skip);
+});
+
+test('a link asks for what its page waits for beside the project, not after it, and the bar works meanwhile', { timeout: 120_000 }, async (t) => {
+  if (!shellBuilt()) { t.skip('the shell is not built (npm run ensure:shell)'); return; }
+  const skip = await linkShell(async ({ base, open, log }) => {
+    for (const [route, up, first] of [
+      // The change's page draws from this one read (#6827). An item's address
+      // leaves the route before that is looked at, since #7714.
+      ['dev/changes/900143', 'thread', '/api/apps/alpha/changes/900143/page'],
+      // The Hub and the Workshop hold their placeholder for this one
+      // (community-card.tsx communityPending).
+      ['workshop', 'workshop', '/api/apps/alpha/community'],
+    ]) {
+      const { ctx, page } = await open(390, 844);
+      let release;
+      const held = new Promise((resolve) => { release = resolve; });
+      await page.route((url) => url.pathname === '/api/apps/alpha', async (r) => { await held; await r.continue(); });
+      log.length = 0;
+      await page.goto(`${base}/app/alpha/${route}?demo=1`);
+      const asked = (path) => log.filter((p) => p.split('?')[0] === path).length;
+      await until(() => asked(first), `${route}: asked for while the project's record is still out`, 10_000);
+      assert.equal(asked('/api/apps/alpha'), 0);
+      // Notifications, whose closed sheet is not drawn under a placeholder, opens.
+      const sheet = () => page.evaluate(() => {
+        const el = document.getElementById('notifications-sheet');
+        return { up: document.documentElement.getAttribute('data-page-placeholder'), open: el.hasAttribute('data-open'), drawn: [...el.children].some((c) => c.checkVisibility({ visibilityProperty: true })) };
+      });
+      assert.deepEqual(await sheet(), { up, open: false, drawn: false });
+      await page.click('#notifications-btn');
+      await page.waitForFunction(() => document.getElementById('notifications-sheet').hasAttribute('data-open'), null, { timeout: 10_000 });
+      assert.deepEqual(await sheet(), { up, open: true, drawn: true });
+      await page.keyboard.press('Escape');
+      release();
+      await page.waitForFunction(() => !document.documentElement.hasAttribute('data-page-placeholder'), null, { timeout: 30_000 });
+      assert.equal(asked(first), 1, `${route}: the page shares that read`);
+      await ctx.close();
+    }
+  });
+  if (skip) t.skip(skip);
+});
+
+test('every link\'s first paint is the page it opens, before any script of the shell has run', { timeout: 120_000 }, async (t) => {
+  if (!shellBuilt()) { t.skip('the shell is not built (npm run ensure:shell)'); return; }
+  const skip = await linkShell(async ({ base, open }) => {
+    for (const [width, height] of [[390, 844], [768, 800], [1280, 800]]) {
+      const { ctx, page } = await open(width, height);
+      // Held, never answered: what is on screen is the document's own.
+      await page.route((url) => /^\/(?:js|shell\/assets)\//.test(url.pathname), () => {});
+      for (const [address, shown, hidden = []] of [
+        ['/app/alpha/dev/hub', ['#page-placeholder .page-ph-hub .apb']],
+        ['/app/alpha/workshop', ['#page-placeholder .page-ph-list'], ['#page-placeholder .page-ph-thread']],
+        ['/app/alpha', ['#page-placeholder .page-ph-app .app-launch-cover-icon']],
+        // On a phone, and at 768px, Messages is one column.
+        ['/?demo=1#messages', ['#messages-screen .messages-list-pane'], width < 784 ? ['#messages-screen .messages-new-pane'] : []],
+        ['/?demo=1#settings', ['#settings-screen .page-ph-settings > i']],
+      ]) {
+        await page.goto('about:blank');
+        await page.goto(base + address, { waitUntil: 'commit' });
+        await page.waitForSelector('#platform-tabs', { state: 'attached' });
+        const seen = await page.evaluate(([on, off]) => {
+          const drawn = (sel) => { const el = document.querySelector(sel); return !!el && el.checkVisibility({ visibilityProperty: true }) && el.getBoundingClientRect().width > 20; };
+          return { missing: on.filter((sel) => !drawn(sel)), extra: ['#home-screen', ...off].filter(drawn) };
+        }, [shown, hidden]);
+        assert.deepEqual(seen, { missing: [], extra: [] }, `${address} at ${width}px`);
+      }
+      await ctx.close();
+    }
+  });
+  if (skip) t.skip(skip);
+});
+
+test('a link whose project cannot be read says so, in the placeholder\'s place', { timeout: 120_000 }, async (t) => {
+  if (!shellBuilt()) { t.skip('the shell is not built (npm run ensure:shell)'); return; }
+  const skip = await linkShell(async ({ base, open }) => {
+    for (const [why, answerWith] of [
+      ['the server not answering for it', (r) => r.fulfill({ status: 503, contentType: 'application/json', body: '{}' })],
+      ['no connection', (r) => r.abort()],
+    ]) {
+      const { ctx, page } = await open(390, 844);
+      await page.route((url) => url.pathname === '/api/apps/alpha', answerWith);
+      await page.goto(`${base}/app/alpha/dev/changes/900143?demo=1`);
+      // Shown, not only in the page: a thread's link covers the page under it on a phone.
+      await page.waitForFunction(() => window.__seen.includes('could not be loaded'), null, { timeout: 8_000 });
+      assert.doesNotMatch((await page.evaluate(() => window.__seen)).join(', '), /Home/, why);
+      assert.equal(await page.evaluate(() => document.documentElement.getAttribute('data-page-placeholder')), null, `${why}: the placeholder is off`);
+      await ctx.close();
+    }
+  });
+  if (skip) t.skip(skip);
+});
+
+test('a link whose page\'s code never starts keeps no placeholder, and still asks for a fresh copy', { timeout: 120_000 }, async (t) => {
+  if (!shellBuilt()) { t.skip('the shell is not built (npm run ensure:shell)'); return; }
+  const skip = await linkShell(async ({ base, open }) => {
+    const APP_JS = (url) => url.pathname === '/js/app.js';
+    const throws = (r) => r.fulfill({ contentType: 'text/javascript', body: 'throw new Error("did not start")' });
+    const gone = (r) => r.fulfill({ status: 404, contentType: 'text/plain', body: '' });
+    await Promise.all([
+      ['app.js did not load', APP_JS, (r) => r.abort(), true],
+      ['app.js threw as it ran', APP_JS, throws, true],
+      ['the bundle threw as it ran', (url) => /^\/shell\/assets\/.*\.js$/.test(url.pathname), throws, false],
+      // An old cached document after a release: what it names is not there.
+      ['neither is there any more', (url) => APP_JS(url) || /^\/shell\/assets\/.*\.js$/.test(url.pathname), gone, false],
+    ].map(async ([why, which, answerWith, recovers]) => {
+      const { ctx, page } = await open(390, 844);
+      await page.route(which, answerWith);
+      let fresh = 0;
+      page.on('request', (r) => { if (r.isNavigationRequest() && /[?&]fresh-shell=/.test(r.url())) fresh += 1; });
+      const up = () => page.evaluate(() => document.documentElement.getAttribute('data-page-placeholder'));
+      await page.goto(`${base}/app/alpha/dev/changes/900143?demo=1`, { waitUntil: 'load' });
+      assert.equal(await up(), null, `${why}: off as the script fails, not after its 20 s limit`);
+      // lib/boot-recovery.ts, which is in the bundle: 4 s after the load, and once more 1.5 s later.
+      if (!recovers) { await ctx.close(); return; }
+      await until(() => fresh === 1, `${why}: a fresh copy is asked for`, 20_000);
+      await page.waitForFunction(() => /fresh-shell=/.test(performance.getEntriesByType('navigation')[0]?.name || '') && document.readyState === 'complete');
+      assert.equal(await up(), null, `${why}: nor on the fresh copy`);
+      await ctx.close();
+    }));
+  });
+  if (skip) t.skip(skip);
+});
+
+test('a row opened beside the list shows the thread\'s placeholder at once, with the row\'s title', { timeout: 120_000 }, async (t) => {
+  if (!shellBuilt()) { t.skip('the shell is not built (npm run ensure:shell)'); return; }
+  const skip = await linkShell(async ({ base, open }) => {
+    for (const [width, height] of [[390, 844], [1280, 800]]) {
+      const { ctx, page } = await open(width, height);
+      await page.goto(`${base}/?demo=1#workshop`);
+      await page.waitForFunction(() => window.UsernodeReact?.sidePanel?.canTake?.('app/alpha/dev/issues/1'), null, { timeout: 30_000 });
+      const title = await page.evaluate(async () => {
+        window.UsernodeReact.sidePanel.take('app/alpha/dev/changes/900143', { label: 'Imported-preview test' });
+        for (let i = 0; i < 3; i += 1) await new Promise((resolve) => requestAnimationFrame(resolve));
+        const el = document.querySelector('#platform-side-panel .thread-host-loading .page-ph-thread-title');
+        return el && el.checkVisibility({ visibilityProperty: true }) ? el.textContent : null;
+      });
+      assert.equal(title, 'Imported-preview test', `at ${width}px: before anything was read`);
+      assert.equal(await page.evaluate(() => document.getElementById('side-panel-loading').checkVisibility()), false, `at ${width}px: and no spinner over it`);
+      await page.waitForFunction(() => !!document.querySelector('#platform-side-panel #dev-topic-thread .messages-thread-name')?.textContent, null, { timeout: 30_000 });
+      await page.waitForFunction(() => !document.querySelector('.thread-host-loading'), null, { timeout: 5_000 });
+      await ctx.close();
+    }
+  });
+  if (skip) t.skip(skip);
+});
+
+test('a link followed in the Workshop shows the thread\'s placeholder while its change is looked up, and the list again when there is none', { timeout: 120_000 }, async (t) => {
+  if (!shellBuilt()) { t.skip('the shell is not built (npm run ensure:shell)'); return; }
+  const skip = await linkShell(async ({ base, open }) => {
+    for (const [width, height] of [[390, 844], [1280, 800]]) {
+      const { ctx, page } = await open(width, height);
+      await page.goto(`${base}/app/alpha/workshop?demo=1`);
+      await page.waitForSelector('#dev-workshop .ai-lists', { timeout: 30_000 });
+      await page.waitForFunction(() => !document.documentElement.hasAttribute('data-page-placeholder'));
+      let answer;
+      const asked = new Promise((resolve) => { answer = resolve; });
+      await page.route((url) => url.pathname === '/api/apps/alpha/changes/424242', async (r) => { await asked; await r.fulfill({ status: 404, contentType: 'application/json', body: '{}' }); });
+      await page.evaluate(() => { location.hash = '#app/alpha/dev/changes/424242'; });
+      const at = `at ${width}px`;
+      await page.waitForFunction(() => document.documentElement.getAttribute('data-page-placeholder') === 'panel', null, { timeout: 10_000 });
+      // The thread's shape is on top where the thread will be; at computer width the list stays beside it.
+      const seen = () => page.evaluate(() => {
+        const shape = document.querySelector('#page-placeholder .page-ph-main > .page-ph-thread');
+        return { shape: shape.checkVisibility({ visibilityProperty: true }), list: [...document.querySelectorAll('#page-placeholder .page-ph-list, #page-placeholder .page-ph-bar')].some((el) => el.checkVisibility()), real: document.querySelector('#dev-workshop .ai-lists').checkVisibility({ visibilityProperty: true }) };
+      });
+      assert.deepEqual(await seen(), { shape: true, list: false, real: true }, at);
+      answer();
+      await page.waitForFunction(() => !document.documentElement.hasAttribute('data-page-placeholder'), null, { timeout: 10_000 });
+      assert.deepEqual(await seen(), { shape: false, list: false, real: true }, `${at}: no such change`);
+      await ctx.close();
+    }
+  });
+  if (skip) t.skip(skip);
+});

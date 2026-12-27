@@ -50,11 +50,14 @@ function box(rect, extra = {}) {
 }
 
 /** A document for `firstScreenDrawn`: what is pulsing and which images are in. */
-function fakeDoc({ readyState = 'complete', holds = [], pulses = [], images = [] } = {}) {
+function fakeDoc({ readyState = 'complete', holds = [], pulses = [], images = [], placeholder = null } = {}) {
   const classes = new Set(holds);
   return {
     readyState,
-    documentElement: { classList: { contains: (c) => classes.has(c) } },
+    documentElement: {
+      classList: { contains: (c) => classes.has(c) },
+      hasAttribute: (name) => name === 'data-page-placeholder' && !!placeholder,
+    },
     querySelectorAll(selector) {
       if (selector === 'main .animate-pulse') return pulses;
       if (selector === 'main img') return images;
@@ -175,6 +178,7 @@ test('firstScreenDrawn: parsed, no boot hold, no skeleton or unfinished image on
   assert.equal(drawn(fakeDoc({ readyState: 'loading' })), false, 'still parsing: the router has not run');
   assert.equal(drawn(fakeDoc({ holds: ['first-session-boot'] })), false, 'the head holds the body hidden');
   assert.equal(drawn(fakeDoc({ holds: ['language-pending'] })), false, 'waiting on the language');
+  assert.equal(drawn(fakeDoc({ placeholder: 'thread' })), false, 'a link\'s page is still its loading placeholder');
   assert.equal(drawn(fakeDoc({ pulses: [box({})] })), false, 'a skeleton is on screen');
   assert.equal(drawn(fakeDoc({ pulses: [box(null)] })), true, 'a skeleton in a hidden screen is not');
   assert.equal(drawn(fakeDoc({ pulses: [box({ top: 900, bottom: 1000 })] })), true,

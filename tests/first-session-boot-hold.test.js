@@ -38,10 +38,11 @@ const LANDING = read('frontend/src/features/auth/landing.tsx');
 const MAKE_FLAG = /const MAKE_FLAG = '([^']+)';/.exec(FIRST_SESSION)[1];
 const SNAPSHOT_KEY = /SESSION_SNAPSHOT_KEY: '([^']+)',/.exec(APP)[1];
 
-// The head's hold script, the one inline block that reads the make flag.
+// The head's hold script, the one inline block that sets the class (the
+// loading placeholder's only reads it).
 function holdScript() {
   const blocks = [...HEAD.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
-  const hold = blocks.filter((b) => b.includes('first-session-boot'));
+  const hold = blocks.filter((b) => b.includes("classList.add('first-session-boot')"));
   assert.equal(hold.length, 1, 'one inline script adds the hold');
   return hold[0];
 }

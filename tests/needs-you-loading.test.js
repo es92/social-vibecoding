@@ -38,46 +38,38 @@ const item = (id) => ({
   app: { slug: 'garden', name: 'Garden', icon_url: null, icon_emoji: null },
 });
 
-test('Needs you draws the shape it had last time, and a list when this device does not know', () => {
+test('Needs you draws the shape it had last time, and a card when this device does not know', () => {
   const { needsPlaceholder } = loadTsx(PAGE);
-  const last = (acts, votes) => ({ acts, votes });
-  assert.deepEqual(needsPlaceholder(last(null, null), null), { list: true, rows: null, flow: 'none' }, 'a first visit');
-  assert.deepEqual(needsPlaceholder(last(30, true), null), { list: true, rows: 30, flow: 'none' }, 'a list that fills the screen: nothing under it');
-  assert.deepEqual(needsPlaceholder(last(2, true), null), { list: true, rows: 2, flow: 'card' }, 'a short one, over a vote');
-  assert.deepEqual(needsPlaceholder(last(2, false), null), { list: true, rows: 2, flow: 'none' });
-  assert.deepEqual(needsPlaceholder(last(0, true), null), { list: false, rows: 0, flow: 'card' });
-  assert.deepEqual(needsPlaceholder(last(0, false), null), { list: false, rows: 0, flow: 'empty' });
+  assert.equal(needsPlaceholder({ votes: null }, null), 'card', 'a first visit');
+  assert.equal(needsPlaceholder({ votes: true }, null), 'card');
+  assert.equal(needsPlaceholder({ votes: false }, null), 'empty');
   // The votes counted in this visit are newer than what was kept.
-  assert.equal(needsPlaceholder(last(0, false), 3).flow, 'card');
-  assert.equal(needsPlaceholder(last(0, true), 0).flow, 'empty');
+  assert.equal(needsPlaceholder({ votes: false }, 3), 'card');
+  assert.equal(needsPlaceholder({ votes: true }, 0), 'empty');
 });
 
-test('what this device remembers of the page is two numbers, for one account', () => {
+test('what this device remembers of the page is one flag, for one account', () => {
   const kept = fakeWindow();
   const nav = loadTsx(NAV);
   const shape = loadTsx(SHAPE, { stubs: { '../nav/nav-store.js': nav } });
-  shape.keepNeedsShape(4, true);
+  shape.keepNeedsShape(true);
   assert.equal(kept.size, 0, 'nobody signed in: nothing kept');
   nav.navStore.set({ viewer: 'ada' });
-  shape.keepNeedsShape(4, true);
-  assert.deepEqual(JSON.parse(kept.get('usernode.needs-shape.v1')), { viewer: 'ada', acts: 4, votes: true });
-  assert.deepEqual(shape.keptNeedsShape(), { acts: 4, votes: true });
+  shape.keepNeedsShape(true);
+  assert.deepEqual(JSON.parse(kept.get('usernode.needs-shape.v1')), { viewer: 'ada', votes: true });
+  assert.deepEqual(shape.keptNeedsShape(), { votes: true });
   nav.navStore.set({ viewer: 'lin' });
-  assert.deepEqual(shape.keptNeedsShape(), { acts: null, votes: null });
-  kept.set('usernode.needs-shape.v1', '{"viewer":"lin","acts":"many"}');
-  assert.deepEqual(shape.keptNeedsShape(), { acts: null, votes: null }, 'an entry it cannot read is none');
+  assert.deepEqual(shape.keptNeedsShape(), { votes: null });
+  kept.set('usernode.needs-shape.v1', '{"viewer":"lin","votes":"many"}');
+  assert.deepEqual(shape.keptNeedsShape(), { votes: null }, 'an entry it cannot read is none');
 });
 
-test('the page says "caught up" only when this visit\'s reads found nothing', async () => {
+test('the page says "caught up" only when this visit\'s read found nothing', async () => {
   fakeWindow();
   const { WorkshopScreen, workshopController, workshopStore } = loadTsx(PAGE);
   const html = () => renderToHtml(createElement(WorkshopScreen, {}));
   let feed = [];
-  let workOk = true;
-  let hold = Promise.resolve();
   globalThis.fetch = async (url) => {
-    await hold;
-    if (String(url).startsWith('/api/ai/work')) return { ok: workOk, json: async () => ({ private: [], needs: [], next: [], waiting: [], live: [] }) };
     if (String(url).startsWith('/api/workshop/needs-feed')) return { ok: feed !== null, json: async () => ({ items: feed || [], max: 60 }) };
     return { ok: true, json: async () => ({ counts: {} }) };
   };
@@ -88,7 +80,7 @@ test('the page says "caught up" only when this visit\'s reads found nothing', as
   assert.match(html(), LOADING);
   assert.doesNotMatch(html(), EMPTY);
   await read;
-  assert.match(html(), EMPTY, 'both reads found nothing');
+  assert.match(html(), EMPTY, 'the read found nothing');
   assert.doesNotMatch(html(), LOADING);
 
   // Left, and opened again: the empty page of the last visit is not repeated
@@ -100,22 +92,14 @@ test('the page says "caught up" only when this visit\'s reads found nothing', as
   await read;
   assert.equal(workshopStore.get().feed.length, 1);
 
-  // A visit that left votes behind draws them again, with no placeholder in
-  // the list's place.
+  // The read failed: not "caught up".
   workshopController.close();
-  read = workshopController.open();
-  assert.doesNotMatch(html(), /data-needs-loading=""/);
-  await read;
-
-  // Nothing to vote on, and what else waits could not be read.
-  workshopController.close();
-  feed = [];
-  workshopStore.set({ feed: null, work: null });
-  workOk = false;
+  feed = null;
+  workshopStore.set({ feed: null });
   await workshopController.open();
   assert.match(html(), /data-needs-error=""/);
   assert.doesNotMatch(html(), EMPTY);
-  workOk = true;
+  feed = [];
   await workshopController.refreshNeeds();
   assert.match(html(), EMPTY, 'a later read that finds nothing says so');
   workshopController.close();
@@ -124,11 +108,11 @@ test('the page says "caught up" only when this visit\'s reads found nothing', as
 test('a first read that hangs does not hold the page once a later one has answered', async () => {
   fakeWindow();
   const { WorkshopScreen, workshopController, workshopStore } = loadTsx(PAGE);
-  workshopStore.set({ feed: [], work: { private: [], needs: [], next: [], waiting: [], live: [] } });
+  workshopStore.set({ feed: [] });
   let hang = true;
-  globalThis.fetch = (url) => (hang ? new Promise(() => {}) : Promise.resolve({
+  globalThis.fetch = () => (hang ? new Promise(() => {}) : Promise.resolve({
     ok: true,
-    json: async () => (String(url).startsWith('/api/ai/work') ? { private: [], needs: [], next: [], waiting: [], live: [] } : { items: [], max: 60, counts: {} }),
+    json: async () => ({ items: [], max: 60, counts: {} }),
   }));
   const html = () => renderToHtml(createElement(WorkshopScreen, {}));
   void workshopController.open();
@@ -136,26 +120,6 @@ test('a first read that hangs does not hold the page once a later one has answer
   hang = false;
   await workshopController.refreshNeeds();
   assert.match(html(), /data-needs-empty=""/);
-  workshopController.close();
-});
-
-test('the list a visit already drew stays when its next read fails', async () => {
-  fakeWindow();
-  const { workshopController, workshopStore } = loadTsx(PAGE);
-  let ok = true;
-  const work = { private: [], needs: [], next: [], waiting: [{ threadId: 5, number: 21 }], live: [] };
-  globalThis.fetch = async (url) => ({
-    ok: ok || !String(url).startsWith('/api/ai/work'),
-    json: async () => (String(url).startsWith('/api/ai/work') ? work : { items: [item(1)], max: 60, counts: {} }),
-  });
-  await workshopController.open();
-  const before = workshopStore.get().work;
-  assert.ok(before);
-  workshopController.close();
-  ok = false;
-  await workshopController.open();
-  assert.equal(workshopStore.get().work, before);
-  assert.equal(workshopStore.get().workError, true);
   workshopController.close();
 });
 

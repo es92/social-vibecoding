@@ -1,4 +1,5 @@
-import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 import { Button, buttonVariants } from '@/components/ui/button';
 import { BellIcon, CheckIcon } from '@/components/ui/icons';
@@ -10,7 +11,10 @@ import {
   claimAsk,
   openNotificationSettings,
   planAsk,
+  planAskNow,
+  primeAsks,
   recordAsk,
+  type AskContext,
   type StoreLink,
 } from './ask-state';
 import type { NotifyMoment } from './decide';
@@ -32,8 +36,13 @@ import type { NotifyMoment } from './decide';
  *   then, we'll email you" where email stands in for that moment.
  *
  * Renders nothing until the answers are read, from an effect: nothing of it
- * is in the prerendered shell, and nothing asks while a page draws. One card
- * per moment (claimAsk). Each answer is the account's
+ * is in the prerendered shell, and nothing asks while a page draws. Answers
+ * already read on this page put the card in the frame its moment is drawn in;
+ * otherwise it comes when they are read. `withPage` is for a card that stands
+ * in the middle of a page, where coming later would push down what somebody
+ * is reading: it is drawn with the page or, when its answers come after that
+ * page's first frame or could not be read, left out until the page is next
+ * drawn. One card per moment (claimAsk). Each answer is the account's
  * (POST /api/me/notification-asks), so a Not now holds on every device.
  *
  * On the made screen opened from Create, the ask in the app stays the modal
@@ -89,7 +98,15 @@ const TONE = {
   white: 'bg-white dark:bg-zinc-800',
 } as const;
 
-export function NotifyAsk({ moment, project = '', small = false, tone = 'plane', className = '' }: {
+/** How the card is drawn for what is known, or null for no card. */
+function cardFor(moment: NotifyMoment, { plan, links, os }: AskContext): { phase: Phase; email: boolean; links: StoreLink[]; phone: boolean } | null {
+  // The made screen's modal asks this one in the app.
+  if (plan.show === 'app' && moment !== 'app_building') return { phase: 'app', email: false, links: [], phone: false };
+  if (plan.show === 'web') return { phase: 'web', email: plan.email, links, phone: os !== null };
+  return null;
+}
+
+export function NotifyAsk({ moment, project = '', small = false, tone = 'plane', withPage = false, className = '' }: {
   moment: NotifyMoment;
   /** The project's name, for the moments that name it. */
   project?: string;
@@ -100,46 +117,80 @@ export function NotifyAsk({ moment, project = '', small = false, tone = 'plane',
    */
   small?: boolean;
   tone?: keyof typeof TONE;
+  /** Drawn in the page's first frame or not at all: see the top of this file. */
+  withPage?: boolean;
   /** Spacing from where it sits. */
   className?: string;
 }) {
-  const [phase, setPhase] = useState<Phase>('hidden');
-  const [email, setEmail] = useState(false);
+  // Answers already read are used in the first draw itself, so the card costs
+  // the page around it no second one.
+  const [first] = useState(() => {
+    const known = planAskNow(moment);
+    return known ? { moment, known, card: cardFor(moment, known) } : null;
+  });
+  const [phase, setPhase] = useState<Phase>(first?.card?.phase ?? 'hidden');
+  const [email, setEmail] = useState(first?.card?.email ?? false);
   const [settings, setSettings] = useState(false);
-  const [links, setLinks] = useState<StoreLink[]>([]);
-  const [phone, setPhone] = useState(false);
+  const [links, setLinks] = useState<StoreLink[]>(first?.card?.links ?? []);
+  const [phone, setPhone] = useState(first?.card?.phone ?? false);
   const [sheet, setSheet] = useState(false);
   const release = useRef<(() => void) | null>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     let live = true;
+    let frame = 0;
     const letGo = claimAsk(moment);
-    if (!letGo) return undefined;
+    if (!letGo) {
+      // This moment's card is up elsewhere.
+      setPhase('hidden');
+      return undefined;
+    }
     release.current = letGo;
-    void planAsk(moment).then((ctx) => {
-      if (!live) return;
-      const { plan } = ctx;
-      // The made screen's modal asks this one in the app.
-      if (plan.show === 'app' && moment !== 'app_building') {
-        setPhase('app');
-        return;
-      }
-      if (plan.show === 'web') {
-        setEmail(plan.email);
-        setLinks(ctx.links);
-        setPhone(ctx.os !== null);
-        setPhase('web');
-        return;
-      }
-      letGo();
-      release.current = null;
-    });
-    return () => {
-      live = false;
+    const giveUp = () => {
       letGo();
       release.current = null;
     };
-  }, [moment]);
+    const draw = (ctx: AskContext) => {
+      const card = cardFor(moment, ctx);
+      if (!card) {
+        giveUp();
+        return;
+      }
+      setEmail(card.email);
+      setLinks(card.links);
+      setPhone(card.phone);
+      setPhase(card.phase);
+    };
+    const drawn = first?.moment === moment ? first : null;
+    if (drawn) {
+      if (!drawn.card) giveUp();
+      // The phone's permission was read a moment before this: read it once
+      // more, and take the card away if it has been answered since.
+      if (drawn.card?.phase === 'app') {
+        void planAsk(moment).then(({ plan }) => {
+          if (!live || plan.show) return;
+          setPhase((was) => (was === 'app' ? 'hidden' : was));
+        });
+      }
+    } else if (withPage) {
+      // The page is laid out but not on the screen yet. An answer that comes
+      // before its first frame is still drawn in that frame.
+      frame = requestAnimationFrame(() => { frame = 0; giveUp(); });
+      void primeAsks().then(() => {
+        const known = live && frame ? planAskNow(moment) : null;
+        if (!known) return;
+        cancelAnimationFrame(frame);
+        flushSync(() => draw(known));
+      });
+    } else {
+      void planAsk(moment).then((ctx) => { if (live) draw(ctx); });
+    }
+    return () => {
+      live = false;
+      if (frame) cancelAnimationFrame(frame);
+      giveUp();
+    };
+  }, [moment, withPage, first]);
 
   const t = useMessages('notifications');
   if (phase === 'hidden') return null;

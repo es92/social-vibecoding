@@ -2283,13 +2283,15 @@
     // then fades the cover out over 150 ms (its own cap is 3 s). This is
     // the saying.
     //
-    // DRAWN means three things at once:
+    // DRAWN means four things at once:
     //   - the document is parsed and no boot hold is up (the head's
     //     `first-session-boot` and `language-pending` hide the body);
     //   - no skeleton is on screen in a screen root: no `.animate-pulse`
     //     placeholder inside a visible <main>, which is how Home's grid,
     //     its Discover and Challenges sections (features/home/panels/
     //     sections.tsx) and every SkeletonGroup draw "not yet";
+    //   - the loading placeholder of a page a link opened is off
+    //     (`data-page-placeholder` on <html>, frontend/src/head.html);
     //   - every image on screen in a screen root has finished (loaded or
     //     failed), so the challenge art is there when the cover lifts.
     // …and, inside the app, `env(safe-area-inset-top)` is no longer 0. The
@@ -2322,6 +2324,7 @@
         const root = doc.documentElement;
         if (root && root.classList && (root.classList.contains('first-session-boot')
             || root.classList.contains('language-pending'))) return false;
+        if (root && root.hasAttribute && root.hasAttribute('data-page-placeholder')) return false;
         const vw = Number(win && win.innerWidth) || 0;
         const vh = Number(win && win.innerHeight) || 0;
         const onScreen = (el) => {

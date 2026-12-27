@@ -23,6 +23,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { loadTsx, renderToHtml, createElement } = require('./lib/render-tsx');
+const { message } = require('./lib/platform-i18n');
 
 const ROOT = path.join(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
@@ -68,6 +69,24 @@ test('the Workshop\'s panel is its chrome around the host, and nothing else draw
   };
   walk('frontend/src');
   assert.deepEqual(drawers.sort(), [HOST]);
+});
+
+test('until its page has drawn itself, the host shows the thread\'s loading placeholder, with the title when it is known', () => {
+  // 26 Dec 2026: a tapped row opened a blank sheet, though the row had said
+  // what it was. The title is the view's, else the one AppView's lists hold.
+  const { ThreadHost } = loadTsx(HOST);
+  const drawn = (props) => renderToHtml(createElement(ThreadHost, {
+    item: { kind: 'proposal', id: 7 }, surface: 'topic', className: 'dev-ws-side-body', pageClassName: 'dev-ws-side-page', onClose() {}, ...props,
+  }));
+  const said = (html) => /<b class="page-ph-thread-title">([^<]*)<\/b>/.exec(html)?.[1];
+  const loading = (html) => /<div class="sr-only" role="status">([^<]*)<\/div>/.exec(html)?.[1];
+  assert.equal(said(drawn({ title: 'Bigger buttons' })), 'Bigger buttons');
+  assert.equal(said(drawn({})), '', 'not known: a shape in its place');
+  assert.equal(loading(drawn({})), message('agent:sidePanel.thread.loading'), 'and it is said to be loading');
+  global.window = { AppView: { _knownTitle: (kind, id) => (kind === 'proposal' && id === 7 ? 'From the list' : null) } };
+  try { assert.equal(said(drawn({})), 'From the list'); } finally { delete global.window; }
+  assert.match(drawn({}), /data-thread-placeholder="" data-steps=""/);
+  assert.doesNotMatch(drawn({ item: { kind: 'gov', id: 7 } }), /data-steps/, 'a decision has no steps');
 });
 
 test('the host opens the page through AppView, claims the one host, and closes both on its way out', () => {

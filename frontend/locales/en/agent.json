@@ -615,6 +615,10 @@
     "text": "Open in workshop",
     "description": "The second row of the ⋯ menu in the heading beside the AI tab's page: leaves the AI tab and opens the project's Workshop, with this request, change or decision open in the panel beside its list. 'Workshop' is the name the project's own page gives that place; keep the word sentence-cased as here."
   },
+  "sidePanel.thread.loading": {
+    "text": "Loading this thread",
+    "description": "Read out by screen readers while a request's, a change's or a decision's page is loading beside or over a list (All workshop threads, or a project's Workshop). On screen its placeholder is drawn: the thread's title, when the row that was pressed had it, over grey shapes."
+  },
   "sidePanel.thread.failed.title": {
     "text": "Couldn't open this thread",
     "description": "Title of the message shown in place of a request's, a change's or a decision's page when that page could not be opened, in the column beside All workshop threads' list and in the panel beside a project's Workshop list. A line under it says why; a button tries again or leads back to the list."

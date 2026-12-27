@@ -13,6 +13,7 @@ import { type ReactNode } from 'react';
 
 import { PLANE_CARD } from '@/components/ui/grouped-list';
 import { CheckIcon } from '@/components/ui/icons';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useMessages } from '../../lib/i18n/react';
 
 interface ImpactFigure {
@@ -44,6 +45,25 @@ export interface ImpactView {
   figures: ImpactFigure[];
   weeks: ImpactWeek[];
   milestones: ImpactMilestone[];
+}
+
+/**
+ * The card while it is read (./profile-view.tsx): its name, and at the
+ * height it has with figures in it a bar for each figure and each milestone.
+ */
+export function ImpactPlaceholder(): ReactNode {
+  const t = useMessages('profile');
+  return (
+    <section id="profile-impact" className={`${PLANE_CARD} h-[26.3125rem] p-4 mb-2`}>
+      <h2>{t('profile:impact.title')}</h2>
+      <div className="mt-3 flex h-[4.875rem] items-center justify-around border-y border-[color:var(--ed-rule)]" aria-hidden="true">
+        {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-5 w-8" />)}
+      </div>
+      <div className="mt-[8.875rem] flex flex-col gap-[2.125rem] border-t border-[color:var(--ed-rule)] pt-4" aria-hidden="true">
+        {[0, 1, 2].map((i) => <Skeleton key={i} shape="muted" className="w-32" />)}
+      </div>
+    </section>
+  );
 }
 
 export function ImpactCard({ impact }: { impact: ImpactView | null }): ReactNode {

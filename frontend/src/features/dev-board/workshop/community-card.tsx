@@ -91,6 +91,7 @@ import { RichMessage, useMessages } from '../../../lib/i18n/react';
 import { listText, t as translate } from '../../../lib/i18n/runtime';
 import { offerJoin, registerJoinAnchor } from '../../../lib/join-required';
 import { AppIconContent, appIconKind } from '../../apps/app-card-view';
+import { primeAsks } from '../../notify-ask/ask-state';
 import { askToVerifyForPublic, identityNeededHere } from '../../auth/verify-identity';
 import { invitedByLine, joinByInvite, useInviteOffer, type InviteJoin, type InviteOffer } from './invite-offer';
 import { hubShot, hubShotPayload } from './hub-shot';
@@ -548,6 +549,16 @@ export function reloadCommunity(slug: string, inspect = false): Promise<void> {
 }
 
 /**
+ * Ask for `slug`'s record as its page is opened (public/js/app.js
+ * navigateToApp), not once the page has mounted: the Hub and the Workshop
+ * hold their placeholder for it (communityPending), and asked for last it
+ * waited behind the board's ten reads. The page's own mount shares it.
+ */
+export function prefetchCommunity(slug: string | null): void {
+  if (slug && !communities.has(slug) && !inflight.has(slug)) void reloadCommunity(slug);
+}
+
+/**
  * The record already read for `slug`, or null, without asking for one: for a
  * caller outside React (the chat's `#name` links, ./place-store.ts).
  */
@@ -603,6 +614,10 @@ export function useCommunity(slug: string): CommunityPayload | null {
     listeners.add(bump);
     return () => { listeners.delete(bump); };
   }, []);
+  // Just ahead of the record the hub is drawn with: what decides whether the
+  // hub has its notification card, so both are known when it is drawn
+  // (../../notify-ask/community-ask.tsx).
+  useLayoutEffect(() => { if (slug) void primeAsks(); }, [slug]);
   // Before the first paint, so a hub with no record yet draws its skeleton
   // rather than a draft of itself (ONE DRAW, NOT TWO, communityPending).
   useLayoutEffect(() => {

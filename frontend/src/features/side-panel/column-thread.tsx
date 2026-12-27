@@ -38,6 +38,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { changePageUnanswered, prefetchChangePage } from '../dev-board/topic/thread-items';
 import type { ThreadFailure } from '../thread-host/read-failure';
 import { ThreadFailed } from '../thread-host/thread-failed';
+import { ThreadLoading } from '../page-placeholder/page-placeholder';
 import { ThreadHost, type ThreadProject, type ThreadRef } from '../thread-host/thread-host';
 import { useMessages } from '../../lib/i18n/react';
 import { close } from './controller';
@@ -100,7 +101,7 @@ export function ColumnThreadFailed({ failure, onRetry }: { failure: ThreadFailur
   );
 }
 
-export function ColumnThread({ thread }: { thread: NativeThread }): ReactNode {
+export function ColumnThread({ thread, title = null }: { thread: NativeThread; title?: string | null }): ReactNode {
   const t = useMessages('agent');
   const [ready, setReady] = useState<Ready | ThreadFailure | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -121,7 +122,15 @@ export function ColumnThread({ thread }: { thread: NativeThread }): ReactNode {
     });
     return () => { live = false; };
   }, [thread.slug, thread.kind, thread.id, thread.pr, attempt]);
-  if (!ready) return null;
+  // The thread's shape while its project and its id are read, as the host
+  // draws it while the thread itself is.
+  if (!ready) {
+    return (
+      <div className="dev-ws-side-body side-panel-thread">
+        <ThreadLoading title={title} steps={thread.kind !== 'gov'} />
+      </div>
+    );
+  }
   if (typeof ready === 'string') return <ColumnThreadFailed failure={ready} onRetry={() => setAttempt((n) => n + 1)} />;
   return (
     <ThreadHost
@@ -133,6 +142,7 @@ export function ColumnThread({ thread }: { thread: NativeThread }): ReactNode {
       pageClassName="dev-ws-side-page"
       onClose={close}
       back={{ label: t('agent:sidePanel.thread.failed.back'), onBack: close }}
+      title={title}
     />
   );
 }

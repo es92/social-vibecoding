@@ -74,6 +74,7 @@ function factLine(parts) {
  * @property {boolean} open      — the #profile route is active
  * @property {any} data          — { ranking, summary, ownerPublicProfile, season }
  * @property {any} user          — a snapshot of App.user, taken by the controller
+ * @property {string|null} target — whose page this is, by username; null is your own
  * @property {string|null} pendingAvatarUrl — object URL of a staged photo
  * @property {boolean} pendingRemove        — the staged change is a deletion
  * @property {{url: string, width: number, height: number}|null} cropSource
@@ -97,6 +98,7 @@ export const profileStore = createStore(/** @type {ProfileState} */ ({
   open: false,
   data: null,
   user: null,
+  target: null,
   pendingAvatarUrl: null,
   pendingRemove: false,
   cropSource: null,
@@ -259,7 +261,9 @@ export function identityView(state) {
     ? `@${u.username}` : null;
   const facts = [];
   if (handle) facts.push(handle);
-  const since = summary ? memberSinceLabel(summary.memberSince) : null;
+  // The account's own day, the one the summary reports: known while the
+  // summary is still being read.
+  const since = memberSinceLabel(summary ? summary.memberSince : u.createdAt);
   if (since) facts.push(since);
   const apps = summary ? Number(summary.apps) || 0 : 0;
   if (apps > 0) facts.push(t('profile:identity.apps', { count: apps }));
@@ -882,26 +886,59 @@ export function impactView(summary) {
 }
 
 /**
+ * Whether a page is somebody else's, seen by a signed-in viewer with platform
+ * access: who may report, message or befriend the person on it.
+ * No self-report, no report from a signed-out or access-less visitor —
+ * and the same for Message: Messages is a signed-in, admitted surface,
+ * and you do not message yourself. The handle comparison ignores case,
+ * as the username directory does.
+ */
+function seesAnother(user, username) {
+  const viewer = user || {};
+  return !!viewer.username
+    && viewer.hasPlatformAccess !== false
+    && String(viewer.username).toLowerCase() !== String(username || '').toLowerCase();
+}
+
+/** Your own page, from what has been read (`d`), or from the account alone. */
+function ownView(state, d, now) {
+  return {
+    kind: 'own',
+    identity: identityView(state),
+    completion: completionView(state.user),
+    publicControls: publicControlsView(state),
+    stats: statsView(d.summary || null),
+    activity: activityView(d.summary || null),
+    impact: impactView(d.summary || null),
+    weekShare: shareWeekView(d.summary || null, d.ownerPublicProfile || null),
+    rows: moreRowsView(d),
+    friends: friendsView(d.friends || null, now),
+    feedback: feedbackListView(d.feedback || null, now),
+  };
+}
+
+/**
  * The whole screen, as one discriminated view. `empty` is the initial value and
  * the only one the prerender pass can produce.
+ *
+ * While its reads are out, your own page is already `own`, with `pending`
+ * set: the account says who you are, and the parts the reads fill are drawn
+ * as loading placeholders in their own places. Somebody else's page is
+ * `loading`, with whether the viewer will be offered Message on it.
  */
 export function buildProfileView(state, now = Date.now()) {
   if (!state.open) return { kind: 'empty' };
   const d = state.data;
-  if (!d) return { kind: 'loading' };
+  if (!d) {
+    return state.target
+      ? { kind: 'loading', other: seesAnother(state.user, state.target) }
+      : { ...ownView(state, {}, now), pending: true };
+  }
   if (d.signedOut) return { kind: 'signedOut' };
   if (d.error) return { kind: 'error' };
   if (d.publicNotFound) return { kind: 'publicNotFound' };
   if (d.publicProfile) {
-    const viewer = state.user || {};
-    // Someone else's page, seen by a signed-in viewer with platform access.
-    // No self-report, no report from a signed-out or access-less visitor —
-    // and the same for Message: Messages is a signed-in, admitted surface,
-    // and you do not message yourself. The handle comparison ignores case,
-    // as the username directory does.
-    const other = !!viewer.username
-      && viewer.hasPlatformAccess !== false
-      && String(viewer.username).toLowerCase() !== String(d.publicProfile.username || '').toLowerCase();
+    const other = seesAnother(state.user, d.publicProfile.username);
     // #2386: the viewer's own relationship with this person, as the payload
     // carried it. Drawn only where Message is — someone else's page, seen by
     // a signed-in viewer with access — and only when the server sent one.
@@ -919,17 +956,5 @@ export function buildProfileView(state, now = Date.now()) {
     };
   }
 
-  return {
-    kind: 'own',
-    identity: identityView(state),
-    completion: completionView(state.user),
-    publicControls: publicControlsView(state),
-    stats: statsView(d.summary || null),
-    activity: activityView(d.summary || null),
-    impact: impactView(d.summary || null),
-    weekShare: shareWeekView(d.summary || null, d.ownerPublicProfile || null),
-    rows: moreRowsView(d),
-    friends: friendsView(d.friends || null, now),
-    feedback: feedbackListView(d.feedback || null, now),
-  };
+  return ownView(state, d, now);
 }

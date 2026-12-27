@@ -48,12 +48,13 @@
  * block gives way to it.
  */
 
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import { useMessages } from '../../lib/i18n/react';
 import { callAppView } from '../dev-board/card/fold';
 import { DetailSlot } from '../detail/detail-slot';
 import type { DetailSurface } from '../ai/detail';
+import { ThreadLoading } from '../page-placeholder/page-placeholder';
 import { claimThreadHost } from './host-actions';
 import { useThreadReadFailure } from './read-failure';
 import { ThreadFailed, type ThreadFailedBack } from './thread-failed';
@@ -93,11 +94,55 @@ export interface ThreadHostProps {
   project?: ThreadProject | null;
   /** The view's way back to its list, under a thread that could not be opened. */
   back?: ThreadFailedBack | null;
+  /** What the row that was pressed called it, for the placeholder; else AppView's lists are asked. */
+  title?: string | null;
 }
 
-export function ThreadHost({ item, surface, className, pageClassName, onClose, project, back = null }: ThreadHostProps): ReactNode {
+/**
+ * The placeholder's limit: a page's reads are given up after 15 s
+ * (../../lib/read-timeout.ts) and the host then says so. Past this it goes
+ * whatever happened.
+ */
+export const PLACEHOLDER_LIMIT_MS = 20_000;
+
+/**
+ * The thread's loading placeholder, over the page's host until the page has
+ * drawn its title. Until then the host was a blank sheet.
+ *
+ * AppView mounts the page into the host once its reads are in, and the head's
+ * words come last, through a portal of their own. So the host's own content
+ * is watched rather than AppView: the observer is called before the browser
+ * paints, and the placeholder goes in the frame the page is drawn.
+ */
+function ThreadOpening({ title, steps }: { title: string | null; steps: boolean }): ReactNode {
+  const root = useRef<HTMLDivElement>(null);
+  const [drawn, setDrawn] = useState(false);
+  useLayoutEffect(() => {
+    const host = root.current?.parentElement;
+    if (!host) return undefined;
+    const done = () => {
+      watch.disconnect();
+      window.clearTimeout(limit);
+      setDrawn(true);
+    };
+    const look = () => {
+      if (host.querySelector('#dev-topic-thread .dev-request-bar .messages-thread-name')?.textContent?.trim()) done();
+    };
+    const watch = new MutationObserver(look);
+    const limit = window.setTimeout(done, PLACEHOLDER_LIMIT_MS);
+    watch.observe(host, { childList: true, characterData: true, subtree: true });
+    look();
+    return () => { watch.disconnect(); window.clearTimeout(limit); };
+  }, []);
+  return drawn ? null : <ThreadLoading rootRef={root} title={title} steps={steps} />;
+}
+
+export function ThreadHost({ item, surface, className, pageClassName, onClose, project, back = null, title = null }: ThreadHostProps): ReactNode {
   const t = useMessages('project');
   const failure = useThreadReadFailure(item.kind, item.id);
+  // The placeholder a thread's link was opened with (window.PagePlaceholder,
+  // ../../head.html) is this host's own from here.
+  useLayoutEffect(() => { (window as any).PagePlaceholder?.drop?.('thread panel'); }, []);
   // Mount the page once the host is in the document, and take it down with
   // the host (or before the next item's).
   //
@@ -155,6 +200,13 @@ export function ThreadHost({ item, surface, className, pageClassName, onClose, p
     <div className={className}>
       {failure ? <ThreadFailed className="thread-host-failed" failure={failure} onRetry={askAgain} back={back} /> : null}
       <div key={`${item.kind}:${item.id}`} id="dev-topic-thread" className={pageClassName} hidden={!!failure} />
+      {failure ? null : (
+        <ThreadOpening
+          key={`opening:${item.kind}:${item.id}`}
+          title={title || (callAppView('_knownTitle', item.kind, item.id) as string | null)}
+          steps={item.kind !== 'gov'}
+        />
+      )}
       {/* #4875, #6230: the detail column's slot. In halves the page and
           the plan share the host; where the view's room holds them side by
           side, they stand side by side. React owns it

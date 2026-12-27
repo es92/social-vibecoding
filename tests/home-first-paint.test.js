@@ -673,6 +673,22 @@ test('the browser entry applies it in the same task as hydration, committed by f
   assert.ok(hydrate !== -1 && nav > hydrate, 'after hydration matched the prerender, never before it');
 });
 
+test('signing out takes the projects this device kept with it, a private one\'s description included', () => {
+  const app = read('public', 'js', 'app.js');
+  const from = app.indexOf('\n  _dropCachedSession(');
+  const method = app.slice(from, app.indexOf('\n  },', from) + 5);
+  const list = JSON.stringify({ viewer: 'ada', list: ['secret'], info: { secret: { slug: 'secret', name: 'Private plans', audience: 'invited', about: 'Nobody else\'s business' } } });
+  const after = (options) => {
+    const localStorage = fakeStorage({ 'communityScopeList:v1': list, 'communityScopeInfo:v1': '{"slug":"secret","name":"Private plans"}' });
+    const sandbox = { localStorage, window: {}, navigator: {} };
+    vm.runInNewContext(`App = { clearSessionSnapshot() {}, _forgetWorkshopView() {}, _rawDoLink() { return null; }, ${method} };`, sandbox);
+    sandbox.App._dropCachedSession(options);
+    return [localStorage.getItem('communityScopeList:v1'), localStorage.getItem('communityScopeInfo:v1')];
+  };
+  assert.deepEqual(after(), [null, null], 'a sign-out, and an answer that says another account is signed in');
+  assert.equal(after({ keepUnsent: true })[0], list, 'a new token for the same session keeps the list, which says whose it is');
+});
+
 test('the sidebar\'s communities come back from this device, for the same viewer only, without counts', async () => {
   const nav = loadTsx(NAV_STORE);
   const load = () => loadTsx(SCOPE, { stubs: { '../nav/nav-store.js': nav } });
@@ -680,7 +696,7 @@ test('the sidebar\'s communities come back from this device, for the same viewer
   globalThis.window = { localStorage: storage, location: { search: '' }, setTimeout, clearTimeout };
   const apps = [
     { slug: 'recipes', name: 'Recipe Box', icon_url: '/app-icons/aa', is_member: true, last_active_at: '2026-10-19T10:00:00Z' },
-    { slug: 'chores', name: 'Chores', icon_emoji: '🧹', is_member: true, last_active_at: '2026-10-18T10:00:00Z' },
+    { slug: 'chores', name: 'Chores', icon_emoji: '🧹', is_member: true, last_active_at: '2026-10-18T10:00:00Z', first_version_line: 'building', audience: 'invited', manifest_snapshot: { description: ' Who does\n\twhat,\r\n and "when" \\ 🧹 ' } },
   ];
   globalThis.fetch = async (url) => ({
     ok: true,
@@ -695,6 +711,25 @@ test('the sidebar\'s communities come back from this device, for the same viewer
   assert.equal(kept.info.recipes.name, 'Recipe Box');
   assert.equal('owedCount' in kept.info.recipes || 'needs' in kept.info.recipes || 'owed' in kept.info.recipes, false,
     'the votes owed are not kept: a number is never shown before it is read');
+  // What the Hub's loading placeholder draws its banner from (head.html).
+  assert.deepEqual([kept.info.chores.firstVersion, kept.info.chores.about], ['building', 'Who does what, and "when" \\ 🧹'],
+    'the words on one line, whatever breaks they were written with');
+  assert.equal('firstVersion' in kept.info.recipes || 'about' in kept.info.recipes, false, 'nothing said of a project without them');
+  // No more of a long one than the banner's two lines hold, and no half of a character.
+  apps[1].manifest_snapshot.description = '🧹'.repeat(4000);
+  await first.loadCommunities(true);
+  assert.equal(JSON.parse(storage.getItem('communityScopeList:v1')).info.chores.about, '🧹'.repeat(300));
+  // The chosen community's own copy does not say whose it is: no description in it.
+  first.communityScopeStore.set({ slug: 'chores' });
+  await first.loadCommunities(true);
+  const chosen = JSON.parse(storage.getItem('communityScopeInfo:v1'));
+  assert.deepEqual([chosen.slug, 'about' in chosen], ['chores', false]);
+  first.communityScopeStore.set({ slug: null });
+  delete apps[1].first_version_line;
+  delete apps[1].manifest_snapshot;
+  await first.loadCommunities(true);
+  const later = JSON.parse(storage.getItem('communityScopeList:v1')).info.chores;
+  assert.equal('firstVersion' in later || 'about' in later, false, 'gone with the read that no longer says them');
 
   // A cold document: the tab bar's effect hydrates first, naming nobody;
   // the snapshot's viewer follows in the same task.

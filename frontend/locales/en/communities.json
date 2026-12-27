@@ -231,14 +231,6 @@
     "text": "Nothing is waiting on your vote in {{project}}.",
     "description": "Shown on one project's own Needs you page when nothing in that project is waiting for this person: no proposal, competing change, question or group decision. {{project}} is the project's name. Other projects may still have votes waiting, so it speaks for this project only."
   },
-  "reel.act.title": {
-    "text": "Waiting on you to act",
-    "description": "Small-caps heading on the Needs you page, over a list of things waiting on the person that are not votes or questions, such as a request waiting on setup outside the app or a plan to OK."
-  },
-  "reel.act.label": {
-    "text": "Waiting on you to act",
-    "description": "Accessible name of the grouped list under the \"Waiting on you to act\" heading on the Needs you page, where each row opens its request, change or thread."
-  },
   "reel.caughtUp.title": {
     "text": "You're all caught up",
     "description": "Heading of a project's own Needs you page, or of Needs you's own page across every project, when nothing waits for this person (the Standard (WIP) look). Good news, said plainly."

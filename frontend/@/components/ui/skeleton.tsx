@@ -64,6 +64,16 @@ export function Skeleton({ className, shape, ...props }: SkeletonProps) {
 }
 
 /**
+ * A bar standing in for words, inside the line they will be written in. The
+ * line keeps the height its own type gives it, so a row or a heading drawn
+ * with one is the size it is with its words. A span, because it goes where
+ * words go: a heading, a paragraph, a row's title.
+ */
+export function SkeletonText({ className, shape, ...props }: React.HTMLAttributes<HTMLSpanElement> & VariantProps<typeof skeleton>) {
+  return <span className={cn(skeleton({ shape }), 'inline-block max-w-full align-middle', className)} {...props} />;
+}
+
+/**
  * The wrapper: one clock for the pulse, one label for assistive tech, and
  * `aria-hidden` over the geometry so the label is all that is announced.
  */

@@ -14,6 +14,13 @@ import { NotifyAsk } from './notify-ask';
  *
  * Held while a first-session tour is on screen, so it comes up as the walk
  * ends rather than under its last card.
+ *
+ * It stands between the hub's banner and everything else on the hub, so it is
+ * in the hub's first frame or not in that hub at all (NotifyAsk `withPage`).
+ * What decides it is asked for just before the hub can be drawn: once the
+ * project's board is read (AppView._fetchDevData) or just ahead of its record
+ * (../dev-board/workshop/community-card.tsx useCommunity), whichever comes
+ * first. A hub never waits for it.
  */
 
 /** services/group-channel-notify.js: the size at which a group's chat rings everyone. */
@@ -37,5 +44,5 @@ export function ringsEveryone(data: Pick<CommunityAskData, 'audience' | 'member_
 export function CommunityAsk({ data, name }: { data: CommunityAskData | null | undefined; name: string }) {
   const touring = useTourRunning();
   if (!data || !data.is_member || data.is_creator || touring) return null;
-  return <NotifyAsk moment="community" project={data.shelf?.name || data.name || name} small={ringsEveryone(data)} />;
+  return <NotifyAsk moment="community" project={data.shelf?.name || data.name || name} small={ringsEveryone(data)} withPage />;
 }

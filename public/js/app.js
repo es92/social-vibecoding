@@ -288,6 +288,16 @@ const App = {
     // …and the Workshop view the tab returns to (#2776), which names the
     // previous account's app and card in the same way.
     App._forgetWorkshopView();
+    // …and the projects this account is in (frontend/src/features/workshop/
+    // community-scope.ts): their names, icons and descriptions, private ones
+    // included. The list says whose it is and is drawn for nobody else, so it
+    // stays while only the session token has changed.
+    if (!keepUnsent) {
+      try {
+        localStorage.removeItem('communityScopeList:v1');
+        localStorage.removeItem('communityScopeInfo:v1');
+      } catch (err) { /* nothing kept, or no storage at all */ }
+    }
     // …and a one-shot Suggest link this account was holding (#7881,
     // _bindDoLink): it must not open for the next account on this tab. One
     // held signed out, for the sign-in it is waiting through, stays, and so
@@ -1013,6 +1023,7 @@ const App = {
     }
     App.user = null;
     App._syncViewer();
+    window.PagePlaceholder?.drop?.();
     window.UsernodeReact?.appOpenings?.setUser?.(null, true);
     window.UITelemetry?.clearUser?.();
     if (nativeBoundary) await nativeBoundary;
@@ -6607,8 +6618,13 @@ const App = {
   // by the one caller that knows it is one (the tab bar's Home click, and
   // resumeWorkshopView for the Workshop's), and resolves exactly as a press
   // on any other tab does: a cut, on the rail and on the phone's bar alike.
+  //
+  // A page a link opens is a cut too: its loading placeholder is on screen
+  // already (window.PagePlaceholder), and a transition faded that out and in
+  // again.
   _entryTransition(preferred, screenEl, viaTab) {
-    if (viaTab || App._isRailSwitch(preferred, screenEl)) preferred = 'none';
+    const drawn = typeof window !== 'undefined' && !!window.PagePlaceholder?.up?.();
+    if (viaTab || drawn || App._isRailSwitch(preferred, screenEl)) preferred = 'none';
     else if ((preferred === 'push' || preferred === 'pop') && App._isPhoneLayout()) preferred = 'none';
     if (screenEl && screenEl.setAttribute) screenEl.setAttribute('data-entered', preferred);
     return preferred;
@@ -6702,6 +6718,7 @@ const App = {
   // outgoing one" — usernode-native/v1/native.js).
   _showOnlyScreen(revealId, keepAlso) {
     window.UsernodeBrowserScroll?.capture();
+    App._placeholderOver?.(revealId);
     const keep = keepAlso || [];
     // #3618: where the running app is drawn, read while it still is, for the
     // stand-in that shrinks into its Resume control once it is parked (see
@@ -9245,6 +9262,20 @@ const App = {
     return !!(await window.UsernameFirstRun?.askForPublic?.());
   },
 
+  // The page a project's route opens, for its loading placeholder: the thread
+  // an item's address left for the Workshop, the Hub or the Workshop. Null for
+  // a place with no shape of its own.
+  _placeholderPage(slug, route) {
+    if (route.tab !== 'dev' || (route.subTab || 'forum') !== 'forum') return null;
+    try {
+      const left = AppView._resumedPanel;
+      if (left && left.slug === slug) return { page: 'thread', slug, steps: left.ref.kind !== 'gov' };
+      const place = AppView._workshopTab(slug);
+      if (place === 'status' || place === 'settings') return { page: 'hub', slug };
+      return place === 'all' || place === 'workshop' ? { page: 'workshop', slug } : null;
+    } catch (_) { return null; }
+  },
+
   // navigateToApp for a provisional handle: the ask first, then the same
   // navigation, marked as asked. Its own function so navigateToApp reads
   // everything it reads synchronously (the tab press) before any await.
@@ -9391,7 +9422,12 @@ const App = {
     // already have mounted this visit's board — which the callback would then
     // tear down. The view is still hidden here, so nothing painted changes.
     const staleDev = initialRoute.tab === 'dev' && !App._isScreenVisible('app-view');
+    // The page's shape from the frame the view is shown in, not a blank page
+    // until its reads are in (window.PagePlaceholder, frontend/src/head.html).
+    // Not on a tab press, which keeps the screen it leaves until then (below).
+    const shape = staleDev && !viaTab ? App._placeholderPage(slug, initialRoute) : null;
     const enter = () => PlatformUI.transition(() => {
+      if (shape) window.PagePlaceholder?.show?.(shape);
       App._setScreenVisible('app-view', true);
       // The bar leaves WITH the app arriving, not after it. `after` below
       // runs _showOnlyScreen, which would sync it a transition later — and
@@ -9467,10 +9503,21 @@ const App = {
     // instead of after a chain of reads. The page takes these answers as its
     // own when it mounts (`prefetchChangePage` / `prefetchThread`).
     if (initialRoute.tab === 'dev') {
-      const pre = initialRoute.ref;
+      // An item's own address leaves its row for the Workshop it opens in
+      // (_leaveTopicForWorkshop), so the item is there and not in the route.
+      // Only a change's is read from there: its page draws from that read. A
+      // request's head comes with the project's lists, and its replies, asked
+      // for first, would hold one of the few connections those need.
+      const left = AppView._resumedPanel;
+      const pre = initialRoute.ref || (left && left.slug === slug && left.ref.kind === 'proposal' ? left.ref : null);
       try {
         if (pre && pre.kind === 'proposal' && pre.pr) {
-          window.UsernodeReact?.devBoard?.prefetchChangePage?.(slug, Number(pre.pr));
+          // Its answer names the change's own id, which where the change's page
+          // is (AppView._requestHomeOf) is asked by: asked now, not once the
+          // Workshop's panel is open.
+          window.UsernodeReact?.devBoard?.prefetchChangePage?.(slug, Number(pre.pr))?.then?.((page) => {
+            if (page && App.currentApp === slug) AppView._requestHomeOf?.(page.sessionId);
+          });
         } else if (pre && pre.kind === 'issue' && pre.id) {
           // The request's own row and its thread, both beside the app's read.
           window.UsernodeReact?.devBoard?.prefetchThread?.(slug, Number(pre.id));
@@ -9487,6 +9534,15 @@ const App = {
       promise: fromProject && initialRoute.tab === 'dev' ? Promise.resolve(opened).catch(() => false) : opened,
     };
     App._appLoad = load;
+    // The record its Hub and Workshop wait for, beside the project's own. Not
+    // under a request or a change: their head waits for other reads, and the
+    // list drawn earlier behind it only held a slow phone up.
+    if (initialRoute.tab === 'dev' && (initialRoute.subTab || 'forum') === 'forum') {
+      const over = AppView._resumedPanel;
+      if (!over || over.slug !== slug || over.ref.kind === 'gov') {
+        try { window.UsernodeReact?.devBoard?.prefetchCommunity?.(slug); } catch (_) { /* the page asks itself */ }
+      }
+    }
     try {
       // A TAB PRESS REVEALS A PAINTED PAGE (#2880). Revealed at once, as an
       // app launch is, #app-view went on screen EMPTY: nothing draws into
@@ -9510,6 +9566,12 @@ const App = {
         reveal();
       }
       await load.promise;
+    } catch (err) {
+      // The connection failed. Under a link's placeholder the page goes on to
+      // say so, with Try again (AppView._renderAppUnavailable), where it was
+      // blank until a check reloaded it (frontend/src/lib/boot-recovery.ts).
+      if (App.currentApp !== slug || !window.PagePlaceholder?.up?.()) throw err;
+      console.warn('[app] could not read the project:', err && err.message);
     } finally {
       if (App._appLoad === load) App._appLoad = null;
       // #7881: an open that did not confirm the app owes a link nothing.
@@ -10382,6 +10444,10 @@ App._applyBootScreen = function _applyBootScreen() {
     signedIn = !!App.readSessionSnapshot();
     target = App._bootScreenFor(location.hash, location.pathname, signedIn);
   } catch (err) { return; }
+  // The placeholder the head drew for this address (window.PagePlaceholder)
+  // stays while the page it stands for is the one coming, beside the sidebar
+  // as it stands now that it is parsed.
+  App._placeholderOver?.(target || 'home-screen');
   // THE SIDEBAR FIRST, on every address, Home's included: from 768px to
   // 1023px it is its strip from this paint (_foldBootRail), not from
   // hydration's, and the List's room below is measured beside it as it
@@ -10419,6 +10485,7 @@ App._applyBootScreen = function _applyBootScreen() {
     try { App._drawBootNeeds(frag); } catch (err) { /* hydration draws them */ }
   }
   try { App._drawBootChrome(target, frag, location.pathname); } catch (err) { /* the router draws it */ }
+  try { window.PagePlaceholder?.parsed?.(); } catch (err) { /* it keeps the widths it started with */ }
   // The tab bar's cold-boot answer, published for the same reason the screen
   // roots' is: a bar that paints on a deep link into an app and is taken away
   // by the router a moment later is a flash on the route people arrive on
@@ -10445,6 +10512,23 @@ App._applyBootScreen = function _applyBootScreen() {
   if ((running && !railStays) || target.startsWith('auth-')) {
     App.Visibility.publish('platform-tabs', false);
   }
+};
+
+/**
+ * THE LOADING PLACEHOLDER GOES WITH ITS PAGE. The head draws one for the page
+ * an address opens (window.PagePlaceholder, frontend/src/head.html), and the
+ * page takes it off as it draws itself. When the address turns out to lead
+ * somewhere else (no access, signed out, sent to another page), the screen
+ * that is shown instead takes it off here: called with every root the boot
+ * step and the router reveal.
+ */
+App._PLACEHOLDER_SCREEN = { messages: 'messages-screen', settings: 'settings-screen' };
+App._placeholderOver = function _placeholderOver(screen) {
+  try {
+    const placeholder = typeof window !== 'undefined' ? window.PagePlaceholder : null;
+    const page = placeholder && placeholder.up();
+    if (page && (App._PLACEHOLDER_SCREEN[page] || 'app-view') !== screen) placeholder.drop();
+  } catch (err) { /* its own timer takes it off */ }
 };
 
 /**

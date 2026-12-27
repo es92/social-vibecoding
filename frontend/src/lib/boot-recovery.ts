@@ -37,6 +37,24 @@
  * is looked at again CONFIRM_DELAY_MS later, and the page is replaced only if
  * it is still blank: a shell that never came up is.
  *
+ * Nor while a project is being opened (26 Dec 2026). The app view stays empty
+ * while the project's own read is on its way (App.navigateToApp), and a Hub
+ * draws nothing until the board's reads have answered as well
+ * (dev-board/board-frame.tsx), so two seconds of reads could be seen empty by
+ * both looks. A link to #general, which opens Homeroom's Hub after the
+ * Messages screen, was replaced this way and ended on the Workshop instead of
+ * the Discussion. While either is on its way an empty screen is looked at
+ * again instead of judged, every CONFIRM_DELAY_MS, and judged as any other
+ * once they have ended. That wait is OPENING_WAIT_MS at most, the time the two
+ * reads get before the shell gives them up (./read-timeout.ts), so an answer
+ * that starts and never finishes does not switch the recovery off.
+ *
+ * Nor while a loading placeholder stands over that empty view (the one a
+ * link's page is drawn with, `data-page-placeholder` in ../head.html): the
+ * page is waiting for its first reads, and on a slow connection they take
+ * longer than these checks. It is looked at again until the placeholder is
+ * off, which its own 20 s limit sees to.
+ *
  * ── Why it cannot loop ────────────────────────────────────────────────
  *
  * Two independent guards. The sessionStorage marker records the attempt, and
@@ -51,6 +69,7 @@
  * `window.__unBoot.errors`, the same list the head's watchdog prints.
  */
 
+import { READ_TIMEOUT_MS } from './read-timeout';
 import { isEmbeddedPanel } from './side-panel-mode';
 
 /** The one marker that says this visit has already asked for a fresh copy. */
@@ -73,11 +92,15 @@ const START_DELAY_MS = 4000;
 const RETURN_DELAY_MS = 2000;
 /** How long after a blank verdict the second look comes (see the header). */
 const CONFIRM_DELAY_MS = 1500;
+/** How long an empty screen may wait for a project's two reads (see the header). */
+const OPENING_WAIT_MS = 2 * READ_TIMEOUT_MS;
 
 export interface ShellVerdict {
   ok: boolean;
   /** Why it did not come up, when it did not. */
   reason?: string;
+  /** Its screen is empty under a loading placeholder: too early to say. */
+  loading?: boolean;
 }
 
 interface BootStepRecord {
@@ -97,6 +120,7 @@ interface BootElement {
   classList?: { contains?: (name: string) => boolean };
   innerText?: string;
   querySelector?: (selector: string) => unknown;
+  hasAttribute?: (name: string) => boolean;
 }
 
 interface BootDocument {
@@ -111,6 +135,7 @@ interface BootDocument {
 interface BootWindow {
   __unBoot?: { errors?: BootErrorRecord[]; steps?: BootStepRecord[] };
   App?: unknown;
+  AppView?: unknown;
   top?: unknown;
   navigator?: { onLine?: boolean };
   sessionStorage?: {
@@ -201,9 +226,28 @@ export function shellCameUp(
   }
   if (!shown.length) return { ok: false, reason: 'no-screen' };
 
-  if (shown.every(isEmptyScreen)) return { ok: false, reason: 'empty-screen' };
+  if (shown.every(isEmptyScreen)) {
+    const root = doc && doc.documentElement;
+    const loading = !!(root && root.hasAttribute && root.hasAttribute('data-page-placeholder'));
+    return loading ? { ok: false, reason: 'empty-screen', loading } : { ok: false, reason: 'empty-screen' };
+  }
 
   return { ok: true };
+}
+
+/**
+ * Whether a project is being opened and what it draws from is still being
+ * read: its own record, then its board (public/js/app.js navigateToApp,
+ * public/js/app-view.js _loadDevData; each clears its field when it ends).
+ */
+function openingProject(win: BootWindow | undefined): boolean {
+  try {
+    const app = win && (win.App as { _appLoad?: unknown } | undefined);
+    const view = win && (win.AppView as { _devDataInflight?: unknown } | undefined);
+    return !!((app && app._appLoad) || (view && view._devDataInflight));
+  } catch {
+    return false;
+  }
 }
 
 function sessionStorageOf(win: BootWindow | undefined): BootWindow['sessionStorage'] | null {
@@ -338,6 +382,12 @@ export function installBootRecovery(
 
   let timer: unknown = null;
   let hadFreshShell = false;
+  /**
+   * How long the looks in a row have waited for a project being opened. A
+   * return to the foreground can start a second row of looks beside the
+   * first; both add to it, which only ends the wait sooner.
+   */
+  let openingWaited = 0;
 
   try {
     const doc = resolveDocument(win);
@@ -357,11 +407,21 @@ export function installBootRecovery(
         if (recoveryAlreadyTried(win)) return;
 
         const verdict = shellCameUp(doc, win);
+        const opening = verdict.reason === 'empty-screen' && openingProject(win);
+        if (!opening) openingWaited = 0;
         if (verdict.ok) return;
+        // Empty because a project is still being read, or under its loading
+        // placeholder: nothing to judge yet, so this counts as neither look.
+        const reading = opening && openingWaited < OPENING_WAIT_MS;
+        if (reading) openingWaited += CONFIRM_DELAY_MS;
+        if (reading || verdict.loading) {
+          lookAgain(false);
+          return;
+        }
         // Blank at this instant: a screen being opened, or a shell that never
         // came up. Only the second is still blank a moment later.
         if (!again) {
-          lookAgain();
+          lookAgain(true);
           return;
         }
         recover(win, verdict.reason || 'unknown');
@@ -370,11 +430,11 @@ export function installBootRecovery(
       }
     };
 
-    const lookAgain = (): void => {
+    const lookAgain = (again: boolean): void => {
       try {
         const set = win.setTimeout;
         if (typeof set !== 'function') return;
-        set.call(win, () => check(true), CONFIRM_DELAY_MS);
+        set.call(win, () => check(again), CONFIRM_DELAY_MS);
       } catch (err) {
         warn('could not schedule a second look', err);
       }

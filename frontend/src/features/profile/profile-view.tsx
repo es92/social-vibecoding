@@ -28,22 +28,24 @@ import { Button } from '@/components/ui/button';
 import { PersonAvatar } from '@/components/ui/feed';
 import { PLANE_CARD } from '@/components/ui/grouped-list';
 import { CheckIcon, PencilSquareIcon, SignOutIcon } from '@/components/ui/icons';
-import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton';
+import { SkeletonGroup, SkeletonText } from '@/components/ui/skeleton';
 import { useMessages } from '../../lib/i18n/react';
 import { useStoreState } from '../../lib/use-store-state';
+import { LARGE_QUERY } from '../../lib/layout';
 import { AppsLoadError } from '../apps/load-error';
 import {
   buildProfileView,
+  identityView,
   profileStore,
 } from './profile-store.js';
 import { Profile } from './profile.js';
 import { ensureSettings } from '../settings/facade.js';
 import { KUDOS_PARKED } from '../leaderboard/kudos-parked';
-import { ProfilePreferences, ProfileSectionLinks } from './profile-preferences';
+import { PreferencesPlaceholder, ProfilePreferences, ProfileSectionLinks } from './profile-preferences';
 import { ProfileHistoryList } from './profile-history-list';
 import { ProfileRecentActivity } from './profile-recent-activity';
 import { ProfileLiveProjects } from './profile-live-projects';
-import { ImpactCard } from './profile-impact';
+import { ImpactCard, ImpactPlaceholder } from './profile-impact';
 import { ProfileCompletion } from './profile-completion';
 import { InlineBioEdit, InlineNameEdit } from './identity-inline-edit';
 import { AccountPanel, AdminConsoleLink, RewardsPanel, SettingsPanel, WorkPanel } from './account-panel';
@@ -52,8 +54,9 @@ import { FeedbackSheet } from './feedback-sheet';
 import { FriendsSheet } from './friends-sheet';
 import { bannerKey, DEFAULT_PROFILE_BANNER } from './banners';
 import { ProfileEditSheet } from './profile-edit-sheet';
-import { PublicProfileCard } from './public-profile-card';
+import { PublicProfileCard, PublicProfilePlaceholder } from './public-profile-card';
 import { WeekShareSheet } from './week-share-sheet';
+import { keptShape, type YouShape } from './you-shape';
 
 /** Sign out, on Me (26 Nov 2026). The one sign-out is Settings' own
  *  (settings.js `logout`, reached through its facade, which loads the chunk):
@@ -99,7 +102,12 @@ function SignOutButton(): ReactNode {
  *  The `profile-id-*` classes are hooks for the page's header (#7072,
  *  app.css "SETTINGS AND PROFILE, THE EDITORIAL PAGES"): the card spans the
  *  page, with a larger picture and the name in the serif. */
-function IdentityCard({ identity, user }: { identity: any; user?: any }): ReactNode {
+function IdentityCard({ identity, user, pending = null }: {
+  identity: any;
+  user?: any;
+  /** The page's reads are out: everything here is the account's, except how many apps. */
+  pending?: YouShape | null;
+}): ReactNode {
   const t = useMessages('profile');
   // #7156: which of the two fields is open, if either. One at a time, so a
   // save never sends a half-edited second field; opening one closes the other.
@@ -139,6 +147,7 @@ function IdentityCard({ identity, user }: { identity: any; user?: any }): ReactN
               <InlineNameEdit
                 user={user}
                 open={editing === 'name'}
+                disabled={!!pending}
                 onOpen={() => setEditing('name')}
                 onClose={() => setEditing(null)}
               />
@@ -159,10 +168,16 @@ function IdentityCard({ identity, user }: { identity: any; user?: any }): ReactN
       <InlineBioEdit
         user={user}
         open={editing === 'bio'}
+        disabled={!!pending}
         onOpen={() => setEditing('bio')}
         onClose={() => setEditing(null)}
       />
-            {identity.about ? <p className="profile-id-about">{identity.about}</p> : null}
+            {identity.about ? (
+              <p className="profile-id-about">
+                {pending?.apps ? `${identity.about} ` : identity.about}
+                {pending?.apps ? <SkeletonText shape="muted" className="w-36" aria-hidden="true" /> : null}
+              </p>
+            ) : null}
             {identity.chips.length ? (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1">
                 {identity.chips.map((chip: any) => (
@@ -209,7 +224,6 @@ function IdentityCard({ identity, user }: { identity: any; user?: any }): ReactN
 // #5249: two stat cards while kudos is parked (merged, challenges), so the
 // grid has two columns then. Complete literals, for Tailwind's extractor.
 const STAT_GRID = KUDOS_PARKED ? 'grid grid-cols-2 gap-2 mb-2' : 'grid grid-cols-3 gap-2 mb-2';
-const STAT_COUNT = KUDOS_PARKED ? 2 : 3;
 // Y03: as many columns as cards still shown once the zeros are hidden.
 const SHOWN_GRID = ['hidden', 'grid grid-cols-1 gap-2 mb-2', 'grid grid-cols-2 gap-2 mb-2', 'grid grid-cols-3 gap-2 mb-2'];
 
@@ -217,7 +231,7 @@ const SHOWN_GRID = ['hidden', 'grid grid-cols-1 gap-2 mb-2', 'grid grid-cols-2 g
  *  Numbers the Me screen never had until GET /api/me/summary added them up.
  *  Y03: a zero card is hidden, kept in the DOM for the declared check that
  *  selects on it, and the row goes when every card is a zero. */
-function StatCards({ stats }: { stats: Array<{ key: string; value: string; label: string; zero?: boolean }> }): ReactNode {
+function StatCards({ stats }: { stats: Array<{ key: string; value: ReactNode; label: ReactNode; zero?: boolean }> }): ReactNode {
   const shown = stats.filter((stat) => !stat.zero).length;
   return (
     <div id="profile-stats" className={shown === stats.length ? STAT_GRID : SHOWN_GRID[Math.min(shown, 3)]}>
@@ -237,7 +251,7 @@ function StatCards({ stats }: { stats: Array<{ key: string; value: string; label
 
 interface ActivityDay {
   key: string;
-  label: string;
+  label: ReactNode;
   spoken: string;
   heightPct: number;
   zero: boolean;
@@ -247,12 +261,14 @@ interface ActivityDay {
 
 interface ActivityCardView {
   empty: boolean;
+  /** Bars in place of the figures, while they are read. */
+  pending?: boolean;
   canShare?: boolean;
   time?: string | null;
-  apps?: string | null;
-  appsLabel?: string;
-  merged?: string | null;
-  mergedLabel?: string | null;
+  apps?: ReactNode;
+  appsLabel?: ReactNode;
+  merged?: ReactNode;
+  mergedLabel?: ReactNode;
   challenges?: string | null;
   challengesLabel?: string | null;
   days?: ActivityDay[];
@@ -271,6 +287,11 @@ const ACTIVITY_PLOT_PX = 64;
 function ActivityCard({ activity }: { activity: ActivityCardView | null }): ReactNode {
   const t = useMessages('profile');
   if (!activity) return null;
+  // While it is read, a sentence whose words are known is covered by its own
+  // bar, so it wraps where the real one will.
+  const words = (text: string): ReactNode => (activity.pending
+    ? <span className="rounded box-decoration-clone bg-zinc-200/70 text-transparent dark:bg-zinc-800/70" aria-hidden="true">{text}</span>
+    : text);
   const title = (
     <div className="flex items-center justify-between gap-3">
       <h2 className="text-[15px] font-[650] text-zinc-900 dark:text-zinc-100">{t('profile:activity.title')}</h2>
@@ -291,7 +312,7 @@ function ActivityCard({ activity }: { activity: ActivityCardView | null }): Reac
     return (
       <section id="profile-activity" className={`${PLANE_CARD} p-4 mb-2`}>
         {title}
-        <p className="mt-1 text-[13px] text-zinc-500 dark:text-zinc-400">{t('profile:activity.empty')}</p>
+        <p className="mt-1 text-[13px] text-zinc-500 dark:text-zinc-400">{words(t('profile:activity.empty'))}</p>
       </section>
     );
   }
@@ -355,93 +376,59 @@ function ActivityCard({ activity }: { activity: ActivityCardView | null }): Reac
           ))}
         </ul>
       ) : null}
-      <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400">{t('profile:activity.note')}</p>
+      <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-400">{words(t('profile:activity.note'))}</p>
     </section>
   );
 }
 
-/**
- * The profile's loading state, at the SCREEN's own shape.
+/*
+ * YOUR PAGE WHILE ITS READS ARE OUT.
  *
- * It was the words "Loading profile…" centred in an otherwise empty screen.
- * What arrives now is the regrouped Me: the profile card, three stat cards,
- * the three "Your work" rows and the row groups after them, and this stands
- * in for each at its own geometry — the card's `rounded-2xl p-4` face with
- * the 56px avatar, a name and a facts line, and the Edit button's shape at
- * its right end (leaving it out would let the name line run to an edge the
- * real card never reaches); three short cards in a row; and lists of rows
- * with a leading tile and two lines of text. The skeleton takes the two-
- * column grid the loaded page uses (below lg it is the same single column),
- * so the page does not jump when the data arrives.
+ * Your picture, name, bio and what is missing from your profile are the
+ * account's, known before the page opens, so they are drawn at once with the
+ * page's own parts. What the reads bring is drawn by those same parts with
+ * grey bars for words and figures, so each stands where it will be. Only what
+ * the first window shows: in one column the strip of figures and This week,
+ * from lg the figures, Your impact and Preferences. Everything under them comes with
+ * the reads. Every element here is one the browser styles again at each step
+ * of the page's arrival, so what is out of sight is left out. A screen reader
+ * hears one line that says the page is loading (ProfileRoot).
+ *
+ * The bars stand still. A pulse is drawn again with every frame while the page
+ * is being built, and the words beside the bars are real.
+ *
+ * Until 26 Dec 2026 this was a page of small cards, drawn for an earlier Me:
+ * the picture went from 56 to 84px wide (192px on a wide window) as it landed.
  */
-function ProfileSkeleton(): ReactNode {
-  const t = useMessages('profile');
-  return (
-    <SkeletonGroup label={t('profile:screen.loading')}>
-      <div className="lg:grid lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-6 lg:items-start">
-        <div className="lg:col-start-1 lg:row-start-1">
-          <div className={`${PLANE_CARD} p-4 mb-3`}>
-            <div className="flex items-center gap-3">
-              <Skeleton shape="circle" className="w-14 h-14" />
-              <div className="flex-1 min-w-0">
-                <Skeleton className="w-40 h-4" />
-                <Skeleton shape="muted" className="mt-2 w-48" />
-              </div>
-              <Skeleton shape="block" className="w-24 h-8 rounded-full" />
-            </div>
-          </div>
-          {/* The three stat cards: a figure over its label. */}
-          <div className={STAT_GRID}>
-            {Array.from({ length: STAT_COUNT }, (_, i) => (
-              <div key={i} className={`${PLANE_CARD} px-2 py-3 flex flex-col items-center`}>
-                <Skeleton shape="block" className="w-8 h-6" />
-                <Skeleton shape="muted" className="mt-1.5 w-14" />
-              </div>
-            ))}
-          </div>
-          {/* This week: its title, two figures and the plot. */}
-          <div className={`${PLANE_CARD} p-4 mb-2`}>
-            <Skeleton className="w-20 h-4" />
-            <div className="mt-3 flex gap-6">
-              <Skeleton shape="block" className="w-16 h-6" />
-              <Skeleton shape="block" className="w-12 h-6" />
-            </div>
-            <Skeleton shape="block" className="mt-3 w-full h-24" />
-          </div>
-        </div>
-        {/* Your work, then Rewards: the right column's rows. */}
-        <div className="lg:col-start-2 lg:row-start-1 lg:row-span-2">
-          {[3, KUDOS_PARKED ? 1 : 2].map((count, group) => (
-            <div key={group} className={`mt-8 ${PLANE_CARD}`}>
-              {Array.from({ length: count }, (_, i) => (
-                <div key={i} className="flex items-center gap-4 px-4 py-3.5">
-                  <Skeleton shape="block" className="w-11 h-11 rounded-xl" />
-                  <div className="flex-1 min-w-0">
-                    <Skeleton className={i % 2 ? 'w-28' : 'w-40'} />
-                    <Skeleton shape="muted" className="mt-2 w-48" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          ))}
-        </div>
-        {/* Account: the two rows under the stats on the left. */}
-        <div className="lg:col-start-1 lg:row-start-2">
-          <div className={`mt-8 ${PLANE_CARD}`}>
-            {Array.from({ length: 2 }, (_, i) => (
-              <div key={i} className="flex items-center gap-4 px-4 py-3.5">
-                <Skeleton shape="block" className="w-11 h-11 rounded-xl" />
-                <div className="flex-1 min-w-0">
-                  <Skeleton className={i % 2 ? 'w-28' : 'w-40'} />
-                  <Skeleton shape="muted" className="mt-2 w-48" />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    </SkeletonGroup>
-  );
+const FIGURE = <SkeletonText className="h-5 w-8" aria-hidden="true" />;
+const LABEL = <SkeletonText shape="muted" className="w-14" aria-hidden="true" />;
+
+const PENDING_DAYS: ActivityDay[] = Array.from({ length: 7 }, (_, i) => ({
+  key: String(i),
+  label: <SkeletonText shape="muted" className="w-6" />,
+  spoken: '',
+  heightPct: 0,
+  zero: true,
+  today: false,
+  peakLabel: null,
+}));
+
+/** The parts of your page the reads fill, as bars in the shape it had last time. */
+function pendingParts(stats: Array<{ key: string }>, { figures, week }: YouShape, twoColumns: boolean) {
+  // From lg this week's card stands under your projects, far below the window.
+  const activity: ActivityCardView | null = twoColumns || week === 'none' ? null : {
+    empty: week === 'empty',
+    pending: true,
+    apps: FIGURE,
+    appsLabel: LABEL,
+    merged: FIGURE,
+    mergedLabel: LABEL,
+    days: week === 'days' ? PENDING_DAYS : [],
+  };
+  return {
+    stats: stats.map((stat, i) => ({ key: stat.key, value: FIGURE, label: LABEL, zero: i >= figures })),
+    activity,
+  };
 }
 
 const HISTORY_KIND = { changes: 'change', requests: 'request', votes: 'vote' } as const;
@@ -450,15 +437,42 @@ export function ProfileRoot(): ReactNode {
   const state = useStoreState(profileStore);
   // Subscribed before the view is built: its lines are read as it is.
   const t = useMessages('profile');
-  const view = buildProfileView(state);
+  const built: any = buildProfileView(state);
+  // Set while your page's reads are out: which placeholders to draw, and how many.
+  const pending = built.pending ? keptShape(state.user?.id) : null;
+  const twoColumns = !!pending && typeof window !== 'undefined' && !!window.matchMedia?.(LARGE_QUERY).matches;
+  const view = pending ? { ...built, ...pendingParts(built.stats, pending, twoColumns) } : built;
+  // Under the first window in one column, so there it comes with the reads.
+  const lower = !pending || twoColumns;
   // #7134: the page's section row is real tabs, and the tab that is up
   // decides the right column (./profile.js _readTab / showTab).
   const tab = state.tab || 'overview';
   const contributions = state.data?.summary?.contributions || [];
   const onHistoryTab = tab === 'changes' || tab === 'requests' || tab === 'votes';
+  // The first child of both pages that can have it open, so it is one editor
+  // whichever of them is drawn around it.
+  const editor = (identity: any, publicControls: any): ReactNode => (state.sheetOpen ? (
+    <ProfileEditSheet
+      avatarUrl={identity.avatarUrl}
+      username={identity.username}
+      publicControls={publicControls}
+      publicStatus={state.publicStatus}
+      publishing={state.publishing}
+      previewOpen={state.previewOpen}
+      cropSource={state.cropSource}
+      pendingPhoto={state.pendingAvatarUrl ? 'new' : state.pendingRemove ? 'removed' : null}
+    />
+  ) : null);
 
   if (view.kind === 'empty') return null;
-  if (view.kind === 'loading') return <ProfileSkeleton />;
+  if (view.kind === 'loading') {
+    // Another person's page is one card, in the one column it lands in.
+    return (
+      <SkeletonGroup label={t('profile:screen.loading')} className="animate-none lg:max-w-2xl lg:mx-auto">
+        <PublicProfilePlaceholder other={view.other} />
+      </SkeletonGroup>
+    );
+  }
   // signedOut is checked BEFORE error — see buildProfileView. A lapsed session
   // is a normal state, and the connection-error copy blames the network for it.
   if (view.kind === 'signedOut') {
@@ -484,16 +498,20 @@ export function ProfileRoot(): ReactNode {
     // failed load draws (Home's app list, Communities to join): the warning
     // mark, what happened, that trying again is safe, then Try again. It
     // covers the viewer's own profile and someone else's page; retry reads
-    // whichever the address names.
+    // whichever the address names. An editor opened while the page was being
+    // read stays open over it, with what was typed in it.
     return (
-      <div className="lg:max-w-2xl lg:mx-auto">
-        <AppsLoadError
-          title={t('profile:screen.loadFailedTitle')}
-          detail={t('profile:screen.loadFailedDetail')}
-          rootAttrs={{ 'data-profile-load-error': '' }}
-          onRetry={() => Profile.retry()}
-        />
-      </div>
+      <>
+        {editor(identityView(state), null)}
+        <div className="lg:max-w-2xl lg:mx-auto">
+          <AppsLoadError
+            title={t('profile:screen.loadFailedTitle')}
+            detail={t('profile:screen.loadFailedDetail')}
+            rootAttrs={{ 'data-profile-load-error': '' }}
+            onRetry={() => Profile.retry()}
+          />
+        </div>
+      </>
     );
   }
   if (view.kind === 'publicNotFound') {
@@ -517,18 +535,7 @@ export function ProfileRoot(): ReactNode {
 
   return (
     <>
-      {state.sheetOpen ? (
-        <ProfileEditSheet
-          avatarUrl={view.identity.avatarUrl}
-          username={view.identity.username}
-          publicControls={view.publicControls}
-          publicStatus={state.publicStatus}
-          publishing={state.publishing}
-          previewOpen={state.previewOpen}
-          cropSource={state.cropSource}
-          pendingPhoto={state.pendingAvatarUrl ? 'new' : state.pendingRemove ? 'removed' : null}
-        />
-      ) : null}
+      {editor(view.identity, view.publicControls)}
       {/* #3186: "Your feedback", the list `#profile?feedback` opens. */}
       {state.feedbackOpen ? <FeedbackSheet view={view.feedback} /> : null}
       {/* #2386: private to you, the Friends row's card (UI overhaul). */}
@@ -566,6 +573,7 @@ export function ProfileRoot(): ReactNode {
           <IdentityCard
             key={`${state.user?.displayName || ''}:${state.user?.bio || ''}`}
             identity={view.identity}
+            pending={pending}
             user={state.user}
           />
           <StatCards stats={view.stats} />
@@ -575,10 +583,11 @@ export function ProfileRoot(): ReactNode {
           <ActivityCard activity={view.activity} />
         </div>
         <div id="profile-main" className="lg:col-start-2 lg:row-start-1 lg:row-span-2">
-          <ProfileSectionLinks tab={tab} />
-          {onHistoryTab ? <ProfileHistoryList kind={HISTORY_KIND[tab as keyof typeof HISTORY_KIND]} /> : null}
-          {tab === 'activity' ? <ProfileRecentActivity changes={contributions} limit={5} empty /> : null}
-          {!onHistoryTab && tab !== 'activity' ? (
+          {lower ? <ProfileSectionLinks tab={tab} /> : null}
+          {onHistoryTab && lower ? <ProfileHistoryList kind={HISTORY_KIND[tab as keyof typeof HISTORY_KIND]} /> : null}
+          {tab === 'activity' && !pending ? <ProfileRecentActivity changes={contributions} limit={5} empty /> : null}
+          {!onHistoryTab && tab !== 'activity' && pending && lower ? <ImpactPlaceholder /> : null}
+          {!onHistoryTab && tab !== 'activity' && !pending ? (
             <>
               <ImpactCard impact={view.impact ?? null} />
               <ProfileLiveProjects projects={state.data?.summary?.projects || []} />
@@ -590,11 +599,12 @@ export function ProfileRoot(): ReactNode {
         </div>
         <div className="lg:col-start-1 lg:row-start-2">
           <ProfileCompletion completion={view.completion ?? null} place="wide" />
-          <ProfilePreferences />
-          <AccountPanel rows={view.rows} />
-          <SettingsPanel />
+          {!pending ? <ProfilePreferences /> : lower ? <PreferencesPlaceholder /> : null}
+          {pending ? null : <AccountPanel rows={view.rows} />}
+          {pending ? null : <SettingsPanel />}
         </div>
       </div>
+      {pending ? <div className="sr-only" role="status">{t('profile:screen.loading')}</div> : null}
     </>
   );
 }

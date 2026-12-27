@@ -1444,6 +1444,23 @@ function dropBootItemOver(): void {
   try { (window as any).App?._dropBootItemOver?.(); } catch { /* the timer takes it off */ }
 }
 
+// No thread is coming over this page: the cover comes off, and so does the
+// placeholder a thread's link was opened with (window.PagePlaceholder,
+// ../../../head.html). With one coming, its host takes that off as it mounts.
+function dropThreadCovers(): void {
+  dropBootItemOver();
+  if (typeof window !== 'undefined') (window as any).PagePlaceholder?.drop?.('thread panel');
+}
+
+// A change named by its pull request alone, which no list here has: the
+// thread's shape stands where its panel will while the server says which it
+// is, unless the page is under a placeholder already.
+function coverWhileAsked(slug: string, pr: number): void {
+  const placeholder = (window as any).PagePlaceholder;
+  if (!placeholder || placeholder.up() || callAppView('_listedChange', slug, pr)) return;
+  placeholder.show({ page: 'panel', slug, steps: true });
+}
+
 export function DevWorkshop(): ReactNode {
   const t = useMessages('project');
   const v = useStoreState(devWorkshopStore);
@@ -2139,7 +2156,7 @@ export function DevWorkshop(): ReactNode {
       const ref = callAppView('_takeResumedPanel', slug) as (TopicRef & { pr?: number; door?: boolean }) | null | undefined;
       // Nothing waiting to open: the boot step's cover over this page (an
       // item's link, public/js/app.js _bootItemOver) comes off.
-      if (!ref || (ref.kind !== 'issue' && ref.kind !== 'proposal' && ref.kind !== 'gov')) { dropBootItemOver(); return; }
+      if (!ref || (ref.kind !== 'issue' && ref.kind !== 'proposal' && ref.kind !== 'gov')) { dropThreadCovers(); return; }
       const kind = ref.kind;
       const door = !!ref.door;
       const known = Number(ref.id);
@@ -2149,8 +2166,9 @@ export function DevWorkshop(): ReactNode {
           : Promise.resolve(0);
       void asked.then((id) => {
         if (live && slug === v.slug && Number.isSafeInteger(id) && id > 0) setSideItem(door ? { kind, id, door } : { kind, id });
-        else dropBootItemOver();
-      }, () => { dropBootItemOver(); });
+        else dropThreadCovers();
+      }, () => { dropThreadCovers(); });
+      if (kind === 'proposal' && !(known > 0)) coverWhileAsked(slug, Number(ref.pr));
     };
     take();
     let timer = 0;
@@ -2342,6 +2360,12 @@ export function DevWorkshop(): ReactNode {
   // (./project-discussion.tsx), and keeps that one state until its messages
   // are in. The other places keep the card list, which is their shape.
   const pending = v.loading || communityPending(v.slug || '');
+  // The placeholder the page was opened on (window.PagePlaceholder,
+  // ../../../head.html) goes in the frame the page is drawn. A thread's stays
+  // until its own page is (../../thread-host/thread-host.tsx).
+  useLayoutEffect(() => {
+    if (!pending) (window as any).PagePlaceholder?.drop?.('hub workshop');
+  }, [pending]);
   const channelHere = isChannelPlace(tab);
   // The Hub, or its settings, which are drawn on it.
   const hubUp = tab === 'status' || tab === 'settings';

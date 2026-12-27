@@ -893,7 +893,9 @@ test('an item\'s link with no room beside its project\'s list draws nothing of t
   // nothing waits, any route that is not a project's, and the timer.
   const workshop = fs.readFileSync(path.join(FRONTEND, 'src/features/dev-board/workshop/workshop.tsx'), 'utf8');
   assert.match(workshop, /const panelShown = sideOpen && pageShown;\s*useEffect\(\(\) => \{\s*if \(panelShown\) dropBootItemOver\(\);\s*\}, \[panelShown\]\);/, 'the panel open, over the list or beside it, takes it off');
-  assert.match(workshop, /if \(!ref \|\| \(ref\.kind !== 'issue' && ref\.kind !== 'proposal' && ref\.kind !== 'gov'\)\) \{ dropBootItemOver\(\); return; \}/, 'and so does nothing waiting to open');
+  assert.match(workshop, /if \(!ref \|\| \(ref\.kind !== 'issue' && ref\.kind !== 'proposal' && ref\.kind !== 'gov'\)\) \{ dropThreadCovers\(\); return; \}/, 'and so does nothing waiting to open');
+  assert.match(workshop, /function dropThreadCovers\(\): void \{\s*dropBootItemOver\(\);\s*if \(typeof window !== 'undefined'\) \(window as any\)\.PagePlaceholder\?\.drop\?\.\('thread panel'\);\s*\}/,
+    'which also takes off the loading placeholder the link was opened with');
   assert.match(APP_JS, /if \(!\/\^#\?app\\\/\/\.test\(arriving\) && !\/\^\\\/app\\\/\/\.test\(String\(location\.pathname \|\| ''\)\)\) App\._dropBootItemOver\?\.\(\);/, 'and a route that is not a project\'s');
   assert.match(APP_JS, /setTimeout\(\(\) => App\._dropBootItemOver\(\), App\.BOOT_ITEM_OVER_MS\);/, 'and the timer, whatever happens');
   assert.match(String(APP_CSS), /html\[data-boot-item-over\] body #app-view > #app-content \{ visibility: hidden; \}/);
