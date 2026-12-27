@@ -570,7 +570,7 @@ of these hold:
 
 - the document is parsed (`DOMContentLoaded` has fired) and no boot hold is
   up (the head's `first-session-boot` / `language-pending` classes);
-- no skeleton is on screen in a screen root: no `.animate-pulse` placeholder
+- no skeleton is on screen in a screen root: no `.loading-shape` placeholder
   inside a visible `<main>` intersects the viewport;
 - every `<img>` on screen in a screen root has finished loading or failing;
 - `env(safe-area-inset-top)`, read off a probe element's computed

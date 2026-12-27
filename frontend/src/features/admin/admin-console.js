@@ -199,10 +199,10 @@ export const AdminUI = Object.freeze({
   //
   // `inline-flex` so one recipe serves both slots it lands in: a block <p>
   // of its own, and a <span> inside a summary paragraph that already exists
-  // (rollover, staging-reap) — a <p> may not nest inside a <p>. The
-  // `animate-pulse` is the tie to the skeleton: the same signal that this is
-  // a wait and not a result, at the two densities the console draws at.
-  loading: 'inline-flex items-center gap-2 text-sm text-zinc-500 dark:text-zinc-400 animate-pulse',
+  // (rollover, staging-reap) — a <p> may not nest inside a <p>. It stands
+  // still, as the shaped placeholder does (@/components/ui/skeleton): the
+  // words say it is a wait.
+  loading: 'inline-flex items-center gap-2 text-sm text-zinc-500 dark:text-zinc-400 loading-shape',
   separator: 'border-t border-zinc-200 dark:border-zinc-800',
   kbd: 'adm-kbd rounded bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 font-mono text-xs text-zinc-900 dark:text-zinc-100',
 });

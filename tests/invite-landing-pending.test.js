@@ -238,7 +238,7 @@ test('the placeholder stands where the cards go: one status line, quiet geometry
   const { InvitePending } = loadTsx(CARD_PATH);
   const html = renderToHtml(createElement(InvitePending, {}));
   assert.match(html, /<div class="sr-only" role="status">Opening your invite<\/div>/);
-  assert.match(html, /<div class="animate-pulse" aria-hidden="true" data-landing-invite="pending">/);
+  assert.match(html, /<div class="loading-shape" aria-hidden="true" data-landing-invite="pending">/);
   // The first card's tile and two lines, then the picture's 340px frame.
   assert.match(html, /h-12 w-12 rounded-xl/);
   assert.match(html, /mt-3 h-\[340px\]/);

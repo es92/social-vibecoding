@@ -11645,14 +11645,13 @@ html:root .profile-banner-pick:focus-visible { outline: 2px solid var(--ed-ink);
 .dark { --thread-skel: #2c2c2e; --thread-skel-soft: rgb(44 44 46 / 0.7); --thread-skel-card: #1c1c1e; }
 /* THE PAGE'S OWN SHELL, EMPTY. The thread mounts its shell at once (the bar, the head, the stream) and fills each part
    as its read lands: for the second or two that takes, the empty bar and the empty head draw their own outline, in
-   these greys, breathing on Home's clock, and each gives way the moment its part is drawn. Nothing is added to the page for it: an empty element paints its own placeholder. */
+   these greys, and each gives way the moment its part is drawn. Nothing is added to the page for it: an empty element paints its own placeholder. */
 .dev-request :is(#gc-thread-bar, #gc-thread-head):empty {
   margin: 0.75rem 1rem 0;
   border-radius: 20px;
   background-color: var(--bl-card, var(--thread-skel-card));
   background-repeat: no-repeat;
   box-shadow: inset 0 0 0 1px var(--app-sheet-line);
-  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 .dev-request #gc-thread-bar:empty {
   min-height: 5rem;
@@ -11809,8 +11808,9 @@ html:root .wip-head-more:active > .wip-fold-pill { box-shadow: none; transform: 
   --cm-icon-outline: rgb(255 255 255 / 0.85);
   --cm-icon-edge: rgb(0 0 0 / 0.08);
   --cm-icon-tile: #ffffff;
-  /* What a picture stands on while it loads. */
+  /* What a picture stands on while it loads, and what stands for the icon and the words. */
   --cm-pic-ground: rgb(0 0 0 / 0.05);
+  --cm-skel: #e3e3e6;
   /* A card with no picture (23 Nov 2026): its icon in the band, how much of
      the icon's colour the wash takes at the band's middle and at its edges
      (mixed into the card's own ground, so every look's card keeps its
@@ -11834,6 +11834,7 @@ html:root .wip-head-more:active > .wip-fold-pill { box-shadow: none; transform: 
   --cm-icon-edge: rgb(255 255 255 / 0.14);
   --cm-icon-tile: #2a2a2d;
   --cm-pic-ground: rgb(255 255 255 / 0.08);
+  --cm-skel: #3a3a3c;
   /* In the dark the wash is a breath of the colour and the tints are dimmed
      (a bright yellow band was the loudest thing on the dark page). */
   --cm-band-icon-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 8px 18px -6px rgb(0 0 0 / 0.6);
@@ -12270,6 +12271,56 @@ html:root .wip-head-more:active > .wip-fold-pill { box-shadow: none; transform: 
 @media (max-width: 639.98px) {
   .home-h-grid[data-cm-grid="join"] .cm-card-skel-body { height: 177px; }
 }
+/* WHAT EVERY ONE OF THOSE CARDS HAS IS DRAWN ON IT (27 Dec 2026), at its own
+   place: the icon over the band's foot, the name, the members, and at the
+   foot a face and how many collaborators. The placeholder stood still from
+   that day, and a band over nothing read as a finished card with nothing in
+   it. The icon is the words' `::before`; the rest are gradients on the words
+   (a bar is its two round ends and the length between them), so no element
+   is added.
+     --sk-x, --sk-icon, --sk-up   the icon: from the start, its size, how far over the words' top
+     --sk-tx, --sk-end, --sk-ty   the words beside it: where they start, how far from the far edge
+                                  the name ends, and its middle
+     --sk-m                       the middle of the members, under the name's
+     --sk-foot                    the middle of the last line, from the foot
+   */
+.home-h-grid .cm-card-skel-body {
+  --sk-x: 12px; --sk-icon: 56px; --sk-up: 14px; --sk-tx: 80px; --sk-ty: 28px; --sk-m: 32px; --sk-foot: 24px; --sk-face: 20px; --sk-end: 12px;
+  --sk-soft: color-mix(in srgb, var(--cm-skel) 70%, var(--cm-bg));
+  position: relative;
+  background:
+    radial-gradient(circle closest-side, var(--cm-skel) 92%, transparent) var(--sk-tx) calc(var(--sk-ty) - 6px) / 12px 12px,
+    radial-gradient(circle closest-side, var(--cm-skel) 92%, transparent) calc(100% - var(--sk-end)) calc(var(--sk-ty) - 6px) / 12px 12px,
+    linear-gradient(var(--cm-skel) 0 0) calc(var(--sk-tx) + 6px) calc(var(--sk-ty) - 6px) / calc(100% - var(--sk-tx) - var(--sk-end) - 12px) 12px,
+    radial-gradient(circle closest-side, var(--sk-soft) 92%, transparent) var(--sk-tx) calc(var(--sk-ty) + var(--sk-m) - 5px) / 10px 10px,
+    radial-gradient(circle closest-side, var(--sk-soft) 92%, transparent) calc(var(--sk-tx) + 56px - 10px) calc(var(--sk-ty) + var(--sk-m) - 5px) / 10px 10px,
+    linear-gradient(var(--sk-soft) 0 0) calc(var(--sk-tx) + 5px) calc(var(--sk-ty) + var(--sk-m) - 5px) / calc(56px - 10px) 10px,
+    radial-gradient(circle closest-side, var(--cm-skel) 96%, transparent) var(--sk-x) calc(100% - var(--sk-foot) + var(--sk-face) / 2) / var(--sk-face) var(--sk-face),
+    radial-gradient(circle closest-side, var(--sk-soft) 92%, transparent) calc(var(--sk-x) + var(--sk-face) + 7px) calc(100% - var(--sk-foot) + 5px) / 10px 10px,
+    radial-gradient(circle closest-side, var(--sk-soft) 92%, transparent) calc(var(--sk-x) + var(--sk-face) + 7px + 88px - 10px) calc(100% - var(--sk-foot) + 5px) / 10px 10px,
+    linear-gradient(var(--sk-soft) 0 0) calc(var(--sk-x) + var(--sk-face) + 7px + 5px) calc(100% - var(--sk-foot) + 5px) / calc(88px - 10px) 10px;
+  background-repeat: no-repeat;
+}
+.home-h-grid .cm-card-skel-body::before {
+  content: ""; position: absolute; top: calc(-1 * var(--sk-up)); inset-inline-start: var(--sk-x);
+  width: var(--sk-icon); height: var(--sk-icon); border-radius: calc(var(--sk-icon) / 4);
+  background: var(--cm-skel); box-shadow: 0 0 0 1.5px var(--cm-bg);
+}
+.home-h-grid .cm-card-skel[data-cm-size="lead"] .cm-card-skel-body { --sk-x: 16px; --sk-icon: 68px; --sk-up: 18px; --sk-tx: 98px; --sk-ty: 30px; --sk-m: 34px; --sk-foot: 28px; --sk-end: 16px; }
+/* The signed-out list's cards (../guest/shared-apps.tsx) have the icon in the band's middle and the words under it. */
+.gh-shared-grid .cm-card-skel-body { --sk-x: 14px; --sk-tx: 14px; --sk-end: 76px; --sk-ty: 21px; --sk-m: 20px; }
+.gh-shared-grid .cm-card-skel-body::before { content: none; }
+.gh-shared-grid .cm-card-skel .cm-card-pic::after {
+  content: ""; position: absolute; inset: 0; margin: auto; width: 52px; height: 52px; border-radius: 14px; background: var(--cm-skel);
+}
+@media (max-width: 639.98px) {
+  .home-h-grid .cm-card-skel-body { --sk-x: 10px; --sk-end: 10px; --sk-icon: 44px; --sk-up: 11px; --sk-tx: 63px; --sk-ty: 27px; --sk-foot: 22px; }
+  .home-h-grid .cm-card-skel[data-cm-size="lead"] .cm-card-skel-body { --sk-icon: 60px; --sk-up: 15px; --sk-tx: 90px; }
+  .gh-shared-grid .cm-card-skel-body { --sk-x: 11px; --sk-tx: 11px; --sk-end: 52px; --sk-ty: 18px; --sk-m: 20px; --sk-face: 18px; --sk-foot: 21px; }
+}
+/* The page that reads the other way: the gradients are placed from the left, so the words are turned round. */
+[dir="rtl"] .home-h-grid .cm-card-skel-body { transform: scaleX(-1); }
+[dir="rtl"] .home-h-grid .cm-card-skel-body::before { inset-inline: auto var(--sk-x); }
 /* The compact card's placeholder: an icon's square beside two lines, in the
    picture's own ground. Still: nothing in a placeholder card moves. */
 .cm-card-skel[data-cm-size="compact"] { flex-direction: row; align-items: center; gap: 14px; }
@@ -33731,9 +33782,9 @@ html:root #messages-screen .messages-list-pane .messages-list-scroll { padding: 
    (39px on a phone, 40px from 768px) when the list arrived. The placeholder
    now leads with an empty line in the heading's own box: it is named in the
    heading's rules, here and in the 768px one below, so the two cannot drift. */
-html:root #messages-screen .messages-list-pane .messages-list-scroll > .animate-pulse::before { content: "\00A0"; display: block; }
+html:root #messages-screen .messages-list-pane .messages-list-scroll > .loading-shape::before { content: "\00A0"; display: block; }
 html:root #messages-screen .messages-list-pane .messages-section-head,
-html:root #messages-screen .messages-list-pane .messages-list-scroll > .animate-pulse::before {
+html:root #messages-screen .messages-list-pane .messages-list-scroll > .loading-shape::before {
   padding: 15px 6px 8px;
   color: var(--one-ink-2);
   font-size: 12px;
@@ -34016,7 +34067,7 @@ html:root .messages-message.messages-message-bubble.messages-message-saved .mess
   html:root #messages-screen .messages-new-btn.one-fab { width: 36px; height: 36px; }
   html:root #messages-screen .messages-new-btn.one-fab svg { width: 19px; height: 19px; }
   html:root #messages-screen .messages-list-pane .messages-section-head,
-  html:root #messages-screen .messages-list-pane .messages-list-scroll > .animate-pulse::before { padding: 16px 6px 8px; }
+  html:root #messages-screen .messages-list-pane .messages-list-scroll > .loading-shape::before { padding: 16px 6px 8px; }
   html:root #messages-screen .messages-layout > .messages-thread-pane:not(.messages-no-selection) { margin: 0; margin-inline-start: 18px; padding: 12px 0 24px; }
   html:root #messages-screen .messages-layout.messages-list-collapsed > .messages-thread-pane:not(.messages-no-selection) { margin-inline: auto; }
   html:root #messages-screen .messages-layout.messages-list-collapsed.messages-has-reply-thread > .messages-thread-pane:not(.messages-no-selection) { margin-inline: 0; }
@@ -40700,7 +40751,7 @@ html:root body #messages-screen#messages-screen .messages-list-pane > .messages-
 }
 /* Unread · n, then Earlier: the shell's small-caps label, on the panel. */
 html:root body #messages-screen#messages-screen .messages-list-pane .messages-section-head,
-html:root body #messages-screen#messages-screen .messages-list-pane .messages-list-scroll > .animate-pulse::before {
+html:root body #messages-screen#messages-screen .messages-list-pane .messages-list-scroll > .loading-shape::before {
   margin: 0; padding: 14px 8px 6px;
   color: var(--one-ink-2); font-size: 12px; font-weight: 700; line-height: 16px; letter-spacing: 0.06em; text-transform: uppercase;
 }

@@ -135,7 +135,7 @@ function PendingLine({ label }: { label: string }): ReactNode {
   return (
     <div className="flex h-[1.1875rem] md:h-[1.125rem] items-center">
       <span className="sr-only">{label}</span>
-      <Skeleton shape="muted" className="w-32 animate-pulse" aria-hidden="true" />
+      <Skeleton shape="muted" className="w-32 loading-shape" aria-hidden="true" />
     </div>
   );
 }

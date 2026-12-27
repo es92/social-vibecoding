@@ -528,7 +528,7 @@ test('Make your <template>: the name, the Instant line, the three lines, Make it
   // Until the template is read: three quiet bars where the lines will be, and Make it waits.
   const loading = draw({ loaded: null });
   assert.match(loading, />Make your Community Organizer<\/h1>/, 'the name handed in, until the app\'s own is read');
-  assert.match(loading, /<div class="sr-only" role="status">Loading what it starts with<\/div><div class="animate-pulse" aria-hidden="true" data-make-template-loading="">/);
+  assert.match(loading, /<div class="sr-only" role="status">Loading what it starts with<\/div><div class="loading-shape" aria-hidden="true" data-make-template-loading="">/);
   assert.equal((loading.match(/<div class="mt-3 flex items-center gap-2 px-1 text-\[13px\] leading-\[1\.4\]">/g) || []).length, 3, 'a line\'s own height each, so nothing under them jumps');
   assert.doesNotMatch(loading, /<p[^>]*>(?:(?!<\/p>).)*<div/, 'no block inside a paragraph');
   assert.doesNotMatch(loading, /data-make-template-line/);

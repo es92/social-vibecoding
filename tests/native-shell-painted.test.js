@@ -59,7 +59,7 @@ function fakeDoc({ readyState = 'complete', holds = [], pulses = [], images = []
       hasAttribute: (name) => name === 'data-page-placeholder' && !!placeholder,
     },
     querySelectorAll(selector) {
-      if (selector === 'main .animate-pulse') return pulses;
+      if (selector === 'main .loading-shape') return pulses;
       if (selector === 'main img') return images;
       throw new Error(`unexpected selector ${selector}`);
     },
@@ -119,7 +119,7 @@ function boot(opts = {}) {
     addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
     querySelectorAll(selector) {
       calls.selectors += 1;
-      if (selector === 'main .animate-pulse') return page.drawn ? [] : [box({})];
+      if (selector === 'main .loading-shape') return page.drawn ? [] : [box({})];
       return [];
     },
   };

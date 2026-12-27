@@ -94,7 +94,7 @@ test('the Challenges tab says point challenges are paused, in place of the cards
     assert.match(html, /data-challenges-paused=""/, `the paused card is drawn (grid: ${grid && grid.kind})`);
     assert.ok(html.includes('Point challenges are paused for now'));
     assert.ok(html.includes('The points you earned are kept. History shows what earned them.'));
-    assert.doesNotMatch(html, /tc-se-challenge-summary|role="progressbar"|animate-pulse|Next challenges/,
+    assert.doesNotMatch(html, /tc-se-challenge-summary|role="progressbar"|loading-shape|Next challenges/,
       'no card, no summary, no placeholder for cards that are not coming');
   }
   // Not paused, the same store draws what it always drew.

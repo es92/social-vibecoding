@@ -131,7 +131,7 @@ test('#6785: Recent threads never paints a blank list before its first fetch', (
   assert.match(screen,
     /const threadsPending = !threadsLoaded \|\| \(threadsLoading && !\(threads \|\| \[\]\)\.length\)/);
   assert.match(screen,
-    /!searching && isThreads && threadsPending && !threadsError \? \(\s*<div id="notifications-threads-list" aria-busy="true" className="animate-pulse">\s*\{\[0, 1, 2\]\.map\(\(i\) => \(\s*<ListRow/);
+    /!searching && isThreads && threadsPending && !threadsError \? \(\s*<div id="notifications-threads-list" aria-busy="true" className="loading-shape">\s*\{\[0, 1, 2\]\.map\(\(i\) => \(\s*<ListRow/);
   assert.match(screen,
     /const threadsSettled = isThreads && threadsLoaded && !threadsLoading && !threadsPending/);
   assert.match(screen, /id="notifications-threads-empty"/);

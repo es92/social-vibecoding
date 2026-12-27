@@ -136,7 +136,7 @@ export function CommunitiesToJoin({ apps, failed = false, exclude, signedIn, que
         // 2026): the line's own box with two chips' shapes in it, so it is
         // the line's height and the cards under it do not drop by it when
         // the kinds land.
-        <div className="wip-filterbar animate-pulse" data-loading="" aria-hidden="true">
+        <div className="wip-filterbar loading-shape" data-loading="" aria-hidden="true">
           <span className="flex min-w-0 flex-1 gap-2">
             <span className="h-11 w-16 shrink-0 rounded-full bg-zinc-200/70 dark:bg-zinc-800/70" />
             <span className="h-11 w-24 shrink-0 rounded-full bg-zinc-200/70 dark:bg-zinc-800/70" />
@@ -147,7 +147,7 @@ export function CommunitiesToJoin({ apps, failed = false, exclude, signedIn, que
         // Its place is held while the directory is read, by placeholders in
         // Featured's own rows, so the rows under it move little when the
         // cards land (FEATURED_HELD says how many).
-        <div data-home-join-featured="" data-loading="" className="pb-4 animate-pulse" aria-hidden="true">
+        <div data-home-join-featured="" data-loading="" className="pb-4 loading-shape" aria-hidden="true">
           <h3 className={`${SMALL_CAPS_LABEL} px-1 pb-2`}>{t('home:join.featured')}</h3>
           <FeaturedRows apps={null} cols={cols} probeRef={setProbe} />
         </div>

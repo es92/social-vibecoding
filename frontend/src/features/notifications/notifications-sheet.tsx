@@ -2586,7 +2586,7 @@ export function NotificationsSheetView({ sheet }: {
       {/* #6785: the first page's wait is the list's own placeholders, the
           same row shape it fills with, so nothing jumps when it arrives. */}
       {!searching && isThreads && threadsPending && !threadsError ? (
-        <div id="notifications-threads-list" aria-busy="true" className="animate-pulse">
+        <div id="notifications-threads-list" aria-busy="true" className="loading-shape">
           {[0, 1, 2].map((i) => (
             <ListRow
               key={i}

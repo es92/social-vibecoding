@@ -243,7 +243,7 @@ export function SharedApps({ apps, failed = false, query, search, onSearch, narr
     );
   } else if (!apps) {
     body = (
-      <div className="animate-pulse" aria-label={ta('auth:guest.loading')}>
+      <div className="loading-shape" aria-label={ta('auth:guest.loading')}>
         <ul className="cm-grid home-h-grid gh-shared-grid" data-cm-grid="join">
           {[0, 1, 2, 3].map((i) => (
             <li key={i} className="home-h-gitem" data-loading="">

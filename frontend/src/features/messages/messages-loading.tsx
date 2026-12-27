@@ -29,7 +29,7 @@ const REPLIES_UNKNOWN = 3;
 /** One picture of shapes, as tall as they are. */
 function Shapes({ kind, of }: { kind: string; of: Picture }): ReactNode {
   return (
-    <Skeleton shape="block" className="animate-pulse rtl:-scale-x-100" aria-hidden="true"
+    <Skeleton shape="block" className="loading-shape rtl:-scale-x-100" aria-hidden="true"
       style={{ height: of.height, ...of.style }} data-messages-loading={kind} />
   );
 }
@@ -42,7 +42,7 @@ export function MessagesLoading({ label }: { label: string }): ReactNode {
   return (
     <>
       <div className="sr-only" role="status">{label}</div>
-      <Skeleton shape="block" className="h-full animate-pulse rtl:-scale-x-100" aria-hidden="true"
+      <Skeleton shape="block" className="h-full loading-shape rtl:-scale-x-100" aria-hidden="true"
         style={TALK.style} data-messages-loading="conversation" />
     </>
   );
@@ -78,7 +78,7 @@ const LINE = '\u200b';
 /** Words on their way in a line of their own: the line keeps its height, with a bar in it. */
 export function LineLoading({ className, muted = false }: { className: string; muted?: boolean }): ReactNode {
   return (
-    <span className="flex animate-pulse items-center" aria-hidden="true" data-line-loading="">{LINE}
+    <span className="flex loading-shape items-center" aria-hidden="true" data-line-loading="">{LINE}
       <Skeleton shape={muted ? 'muted' : 'line'} className={`max-w-full shrink ${className}`} />
     </span>
   );
@@ -93,7 +93,7 @@ export function HeadLoading(): ReactNode {
   return (
     <HeadRow
       attrs={{ 'data-head-loading': '', 'aria-hidden': 'true' }}
-      tile={<Skeleton shape="circle" className="h-10 w-10 animate-pulse" />}
+      tile={<Skeleton shape="circle" className="h-10 w-10 loading-shape" />}
       text={(
         <>
           <div className="messages-thread-name"><LineLoading className="w-40" /></div>
@@ -109,7 +109,7 @@ export function ComposerLoading({ thread = false }: { thread?: boolean }): React
   return (
     <ChatComposerBar className={`messages-composer${thread ? ' messages-composer-thread' : ''}`} aria-hidden="true" data-composer-loading="">
       <div className="messages-composer-card">
-        <div className="flex h-9 items-center px-2 md:h-10"><Skeleton shape="muted" className="w-32 animate-pulse" /></div>
+        <div className="flex h-9 items-center px-2 md:h-10"><Skeleton shape="muted" className="w-32 loading-shape" /></div>
       </div>
     </ChatComposerBar>
   );
