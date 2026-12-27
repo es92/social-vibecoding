@@ -309,6 +309,24 @@ test('a page or a part made to stop, in Chromium', { timeout: 150000, concurrenc
     }
   });
 
+  const linked = t.test('a page that stopped takes off the loading placeholder a link was opened on', async () => {
+    const { ctx, page, seen } = await open(LOOKS[0], '#messages');
+    try {
+      await page.locator('#messages-screen').waitFor({ state: 'visible' });
+      for (const [island, name, hash] of [['ProfileScreen', 'profile', '#profile'], ['LeaderboardScreen', 'leaderboard', '#leaderboard'], ['SettingsScreen', 'settings', '#settings/account']]) {
+        assert.equal(await page.evaluate(stopIsland, island), true);
+        assert.equal(await page.evaluate((h) => { window.PagePlaceholder.show(window.PagePlaceholder.pageOf(h)); return window.PagePlaceholder.up(); }, hash), name);
+        await page.evaluate((h) => { location.hash = h; }, hash);
+        await page.locator(`#${name}-screen[data-stopped]`).waitFor({ state: 'visible' });
+        await page.waitForFunction(() => !document.documentElement.hasAttribute('data-page-placeholder'));
+        await page.locator(`#${name}-screen [data-stopped-reload]`).click({ trial: true, timeout: 5000 });
+      }
+      assert.deepEqual(seen.errors, []);
+    } finally {
+      await ctx.close();
+    }
+  });
+
   const projects = ['portal:dev-workshop', 'portal:app-content', 'AppViewIsland'].map((part) => (
     t.test(`a project's page with a thread open beside it (${part})`, async () => {
       const { ctx, page, seen } = await open(LOOKS[2], '#app/alpha/dev/changes/900143');
@@ -364,5 +382,5 @@ test('a page or a part made to stop, in Chromium', { timeout: 150000, concurrenc
     }
   });
 
-  await Promise.all([...looks, hidden, ...projects, line]);
+  await Promise.all([...looks, hidden, linked, ...projects, line]);
 });

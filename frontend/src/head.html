@@ -792,6 +792,11 @@
       var PINS = 'data-page-placeholder-pins';
       var JOINED = 'data-page-placeholder-joined';
       var FIGS = 'data-page-placeholder-figs';
+      // Whose name the header starts with: 'project', or 'page' for the
+      // page's own, which a phone's has.
+      var BAR = 'data-page-placeholder-bar';
+      // Which of a page's shapes, and what this device last drew of it.
+      var PART = 'data-page-placeholder-part';
       // A page's own reads are given up after 15 s (lib/read-timeout.ts),
       // and the page then says so. This is the floor under that.
       var LIMIT_MS = 20000;
@@ -804,8 +809,8 @@
         try { return new URLSearchParams(at.split('?')[1] || ''); } catch (e) { return new Map(); }
       }
 
-      // The page an address opens: `{ page, slug, steps }`, or null for one
-      // with no shape here. The router's reading (App.restoreFromHash): a
+      // The page an address opens: `{ page, slug, steps, part }`, or null for
+      // one with no shape here. The router's reading (App.restoreFromHash): a
       // fragment wins over the clean path. `tab` is the place the history
       // entry was left on (AppView.WORKSHOP_TAB_STATE_KEY), which a reload
       // comes back to: a project's places share one address.
@@ -813,7 +818,13 @@
         var frag = String(hash || '').replace(/^#/, '');
         var at = frag || String(pathname || '').replace(/^\//, '') + String(search || '');
         var path = at.split('?')[0].replace(/\/+$/, '');
-        if (path === 'messages' || path === 'settings' || path === 'communities') return { page: path };
+        if (path === 'messages' || path === 'settings' || path === 'communities' || path === 'profile') return { page: path };
+        // One of Settings' pages. From 1024px that is Settings itself, whose
+        // list opens on Account.
+        var section = path.match(/^settings\/([a-z-]+)/);
+        if (section) return { page: 'settings', part: section[1] === 'account' ? 'section' : 'section other' };
+        var board = path.match(/^leaderboard(?:\/(challenges|topochain))?$/);
+        if (board) return { page: 'leaderboard', part: board[1] === 'topochain' ? 'standings' : 'challenges' };
         var hub = path.match(/^apps\/([a-z0-9][a-z0-9-]{0,254})$/);
         if (hub) return { page: 'hub', slug: hub[1] };
         var m = path.match(/^app\/([a-z0-9][a-z0-9-]{0,254})(?:\/(.+))?$/);
@@ -827,10 +838,19 @@
         var item = rest.match(/^dev\/(issues|changes|proposals|shared|governance)\/\d{1,10}(?:\/|$)/);
         if (item) return { page: 'thread', slug: m[1], steps: item[1] !== 'governance' };
         if (rest !== 'workshop' && rest !== 'board' && rest !== 'dev') return null;
-        var place = query(at).get('ws') || (tab && tab.slug === m[1] ? tab.tab : '') || 'workshop';
-        if (place === 'status' || place === 'discussion') return { page: 'hub', slug: m[1] };
-        if (place.slice(0, 2) === 'c:') return channelOf(m[1], place.slice(2));
-        return place === 'workshop' || place === 'all' ? { page: 'workshop', slug: m[1] } : null;
+        return placeOf(m[1], query(at).get('ws') || (tab && tab.slug === m[1] ? tab.tab : '') || 'workshop');
+      }
+
+      // One of a project's places (dev-board/workshop/places.ts). Its Plan
+      // has no shape: where there is none the address is the Hub's, and this
+      // device does not know which.
+      function placeOf(slug, place) {
+        if (place === 'status' || place === 'discussion') return { page: 'hub', slug: slug };
+        // Its settings are drawn under the Hub's banner.
+        if (place === 'settings') return { page: 'hub', slug: slug, part: 'settings' };
+        if (place.slice(0, 2) === 'c:') return channelOf(slug, place.slice(2));
+        if (place === 'charter') return { page: place, slug: slug };
+        return place === 'workshop' || place === 'all' ? { page: 'workshop', slug: slug } : null;
       }
 
       // One of a project's channels, by its handle: #general is the
@@ -861,11 +881,38 @@
         root.setAttribute(JOINED, Math.min(had.joined, 12));
       }
 
-      // The room a topic's figures took here last, at this width
-      // (lib/kept-room.ts, dev-board/workshop/topic-figures.tsx).
+      // How tall a part of a page was here last, at this width, and what was
+      // drawn in it (lib/kept-room.ts): [height, words], or null.
+      function kept(name) {
+        var stored = mine('usernode.kept-room.v1');
+        return (stored && stored.rooms && stored.rooms[name + '|' + window.outerWidth + '|' + (root.getAttribute('data-text-size') || 'normal')]) || null;
+      }
+
+      // The room a page's first part took here last, for what stands under
+      // it, and which parts there were: who you are on You (profile/
+      // profile-view.tsx), your place on Challenges and on Standings
+      // (leaderboard/your-standing.tsx, topochain-standings.tsx).
+      function parts(found) {
+        var part = found.part || '';
+        var room = null;
+        if (found.page === 'profile') {
+          room = kept('you');
+          part = room ? String(room[1]) : 'figs card week';
+          var you = (read('usernode.session.v1') || {}).user || {};
+          if (you.banner && you.banner !== 'sky') part += ' banner';
+        } else if (found.page === 'leaderboard') {
+          room = kept(part === 'standings' ? 'standings-lead' : 'standing');
+          if (part === 'challenges' && !(room && room[1] === 'none')) part += ' card';
+          if (part === 'standings' && room) part += ' lead';
+        }
+        prop('--page-ph-first', room && Number(room[0]) > 0 ? Number(room[0]) + 'px' : '');
+        if (part) root.setAttribute(PART, part); else root.removeAttribute(PART);
+      }
+
+      // The room a topic's figures took here last
+      // (dev-board/workshop/topic-figures.tsx).
       function figures(slug, topic) {
-        var kept = topic && mine('usernode.kept-room.v1');
-        var room = kept && kept.rooms && kept.rooms['topic-figures:' + slug + '/' + topic + '|' + window.outerWidth + '|' + (root.getAttribute('data-text-size') || 'normal')];
+        var room = topic && kept('topic-figures:' + slug + '/' + topic);
         prop('--page-ph-topic', topic ? quoted(topic) : '');
         prop('--page-ph-figs', room ? Number(room[0]) + 'px' : '');
         if (room) root.setAttribute(FIGS, String(room[1]).split(':')[0]); else root.removeAttribute(FIGS);
@@ -973,7 +1020,7 @@
         if (found.page === 'app' && root.hasAttribute(OWN)) {
           var left = null;
           try { left = localStorage.getItem('devWorkshopTab:' + found.slug); } catch (e) { /* its Hub */ }
-          found = left === 'all' || left === 'workshop' ? { page: 'workshop' } : !left || left === 'status' ? { page: 'hub' } : null;
+          found = placeOf(found.slug, !left || left === 'settings' || left === 'plan' ? 'status' : left);
           if (!found) { strip(); return false; }
         }
         var bar = cold ? null : document.getElementById('platform-tabs');
@@ -983,6 +1030,9 @@
         listWidth(found.page, roomFor(start));
         figures(found.slug, found.topic);
         if (found.page === 'communities') cards();
+        parts(found);
+        if (found.page === 'panel' || found.page === 'app') root.removeAttribute(BAR);
+        else root.setAttribute(BAR, found.slug ? 'project' : 'page');
         root.toggleAttribute(COLD, !!cold);
         root.toggleAttribute('data-page-placeholder-steps', !!found.steps);
         root.setAttribute(ATTR, found.page);
@@ -1002,7 +1052,7 @@
       }
 
       function strip() {
-        [ATTR, ROOM, COLD, OWN, ALONE, BARE, APPS, ABOUT, PINS, JOINED, FIGS, 'data-page-placeholder-steps'].forEach(function (a) { root.removeAttribute(a); });
+        [ATTR, ROOM, COLD, OWN, ALONE, BARE, APPS, ABOUT, PINS, JOINED, FIGS, BAR, PART, 'data-page-placeholder-steps'].forEach(function (a) { root.removeAttribute(a); });
       }
 
       // Every element of the document is here now, so the sidebar's own width counts.

@@ -432,14 +432,21 @@ running: the bot's dots, a step being built, a status dot.
   reads the address and names the page on `<html data-page-placeholder>`;
   `app.css` ("THE LOADING PLACEHOLDER OF THE PAGE A LINK OPENS") draws it from
   `features/page-placeholder/`: a thread, a topic's channel, the Workshop,
-  the Hub, a running app, Settings, Messages and Communities. The page takes
-  it off as it draws itself, and
+  the Hub, a running app, Settings and each of its pages, Messages,
+  Communities, You, Challenges and Standings, and a project's charter. The
+  page takes it off as it draws itself, its own loading parts included, and
   App.js when the address turns out to lead somewhere else. A thread opened
   inside Homeroom gets the same shape from its host
   (`features/thread-host/thread-host.tsx`), with the title its row had.
 - **Change one of these pages' layout and change its shape with it.** Compare
   the first paint with the loaded page at 390, 767, 768, 900 and 1280px, light
   and dark.
+- **No shape where it would be a guess.** A project's Plan has none (its
+  address is the Hub's where there is no plan), nor has History, somebody
+  else's profile or a challenge's page. The address then draws what it drew.
+- **Pages that are cards on their own ground share three elements**
+  (`.page-ph-cards`): app.css says per page what each is. Add a page there
+  before adding elements.
 - **One element for a block, one picture for the lines in it.** Loading
   restyles every element about a hundred times, so a shape made of ordinary
   boxes makes the page arrive later. Measure before and after when you add
@@ -455,6 +462,8 @@ running: the bot's dots, a step being built, a status dot.
   being made and the apps beside it, as this device keeps them for the person
   signed in (`features/workshop/community-scope.ts` `keptInfo`); a topic's
   handle, and the room its figures took here last (`lib/kept-room.ts`). The
+  same goes for the first part of You, Challenges and Standings, which
+  everything under it hangs from. The
   Hub's picture has the project's colour only where that list has the
   project. Somebody signed out never sees one.
 

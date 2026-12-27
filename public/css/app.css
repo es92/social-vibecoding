@@ -41158,7 +41158,8 @@ html:root body #messages-screen#messages-screen .messages-new-pane > .messages-c
    a project's, over the app view; `panel` for a thread alone, where it will
    stand over or beside the list that is up; `settings`, `messages` and
    `communities`, which are in the document already and are shown from the
-   first paint instead of Home.
+   first paint instead of Home; `profile` and `leaderboard`, over their own
+   screens; `charter`, one of a project's too.
 
    ONE ELEMENT FOR A BLOCK, ONE PICTURE FOR WHAT IS IN IT. Loading restyles
    every element on the page about a hundred times, so each box a placeholder
@@ -41171,13 +41172,13 @@ html:root body #messages-screen#messages-screen .messages-new-pane > .messages-c
    from 390 to 1920px wide. Each is written into the rule that draws it, not
    kept in a variable, which would have its address resolved on every pass. */
 #page-placeholder { display: none; }
-.page-ph-bar, .page-ph-list, .page-ph-main, .page-ph-topic, .page-ph-hub, .page-ph-app.app-launch-cover, .page-ph-settings { display: none; }
+.page-ph-bar, .page-ph-list, .page-ph-main, .page-ph-topic, .page-ph-cards, .page-ph-hub, .page-ph-app.app-launch-cover, .page-ph-settings { display: none; }
 [data-ph-for] { display: none; }
 :where(#page-placeholder, .page-ph-thread, .page-ph-settings) i, :where(#page-placeholder, .page-ph-thread, .page-ph-settings) b { display: block; font-style: normal; }
 /* A picture: the element's own box, the white under it first. */
 .page-ph-thread-head::after, .page-ph-thread-title:empty::after, .page-ph-thread-steps::after, .page-ph-thread-text::after,
 .page-ph-thread-aside::after, .page-ph-reply > i::after, .page-ph-list-head::after, .page-ph-list-rows::after, .page-ph-list-foot::after,
-.page-ph-ask > i::after, .page-ph-topic > i::after, .page-ph-hub-below > i::after, .page-ph-settings > i::after {
+.page-ph-ask > i::after, .page-ph-topic > i::after, .page-ph-cards > i::after, .page-ph-hub-below > i::after, .page-ph-settings > i::after {
   content: ''; position: absolute; inset: 0; background-color: var(--bg-tertiary);
   -webkit-mask: none 0 0 / 100% 100% no-repeat; mask: none 0 0 / 100% 100% no-repeat;
 }
@@ -41202,9 +41203,11 @@ html[data-page-placeholder] #home-screen { display: none; }
 html[data-page-placeholder] #notifications-sheet:not([data-open]):not(.platform-sheet-adopted) > * { display: none; }
 html[data-page-placeholder="messages"] #messages-screen.hidden,
 html[data-page-placeholder="communities"] #communities-screen.hidden,
+html[data-page-placeholder="profile"] #profile-screen.hidden,
+html[data-page-placeholder="leaderboard"] #leaderboard-screen.hidden,
 html[data-page-placeholder="settings"] #settings-screen.hidden { display: block; }
-html:is([data-page-placeholder="thread"], [data-page-placeholder="topic"], [data-page-placeholder="workshop"], [data-page-placeholder="hub"], [data-page-placeholder="app"]) #app-view.hidden { display: flex; }
-html:is([data-page-placeholder="thread"], [data-page-placeholder="topic"], [data-page-placeholder="workshop"], [data-page-placeholder="hub"]) #app-view > #app-content { visibility: hidden; }
+html:is([data-page-placeholder-bar="project"], [data-page-placeholder="app"]) #app-view.hidden { display: flex; }
+html[data-page-placeholder-bar="project"] #app-view > #app-content { visibility: hidden; }
 html[data-page-placeholder] #page-placeholder {
   --ph-start: var(--dev-ws-side-start);
   --ph-list-w: clamp(360px, var(--page-ph-list-w, 380px), calc(var(--platform-usable-w) - 520px));
@@ -41218,6 +41221,7 @@ html[data-page-placeholder="panel"] #page-placeholder { z-index: 41; }
 html:is([data-page-placeholder="thread"], [data-page-placeholder="panel"], [data-page-placeholder="workshop"]) .page-ph-main,
 html[data-page-placeholder="workshop"] .page-ph-list,
 html[data-page-placeholder="topic"] .page-ph-topic,
+html:is([data-page-placeholder="profile"], [data-page-placeholder="leaderboard"], [data-page-placeholder="charter"]) .page-ph-cards,
 html[data-page-placeholder="hub"] .page-ph-hub,
 html[data-page-placeholder="settings"] .page-ph-settings { display: block; }
 html[data-page-placeholder="app"] .page-ph-app.app-launch-cover { display: flex; }
@@ -41233,21 +41237,21 @@ html:not([data-page-placeholder="workshop"]) .page-ph-main > .page-ph-ask { disp
 #page-placeholder .page-ph-icon::before { content: var(--page-ph-emoji, ''); }
 
 /* ── The header's start ── */
-html:is([data-page-placeholder="thread"], [data-page-placeholder="topic"], [data-page-placeholder="workshop"], [data-page-placeholder="hub"]) .page-ph-bar {
+html[data-page-placeholder-bar="project"] .page-ph-bar {
   display: block; position: absolute; bottom: 100%; inset-inline-start: 0; width: 280px; height: 48px; color: #ffffff;
 }
 /* The header's own, under it, stays where it is and can be pressed. */
-html:is([data-page-placeholder="thread"], [data-page-placeholder="topic"], [data-page-placeholder="workshop"], [data-page-placeholder="hub"]) body #platform-header#platform-header #back-btn,
-html:is([data-page-placeholder="thread"], [data-page-placeholder="topic"], [data-page-placeholder="workshop"], [data-page-placeholder="hub"]) body #platform-header#platform-header .nav-drawer-back,
-html:is([data-page-placeholder="thread"], [data-page-placeholder="topic"], [data-page-placeholder="workshop"], [data-page-placeholder="hub"]) body #platform-header#platform-header #header-title,
-html:is([data-page-placeholder="thread"], [data-page-placeholder="topic"], [data-page-placeholder="workshop"], [data-page-placeholder="hub"]) body #platform-header#platform-header .admin-header-home { opacity: 0; }
+html[data-page-placeholder-bar="project"] body #platform-header#platform-header #back-btn,
+html[data-page-placeholder-bar="project"] body #platform-header#platform-header .nav-drawer-back,
+html[data-page-placeholder-bar="project"] body #platform-header#platform-header #header-title,
+html[data-page-placeholder-bar="project"] body #platform-header#platform-header .admin-header-home { opacity: 0; }
 .page-ph-bar > .page-ph-name { position: absolute; font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #page-placeholder small[data-ph-for="topic"]::before { content: '#'; }
 #page-placeholder small[data-ph-for="topic"]::after { content: var(--page-ph-topic); }
 .page-ph-bar > b { letter-spacing: -.01em; }
 .page-ph-bar > small { position: absolute; font-size: 12px; font-weight: 500; white-space: nowrap; }
 html[data-page-placeholder="topic"] .page-ph-bar > small[data-ph-for="topic"],
-html[data-page-placeholder="hub"] .page-ph-bar > small[data-ph-for="hub"],
+html:is([data-page-placeholder="hub"], [data-page-placeholder="charter"]) .page-ph-bar > small[data-ph-for="hub"],
 html:is([data-page-placeholder="thread"], [data-page-placeholder="workshop"]) .page-ph-bar > small[data-ph-for="workshop"] { display: block; }
 /* Homeroom's own bar has its logotype for a name. */
 html[data-page-placeholder-own] .page-ph-bar > .page-ph-name::before {
@@ -41346,6 +41350,8 @@ html:is([data-page-placeholder-apps="2"], [data-page-placeholder-apps="3"]) .pag
 html[data-page-placeholder-apps="2"] .page-ph-hub .shelf-row > i:last-child { grid-column: 1 / -1; }
 html[data-page-placeholder-own] .page-ph-hub-below > i:first-child { margin-top: -86px; clip-path: inset(86px 0 0); }
 .page-ph-hub .page-ph-hub-back { display: none; }
+/* Its settings are drawn under the banner: that is known, and no more. */
+html[data-page-placeholder-part="settings"] #page-placeholder .page-ph-hub > :is(.page-ph-hub-back, .page-ph-hub-below) { display: none; }
 .page-ph-hub-below { display: flow-root; position: relative; margin-top: 10px; }
 .page-ph-hub-below > i { position: relative; height: 238px; }
 .page-ph-hub-below > i::after { -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><rect x='.5' y='.5' width='99.7%25' height='81' rx='20' fill='none' stroke='white' stroke-opacity='.55'/><rect x='50%25' width='1' height='82' fill-opacity='.8'/><svg x='25%25' overflow='visible'><rect x='-24' y='17' width='48' height='12' rx='4' fill-opacity='.7'/><rect x='-17' y='42' width='34' height='20' rx='5'/></svg><svg x='75%25' overflow='visible'><rect x='-24' y='17' width='48' height='12' rx='4' fill-opacity='.7'/><rect x='-40' y='42' width='80' height='20' rx='5'/></svg><rect x='6' y='92' width='57' height='10' rx='4' fill-opacity='.7'/><rect x='.5' y='112.5' width='99.7%25' height='125' rx='20' fill='none' stroke='white' stroke-opacity='.55'/><pattern id='r' width='100%25' height='63' patternUnits='userSpaceOnUse' y='112'><rect x='16' y='16' width='32' height='32' rx='9'/><rect x='60' y='15' width='96' height='13' rx='4'/><rect x='60' y='37' width='56%25' height='11' rx='4' fill-opacity='.7'/></pattern><rect y='112' width='100%25' height='126' fill='url(%23r)'/></svg>"); }
@@ -41368,6 +41374,64 @@ html[data-page-placeholder-figs="folded"] .page-ph-topic > .page-ph-topic-figs::
 html[data-page-placeholder-figs="folded"] .page-ph-topic > .page-ph-topic-figs::after { -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><rect x='12' y='10' width='96' height='10' rx='4' fill-opacity='.7'/><rect x='12' y='42' height='10' rx='4' fill-opacity='.7' style='width:min(100%25 - 24px, 448px)'/></svg>"); }
 .page-ph-topic > .page-ph-topic-sheet { flex: 1 1 0; min-height: 0; }
 .page-ph-topic > .page-ph-topic-sheet::after { -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><circle cx='30' cy='35' r='18'/><rect x='60' y='23' width='112' height='10' rx='4' fill-opacity='.7'/><rect x='60' y='45' height='12' rx='4' fill-opacity='.7' style='width:min(78%25 - 56px, 416px)'/><rect x='60' y='67' height='12' rx='4' fill-opacity='.7' style='width:min(50%25 - 36px, 416px)'/><circle cx='30' cy='125' r='18'/><rect x='60' y='113' width='112' height='10' rx='4' fill-opacity='.7'/><rect x='60' y='135' height='12' rx='4' fill-opacity='.7' style='width:min(50%25 - 36px, 416px)'/><circle cx='30' cy='193' r='18'/><rect x='60' y='181' width='112' height='10' rx='4' fill-opacity='.7'/><rect x='60' y='203' height='12' rx='4' fill-opacity='.7' style='width:min(78%25 - 56px, 416px)'/><rect x='60' y='225' height='12' rx='4' fill-opacity='.7' style='width:calc(40%25 - 29px)'/><circle cx='30' cy='283' r='18'/><rect x='60' y='271' width='112' height='10' rx='4' fill-opacity='.7'/><rect x='60' y='293' height='12' rx='4' fill-opacity='.7' style='width:calc(40%25 - 29px)'/></svg>"); }
+
+/* ── Blocks on a page's own ground ── You, Challenges and Standings, and a
+   project's charter are cards and words, so three elements draw them all:
+   what each is, and where, is said here per page. The page's ground is its
+   own, shown under them. `--page-ph-first` is the room the first part took
+   here last (window.PagePlaceholder `parts`); without it, a usual one. */
+.page-ph-cards { position: absolute; inset: 0 0 0 var(--ph-start); overflow: hidden; }
+.page-ph-cards > i { position: relative; box-sizing: border-box; }
+.page-ph-cards > i::before { content: ''; position: absolute; background-color: var(--wip-card-bg); -webkit-mask: none 0 0 / 100% 100% no-repeat; mask: none 0 0 / 100% 100% no-repeat; }
+/* You: who you are and your figures, what is missing from your profile, this week. */
+html[data-page-placeholder="profile"] .page-ph-cards {
+  --ph-sky: 20rem; padding: 0 16px;
+  /* The page's sky. The ground is under it too: the stars are lightened into
+     what is below them, and alone, before the sky is in, they are a dark band. */
+  background: var(--ed-page-veil), var(--ed-stars) center top / auto var(--ph-sky) no-repeat, var(--ed-sky) center top / auto var(--ph-sky) no-repeat, var(--ed-ground);
+  background-blend-mode: normal, screen, normal;
+}
+/* A banner of your own (profile/banners.ts) takes the sky's place, with the page. */
+html[data-page-placeholder-part~="banner"] .page-ph-cards { background: none; }
+html[data-page-placeholder="profile"] .page-ph-cards > i { border-radius: 20px; background: var(--wip-card-bg); box-shadow: inset 0 0 0 1px var(--one-hair), var(--one-lift); }
+html[data-page-placeholder="profile"] .page-ph-cards > i:first-child { height: calc(var(--page-ph-first, 332px) + 71px); margin-bottom: 16px; border-radius: 0; background: none; box-shadow: none; }
+.page-ph-cards > i:first-child::after { bottom: 71px; -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><circle cx='42' cy='62' r='42'/><rect x='100' y='25' width='46%25' height='22' rx='6'/><rect x='100' y='58' width='128' height='14' rx='4' fill-opacity='.7'/><rect x='100' y='92' height='12' rx='4' fill-opacity='.7' style='width:min(100%25 - 108px, 500px)'/><rect x='100' y='114' height='12' rx='4' fill-opacity='.7' style='width:min(100%25 - 160px, 430px)'/><svg y='100%25' overflow='visible'><rect y='-68' width='147' height='44' rx='22'/><circle cx='177' cy='-46' r='21.5' fill='none' stroke='white' stroke-opacity='.55'/></svg></svg>"); }
+html[data-page-placeholder="profile"] .page-ph-cards > i:first-child::before { inset: auto 0 0; height: 71px; background-color: var(--bg-tertiary); -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><svg x='25%25' overflow='visible'><rect x='-16' y='18' width='32' height='20' rx='4'/><rect x='-28' y='46' width='56' height='10' rx='4' fill-opacity='.7'/></svg><rect x='50%25' width='1' height='100%25' fill-opacity='.8'/><svg x='75%25' overflow='visible'><rect x='-16' y='18' width='32' height='20' rx='4'/><rect x='-28' y='46' width='56' height='10' rx='4' fill-opacity='.7'/></svg></svg>"); }
+html[data-page-placeholder="profile"]:not([data-page-placeholder-part~="figs"]) .page-ph-cards > i:first-child { height: var(--page-ph-first, 332px); }
+html[data-page-placeholder="profile"]:not([data-page-placeholder-part~="figs"]) .page-ph-cards > i:first-child::before { content: none; }
+html[data-page-placeholder="profile"]:not([data-page-placeholder-part~="figs"]) .page-ph-cards > i:first-child::after { bottom: 0; }
+html[data-page-placeholder="profile"] .page-ph-cards > i:nth-child(2) { height: 136px; margin-bottom: 24px; }
+html[data-page-placeholder="profile"]:not([data-page-placeholder-part~="card"]) .page-ph-cards > i:nth-child(2),
+html[data-page-placeholder="profile"]:not([data-page-placeholder-part~="week"]) .page-ph-cards > i:last-child { display: none; }
+html[data-page-placeholder="profile"] .page-ph-cards > i:nth-child(2)::after { -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><circle cx='34' cy='38' r='15' fill='none' stroke='white' stroke-width='4'/><rect x='66' y='21' width='132' height='13' rx='4'/><rect x='66' y='44' width='64' height='10' rx='4' fill-opacity='.7'/><rect x='16' y='83' width='46%25' height='13' rx='4'/><rect x='16' y='107' width='70%25' height='10' rx='4' fill-opacity='.7'/></svg>"); }
+html[data-page-placeholder="profile"] .page-ph-cards > i:last-child { height: 162px; }
+html[data-page-placeholder="profile"] .page-ph-cards > i:last-child::after { -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><rect x='20' y='26' width='104' height='18' rx='5'/><rect x='20' y='72' width='32' height='20' rx='4'/><rect x='20' y='101' width='56' height='10' rx='4' fill-opacity='.7'/><rect x='100' y='72' width='32' height='20' rx='4'/><rect x='100' y='101' width='56' height='10' rx='4' fill-opacity='.7'/><rect x='20' y='131' width='82%25' height='10' rx='4' fill-opacity='.7'/></svg>"); }
+/* Challenges: its tabs and your place. Standings: its tabs, what is said over the table, and the table. */
+html[data-page-placeholder="leaderboard"] #standings-tabs { visibility: hidden; }
+html[data-page-placeholder="leaderboard"] .page-ph-cards { scrollbar-gutter: stable; overflow-y: auto; }
+html[data-page-placeholder="leaderboard"] .page-ph-cards > i { width: min(100% - 32px, 992px); margin: 0 auto; }
+html[data-page-placeholder="leaderboard"] .page-ph-cards > i:first-child { height: 44px; margin: 15px auto 7px; }
+html[data-page-placeholder="leaderboard"] .page-ph-cards > i:first-child::before { z-index: 1; inset: 7px auto 7px 2px; width: calc((100% - 4px) / 3); border-radius: 22px; background: var(--one-seg-thumb); }
+html[data-page-placeholder="leaderboard"] .page-ph-cards > i:first-child::after { inset: 5px 0; -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><rect width='100%25' height='100%25' rx='22' fill-opacity='.45'/><svg x='50%25' y='50%25' overflow='visible'><rect x='-31' y='-5' width='62' height='10' rx='4' fill-opacity='.7'/></svg><svg x='83.3%25' y='50%25' overflow='visible'><rect x='-23' y='-5' width='46' height='10' rx='4' fill-opacity='.7'/></svg></svg>"); }
+html[data-page-placeholder-part~="standings"] .page-ph-cards > i:first-child::before { margin-inline-start: calc((100% - 4px) / 3); }
+html[data-page-placeholder-part~="standings"] .page-ph-cards > i:first-child::after { -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><rect width='100%25' height='100%25' rx='22' fill-opacity='.45'/><svg x='16.7%25' y='50%25' overflow='visible'><rect x='-34' y='-5' width='68' height='10' rx='4' fill-opacity='.7'/></svg><svg x='83.3%25' y='50%25' overflow='visible'><rect x='-23' y='-5' width='46' height='10' rx='4' fill-opacity='.7'/></svg></svg>"); }
+html[data-page-placeholder-part~="challenges"] .page-ph-cards > i:nth-child(2) { height: var(--page-ph-first, 296px); border-radius: 20px; background: var(--wip-card-bg); box-shadow: inset 0 0 0 1px var(--one-hair), var(--one-lift); }
+html[data-page-placeholder-part~="challenges"] .page-ph-cards > i:nth-child(2)::after { -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><rect x='16' y='20' height='28' rx='8' style='width:min(50%25, 240px)'/><rect x='16' y='65' height='12' rx='4' style='width:min(40%25, 176px)'/><rect x='16' y='93' height='10' rx='4' fill-opacity='.7' style='width:min(100%25 - 32px, 448px)'/><rect x='16' y='115' height='10' rx='4' fill-opacity='.7' style='width:min(80%25, 384px)'/><rect x='16' y='166' height='12' rx='4' style='width:min(33%25, 128px)'/><rect x='16' y='194' height='10' rx='4' fill-opacity='.7' style='width:min(100%25 - 32px, 512px)'/><rect x='16' y='220' width='68' height='32' rx='16'/></svg>"); }
+html[data-page-placeholder-part="challenges"] .page-ph-cards > i:nth-child(2),
+html[data-page-placeholder-part~="challenges"] .page-ph-cards > i:last-child,
+html[data-page-placeholder-part="standings"] .page-ph-cards > i:nth-child(2) { display: none; }
+html[data-page-placeholder-part~="lead"] .page-ph-cards > i:nth-child(2) { height: var(--page-ph-first); overflow: hidden; }
+html[data-page-placeholder-part~="lead"] .page-ph-cards > i:nth-child(2)::before { inset: 32px 0 auto; height: 70px; border-radius: 20px; background: var(--wip-card-bg); }
+html[data-page-placeholder-part~="lead"] .page-ph-cards > i:nth-child(2)::after { -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><rect y='5' height='10' rx='4' fill-opacity='.7' style='width:min(78%25, 300px)'/><rect x='16' y='51' width='52%25' height='12' rx='4'/><rect x='16' y='76' width='40%25' height='10' rx='4' fill-opacity='.7'/><rect y='115' width='205' height='36' rx='18' fill-opacity='.55'/></svg>"); }
+html[data-page-placeholder-part~="standings"] .page-ph-cards > i:last-child { height: 439px; border-radius: 20px; background: var(--wip-card-bg); }
+html[data-page-placeholder-part~="standings"] .page-ph-cards > i:last-child::after { -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><svg x='100%25' overflow='visible'><rect x='-64' y='24' width='48' height='10' rx='4' fill-opacity='.7'/></svg><rect x='16' y='24' width='32' height='10' rx='4' fill-opacity='.7'/><rect x='64' y='24' width='40' height='10' rx='4' fill-opacity='.7'/><pattern id='r' width='100%25' height='47.5' patternUnits='userSpaceOnUse' y='59'><rect width='100%25' height='1' fill-opacity='.8'/><rect x='18' y='19' width='14' height='10' rx='4' fill-opacity='.7'/><rect x='64' y='18' width='112' height='12' rx='4'/><svg x='100%25' overflow='visible'><rect x='-56' y='18' width='40' height='12' rx='4' fill-opacity='.7'/></svg></pattern><rect y='59' width='100%25' height='380' fill='url(%23r)'/></svg>"); }
+/* A charter: its heading, and what the project is for. */
+html[data-page-placeholder="charter"] .page-ph-cards { padding: 11px 4px 0; }
+html[data-page-placeholder="charter"] .page-ph-cards > i:first-child { height: 110px; }
+html[data-page-placeholder="charter"] .page-ph-cards > i:first-child::after { bottom: 0; -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><rect x='4' y='7' width='146' height='17' rx='5'/><rect x='16' y='73' width='190' height='13' rx='4'/></svg>"); }
+html[data-page-placeholder="charter"] .page-ph-cards > i:nth-child(2) { height: 82px; border-radius: 20px; background: var(--wip-card-bg); box-shadow: inset 0 0 0 1px var(--one-hair); }
+html[data-page-placeholder="charter"] .page-ph-cards > i:nth-child(2)::after { -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><rect x='16' y='17' height='11' rx='4' fill-opacity='.7' style='width:calc(100%25 - 44px)'/><rect x='16' y='39' height='11' rx='4' fill-opacity='.7' style='width:min(72%25, 520px)'/></svg>"); }
+html[data-page-placeholder="charter"] .page-ph-cards > i:last-child { display: none; }
 
 /* ── A running app ── */
 html[data-page-placeholder="app"] .page-ph-app.app-launch-cover { background: var(--home-ground, var(--bg-primary)); }
@@ -41436,30 +41500,40 @@ html:root[data-page-placeholder="settings"] #settings-root#settings-root > .sett
 .page-ph-settings > i::after { -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><rect x='.5' y='.5' width='99.8%25' height='39' rx='19.5' fill='none' stroke='white' stroke-opacity='.55'/><g transform='translate(22 19)'><circle r='6' fill='none' stroke='white' stroke-width='1.8'/><path d='M4.5 4.500l4 4' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round'/></g><rect x='46' y='15' width='96' height='10' rx='4' fill-opacity='.7'/><rect x='6' y='62' width='136' height='15' rx='5'/><rect x='.5' y='88.5' width='99.8%25' height='227' rx='20' fill='none' stroke='white' stroke-opacity='.55'/><rect x='14' y='99' width='30' height='30' rx='8' fill-opacity='.7'/><rect x='56' y='108' width='84' height='12' rx='4'/><svg x='100%25' overflow='visible'><g transform='translate(-24)'><g transform='translate(0 109)'><path d='M0 0l5 5-5 5' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-opacity='.7'/></g></g></svg><rect x='14' y='156' width='30' height='30' rx='8' fill-opacity='.7'/><rect x='56' y='153' width='104' height='12' rx='4'/><rect x='56' y='177' width='56%25' height='10' rx='4' fill-opacity='.7'/><svg x='100%25' overflow='visible'><g transform='translate(-24)'><g transform='translate(0 166)'><path d='M0 0l5 5-5 5' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-opacity='.7'/></g></g></svg><rect x='14' y='213' width='30' height='30' rx='8' fill-opacity='.7'/><rect x='56' y='222' width='84' height='12' rx='4'/><svg x='100%25' overflow='visible'><g transform='translate(-24)'><g transform='translate(0 223)'><path d='M0 0l5 5-5 5' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-opacity='.7'/></g></g></svg><rect x='14' y='270' width='30' height='30' rx='8' fill-opacity='.7'/><rect x='56' y='267' width='104' height='12' rx='4'/><rect x='56' y='291' width='56%25' height='10' rx='4' fill-opacity='.7'/><svg x='100%25' overflow='visible'><g transform='translate(-24)'><g transform='translate(0 280)'><path d='M0 0l5 5-5 5' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-opacity='.7'/></g></g></svg><rect x='6' y='338' width='140' height='15' rx='5'/><rect x='.5' y='364.5' width='99.8%25' height='51' rx='20' fill='none' stroke='white' stroke-opacity='.55'/><rect x='14' y='375' width='30' height='30' rx='8' fill-opacity='.7'/><rect x='56' y='384' width='84' height='12' rx='4'/><svg x='100%25' overflow='visible'><g transform='translate(-24)'><g transform='translate(0 385)'><path d='M0 0l5 5-5 5' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-opacity='.7'/></g></g></svg><rect x='6' y='438' width='196' height='15' rx='5'/><rect x='.5' y='464.5' width='99.8%25' height='61' rx='20' fill='none' stroke='white' stroke-opacity='.55'/><rect x='14' y='480' width='30' height='30' rx='8' fill-opacity='.7'/><rect x='56' y='477' width='84' height='12' rx='4'/><rect x='56' y='501' width='56%25' height='10' rx='4' fill-opacity='.7'/><svg x='100%25' overflow='visible'><g transform='translate(-24)'><g transform='translate(0 490)'><path d='M0 0l5 5-5 5' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-opacity='.7'/></g></g></svg><rect x='6' y='548' width='92' height='15' rx='5'/><rect x='.5' y='574.5' width='99.8%25' height='103' rx='20' fill='none' stroke='white' stroke-opacity='.55'/><rect x='14' y='585' width='30' height='30' rx='8' fill-opacity='.7'/><rect x='56' y='594' width='84' height='12' rx='4'/><svg x='100%25' overflow='visible'><g transform='translate(-24)'><g transform='translate(0 595)'><path d='M0 0l5 5-5 5' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-opacity='.7'/></g></g></svg><rect x='14' y='637' width='30' height='30' rx='8' fill-opacity='.7'/><rect x='56' y='646' width='104' height='12' rx='4'/><svg x='100%25' overflow='visible'><g transform='translate(-24)'><g transform='translate(0 647)'><path d='M0 0l5 5-5 5' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-opacity='.7'/></g></g></svg></svg>"); }
 .page-ph-settings > i::before { -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><rect width='100%25' height='40' rx='20'/><rect y='88' width='100%25' height='228' rx='20'/><rect y='364' width='100%25' height='52' rx='20'/><rect y='464' width='100%25' height='62' rx='20'/><rect y='574' width='100%25' height='104' rx='20'/></svg>"); }
 .page-ph-settings > i + i { display: none !important; }
+@media (max-width: 1023.98px) {
+  /* One of its pages: Pin to the top, and the page's first card. */
+  html:root[data-page-placeholder-part~="section"] #settings-root#settings-root > .settings-frame-head { display: none; }
+  html[data-page-placeholder-part~="section"] .page-ph-settings > i { inset: 0 0 auto; height: 465px; }
+  html[data-page-placeholder-part~="section"] .page-ph-settings > i::before { -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><rect y='65' width='100%25' height='400' rx='20'/></svg>"); }
+  html[data-page-placeholder-part~="section"] .page-ph-settings > i::after { -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><svg x='100%25' overflow='visible'><rect x='-112' y='30' width='98' height='11' rx='4'/></svg><rect x='0.5' y='65.5' width='99.8%25' height='399' rx='20' fill='none' stroke='white' stroke-opacity='.55'/><rect x='21' y='88' width='112' height='18' rx='5'/><rect x='21' y='121' height='10' rx='4' fill-opacity='.7' style='width:calc(100%25 - 52px)'/><rect x='21' y='138' width='48%25' height='10' rx='4' fill-opacity='.7'/><rect x='17' y='177' height='60' rx='14' fill-opacity='.45' style='width:calc(100%25 - 34px)'/><rect x='17' y='247' height='60' rx='14' fill-opacity='.45' style='width:calc(100%25 - 34px)'/><rect x='17' y='317' height='60' rx='14' fill-opacity='.45' style='width:calc(100%25 - 34px)'/><rect x='21' y='403' width='142' height='38' rx='19'/></svg>"); }
+}
 
 @media (max-width: 767.98px) {
   /* The bar at a project page's height and colour (its hook puts both on
      once the project is in: features/header/community-tint.ts). */
-  html:is([data-page-placeholder="thread"], [data-page-placeholder="topic"], [data-page-placeholder="workshop"], [data-page-placeholder="hub"]) body #platform-header#platform-header#platform-header { height: calc(48px + var(--platform-safe-top, 0px)); min-height: 0 !important; }
-  html[style*="--page-ph-tint"]:is([data-page-placeholder="thread"], [data-page-placeholder="topic"], [data-page-placeholder="workshop"], [data-page-placeholder="hub"]) body #platform-header#platform-header#platform-header { background: var(--page-ph-tint) !important; }
+  html[data-page-placeholder-bar="project"] body #platform-header#platform-header#platform-header { height: calc(48px + var(--platform-safe-top, 0px)); min-height: 0 !important; }
+  html[style*="--page-ph-tint"][data-page-placeholder-bar="project"] body #platform-header#platform-header#platform-header { background: var(--page-ph-tint) !important; }
   /* Home's own fill of the bar, until app.js puts Home away. */
   html[data-page-placeholder] body #platform-header#platform-header#platform-header::before { content: none !important; }
   /* Messages and Settings name themselves in the bar too. */
-  html:is([data-page-placeholder="messages"], [data-page-placeholder="settings"], [data-page-placeholder="communities"]) .page-ph-bar { display: block; position: absolute; bottom: 100%; inset-inline-start: 0; width: 280px; height: 48px; color: #ffffff; }
-  html:is([data-page-placeholder="messages"], [data-page-placeholder="settings"], [data-page-placeholder="communities"]) body #platform-header#platform-header #back-btn,
-  html:is([data-page-placeholder="messages"], [data-page-placeholder="settings"], [data-page-placeholder="communities"]) body #platform-header#platform-header .nav-drawer-back,
-  html:is([data-page-placeholder="messages"], [data-page-placeholder="settings"], [data-page-placeholder="communities"]) body #platform-header#platform-header #header-title { opacity: 0; }
-  html:is([data-page-placeholder="messages"], [data-page-placeholder="settings"], [data-page-placeholder="communities"]) .page-ph-bar > .page-ph-name { display: none; }
+  html[data-page-placeholder-bar="page"] .page-ph-bar { display: block; position: absolute; bottom: 100%; inset-inline-start: 0; width: 280px; height: 48px; color: #ffffff; }
+  html[data-page-placeholder-bar="page"] body #platform-header#platform-header #back-btn,
+  html[data-page-placeholder-bar="page"] body #platform-header#platform-header .nav-drawer-back,
+  html[data-page-placeholder-bar="page"] body #platform-header#platform-header #header-title { opacity: 0; }
+  html[data-page-placeholder-bar="page"] .page-ph-bar > .page-ph-name { display: none; }
   html[data-page-placeholder="messages"] .page-ph-bar > b[data-ph-for="messages"],
   html[data-page-placeholder="communities"] .page-ph-bar > b[data-ph-for="communities"],
+  html[data-page-placeholder="profile"] .page-ph-bar > b[data-ph-for="profile"],
+  html[data-page-placeholder-part~="challenges"] .page-ph-bar > b[data-ph-for="challenges"],
+  html[data-page-placeholder-part~="standings"] .page-ph-bar > b[data-ph-for="standings"],
   html[data-page-placeholder="settings"] .page-ph-bar > b[data-ph-for="settings"] { display: block; position: absolute; top: 18px; inset-inline-start: 16px; font-size: 17px; font-weight: 600; line-height: 19.5px; white-space: nowrap; }
-  html[data-page-placeholder="settings"] .page-ph-bar > b[data-ph-for="settings"] { inset-inline-start: 50px; }
+  html:is([data-page-placeholder="settings"], [data-page-placeholder="leaderboard"]) .page-ph-bar > b[data-ph-for] { inset-inline-start: 50px; }
   html[data-page-placeholder="communities"] .page-ph-bar > b[data-ph-for="communities"] { top: 19.6px; }
-  html:is([data-page-placeholder="messages"], [data-page-placeholder="communities"]) .page-ph-bar > .page-ph-back { display: none; }
+  html:is([data-page-placeholder="messages"], [data-page-placeholder="communities"], [data-page-placeholder="profile"]) .page-ph-bar > .page-ph-back { display: none; }
   #page-placeholder .page-ph-bar > .page-ph-icon { display: none; }
   .page-ph-bar > .page-ph-back { position: absolute; inset: 6px auto auto 8px; width: 36px; height: 36px; border-radius: 999px; background: #ffffff; }
   .page-ph-bar > .page-ph-back::after { content: ''; position: absolute; inset-inline-start: 15px; top: 13px; width: 10px; height: 10px; border: solid #18181b; border-width: 0 0 2px 2px; border-end-start-radius: 1px; transform: rotate(45deg); }
-  html[data-page-placeholder="settings"] .page-ph-bar > .page-ph-back { top: 10px; }
+  html:is([data-page-placeholder="settings"], [data-page-placeholder="leaderboard"]) .page-ph-bar > .page-ph-back { top: 10px; }
   .page-ph-bar > .page-ph-name { top: 7px; inset-inline: 50px 10px; line-height: 20px; }
   .page-ph-bar > small { top: 27px; inset-inline-start: 50px; line-height: 14.4px; opacity: .64; }
   .page-ph-main { position: absolute; inset: 0; background: var(--ws-card-fill); }
@@ -41494,6 +41568,16 @@ html:root[data-page-placeholder="settings"] #settings-root#settings-root > .sett
   .page-ph-thread .page-ph-thread-title { margin: 42px 128px 0 72px; }
   .page-ph-thread .page-ph-thread-title:not(:empty) { -webkit-line-clamp: 2; }
   .page-ph-thread .page-ph-thread-steps { margin-top: 14px; }
+}
+@media (min-width: 640px) {
+  html[data-page-placeholder="profile"] .page-ph-cards { --ph-sky: 18rem; background-size: auto, 100% var(--ph-sky), 100% var(--ph-sky); }
+  /* Your picture is larger from here, and your words stand beside it. */
+  html[data-page-placeholder="profile"] .page-ph-cards > i:first-child { height: calc(var(--page-ph-first, 368px) + 71px); }
+  html[data-page-placeholder="profile"]:not([data-page-placeholder-part~="figs"]) .page-ph-cards > i:first-child { height: var(--page-ph-first, 368px); }
+  .page-ph-cards > i:first-child::after { -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><circle cx='88' cy='120' r='88'/><rect x='204' y='42' width='34%25' height='34' rx='6'/><rect x='204' y='96' width='128' height='14' rx='4' fill-opacity='.7'/><rect x='204' y='131' height='12' rx='4' fill-opacity='.7' style='width:min(100%25 - 212px, 500px)'/><rect x='204' y='153' height='12' rx='4' fill-opacity='.7' style='width:min(100%25 - 264px, 430px)'/><svg y='100%25' overflow='visible'><rect y='-68' width='147' height='44' rx='22'/><rect x='155.5' y='-67.5' width='123' height='43' rx='22' fill='none' stroke='white' stroke-opacity='.55'/></svg></svg>"); }
+}
+@media (min-width: 640px) and (max-width: 767.98px) {
+  html[data-page-placeholder="profile"] .page-ph-cards { padding-inline: 28px; }
 }
 @media (min-width: 521px) and (max-width: 767.98px) {
   .page-ph-thread .page-ph-thread-head { inset-inline-start: 64px; }
@@ -41571,6 +41655,17 @@ html:root[data-page-placeholder="settings"] #settings-root#settings-root > .sett
   .page-ph-topic > .page-ph-topic-figs::after { -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><rect x='4' y='10' width='96' height='10' rx='4' fill-opacity='.7'/></svg>"); }
   html[data-page-placeholder-figs="folded"] .page-ph-topic > .page-ph-topic-figs::after { -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><rect x='4' y='10' width='96' height='10' rx='4' fill-opacity='.7'/><rect x='4' y='42' height='10' rx='4' fill-opacity='.7' style='width:min(100%25 - 8px, 448px)'/></svg>"); }
   .page-ph-topic > .page-ph-topic-sheet::after { -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><circle cx='34' cy='35' r='18'/><rect x='64' y='23' width='112' height='10' rx='4' fill-opacity='.7'/><rect x='64' y='45' height='12' rx='4' fill-opacity='.7' style='width:min(78%25 - 62px, 416px)'/><rect x='64' y='67' height='12' rx='4' fill-opacity='.7' style='width:calc(50%25 - 40px)'/><circle cx='34' cy='125' r='18'/><rect x='64' y='113' width='112' height='10' rx='4' fill-opacity='.7'/><rect x='64' y='135' height='12' rx='4' fill-opacity='.7' style='width:calc(50%25 - 40px)'/><circle cx='34' cy='193' r='18'/><rect x='64' y='181' width='112' height='10' rx='4' fill-opacity='.7'/><rect x='64' y='203' height='12' rx='4' fill-opacity='.7' style='width:min(78%25 - 62px, 416px)'/><rect x='64' y='225' height='12' rx='4' fill-opacity='.7' style='width:calc(40%25 - 32px)'/><circle cx='34' cy='283' r='18'/><rect x='64' y='271' width='112' height='10' rx='4' fill-opacity='.7'/><rect x='64' y='293' height='12' rx='4' fill-opacity='.7' style='width:calc(40%25 - 32px)'/></svg>"); }
+  html[data-page-placeholder="profile"] .page-ph-cards { inset-inline: calc(var(--ph-start) + 24px) 24px; padding-inline: 28px; }
+  html[data-page-placeholder="leaderboard"] .page-ph-cards > i { width: min(100% - 80px, 992px); }
+  html[data-page-placeholder="leaderboard"] .page-ph-cards > i:first-child { height: 34px; margin-block: 20px 12px; }
+  html[data-page-placeholder="leaderboard"] .page-ph-cards > i:first-child::before { inset-block: 2px; width: 139px; }
+  html[data-page-placeholder="leaderboard"] .page-ph-cards > i:first-child::after { inset: 0; -webkit-mask-size: 420px 34px; mask-size: 420px 34px; }
+  html[data-page-placeholder-part~="standings"] .page-ph-cards > i:first-child::before { margin-inline-start: 139px; }
+  html[data-page-placeholder-part~="challenges"] .page-ph-cards > i:nth-child(2) { height: var(--page-ph-first, 266px); }
+  html[data-page-placeholder="charter"] .page-ph-cards { padding: 21px 28px 0; }
+  html[data-page-placeholder="charter"] .page-ph-cards > i { max-width: 760px; margin-inline: auto; }
+  html[data-page-placeholder="charter"] .page-ph-cards > i:first-child { height: 166px; }
+  html[data-page-placeholder="charter"] .page-ph-cards > i:first-child::after { -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><rect y='4' width='36' height='36' rx='18'/><rect x='4' y='63' width='146' height='17' rx='5'/><rect x='16' y='128' width='190' height='13' rx='4'/></svg>"); }
   .page-ph-hub { inset-inline-start: var(--ph-start); padding: 33px 28px 0; }
   .page-ph-hub > .page-ph-hub-back, .page-ph-hub > .apb, .page-ph-hub > .page-ph-hub-below { max-width: 1132px; margin-inline: auto; }
   #page-placeholder .page-ph-hub > .page-ph-hub-back { display: block; height: 46px; position: relative; }
@@ -41608,6 +41703,20 @@ html:root[data-page-placeholder="settings"] #settings-root#settings-root > .sett
 }
 @media (min-width: 1024px) {
   html[data-page-placeholder-cold] #page-placeholder { --ph-start: 244px; }
+  /* You, in its two columns: what is missing and Preferences, and your impact beside them. */
+  html[data-page-placeholder="profile"] .page-ph-cards { inset-inline: var(--ph-start) 0; padding-inline: 36px 32px; }
+  html[data-page-placeholder="profile"] .page-ph-cards > i:not(:first-child) { background: none; box-shadow: none; }
+  html[data-page-placeholder="profile"] .page-ph-cards > i:not(:first-child)::before { inset: 0; background-color: var(--wip-card-bg); }
+  .page-ph-cards > i:first-child::after { -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><circle cx='120' cy='152' r='96'/><rect x='244' y='66' width='34%25' height='34' rx='6'/><rect x='244' y='121' width='128' height='14' rx='4' fill-opacity='.7'/><rect x='244' y='155' height='12' rx='4' fill-opacity='.7' style='width:min(100%25 - 252px, 500px)'/><rect x='244' y='177' height='12' rx='4' fill-opacity='.7' style='width:min(100%25 - 304px, 430px)'/><svg y='100%25' overflow='visible'><rect x='24' y='-76' width='147' height='44' rx='22'/><rect x='179.5' y='-75.5' width='123' height='43' rx='22' fill='none' stroke='white' stroke-opacity='.55'/></svg></svg>"); }
+  html[data-page-placeholder="profile"] .page-ph-cards > i:not(:first-child) { display: block !important; }
+  html[data-page-placeholder="profile"] .page-ph-cards > i:nth-child(2) { width: 360px; height: 401px; }
+  html[data-page-placeholder="profile"]:not([data-page-placeholder-part~="card"]) .page-ph-cards > i:nth-child(2) { margin-top: -146px; clip-path: inset(146px 0 0); }
+  html[data-page-placeholder="profile"] .page-ph-cards > i:nth-child(2)::before { -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><rect width='100%25' height='134' rx='20'/><rect y='185' width='100%25' height='216' rx='20'/></svg>"); }
+  html[data-page-placeholder="profile"] .page-ph-cards > i:nth-child(2)::after { -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><rect x='0.5' y='0.5' width='99.7%25' height='133' rx='20' fill='none' stroke='white' stroke-opacity='.55'/><circle cx='34' cy='38' r='15' fill='none' stroke='white' stroke-width='4'/><rect x='66' y='21' width='132' height='13' rx='4'/><rect x='66' y='44' width='64' height='10' rx='4' fill-opacity='.7'/><rect x='16' y='83' width='46%25' height='13' rx='4'/><rect x='16' y='107' width='70%25' height='10' rx='4' fill-opacity='.7'/><rect x='4' y='155' width='128' height='18' rx='5'/><rect x='0.5' y='185.5' width='99.7%25' height='215' rx='20' fill='none' stroke='white' stroke-opacity='.55'/><rect x='16' y='199' width='44' height='44' rx='12'/><rect x='76' y='215' width='96' height='12' rx='4'/><rect x='16' y='271' width='44' height='44' rx='12'/><rect x='76' y='287' width='112' height='12' rx='4'/><rect x='16' y='343' width='44' height='44' rx='12'/><rect x='76' y='359' width='64' height='12' rx='4'/></svg>"); }
+  html[data-page-placeholder="profile"] .page-ph-cards > i:last-child { position: absolute; inset: calc(var(--page-ph-first, 368px) + 87px) 32px auto 438px; height: 495px; }
+  html[data-page-placeholder="profile"]:not([data-page-placeholder-part~="figs"]) .page-ph-cards > i:last-child { top: calc(var(--page-ph-first, 368px) + 16px); }
+  html[data-page-placeholder="profile"] .page-ph-cards > i:last-child::before { -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><rect y='74' width='100%25' height='421' rx='20'/></svg>"); }
+  html[data-page-placeholder="profile"] .page-ph-cards > i:last-child::after { -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><rect x='8' y='17' width='62' height='13' rx='4'/><rect x='113' y='17' width='60' height='13' rx='4'/><rect x='224' y='17' width='62' height='13' rx='4'/><rect x='336' y='17' width='36' height='13' rx='4'/><rect x='422' y='17' width='52' height='13' rx='4'/><rect y='48' width='100%25' height='1' fill-opacity='.8'/><rect x='0.5' y='74' width='99.8%25' height='420' rx='20' fill='none' stroke='white' stroke-opacity='.55'/><rect x='20' y='98' width='120' height='18' rx='5'/><svg x='15%25' overflow='visible'><rect x='-16' y='163' width='32' height='20' rx='4'/><rect x='-24' y='190' width='48' height='10' rx='4' fill-opacity='.7'/></svg><svg x='38%25' overflow='visible'><rect x='-16' y='163' width='32' height='20' rx='4'/><rect x='-24' y='190' width='48' height='10' rx='4' fill-opacity='.7'/></svg><svg x='62%25' overflow='visible'><rect x='-16' y='163' width='32' height='20' rx='4'/><rect x='-24' y='190' width='48' height='10' rx='4' fill-opacity='.7'/></svg><svg x='85%25' overflow='visible'><rect x='-16' y='163' width='32' height='20' rx='4'/><rect x='-24' y='190' width='48' height='10' rx='4' fill-opacity='.7'/></svg><rect x='20' y='371' width='128' height='10' rx='4' fill-opacity='.7'/><rect x='20' y='415' width='128' height='10' rx='4' fill-opacity='.7'/><rect x='20' y='459' width='128' height='10' rx='4' fill-opacity='.7'/></svg>"); }
   .page-ph-hub-below { height: 400px; }
   .page-ph-hub-below > i { width: 340px; height: 244px; }
   .page-ph-hub-below > i::after { -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><rect x='.5' y='.5' width='99.7%25' height='81' rx='20' fill='none' stroke='white' stroke-opacity='.55'/><rect x='50%25' width='1' height='82' fill-opacity='.8'/><rect x='66' y='14' width='38' height='10' rx='4' fill-opacity='.7'/><rect x='69' y='38' width='33' height='22' rx='6'/><rect x='235' y='14' width='40' height='10' rx='4' fill-opacity='.7'/><rect x='196' y='32' width='36' height='36' rx='18' fill-opacity='.45'/><rect x='240' y='44' width='75' height='12' rx='4'/><rect x='6' y='96' width='57' height='10' rx='4' fill-opacity='.7'/><g transform='translate(0 114)'><rect x='.5' y='.5' width='99.7%25' height='60' rx='20' fill='none' stroke='white' stroke-opacity='.55'/><rect x='14' y='15' width='30' height='30' rx='8'/><rect x='56' y='14' width='76' height='12' rx='4'/><rect x='56' y='35' width='55%25' height='10' rx='4' fill-opacity='.7'/></g><g transform='translate(0 183)'><rect x='.5' y='.5' width='99.7%25' height='60' rx='20' fill='none' stroke='white' stroke-opacity='.55'/><rect x='14' y='15' width='30' height='30' rx='8'/><rect x='56' y='14' width='76' height='12' rx='4'/><rect x='56' y='35' width='55%25' height='10' rx='4' fill-opacity='.7'/></g></svg>"); }
@@ -41623,7 +41732,15 @@ html:root[data-page-placeholder="settings"] #settings-root#settings-root > .sett
   .page-ph-settings > i::before { -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><rect width='100%25' height='2000' rx='20'/></svg>"); }
   .page-ph-settings > i + i { display: block !important; inset: 0 0 auto 402px; width: auto; height: 449px; }
   .page-ph-settings > i + i::after { -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><rect x='.5' y='.5' width='99.8%25' height='448' rx='20' fill='none' stroke='white' stroke-opacity='.55'/><rect x='21' y='24' width='67' height='20' rx='6'/><rect x='21' y='57' width='70%25' height='11' rx='4' fill-opacity='.7'/><rect x='41' y='184' width='120' height='120' rx='14'/><rect x='205' y='99' width='82' height='10' rx='4' fill-opacity='.7'/><rect x='205' y='195' width='62' height='10' rx='4' fill-opacity='.7'/><rect x='205' y='275' width='30' height='10' rx='4' fill-opacity='.7'/><svg x='349' width='58%25' overflow='visible'></svg><rect x='349.5' y='88.5' width='45%25' height='39' rx='10' fill='none' stroke='white' stroke-opacity='.55' style='width:calc(100%25 - 371px)'/><rect x='349.5' y='184.5' width='45%25' height='39' rx='10' fill='none' stroke='white' stroke-opacity='.55' style='width:calc(100%25 - 371px)'/><rect x='349.5' y='264.5' width='45%25' height='65' rx='10' fill='none' stroke='white' stroke-opacity='.55' style='width:calc(100%25 - 371px)'/><rect x='349' y='372' width='130' height='56' rx='28' fill-opacity='.45'/></svg>"); }
+  html[data-page-placeholder-part~="other"] .page-ph-settings > i + i::after { -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><rect x='0.5' y='0.5' width='99.8%25' height='448' rx='20' fill='none' stroke='white' stroke-opacity='.55'/><rect x='21' y='24' width='112' height='20' rx='6'/><rect x='21' y='57' height='11' rx='4' fill-opacity='.7' style='width:min(100%25 - 42px, 420px)'/><rect x='17' y='92' height='60' rx='14' fill-opacity='.45' style='width:calc(100%25 - 34px)'/><rect x='17' y='162' height='60' rx='14' fill-opacity='.45' style='width:calc(100%25 - 34px)'/><rect x='17' y='232' height='60' rx='14' fill-opacity='.45' style='width:calc(100%25 - 34px)'/><rect x='17' y='302' height='60' rx='14' fill-opacity='.45' style='width:calc(100%25 - 34px)'/></svg>"); }
   .page-ph-settings > i + i::before { -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><rect width='100%25' height='449' rx='20'/></svg>"); }
+}
+@media (min-width: 1280px) {
+  /* Your figures stand beside your words, and the buttons over them. */
+  html[data-page-placeholder="profile"] .page-ph-cards > i:first-child { height: var(--page-ph-first, 339px) !important; margin-bottom: 0; }
+  .page-ph-cards > i:first-child::after { bottom: 0 !important; -webkit-mask-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' fill='white'><circle cx='120' cy='152' r='96'/><rect x='244' y='66' width='34%25' height='34' rx='6'/><rect x='244' y='121' width='128' height='14' rx='4' fill-opacity='.7'/><rect x='244' y='155' height='12' rx='4' fill-opacity='.7' style='width:min(100%25 - 544px, 500px)'/><rect x='244' y='177' height='12' rx='4' fill-opacity='.7' style='width:min(100%25 - 600px, 430px)'/><svg x='100%25' overflow='visible'><rect x='-279' y='72' width='147' height='44' rx='22'/><rect x='-123.5' y='72.5' width='123' height='43' rx='22' fill='none' stroke='white' stroke-opacity='.55'/></svg></svg>"); }
+  html[data-page-placeholder="profile"] .page-ph-cards > i:first-child::before { inset: auto 0 16px auto; width: 35%; height: 63px; }
+  html[data-page-placeholder="profile"] .page-ph-cards > i:last-child { top: var(--page-ph-first, 339px) !important; }
 }
 @media (min-width: 1536px) {
   /* How it got here, beside a request or a change. */

@@ -553,6 +553,7 @@ test('a link asks for what its page waits for beside the project, not after it, 
 test('every link\'s first paint is the page it opens, before any script of the shell has run', { timeout: 120_000 }, async (t) => {
   if (!shellBuilt()) { t.skip('the shell is not built (npm run ensure:shell)'); return; }
   const skip = await linkShell(async ({ base, open }) => {
+    const blocks = (n) => Array.from({ length: n }, (_, i) => `#page-placeholder .page-ph-cards > i:nth-child(${i + 1})`);
     for (const [width, height] of [[390, 844], [768, 800], [1280, 800]]) {
       const { ctx, page } = await open(width, height);
       await page.addInitScript(keptCards);
@@ -568,6 +569,14 @@ test('every link\'s first paint is the page it opens, before any script of the s
         ['/app/alpha/dev/c/onboarding', ['#page-placeholder .page-ph-topic-sheet'], ['#page-placeholder .page-ph-topic-figs']],
         ['/?demo=1#communities', ['#communities-overview-section .all-card', '#communities-pinned-section .cm-card-held:nth-child(3)', '#communities-joined-section .cm-card-held'],
           ['#communities-pinned-section .cm-card-held:nth-child(4)', '#communities-joined-section .cm-card-held:nth-child(2)']],
+        // One of Settings' pages: from 1024px that is Settings, with its heading and its list.
+        ['/?demo=1#settings/contact-privacy', ['#settings-screen .page-ph-settings > i', ...(width < 1024 ? [] : ['#settings-screen .settings-frame-title'])], width < 1024 ? ['#settings-screen .settings-frame-title'] : []],
+        ['/?demo=1#profile', ['#profile-screen', ...blocks(3)]],
+        ['/?demo=1#leaderboard', ['#leaderboard-screen', ...blocks(2)], ['#standings-tabs', '#page-placeholder .page-ph-cards > i:nth-child(3)']],
+        ['/?demo=1#leaderboard/topochain', ['#page-placeholder .page-ph-cards > i:nth-child(3)'], ['#page-placeholder .page-ph-cards > i:nth-child(2)']],
+        ['/app/alpha/workshop?ws=charter', blocks(2)],
+        // Its settings are under the Hub's banner, and that is all of them that is known.
+        ['/app/alpha/workshop?ws=settings', ['#page-placeholder .page-ph-hub .apb'], ['#page-placeholder .page-ph-hub-below']],
       ]) {
         await page.goto('about:blank');
         await page.goto(base + address, { waitUntil: 'commit' });
@@ -580,6 +589,33 @@ test('every link\'s first paint is the page it opens, before any script of the s
       }
       await ctx.close();
     }
+  });
+  if (skip) t.skip(skip);
+});
+
+test('You, Challenges and one Settings page take their placeholder off as they draw themselves, with nothing faded', { timeout: 120_000 }, async (t) => {
+  if (!shellBuilt()) { t.skip('the shell is not built (npm run ensure:shell)'); return; }
+  const skip = await linkShell(async ({ base, open }) => {
+    const { ctx, page } = await open(1280, 800);
+    await page.addInitScript(() => {
+      // How often the screen that is opening was faded, and what stood in it as its placeholder went.
+      window.__faded = 0;
+      const start = document.startViewTransition;
+      if (start) document.startViewTransition = function (...a) { window.__faded += 1; return start.apply(document, a); };
+      new MutationObserver(() => {
+        if (window.__at || document.documentElement.hasAttribute('data-page-placeholder')) return;
+        window.__at = [...document.querySelectorAll('#profile-identity-card, #profile-root [role="status"], [data-profile-load-error], #standings-tabs > *, #settings-section-content > *')].some((el) => el.checkVisibility());
+      }).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-page-placeholder'] });
+    });
+    for (const [address, name] of [['#profile', 'profile'], ['#leaderboard', 'leaderboard'], ['#leaderboard/topochain', 'leaderboard'], ['#settings/contact-privacy', 'settings']]) {
+      await page.goto('about:blank');
+      await page.goto(`${base}/?demo=1${address}`, { waitUntil: 'commit' });
+      await page.waitForFunction((want) => document.documentElement.getAttribute('data-page-placeholder') === want, name, { timeout: 10_000 });
+      await page.waitForFunction(() => window.__at !== undefined, null, { timeout: 30_000 });
+      await page.waitForTimeout(150);
+      assert.deepEqual(await page.evaluate(() => [window.__at, window.__faded]), [true, 0], address);
+    }
+    await ctx.close();
   });
   if (skip) t.skip(skip);
 });

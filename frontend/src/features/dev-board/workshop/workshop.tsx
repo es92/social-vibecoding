@@ -2364,7 +2364,7 @@ export function DevWorkshop(): ReactNode {
   // ../../../head.html) goes in the frame the page is drawn. A thread's stays
   // until its own page is (../../thread-host/thread-host.tsx).
   useLayoutEffect(() => {
-    if (!pending) (window as any).PagePlaceholder?.drop?.('hub workshop');
+    if (!pending) (window as any).PagePlaceholder?.drop?.('hub workshop charter');
   }, [pending]);
   const channelHere = isChannelPlace(tab);
   // A topic's channel has its own waiting state, in the placeholder's shape.

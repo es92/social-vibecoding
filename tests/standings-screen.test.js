@@ -1103,6 +1103,33 @@ test('the standings table is rank, name and points on a per-event board too (#52
   assert.equal(view.isSeason, false);
 });
 
+test('while the board is read, what stood over the table here last has its room, and a row its height', () => {
+  const kept = [];
+  const draw = (body, height) => {
+    const mod = loadTsx('frontend/src/features/leaderboard/topochain-standings.tsx', {
+      stubs: {
+        './topochain-standings-store.js': { topochainStandingsStore: { get: () => ({ mounted: true, body, drill: null }), subscribe: () => () => {} } },
+        '../../lib/kept-room': {
+          keptRoom: (name) => (name === 'standings-lead' && height ? { height, as: 'lead' } : null),
+          useKeepRoom: (_ref, name) => { kept.push(name); },
+        },
+      },
+    });
+    return renderToHtml(createElement(mod.TopochainStandingsPane, {}));
+  };
+  const rows = (html) => (html.match(/border-t border-zinc-100/g) || []).length;
+  const first = draw({ state: 'loading' }, null);
+  assert.equal(rows(first), 8);
+  assert.doesNotMatch(first, /style="height:/, 'never drawn here: the table alone');
+  const again = draw({ state: 'loading' }, 162.5);
+  assert.match(again, /<div class="overflow-hidden" style="height:162\.5px">/);
+  assert.equal(rows(again), 8);
+  assert.deepEqual(kept, [], 'a placeholder is not what is kept');
+  const table = draw(renderStandings({ event: { id: 7, name: 'Season 1', display_leaderboard: true, type: 'season' }, leaderboard: [SEASON_ROW] }), null);
+  assert.match(table, /<div id="tc-lb-body"><div class="flow-root">/, 'what stands over the table is one box');
+  assert.deepEqual(kept, ['standings-lead'], 'whose height is kept');
+});
+
 test('the head and the body read the one column list', () => {
   // This used to count <th> against <td> in the rendered HTML, because the
   // string renderer dropped the success cell with TWO independent

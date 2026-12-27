@@ -241,6 +241,13 @@ const LINKS = [
   ['/#messages', 'messages', 'messages-screen'],
   ['/#settings', 'settings', 'settings-screen'],
   ['/#communities', 'communities', 'communities-screen'],
+  // One of Settings' pages is Settings; a project's settings are on its Hub.
+  ['/#settings/contact-privacy', 'settings', 'settings-screen'],
+  ['/app/alpha/workshop?ws=settings', 'hub', 'app-view'],
+  ['/app/alpha/workshop?ws=charter', 'charter', 'app-view'],
+  ['/#profile', 'profile', 'profile-screen'],
+  ['/#leaderboard', 'leaderboard', 'leaderboard-screen'],
+  ['/#leaderboard/topochain', 'leaderboard', 'leaderboard-screen'],
 ];
 
 test('an address names the placeholder of the page it opens, and the boot step keeps that one', () => {
@@ -266,7 +273,9 @@ test('an address names the placeholder of the page it opens, and the boot step k
   assert.equal(placeholderAt('/app/alpha/workshop', { state: { __unProjectTab: { slug: 'alpha', tab: 'status' } } }).page, 'hub');
   assert.equal(placeholderAt('/app/alpha/workshop', { state: { __unProjectTab: { slug: 'alpha', tab: 'c:onboarding' } } }).page, 'topic');
   // What it has no shape for is left as it was: Home, or what the page draws.
-  for (const address of ['/', '/app/alpha/dev/c/9%20x', '/#settings/privacy', '/#messages/42', '/app/alpha/dev/sessions/4', '/app/alpha/workshop?ws=members', '/#admin']) {
+  // A Plan's address is the Hub's where a project has none, and nothing here says which.
+  for (const address of ['/', '/app/alpha/dev/c/9%20x', '/#messages/42', '/app/alpha/dev/sessions/4', '/app/alpha/workshop?ws=members', '/app/alpha/workshop?ws=plan', '/#admin',
+    '/#profile/ada', '/#leaderboard/challenge-history', '/#leaderboard/challenges/3/7']) {
     assert.equal(placeholderAt(address).page, null, `${address}: no placeholder`);
   }
 });
@@ -304,6 +313,27 @@ test('Communities holds as many cards as this session last saw here, and a few o
   const first = read('frontend/src/features/home/home-pins-store.ts').match(/FIRST_VISIT_HELD = \{ pinned: (\d+), joined: (\d+) \}/);
   assert.deepEqual(cards(null), first.slice(1), 'nothing kept: what the page itself holds then');
   assert.deepEqual(cards({ scope: 'cd'.repeat(32), pinned: 9, joined: 9 }), first.slice(1), 'kept for another session: not used');
+});
+
+test('You, Challenges and Standings hold the room their first part took here last, and say which parts there were', () => {
+  const at = (address, name, room, options = {}) => {
+    const got = placeholderAt(address, { kept: { 'usernode.kept-room.v1': JSON.stringify({ scope: SCOPE, rooms: { [`${name}|390|normal`]: room } }) }, ...options });
+    return [got.attrs.get('data-page-placeholder-part'), got.props.get('--page-ph-first') ?? null];
+  };
+  assert.deepEqual(at('/#profile', 'you', [284.5, 'figs week']), ['figs week', '284.5px'], 'a profile with nothing missing from it');
+  assert.deepEqual(at('/#profile', 'other', [1, 'x']), ['figs card week', null], 'never drawn here: a usual page');
+  assert.deepEqual(at('/#leaderboard', 'standing', [318, 'card']), ['challenges card', '318px']);
+  assert.deepEqual(at('/#leaderboard', 'standing', [0, 'none']), ['challenges', null], 'nobody without a place gets a card for one');
+  assert.deepEqual(at('/#leaderboard/topochain', 'standings-lead', [162.5, 'lead']), ['standings lead', '162.5px']);
+  assert.deepEqual(at('/#leaderboard/topochain', 'standing', [318, 'card']), ['standings', null], 'the table alone, where what is over it is not known');
+  assert.deepEqual(at('/#profile', 'you', [284.5, 'week'], { width: 1280 }), ['figs card week', null], 'kept for another width');
+  // The names the pages keep them under.
+  assert.match(read('frontend/src/features/profile/profile-view.tsx'), /useKeepRoom\(card, pending \|\| editing \? null : 'you', under\);/);
+  assert.match(read('frontend/src/features/leaderboard/my-standing.js'), /STANDING_ROOM = 'standing';/);
+  assert.match(read('frontend/src/features/leaderboard/topochain-standings.tsx'), /LEAD_ROOM = 'standings-lead';/);
+  // Your own banner stands where the sky does.
+  assert.equal(placeholderAt('/#profile', { session: saved({ banner: 'dawn' }) }).attrs.get('data-page-placeholder-part'), 'figs card week banner');
+  assert.equal(placeholderAt('/#profile', { session: saved({ banner: 'sky' }) }).attrs.get('data-page-placeholder-part'), 'figs card week');
 });
 
 test('a topic\'s placeholder says its name, and holds the room its figures took here last', () => {
