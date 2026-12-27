@@ -28,12 +28,13 @@
  * initial value is what makes it do so.
  */
 
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, type ReactNode, useRef, useState } from 'react';
 
 import { Chip } from '@/components/ui/chip';
-import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton';
+import { Skeleton, SkeletonGroup, SkeletonText } from '@/components/ui/skeleton';
 
 import { RichMessage, useMessages } from '../../lib/i18n/react';
+import { keptRoom, useKeepRoom } from '../../lib/kept-room';
 import { useStoreState } from '../../lib/use-store-state';
 import { ActivityRow } from './activity-row';
 import { topochainStandingsStore } from './topochain-standings-store.js';
@@ -352,36 +353,45 @@ function StandingsTable(
  * arrives INSIDE an outline that is already the right size rather than
  * replacing a line of text.
  *
- * Four columns rather than `view.columns.length`, because the columns are not
- * known until the payload that is still in flight arrives — the one thing a
- * skeleton for this table genuinely cannot predict. Four is what every event
- * type draws at minimum (rank, who, and two figures), and the cells are
- * proportional so a fifth arriving does not shift the row heights.
+ * Three columns, rank, who and points, which every board has. A row's height
+ * is the real row's: its own padding round a line of the table's type.
+ *
+ * What stands over the table (the line to the challenges, your own place, the
+ * chip) is there for some people and not for others, so it has the room it
+ * took on this device last (lib/kept-room.ts), and none where it has not been
+ * drawn: the table then moves down as it lands.
  */
 function StandingsSkeleton(): ReactNode {
   const t = useMessages('leaderboard');
+  const [lead] = useState(() => keptRoom(LEAD_ROOM)?.height || 0);
   return (
-    <SkeletonGroup
-      label={t('leaderboard:standings.loading')}
-      className={`overflow-hidden ${CARD}`}
-    >
-      <div className="px-4 pt-3 pb-2 flex items-center gap-3">
-        <Skeleton shape="muted" className="w-8" />
-        <Skeleton shape="muted" className="w-20" />
-        <Skeleton shape="muted" className="ms-auto w-12" />
-        <Skeleton shape="muted" className="w-12" />
-      </div>
-      {Array.from({ length: 6 }, (_, i) => (
-        <div
-          key={i}
-          className={`${RULE} px-4 py-3 flex items-center gap-3`}
-        >
-          <Skeleton shape="muted" className="w-4" />
-          <Skeleton className={i % 2 ? 'w-28' : 'w-36'} />
-          <Skeleton shape="muted" className="ms-auto w-10" />
-          <Skeleton shape="muted" className="w-14" />
+    <SkeletonGroup label={t('leaderboard:standings.loading')}>
+      {lead ? (
+        <div className="overflow-hidden" style={{ height: lead }}>
+          <Skeleton shape="muted" className="my-[5px] w-60 max-w-full" />
+          <div className={`${CARD} mt-[1.0625rem] flex h-[4.375rem] flex-col justify-center gap-3 px-4`}>
+            <Skeleton className="w-52" />
+            <Skeleton shape="muted" className="w-40" />
+          </div>
         </div>
-      ))}
+      ) : null}
+      <div className={`overflow-hidden ${CARD}`}>
+        <div className="flex h-[3.71875rem] items-center gap-3 px-4">
+          <Skeleton shape="muted" className="w-8" />
+          <Skeleton shape="muted" className="w-10" />
+          <Skeleton shape="muted" className="ms-auto w-12" />
+        </div>
+        {Array.from({ length: 8 }, (_, i) => (
+          <div
+            key={i}
+            className={`${RULE} px-4 py-3 flex items-center gap-3`}
+          >
+            <Skeleton shape="muted" className="w-4" />
+            <Skeleton className={i % 2 ? 'w-28' : 'w-36'} />
+            <div className="ms-auto text-[0.9375rem]"><SkeletonText shape="muted" className="w-10" /></div>
+          </div>
+        ))}
+      </div>
     </SkeletonGroup>
   );
 }
@@ -432,12 +442,26 @@ function Body({ view, drill }: { view: BodyView | null; drill: DrillView | null 
   }
   return (
     <>
+      <Lead view={view} />
+      <StandingsTable view={view} drill={drill} />
+    </>
+  );
+}
+
+/** What the lines over the table are kept under in lib/kept-room.ts. */
+const LEAD_ROOM = 'standings-lead';
+
+/** The lines over the table, one box, whose height the next loading placeholder takes. */
+function Lead({ view }: { view: Extract<BodyView, { state: 'table' }> }): ReactNode {
+  const box = useRef<HTMLDivElement | null>(null);
+  useKeepRoom(box, LEAD_ROOM, 'lead');
+  return (
+    <div ref={box} className="flow-root">
       <ChallengeLine line={view.challengeLine} />
       <Disclaimer text={view.disclaimer} />
       <YouLine you={view.you} />
       <NonPodiumChip toggle={view.nonPodiumToggle} />
-      <StandingsTable view={view} drill={drill} />
-    </>
+    </div>
   );
 }
 

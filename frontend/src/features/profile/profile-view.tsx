@@ -22,7 +22,7 @@
  * arrives only from ./profile.js's effects, never from a render.
  */
 
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { PersonAvatar } from '@/components/ui/feed';
@@ -30,6 +30,8 @@ import { PLANE_CARD } from '@/components/ui/grouped-list';
 import { CheckIcon, PencilSquareIcon, SignOutIcon } from '@/components/ui/icons';
 import { SkeletonGroup, SkeletonText } from '@/components/ui/skeleton';
 import { useMessages } from '../../lib/i18n/react';
+import { useKeepRoom } from '../../lib/kept-room';
+import { useIsomorphicLayoutEffect } from '../../lib/legacy-dom';
 import { useStoreState } from '../../lib/use-store-state';
 import { LARGE_QUERY } from '../../lib/layout';
 import { AppsLoadError } from '../apps/load-error';
@@ -102,9 +104,11 @@ function SignOutButton(): ReactNode {
  *  The `profile-id-*` classes are hooks for the page's header (#7072,
  *  app.css "SETTINGS AND PROFILE, THE EDITORIAL PAGES"): the card spans the
  *  page, with a larger picture and the name in the serif. */
-function IdentityCard({ identity, user, pending = null }: {
+function IdentityCard({ identity, user, under, pending = null }: {
   identity: any;
   user?: any;
+  /** What stands under it, for the next visit's loading placeholder. */
+  under: string;
   /** The page's reads are out: everything here is the account's, except how many apps. */
   pending?: YouShape | null;
 }): ReactNode {
@@ -112,8 +116,14 @@ function IdentityCard({ identity, user, pending = null }: {
   // #7156: which of the two fields is open, if either. One at a time, so a
   // save never sends a half-edited second field; opening one closes the other.
   const [editing, setEditing] = useState<'name' | 'bio' | null>(null);
+  // Its height, which is your name's and your bio's, and what stands under
+  // it: what window.PagePlaceholder (../../head.html) draws the page with
+  // before anything of it has loaded.
+  const card = useRef<HTMLDivElement | null>(null);
+  useKeepRoom(card, pending || editing ? null : 'you', under);
   return (
     <div
+      ref={card}
       id="profile-identity-card"
       className={`${PLANE_CARD} p-4 mb-3`}
       // #7367: the band you picked, which app.css draws behind the page's
@@ -464,6 +474,14 @@ export function ProfileRoot(): ReactNode {
     />
   ) : null);
 
+  // The placeholder a link was opened on (window.PagePlaceholder,
+  // ../../head.html) goes as the page draws itself, its own loading parts or
+  // what went wrong included.
+  const drawn = view.kind !== 'empty';
+  useIsomorphicLayoutEffect(() => {
+    if (drawn) (window as any).PagePlaceholder?.drop?.('profile');
+  }, [drawn]);
+
   if (view.kind === 'empty') return null;
   if (view.kind === 'loading') {
     // Another person's page is one card, in the one column it lands in.
@@ -574,6 +592,7 @@ export function ProfileRoot(): ReactNode {
             key={`${state.user?.displayName || ''}:${state.user?.bio || ''}`}
             identity={view.identity}
             pending={pending}
+            under={[view.stats.some((s: any) => !s.zero) && 'figs', view.completion && 'card', view.activity && 'week'].filter(Boolean).join(' ')}
             user={state.user}
           />
           <StatCards stats={view.stats} />

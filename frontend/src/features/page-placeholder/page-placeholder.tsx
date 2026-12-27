@@ -85,6 +85,9 @@ export function PagePlaceholder(): ReactNode {
         <b data-ph-for="messages">{tShell('shell:title.messages')}</b>
         <b data-ph-for="settings">{tShell('shell:title.settings')}</b>
         <b data-ph-for="communities">{tShell('shell:title.communities')}</b>
+        <b data-ph-for="profile">{tShell('shell:title.profile')}</b>
+        <b data-ph-for="challenges">{tShell('shell:title.leaderboard.challenges')}</b>
+        <b data-ph-for="standings">{tShell('shell:title.leaderboard.standings')}</b>
       </div>
       {/* The Workshop's list, beside a thread or New chat from 784px and alone on a phone. */}
       <div className="page-ph-list">
@@ -105,6 +108,10 @@ export function PagePlaceholder(): ReactNode {
         <i className="page-ph-topic-figs" />
         <i className="page-ph-topic-sheet dc-lift dc-lift-session" />
       </div>
+      {/* The pages that are cards and words on their own ground: You, Challenges
+          and Standings, and a project's charter. app.css says what each of
+          the three blocks is on each, and where it stands at each width. */}
+      <div className="page-ph-cards"><i /><i /><i /></div>
       {/* The Hub, its banner in the banner's own classes (../guest/project-card.tsx). */}
       <div className="page-ph-hub">
         <i className="page-ph-hub-back" />

@@ -66,6 +66,7 @@ import {
   TabsTrigger,
 } from '@/components/ui/tabs';
 import { useMessages } from '../../lib/i18n/react';
+import { useIsomorphicLayoutEffect } from '../../lib/legacy-dom';
 import { useScrollFade } from '../../lib/use-scroll-fade';
 import { useStoreState } from '../../lib/use-store-state';
 import { useVisibilityHiddenClass } from '../../lib/visibility-store';
@@ -144,6 +145,11 @@ export function LeaderboardScreen() {
   const screenRef = useRef<HTMLElement | null>(null);
   useVisibilityHiddenClass(screenRef, 'leaderboard-screen', false);
   const { mounted, section } = useLeaderboardSection();
+  // The placeholder a link was opened on (window.PagePlaceholder,
+  // ../../head.html) goes as the tabs and their pane draw themselves.
+  useIsomorphicLayoutEffect(() => {
+    if (mounted) (window as any).PagePlaceholder?.drop?.('leaderboard');
+  }, [mounted]);
   const stripRef = useRef<HTMLDivElement | null>(null);
   const scrollFade = useScrollFade(stripRef, `${mounted ? 1 : 0}:${section}`);
   // The segmented control's pill: how many tabs and which is on, once the

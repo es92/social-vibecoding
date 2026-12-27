@@ -9281,7 +9281,8 @@ const App = {
       const left = AppView._resumedPanel;
       if (left && left.slug === slug) return { page: 'thread', slug, steps: left.ref.kind !== 'gov' };
       const place = AppView._workshopTab(slug);
-      if (place === 'status' || place === 'settings') return { page: 'hub', slug };
+      if (place === 'status' || place === 'settings') return { page: 'hub', slug, part: place === 'settings' ? place : '' };
+      if (place === 'charter') return { page: place, slug };
       if (String(place).startsWith('c:')) return { page: 'topic', slug, topic: place.slice(2) };
       return place === 'all' || place === 'workshop' ? { page: 'workshop', slug } : null;
     } catch (_) { return null; }
@@ -10530,7 +10531,8 @@ App._applyBootScreen = function _applyBootScreen() {
  * that is shown instead takes it off here: called with every root the boot
  * step and the router reveal.
  */
-App._PLACEHOLDER_SCREEN = { messages: 'messages-screen', settings: 'settings-screen', communities: 'communities-screen' };
+App._PLACEHOLDER_SCREEN = { messages: 'messages-screen', settings: 'settings-screen', communities: 'communities-screen',
+  profile: 'profile-screen', leaderboard: 'leaderboard-screen' };
 App._placeholderOver = function _placeholderOver(screen) {
   try {
     const placeholder = typeof window !== 'undefined' ? window.PagePlaceholder : null;
