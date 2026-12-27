@@ -375,22 +375,6 @@ test('T2.12: a rival change not open for votes is no vote in the request\'s head
   assert.match(src, /item\.voteOpen = openOf\.has\(item\.id\) \? openOf\.get\(item\.id\) : null;/);
 });
 
-// 26 Dec 2026: Needs you holds a card for all that waits on a person, so it
-// reads itself again when any of that begins or ceases to wait.
-test('a plan, a hand-back, a stop or failed checks that begin or cease to wait are news once each', () => {
-  const { asksMoved } = loadTsx(LIB);
-  const seen = new Map();
-  const heard = (stage, over) => asksMoved(push(standing(stage, over)), seen);
-  assert.equal(heard('waiting_for_you', { why: 'plan' }), true, 'a plan to answer');
-  assert.equal(heard('waiting_for_you', { why: 'plan', line: { code: 'reason' } }), false, 'only its line moved');
-  assert.equal(heard('building'), true, 'answered');
-  assert.equal(heard('building'), false);
-  assert.equal(heard('stopped', { reason: 'build_failed' }), true, 'its build stopped');
-  assert.equal(heard('checking', { line: { code: 'checks_failing' } }), false, 'and its checks failing still waits');
-  assert.equal(heard('checking', { line: { code: 'shots' } }), true, 'fixed: being checked');
-  assert.equal(asksMoved({ type: 'session_update' }, seen), false);
-});
-
 // T2.12: the Communities feed reads itself again on any vote news, a change
 // that opened for votes among it; Home's count re-reads on the same.
 test('T2.12: vote news (opened or closed) is news to the feed and to Home\'s count', () => {
@@ -407,8 +391,8 @@ test('T2.12: vote news (opened or closed) is news to the feed and to Home\'s cou
   assert.equal(voteMoved(none, seen), false, 'a request with no change is no vote news');
   assert.equal(voteMoved({ type: 'session_update' }, seen), false);
   const feed = fs.readFileSync(path.join(ROOT, 'frontend/src/features/workshop/index.tsx'), 'utf8');
-  assert.match(feed, /const vote = voteMoved\(detail, votesHeard\);\s*const ask = asksMoved\(detail, asksHeard\);\s*return vote \|\| ask;/);
-  assert.match(feed, /const news = isNeedsNews\(\(event as CustomEvent\)\.detail\);\s*if \(feed === state\.feed && !news\) return;/);
+  assert.match(feed, /return voteMoved\(detail, votesHeard\);/);
+  assert.match(feed, /const news = isVoteNews\(\(event as CustomEvent\)\.detail\);\s*if \(feed === state\.feed && !news\) return;/);
   const scope = fs.readFileSync(path.join(ROOT, 'frontend/src/features/workshop/community-scope.ts'), 'utf8');
   assert.match(scope, /window\.addEventListener\('homeroom-bot-work-changed', \(event\) => \{ onVoteNews\(\(event as CustomEvent\)\.detail\); \}\);/);
   assert.match(scope, /if \(!voteMoved\(detail, votesHeard\)\) return false;/);

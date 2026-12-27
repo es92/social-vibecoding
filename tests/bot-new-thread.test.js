@@ -90,7 +90,7 @@ test('New chat opens set to a project: the one chip picked, else the project las
   // beside the list from 1180px and over it below. 11 Dec 2026: before the
   // chat is known (a cold load) it opens at once all the same, and is the
   // chat's once it is (new-thread.tsx BEFORE THE CHAT IS KNOWN).
-  assert.match(ai, /const startChat = \(preset: NewThreadPreset\) => \{\n\s+sidePanel\(\)\?\.close\?\.\(\);\n\s+setAt\(null\);\n\s+if \(botId\) startNewThread\(botId, preset\);\n\s+else startPendingNewThread\(preset\);\n\s+if \(!sideWide\) setChatOver\(true\);\n\s+\};\n\s+const openNewChat = \(\) => startChat\(newChatPreset\(\)\);/);
+  assert.match(ai, /const startChat = \(preset: NewThreadPreset\) => \{\n\s+sidePanel\(\)\?\.close\?\.\(\);\n\s+setAt\(null\);\n\s+if \(botId\) startNewThread\(botId, preset\);\n\s+else startPendingNewThread\(AI_CHAT_HOST, preset\);\n\s+if \(!sideWide\) setChatOver\(true\);\n\s+\};\n\s+const openNewChat = \(\) => startChat\(newChatPreset\(\)\);/);
   // An address that names no project takes the page's own; one that names it keeps it.
   assert.match(ai, /const own = named\.project \? null : newChatPreset\(\);\n\s+startChat\(own \? \{ \.\.\.own, builder: named\.builder \} : named\);/);
   // The column's resting New chat opens set the same way.
@@ -103,6 +103,80 @@ test('New chat opens set to a project: the one chip picked, else the project las
   assert.match(html, /data-bot-new-thread-project="run-club"/);
   assert.match(html, /<div class="messages-thread-name">New chat<\/div>/);
   mod.closeNewThread();
+});
+
+// 27 Dec 2026: two pages' chat columns are on the page together while one
+// screen gives way to another. All workshop threads' waited for its chat, the
+// project's Workshop knew it, and both new chats were one value: each column
+// opened its own over the other's until React stopped them (error #185), and
+// All workshop threads stayed an empty page until a reload. The whole way
+// there: tests/thread-links-browser.test.js.
+test('a new chat waiting for its chat is its own page\'s: another page\'s neither takes it, closes it nor changes what it is set to', () => {
+  const about = (mod, conversationId, host) => (renderToHtml(createElement(mod.NewThreadPanel, { conversationId, host }))
+    .match(/data-bot-new-thread-project="([^"]*)"/) || [])[1];
+
+  // Side by side: All workshop threads', waiting, and a Workshop's, known.
+  const { mod } = load();
+  mod.startPendingNewThread('ai', { project: 'run-club', builder: 'homeroom' });
+  mod.startNewThread(7, { project: 'gym-tracker', builder: 'homeroom' });
+  assert.equal(mod.newThreadPending('ai'), true, 'opening one in the known chat leaves the waiting one open');
+  assert.equal(mod.newThreadPending('workshop'), false, 'and it is not the Workshop\'s');
+  assert.equal(mod.newThreadIn(), 7);
+  assert.equal(about(mod, null, 'ai'), 'run-club', 'each keeps what it was set to');
+  assert.equal(about(mod, 7, 'workshop'), 'gym-tracker');
+  assert.equal(mod.adoptNewThread(7, 'workshop'), false, 'the Workshop has none waiting to take');
+  assert.equal(mod.newThreadPending('ai'), true);
+
+  // The page learns its chat after the other opened one there: the later one stays.
+  assert.equal(mod.adoptNewThread(7, 'ai'), true);
+  assert.equal(mod.newThreadPending('ai'), false);
+  assert.equal(about(mod, 7, 'workshop'), 'gym-tracker', 'the arriving page\'s new chat is still about its own project');
+  mod.closeNewThread('workshop');
+  assert.equal(mod.newThreadIn(), null);
+
+  // Two that wait are two.
+  mod.startPendingNewThread('ai', { project: 'run-club', builder: 'homeroom' });
+  mod.startPendingNewThread('workshop', { project: 'gym-tracker', builder: 'homeroom' });
+  assert.equal(about(mod, null, 'ai'), 'run-club');
+  assert.equal(about(mod, null, 'workshop'), 'gym-tracker');
+  mod.closeNewThread('workshop');
+  assert.equal(mod.newThreadPending('ai'), true, 'closing one leaves the other');
+  mod.closeNewThread('ai');
+  assert.equal(mod.newThreadPending('ai'), false);
+});
+
+test('a page\'s own new chat takes the place of one left open in the chat by the last page', () => {
+  const about = (mod, conversationId, host) => (renderToHtml(createElement(mod.NewThreadPanel, { conversationId, host }))
+    .match(/data-bot-new-thread-project="([^"]*)"/) || [])[1];
+  const { mod } = load();
+
+  // The last project's, left open in the chat; then this page's, before it knows the chat.
+  mod.startNewThread(7, { project: 'gym-tracker', builder: 'homeroom' });
+  mod.startPendingNewThread('workshop', { project: 'run-club', builder: 'homeroom' });
+  assert.equal(about(mod, 7, 'workshop'), 'run-club', 'the page draws its own up to the moment the chat takes it');
+  assert.equal(mod.adoptNewThread(7, 'workshop'), true);
+  assert.equal(about(mod, 7, 'workshop'), 'run-club', 'and the chat\'s is that one from then on, not the last project\'s');
+
+  // Closed before the chat is known: the older one goes with it, or the page
+  // would find that open, about the last project, once it knew its chat.
+  mod.startNewThread(7, { project: 'gym-tracker', builder: 'homeroom' });
+  mod.startPendingNewThread('workshop', { project: 'run-club', builder: 'homeroom' });
+  mod.closeNewThread('workshop');
+  assert.equal(mod.newThreadPending('workshop'), false);
+  assert.equal(mod.newThreadIn(), null);
+
+  // A page come back to, its chat still not known: its new chat is outdated
+  // once another page has opened one, and is set afresh.
+  mod.startPendingNewThread('ai', { project: null, builder: 'homeroom' });
+  assert.equal(mod.newThreadOutdated('ai'), false, 'its own is the last one opened');
+  mod.startPendingNewThread('workshop', { project: 'run-club', builder: 'homeroom' });
+  assert.equal(mod.newThreadOutdated('ai'), true);
+  assert.equal(mod.newThreadOutdated('workshop'), false);
+  mod.startPendingNewThread('ai', { project: 'run-club', builder: 'homeroom' });
+  assert.equal(mod.newThreadOutdated('ai'), false);
+  assert.equal(about(mod, null, 'ai'), 'run-club', 'about the project just left');
+  mod.closeNewThread('ai');
+  mod.closeNewThread('workshop');
 });
 
 const stripTags = (text) => text.replace(/<\/?\d+>/g, '');
@@ -197,18 +271,19 @@ test('the kind is read off the start a message begins with, and a tap writes the
 test('#7069: opening a new chat focuses its box', () => {
   const src = read(NEW_THREAD);
   assert.ok(src.includes("import { wantsKeyboardFocus } from '../message-actions/focus';"), 'the same rule Reply uses');
-  assert.ok(src.includes('let openTurn = 0;'));
-  const start = src.slice(src.indexOf('function openBlank('), src.indexOf('/** The chat a new chat is open in right now'));
-  assert.ok(start.includes('blankIn = target;\n  openTurn += 1;\n  notify();'),
+  assert.ok(src.includes('let turns = 0;'));
+  const next = src.slice(src.indexOf('function nextNewThread('), src.indexOf('/**\n * The project the last door asked a live preview of'));
+  assert.ok(next.includes('turns += 1;\n  return { preset, presetTurn: preset ? turns : last.presetTurn, openTurn: turns };'),
     'every New chat press counts a turn, one over a chat already open too');
   // 11 Dec 2026: the chat taking over a new chat drawn before it was known
   // counts no turn: the caret is not moved and no door's settings are taken
   // again (BEFORE THE CHAT IS KNOWN).
-  const adopt = src.slice(src.indexOf('export function adoptNewThread('), src.indexOf('/** Whether a new chat is open before its chat is known. */'));
-  assert.match(adopt, /if \(blankIn !== PENDING \|\| !conversationId\) return false;\n\s+blankIn = conversationId;\n\s+notify\(\);\n\s+return true;/);
-  assert.doesNotMatch(adopt, /openTurn|presetTurn|takeCarried/);
-  assert.ok(src.includes('() => openTurn,'), 'the panel reads that turn');
-  assert.ok(src.includes('useEffect(() => { if (wantsKeyboardFocus()) toField(); }, [opened]);'),
+  const adopt = src.slice(src.indexOf('export function adoptNewThread('), src.indexOf('/** Whether the page `host` has a new chat open before its chat is known. */'));
+  assert.match(adopt, /if \(!own \|\| !conversationId\) return false;/);
+  assert.match(adopt, /opened = own;\n\s+blankIn = conversationId;\n\s+notify\(\);\n\s+return true;/, 'taken as it stands, its turns with it');
+  assert.doesNotMatch(adopt, /turns|nextNewThread|takeCarried/);
+  assert.ok(src.includes('() => drawnBy(conversationId, host).openTurn,'), 'the panel reads that turn');
+  assert.ok(src.includes('useEffect(() => { if (wantsKeyboardFocus()) toField(); }, [pressed]);'),
     'the caret goes in the box where there is a keyboard, never on a touch-only phone');
 });
 

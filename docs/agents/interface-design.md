@@ -469,6 +469,21 @@ running: the bot's dots, a step being built, a status dot.
   Hub's picture has the project's colour only where that list has the
   project. Somebody signed out never sees one.
 
+### A part that stopped because of an error
+
+**A part of the shell that throws says so where it was**
+(`frontend/src/lib/island-boundary.tsx` catches it,
+`frontend/src/lib/stopped-part.tsx` draws it). A page: "This page stopped
+because of an error.", what Reload does, and Reload, in a root with the
+page's own id. A region drawn through a portal: the same in one line, where
+it has the room. A part that is not a page and that a person would miss: one
+line at the foot of the screen (`features/shell/stopped-notice.tsx`). The
+rest stay silent. A new island in `Shell.tsx` goes into one of the three
+lists in `stopped-part.tsx`. The text says what happened and what the button
+does; it reads no data and has its English beside it. Nothing reloads or
+tries again by itself: a reload drops typed text and a running app.
+`tests/island-boundary.test.js` holds it.
+
 ### The console is React — add a section the same way
 
 **Every admin section renders from React.** `admin-console.js` is a chassis

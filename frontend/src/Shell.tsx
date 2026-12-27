@@ -61,7 +61,8 @@
 // `<Island name="…">` is an error boundary and renders no DOM of its own, so
 // the markup, the prerender and the hydration match are unchanged (constraint
 // 3 holds). What changes is the blast radius: a throw costs that island and
-// nothing else. See ./lib/island-boundary.tsx.
+// nothing else. See ./lib/island-boundary.tsx, and ./lib/stopped-part.tsx for
+// what each one shows after it: a new island is listed there.
 
 import { Button } from '@/components/ui/button';
 import { AdminScreen } from './features/admin';
@@ -96,6 +97,7 @@ import { StagingOverlay, VisualCompareOverlay } from './features/staging';
 import { ViewAsNonAdminBanner } from './features/shell/banners';
 import { ConnectionStatus } from './features/header/connection-status';
 import { LanguageNotice } from './features/shell/language-notice';
+import { StoppedNotice } from './features/shell/stopped-notice';
 import { LegacyPortals } from './lib/legacy-portals';
 import { IllustrationEditorHost } from './features/apps/illustration-editor-bridge';
 import { NavDrawer } from './features/nav-drawer/nav-drawer';
@@ -127,6 +129,14 @@ export function Shell() {
           because the header is clipped to its own box on most screens.
       */}
       <Island name="ConnectionStatus"><ConnectionStatus /></Island>
+      {/*
+          "Part of Homeroom stopped because of an error. Reload": for a part
+          below that is not a page, where a toast rests. Renders nothing
+          until one stops. A page says it in its own place
+          (lib/stopped-part.tsx). Before the language notice, which it stands
+          in for while both have something to say (app.css).
+      */}
+      <Island name="StoppedNotice"><StoppedNotice /></Island>
       {/*
           "Showing Homeroom in Español · Switch to English": shown once, the
           first time the language was picked from the device, fixed above

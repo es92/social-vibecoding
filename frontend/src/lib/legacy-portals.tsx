@@ -50,7 +50,7 @@
 import { Fragment, createElement, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 
-import { Island } from './island-boundary';
+import { Island, subscribeIslandErrors } from './island-boundary';
 
 interface PortalEntry {
   host: Element;
@@ -123,6 +123,15 @@ export function pruneDetachedLegacyPortals(keep?: Element | null): boolean {
   }
   return dropped;
 }
+
+/**
+ * A part that stopped (./island-boundary.tsx) took its element out of the
+ * document, and the hosts in it with that. The next mount would sweep their
+ * regions; until then they stay, and one of them can still be on screen: the
+ * Workshop draws its open thread into <body>, so with its page gone the thread
+ * stood over the text that says so (./stopped-part.tsx).
+ */
+subscribeIslandErrors(() => { if (pruneDetachedLegacyPortals()) publish(); });
 
 /** Render `node` into `host` from the main tree, creating the entry on first call. */
 export function mountLegacyPortal(host: Element | null, node: ReactNode): void {
@@ -197,7 +206,7 @@ export function LegacyPortals(): ReactNode {
       // throwing takes every other portal down with it, and then the root —
       // see ./island-boundary.tsx for what "and then the root" costs when the
       // root is `document.body`.
-      createElement(Island, { name: `portal:${entry.host.id || 'anonymous'}` }, entry.node),
+      createElement(Island, { name: `portal:${entry.host.id || 'anonymous'}`, host: entry.host }, entry.node),
       entry.host,
       `legacy-portal-${entry.seq}`,
     )),

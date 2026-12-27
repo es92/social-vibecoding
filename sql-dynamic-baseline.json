@@ -1244,13 +1244,6 @@
     {
       "source": "src/services/ai-work.js",
       "kind": "runtime-built-identifier",
-      "fingerprint": "5cba66f03ec8afc736c5",
-      "count": 1,
-      "preview": "NEEDS_THREADS_SQL"
-    },
-    {
-      "source": "src/services/ai-work.js",
-      "kind": "runtime-built-identifier",
       "fingerprint": "8222ba675aea28082113",
       "count": 1,
       "preview": "THREADS_SQL"

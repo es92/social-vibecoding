@@ -427,7 +427,9 @@ test('a private thread opens beside the list, and New chat beside it from the he
   assert.match(chat, /if \(blank \|\| newThreadIn\(\) === botId \|\| threadOpen \|\| asked\.current\) return;\s*if \(over && closed\) \{ restoreWsList\(\); return; \}\s*startNewThread\(botId, newChatPreset\(\)\);/);
   // 11 Dec 2026: before the chat is known, from the column's first frame
   // (BEFORE THE CHAT IS KNOWN, ../../messages/new-thread.tsx).
-  assert.match(chat, /useLayoutEffect\(\(\) => \{\s*if \(botId != null\) return;\s*if \(threadAsked\) \{ if \(waiting\) closeNewThread\(\); return; \}\s*if \(!waiting\) startPendingNewThread\(newChatPreset\(\)\);\s*\}, \[botId, waiting, closes, threadAsked\]\);/);
+  assert.match(chat, /useLayoutEffect\(\(\) => \{\s*const back = arriving\.current;\s*arriving\.current = false;\s*if \(botId != null\) return;\s*if \(threadAsked\) \{ if \(waiting\) closeNewThread\(host\); return; \}\s*if \(!waiting \|\| \(back && newThreadOutdated\(host\)\)\) startPendingNewThread\(host, newChatPreset\(\)\);\s*\}, \[botId, host, waiting, closes, threadAsked\]\);/);
+  // 27 Dec 2026: this page's own, never another page's column's (tests/bot-new-thread.test.js).
+  assert.match(chat, /const waiting = useNewThreadPending\(host\);/);
   // And again whenever it is closed under the column, also when no render saw
   // it open: opened and closed in one commit, it left the column empty (the
   // whole way there: tests/thread-links-browser.test.js, another project's Workshop).

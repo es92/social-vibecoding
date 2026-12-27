@@ -14569,6 +14569,10 @@ const AppView = {
   _restorePanelAddress() {
     const p = AppView._panelAddress;
     if (!p) return false;
+    // The page stopped because of an error and took the panel with it
+    // (frontend/src/lib/stopped-part.tsx). The item's address stays, so the
+    // Reload in the page's place opens the item again.
+    if (typeof document !== 'undefined' && document.querySelector?.('#app-view[data-stopped="page"], #app-view [data-stopped="page"]')) return false;
     AppView._panelAddress = null;
     if (typeof window === 'undefined' || !window.history || AppView._hereAddress() !== p.to) return false;
     try {

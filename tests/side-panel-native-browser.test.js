@@ -30,6 +30,33 @@ const ITEMS = [
   { name: 'a change, by its pull request number', route: 'app/alpha/dev/changes/900143', shows: /Imported-preview test/ },
 ];
 
+/**
+ * Waits until `sel` is drawn and the page change that brought it is over.
+ *
+ * While one page gives way to another (the kit's transition, about 250 ms) the
+ * browser answers every "what is on top here" with the document itself. The
+ * checks below waited a fixed 300 ms for that to pass, counted from when the
+ * column had its page: on a fast machine a transition that began later was
+ * still running, and the conversation was "covered by html" (27 Dec 2026).
+ *
+ * And nothing on `sel`, or around it, is see-through or still fading. A
+ * conversation's frame is transparent until its page has opened (app.css,
+ * `.side-panel-frame`), which "on top" does not tell. A frame that never
+ * becomes ready, or a transition that never ends, times out here.
+ */
+function drawn(page, sel) {
+  return page.waitForFunction((q) => {
+    const el = document.querySelector(q);
+    if (!el || document.activeViewTransition) return false;
+    if (el.id === 'side-panel-frame' && !el.classList.contains('side-panel-frame-ready')) return false;
+    for (let e = el; e; e = e.parentElement) {
+      const fading = e.getAnimations().some((a) => a.playState === 'running' && Number.isFinite(a.effect.getComputedTiming().endTime));
+      if (fading || getComputedStyle(e).opacity !== '1') return false;
+    }
+    return true;
+  }, sel, { polling: 'raf', timeout: 30_000 });
+}
+
 /** Open `route` in the column beside All workshop threads and say where it is drawn. */
 async function columnPage(browser, base, query, item) {
   const ctx = await browser.newContext({ viewport: { width: 1600, height: 900 }, timezoneId: 'UTC', locale: 'en-US', serviceWorkers: 'block' });
@@ -256,12 +283,11 @@ test('a returning browser\'s cold load shows the column\'s message, its loading 
       if (c.waiting) {
         // While it reads: the column's own loading, not the stand-in over it.
         await page.waitForFunction(() => !!document.querySelector('#platform-side-panel:not(.hidden)'), null, { timeout: 30_000 });
-        await page.waitForTimeout(300);
+        await drawn(page, c.waiting);
         assert.equal(await page.evaluate(() => !!document.querySelector('#platform-side-panel .dev-thread-card')), false, `${c.name}: still reading`);
         assert.equal(await onTop(page, c.waiting), 'on top', `${c.name}: the column, while it reads`);
       }
-      await page.waitForSelector(c.sel, { timeout: 30_000 });
-      await page.waitForTimeout(300);
+      await drawn(page, c.sel);
       assert.equal(await page.evaluate(() => window.__standinSeen), true, `${c.name}: the cold load drew the stand-in (the case is real)`);
       assert.equal(await onTop(page, c.sel), 'on top', `${c.name}: on screen, on top`);
       assert.equal(await page.evaluate(() => document.querySelectorAll('body > [data-boot-standin]').length), 0, `${c.name}: the stand-in went`);
@@ -340,6 +366,7 @@ test('a reload, or the address in a new tab, keeps the request, the change or th
         // A phone's column takes no conversation: it opens in Messages.
         if (p.framed && viewport.phone) continue;
         const at = `${p.name} at ${viewport.width}px`;
+        const sel = p.framed ? '#side-panel-frame' : '#platform-side-panel #dev-topic-thread .dev-thread-card';
         const options = { viewport: { width: viewport.width, height: viewport.height }, serviceWorkers: 'block', ...(viewport.phone ? { isMobile: true, hasTouch: true } : {}) };
         const ctx = await browser.newContext(options);
         await returning(ctx);
@@ -363,8 +390,8 @@ test('a reload, or the address in a new tab, keeps the request, the change or th
         await waitShown(page, p);
         let s = await shown(page);
         assert.equal(s.open, true, `${at}: open after a reload`);
-        await page.waitForTimeout(300);
-        assert.equal(await onTop(page, p.framed ? '#side-panel-frame' : '#platform-side-panel #dev-topic-thread .dev-thread-card'), 'on top', `${at}: on screen after a reload`);
+        await drawn(page, sel);
+        assert.equal(await onTop(page, sel), 'on top', `${at}: on screen after a reload`);
         if (!viewport.phone) assert.equal(await page.evaluate(() => window.__standinSeen), true, `${at}: the reload drew the stand-in (a returning browser's first paint)`);
         // (The recorded answers hold no conversation, so the framed page names
         // `messages/0` once it has looked: a conversation is kept as one.)
@@ -389,8 +416,8 @@ test('a reload, or the address in a new tab, keeps the request, the change or th
         await waitShown(tab, p);
         s = await shown(tab);
         assert.equal(s.open, true, `${at}: open in a new tab`);
-        await tab.waitForTimeout(300);
-        assert.equal(await onTop(tab, p.framed ? '#side-panel-frame' : '#platform-side-panel #dev-topic-thread .dev-thread-card'), 'on top', `${at}: on screen in a new tab`);
+        await drawn(tab, sel);
+        assert.equal(await onTop(tab, sel), 'on top', `${at}: on screen in a new tab`);
         if (!p.framed) assert.ok(s.text.includes(p.shows), `${at}: the same page in a new tab`);
         assert.deepEqual(tabErrors, [], `${at}: nothing throws in the new tab`);
         await fresh.close();

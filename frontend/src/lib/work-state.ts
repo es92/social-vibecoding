@@ -38,7 +38,7 @@
  * since merged or closed, whose own status is newer than any row.
  */
 
-import { FAILING_LINES, isStage, QUESTION_WORDS, stagePhrase, STAGES, type KnownReason, type KnownWhy, type Stage } from './work-stages';
+import { isStage, QUESTION_WORDS, stagePhrase, STAGES, type KnownReason, type KnownWhy, type Stage } from './work-stages';
 
 export { isStage, STAGES, type Stage };
 
@@ -454,25 +454,6 @@ export function voteMoved(push: unknown, seen: Map<number, boolean>): boolean {
   const before = seen.get(news.sessionId);
   seen.set(news.sessionId, news.open);
   return before !== news.open;
-}
-
-/**
- * 26 Dec 2026: the same for everything else that can wait on a person: whether
- * a push says a request or a change BEGAN or CEASED to wait on somebody (a
- * plan, a hand-back, a build that stopped, checks that failed), against `seen`
- * (the caller's own Map of the item to whether it did). An item first heard of
- * counts as moved, so a plan answered on another device is news here too.
- */
-export function asksMoved(push: unknown, seen: Map<string, boolean>): boolean {
-  if (!isWorkStatePush(push)) return false;
-  const standing = standingOfPush(push);
-  if (!standing) return false;
-  const asks = standing.stage === 'waiting_for_you' || standing.stage === 'stopped'
-    || (standing.stage === 'checking' && FAILING_LINES.has(standing.line?.code || ''));
-  const key = `${push.item.kind}:${push.appId}:${push.item.ref}`;
-  const before = seen.get(key);
-  seen.set(key, asks);
-  return before !== asks;
 }
 
 /**

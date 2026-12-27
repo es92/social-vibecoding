@@ -205,9 +205,9 @@ test('the new chat sends the live start once the project is named, and drops it 
 
   const panel = read(NEW);
   // The request is taken once, so a new chat drawn again later sends nothing.
-  assert.match(panel, /function takeLiveAsk\(\): string \{\n\s+if \(!preset\?\.send\) return '';\n\s+const asked = preset\.project \|\| '';\n\s+preset = \{ \.\.\.preset, send: false \};\n\s+return asked;\n\}/);
-  assert.match(panel, /useEffect\(\(\) => \{ const asked = takeLiveAsk\(\); if \(asked\) setAutoLive\(asked\); \}, \[\]\);/, 'on the first render');
-  assert.match(panel, /if \(takeWords\(preset\) \|\| preset\.object\) toField\(\);\n\s+setAutoLive\(takeLiveAsk\(\)\);/, 'and by a new chat already open');
+  assert.match(panel, /function takeLiveAsk\(from: OpenNewThread\): string \{\n\s+if \(!from\.preset\?\.send\) return '';\n\s+const asked = from\.preset\.project \|\| '';\n\s+from\.preset = \{ \.\.\.from\.preset, send: false \};\n\s+return asked;\n\}/);
+  assert.match(panel, /useEffect\(\(\) => \{ const asked = takeLiveAsk\(drawnBy\(conversationId, host\)\); if \(asked\) setAutoLive\(asked\); \}, \[\]\);/, 'on the first render');
+  assert.match(panel, /if \(takeWords\(preset\) \|\| preset\.object\) toField\(\);\n\s+setAutoLive\(takeLiveAsk\(drawnBy\(conversationId, host\)\)\);/, 'and by a new chat already open');
   // It is the head's Live preview button's own send, with the same words.
   assert.match(panel, /const next = liveAskNext\(\{ asked: autoLive, project, typed: !!words\.trim\(\), own: !!own, named, ready: liveReady, holding \}\);\n\s+if \(next === 'wait'\) return;\n\s+setAutoLive\(''\);\n\s+if \(next === 'send'\) void startLive\(\);/);
   // 4 Dec 2026: started as the button starts it, with nothing sent for the person.

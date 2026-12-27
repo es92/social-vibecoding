@@ -20,11 +20,15 @@
  *
  * ── What it deliberately does NOT do ──────────────────────────────────
  *
- * No retry, no reload, no toast. A boundary that re-renders the subtree that
- * just threw usually throws again on the next frame, and a page that reloads
- * itself on an error destroys the state a reader was in the middle of. The
- * fallback is nothing at all unless a caller passes one: the island is
- * absent, which is honest, visible, and recoverable by navigating.
+ * No retry and no reload by itself. A boundary that re-renders the subtree
+ * that just threw usually throws again on the next frame, and a page that
+ * reloads itself on an error destroys the state a reader was in the middle of.
+ *
+ * It does say so (27 Dec 2026). A page that stopped was an empty page with
+ * nothing on it to press, so a page now has a short text and a Reload button
+ * in its place, a region the same where it has the room, and a part that is
+ * not a page one line at the foot of the screen, if a person would miss it.
+ * ./stopped-part.tsx says which part is which and draws them.
  *
  * React reports a caught error through `console.error` on its own, so the
  * failure is not silent to anyone looking. `islandErrors` keeps the list on
@@ -34,6 +38,8 @@
  */
 
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+
+import { stoppedInPlace } from './stopped-part';
 
 export interface IslandError {
   /** The `name` its <Island> was given — the component, as the Shell calls it. */
@@ -45,6 +51,14 @@ export interface IslandError {
 /** Every island that has failed this page load, oldest first. */
 export const islandErrors: IslandError[] = [];
 
+const listeners = new Set<() => void>();
+
+/** Called after each new entry in `islandErrors` (features/shell/stopped-notice.tsx). */
+export function subscribeIslandErrors(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+
 if (typeof window !== 'undefined') {
   const w = window as unknown as { UsernodeReact?: Record<string, unknown> };
   w.UsernodeReact = w.UsernodeReact || {};
@@ -55,8 +69,10 @@ interface IslandProps {
   /** Identifies the island in `islandErrors`. Use the component's own name. */
   name: string;
   children: ReactNode;
-  /** Rendered in the island's place after a throw. Defaults to nothing. */
+  /** Rendered in the island's place after a throw. Defaults to ./stopped-part.tsx's answer for `name`. */
   fallback?: ReactNode;
+  /** The element a portal draws into, for a region of ./legacy-portals.tsx. */
+  host?: Element;
 }
 
 interface IslandState {
@@ -80,10 +96,13 @@ export class Island extends Component<IslandProps, IslandState> {
       message: (error && error.message) || String(error),
       stack: (info && info.componentStack) || undefined,
     });
+    for (const listener of [...listeners]) {
+      try { listener(); } catch { /* one listener's failure is not another's */ }
+    }
   }
 
   render(): ReactNode {
-    if (this.state.failed) return this.props.fallback ?? null;
+    if (this.state.failed) return this.props.fallback ?? stoppedInPlace(this.props.name, this.props.host);
     return this.props.children;
   }
 }

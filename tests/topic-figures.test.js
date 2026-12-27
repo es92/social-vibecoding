@@ -335,7 +335,9 @@ test('the channel mounts the strip between the topic\'s line and its room, and t
   const manifest = JSON.parse(read('dapp.json'));
   const channel = manifest.tests.find((t) => t.path === '/?demo=1#app/usernode-2d5619/dev/c/onboarding');
   // The strip draws only on a live topic, so it stands for the topic's state.
-  assert.match(channel.expectSelector, /\[data-ws-topic="onboarding"\]:has\(> \.dev-ws-topic-head \+ \[data-topic-figures\] \.dev-ws-fig-info\) > \.dev-ws-discussion-host \.gc-msg-more-action$/);
+  // It asks for the phone's line too, closed as the page opens; a computer
+  // does not show it, and the check runs at a computer's size.
+  assert.match(channel.expectSelector, /\[data-ws-topic="onboarding"\]:has\(> \.dev-ws-topic-head \+ \[data-topic-figures\] > \[aria-expanded="false"\] ~ \* \.dev-ws-fig-info\) > \.dev-ws-discussion-host \.gc-msg-more-action$/);
   assert.ok(channel.expectSelector.length <= appManifest.MAX_TEST_SELECTOR_LEN,
     `the selector fits the runner's cap (${appManifest.MAX_TEST_SELECTOR_LEN} characters)`);
 });
@@ -352,7 +354,7 @@ function strip(topic, { demo = true } = {}) {
 
 test('the strip: its window, a cell per figure with what it means, off target in the attention ink', () => {
   const html = strip('infra');
-  assert.match(html, /^<section class="dev-ws-figs" data-topic-figures="infra" aria-label="This topic&#x27;s figures">/);
+  assert.match(html, /^<section class="dev-ws-figs" data-topic-figures="infra" aria-label="This topic&#x27;s figures" data-figs-as="tiles">/);
   assert.match(html, />Last 7 days</);
   assert.doesNotMatch(html, /<select|data-topic-figures-scope/, 'no choice of projects: the split figures show both');
   assert.deepEqual([...html.matchAll(/data-topic-figure="([^"]+)"/g)].map((m) => m[1]), TOPIC_IDS.infra);
@@ -992,7 +994,7 @@ test('while most figures wait for people, the tiles fold into one quiet line nam
   assert.doesNotMatch(html, /class="dev-ws-figs-note"/, 'the note paragraph is replaced by the line');
   assert.match(html, /Errors in a first session 0% \(0 of 18 visits\)\. The other 4 measures appear once 10 people are counted\./);
   // The declared check reads a .dev-ws-fig-info inside [data-topic-figures].
-  assert.match(html, /onboarding[\s\S]*class="dev-ws-fig-info" aria-label="How these figures are counted"/);
+  assert.match(html, /onboarding[\s\S]*<button type="button" aria-label="How these figures are counted"[^>]*class="[^"]*\bdev-ws-fig-info"/);
   assert.match(html, /<span id="[^"]+" hidden="">Totals only\./, 'its explanation is the note');
 
   const none = renderToHtml(createElement(TopicFiguresView, { handle: 'onboarding', data: {
@@ -1005,4 +1007,70 @@ test('while most figures wait for people, the tiles fold into one quiet line nam
   } }));
   assert.match(mostly, /data-topic-figures-layout="tiles"/, 'half or more reporting keeps the card');
   assert.match(mostly, /class="dev-ws-figs-note"/);
+});
+
+// ── 5. On a phone the figures are one line that a tap opens ──────────────
+//
+// Eleven figures are taller than a phone, and the channel under them was left
+// 20px for its messages, with the message box behind the tab bar. How much
+// room each part gets is measured in tests/workshop-chat-foot-browser.test.js.
+
+const lineOf = (html) => {
+  const m = html.match(/<button type="button"([^>]*class="[^"]*\bdev-ws-figs-line")>([\s\S]*?)<\/button>/);
+  assert.ok(m, 'the line is a button');
+  return { attrs: m[1], text: m[2].replace(/<[^>]+>/g, '').replace(/\u00a0/g, ' '), html: m[2] };
+};
+const drawLine = (list, over = {}) => {
+  const { TopicFiguresView } = loadTsx(STRIP);
+  return renderToHtml(createElement(TopicFiguresView, { handle: 'x', data: { topic: 'x', days: 7, layout: 'tiles', figures: list, ...over } }));
+};
+
+test('the line opens what is under it, and is closed when the page opens', () => {
+  for (const topic of Object.keys(TOPIC_IDS)) {
+    const html = strip(topic);
+    const { attrs } = lineOf(html);
+    assert.match(attrs, /aria-expanded="false"/, topic);
+    const panel = attrs.match(/aria-controls="([^"]+)"/)[1];
+    const at = html.indexOf(`<div id="${panel}" class="dev-ws-figs-panel">`);
+    assert.ok(at > 0, `${topic}: it names the part it opens`);
+    assert.ok(html.indexOf('data-topic-figure=') > at, `${topic}: the figures are in that part`);
+    assert.doesNotMatch(html, /data-figs-open/, topic);
+  }
+});
+
+test('the line says how many figures, over what days, and how many miss their target', () => {
+  assert.equal(lineOf(strip('infra')).text, '11 figures · 4 miss their target · last 7 days');
+  assert.match(lineOf(strip('infra')).html, /<span class="dev-ws-figs-line-miss">4 miss their target<\/span>/);
+  assert.equal(lineOf(drawLine([figure('a', { state: 'warn' }), figure('b')])).text, '2 figures · 1 misses its target · last 7 days');
+  // Nothing off target: nothing is said about targets, and nothing is green.
+  const quiet = drawLine([figure('a', { state: 'ok' }), figure('b'), figure('c', { state: 'empty' })]);
+  assert.equal(lineOf(quiet).text, '3 figures · last 7 days');
+  assert.doesNotMatch(lineOf(quiet).html, /<span class="dev-ws-figs-line-miss/);
+  assert.equal(lineOf(drawLine([figure('a')], { days: 1 })).text, '1 figure · last day');
+  assert.equal(lineOf(drawLine([figure('a', { state: 'warn' })])).text, '1 figure · 1 misses its target · last 7 days');
+  assert.equal(lineOf(drawLine([figure('a', { few: true })], { peopleMin: 10 })).text, '1 figure · 1 needs more people · last 7 days');
+});
+
+test('while people are too few to count, the same line says so and opens on the sentence', () => {
+  const few = (n) => Array.from({ length: n }, (_, i) => figure(`p${i}`, { few: true }));
+  const people = { days: 30, peopleMin: 10, note: figures.NOTE_PEOPLE };
+  const html = drawLine([figure('a', { state: 'ok' }), ...few(4)], people);
+  assert.equal(lineOf(html).text, '5 figures · 4 need more people · last 30 days');
+  assert.match(html, /class="dev-ws-figs-panel"><p class="dev-ws-figs-folded"/);
+  assert.match(html, /The other 4 measures appear once 10 people are counted\./);
+  assert.equal(lineOf(drawLine([figure('a'), figure('b'), ...few(1)], people)).text, '3 figures · 1 needs more people · last 30 days');
+  assert.equal(lineOf(drawLine([figure('a', { state: 'warn' }), ...few(4)], people)).text, '5 figures · 1 misses its target · last 30 days',
+    'one off its target is said first');
+});
+
+test('app.css: the line on a phone and on one held sideways, the tiles elsewhere', () => {
+  const css = read('public/css/app.css');
+  assert.match(css, /\n\.dev-ws-figs-line,\n\.dev-ws-topic-channel > \.dev-ws-figs-line-only \{ display: none; \}/, 'a wider page draws no line');
+  const start = css.indexOf('@media (max-width: 767.98px), (max-height: 500px) {\n  .dev-ws-figs {');
+  assert.ok(start > 0);
+  const phone = css.slice(start, css.indexOf('\n}\n', start));
+  assert.match(phone, /\.dev-ws-figs-line \{[^}]*display: flex;[^}]*min-height: max\(44px, 2\.75rem\);/, '44px to tap, more at a larger text size');
+  assert.match(phone, /\.dev-ws-figs:not\(\[data-figs-open\]\) > \.dev-ws-figs-panel \{ display: none; \}/);
+  assert.match(phone, /html:is\(\.un-kb, \.platform-kb-open\) \.dev-ws-figs > \.dev-ws-figs-panel,/, 'open figures step aside for the keyboard');
+  assert.doesNotMatch(phone, /state-ok/);
 });

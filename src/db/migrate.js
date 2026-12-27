@@ -299,9 +299,6 @@ const STAGING_SEEDS = Object.freeze([
   // @ in a request's thread, so the Homeroom bot tab's Needs you has its
   // Reply and Dismiss row. Obviously fake, staging only.
   stagingSeed('seedStagingNamedInThread', async (pool, config) => { await seedStagingNamedInThread(pool); }),
-  // Needs you as one run of cards (26 Dec 2026): one project with one of each
-  // thing that waits on the capture member. Obviously fake, staging only.
-  stagingSeed('seedStagingNeedsRun', async (pool, config) => { return seedStagingNeedsRun(pool); }),
   // #6158: a mix of Waiting rows on the Homeroom bot tab (queued, held for
   // a slot, handed back, never read, an operator task), for its shots.
   stagingSeed('seedStagingBotWaitingRows', async (pool, config) => { await seedStagingBotWaitingRows(pool); }),
@@ -4118,153 +4115,6 @@ async function seedStagingNamedInThread(pool) {
   } catch (err) {
     await tx.query('ROLLBACK');
     log.warn('db', 'Staging named-in-thread seed failed', { message: err.message });
-  } finally { tx.release(); }
-}
-
-// 26 Dec 2026 (Needs you as one run of cards): one small project where one of
-// each thing waits on the shots' member fixture (usernode-capture), newest
-// first: a plan to answer, a request Homeroom bot handed back, a change of
-// hers whose checks failed, a message that names her, and somebody's change
-// to vote on. So a fresh staging copy opens its Needs you
-// (/app/staging-demo-tool-library/workshop?ws=needs) on "1 of 5", with every
-// kind of card at most four presses of Skip away. The declared checks' account
-// (usernode-capture-admin) has a plan of its own there. The people are fake and
-// everything says so; nothing here is a signal the bot decides on, and a
-// staging copy never acts on its queue. Only an @ from the last week waits,
-// so a copy kept longer has that message moved back on its next boot.
-// Idempotent by slug, request and change number, and message text; strictly a
-// no-op outside staging.
-const NEEDS_RUN_SLUG = 'staging-demo-tool-library';
-const NEEDS_RUN_MENTION = '@usernode-capture does the drill go out with both batteries? (Staging demo: obviously fake.)';
-async function seedStagingNeedsRun(pool) {
-  if (process.env.USERNODE_ENV !== 'staging') return;
-  const tx = await pool.connect();
-  try {
-    await tx.query('BEGIN');
-    const member = (await tx.query("SELECT id FROM users WHERE username = 'usernode-capture' LIMIT 1")).rows[0];
-    if (!member) { await tx.query('ROLLBACK'); return seedSkipped('no user usernode-capture'); }
-    const other = (await tx.query(
-      `INSERT INTO users (username, password, has_platform_access)
-       VALUES ('staging-demo-tool-keeper', 'staging-demo-not-a-login', TRUE)
-       ON CONFLICT (username) DO UPDATE SET username = EXCLUDED.username
-       RETURNING id`)).rows[0];
-    await tx.query(
-      `INSERT INTO apps (name, slug, status, created_by, view_visibility, collab_visibility, icon_emoji)
-       SELECT 'Staging demo: Tool library', $2::text, 'running', $1, 'public', 'public', '🔧'
-        WHERE NOT EXISTS (SELECT 1 FROM apps WHERE slug = $2::text)`,
-      [other.id, NEEDS_RUN_SLUG]);
-    const app = (await tx.query('SELECT id, community_id FROM apps WHERE slug = $1', [NEEDS_RUN_SLUG])).rows[0];
-    if (!app) { await tx.query('ROLLBACK'); return seedSkipped(`no project ${NEEDS_RUN_SLUG}`); }
-    // The declared checks look as the view-only admin, who gets a plan of
-    // their own to answer: what waits on the member is nobody else's card.
-    const admin = (await tx.query("SELECT id FROM users WHERE username = 'usernode-capture-admin' LIMIT 1")).rows[0];
-    for (const person of app.community_id ? [member, admin].filter(Boolean) : []) {
-      await tx.query(
-        `INSERT INTO community_members (community_id, user_id, source) VALUES ($1, $2, 'joined')
-         ON CONFLICT DO NOTHING`, [app.community_id, person.id]);
-    }
-    const file = (number, title, by) => tx.query(
-      `INSERT INTO requests (app_id, number, title, body, created_by, created_at, updated_at)
-       SELECT $1, $2, $3, 'Staging demo: obviously fake.', $4, NOW() - INTERVAL '2 days', NOW() - INTERVAL '2 days'
-        WHERE NOT EXISTS (SELECT 1 FROM requests WHERE app_id = $1 AND number = $2)`,
-      [app.id, number, title, by]);
-    const asked = (number, title, by) => tx.query(
-      `INSERT INTO homeroom_bot_requesters (app_id, issue_number, user_id, issue_title)
-       VALUES ($1, $2, $3, $4) ON CONFLICT (app_id, issue_number) DO NOTHING`,
-      [app.id, number, by, title]);
-
-    // A plan that waits for its requester's answer.
-    const planned = async (number, title, by, lines) => {
-      await file(number, title, by);
-      await asked(number, title, by);
-      await tx.query(
-        `INSERT INTO homeroom_bot_runs (app_id, issue_number, mode, verdict, plan, awaiting_go_at, created_at)
-         SELECT $1, $2, 'live', 'ready', $3::jsonb, NOW() - INTERVAL '50 minutes', NOW() - INTERVAL '55 minutes'
-          WHERE NOT EXISTS (SELECT 1 FROM homeroom_bot_runs WHERE app_id = $1 AND issue_number = $2 AND mode = 'live')`,
-        [app.id, number, JSON.stringify({ complicated: true, questions: [], bullets: [lines[0].text], card: { summary: lines[0].text, lines } })]);
-    };
-    await planned(9301, 'Staging demo: remind people when a tool is due back', member.id, [
-      { n: 1, text: 'Staging demo: a reminder goes out the day before a tool is due back.' },
-      { n: 2, text: 'Staging demo: each loan shows its return date.' },
-      { n: null, text: 'Staging demo: nobody else sees who has a tool late.' },
-    ]);
-    if (admin) {
-      await planned(9307, 'Staging demo: put a photo on each tool', admin.id, [
-        { n: 1, text: 'Staging demo: each tool has room for one photo.' },
-        { n: 2, text: 'Staging demo: the list shows it beside the name.' },
-      ]);
-    }
-
-    // A request the bot handed back: something outside the app is missing.
-    const back = 'Staging demo: take a deposit for the big tools';
-    await file(9302, back, member.id);
-    await asked(9302, back, member.id);
-    await tx.query(
-      `INSERT INTO homeroom_bot_runs (app_id, issue_number, mode, verdict, reason, go_ahead_blocker, created_at)
-       SELECT $1, 9302, 'live', 'person',
-              'Staging demo: taking a deposit needs an account with a payment service, which a person has to open.',
-              'operator_work', NOW() - INTERVAL '2 hours'
-        WHERE NOT EXISTS (SELECT 1 FROM homeroom_bot_runs WHERE app_id = $1 AND issue_number = 9302 AND mode = 'live')`,
-      [app.id]);
-
-    // A change of hers whose checks failed.
-    await file(9303, 'Staging demo: show which tools are out', member.id);
-    await tx.query(
-      `INSERT INTO chat_sessions
-         (app_id, user_id, status, shared_at, promoted_at, linked_issues, pr_number, pr_title, pr_summary_md, branch_name,
-          external_agent, check_state, checks_checked_at, test_results, last_activity_at, created_at)
-       SELECT $1, $2, 'promoted', NOW() - INTERVAL '4 hours', NOW() - INTERVAL '3 hours', '{9303}', 9304,
-              'Staging demo: show which tools are out',
-              'The list marks each tool that is out. Staging demo: obviously fake.',
-              'feature/staging-demo-tools-out', 'claude-code', 'failing', NOW() - INTERVAL '3 hours', $3::jsonb,
-              NOW() - INTERVAL '3 hours', NOW() - INTERVAL '4 hours'
-        WHERE NOT EXISTS (SELECT 1 FROM chat_sessions WHERE app_id = $1 AND pr_number = 9304)`,
-      [app.id, member.id, JSON.stringify([
-        { name: 'The list opens', path: '/', status: 'pass', consoleErrors: [] },
-        { name: 'A tool that is out says so', path: '/', status: 'fail', advisory: false, consoleErrors: [],
-          failureReason: 'Expected text "Out until" was not found on the page' },
-      ])]);
-
-    // Somebody names her in the discussion of their own request.
-    await file(9305, 'Staging demo: list what comes with each tool', other.id);
-    const say = (content, hours) => tx.query(
-      `INSERT INTO chat_messages (app_id, user_id, content, thread_type, thread_ref, created_at)
-       SELECT $1, $2, $3, 'issue', 9305, NOW() - ($4 * INTERVAL '1 hour')
-        WHERE NOT EXISTS (SELECT 1 FROM chat_messages WHERE app_id = $1 AND user_id = $2 AND content = $3)`,
-      [app.id, other.id, content, hours]);
-    await say('Staging demo: the sander and the drill have parts that get left behind.', 5);
-    await say(NEEDS_RUN_MENTION, 4);
-    const named = (await tx.query(
-      'SELECT id FROM chat_messages WHERE app_id = $1 AND user_id = $2 AND content = $3 ORDER BY id LIMIT 1',
-      [app.id, other.id, NEEDS_RUN_MENTION])).rows[0];
-    await tx.query(
-      `UPDATE chat_messages m SET created_at = NOW() - INTERVAL '4 hours'
-        WHERE m.id = $1 AND m.created_at < NOW() - INTERVAL '5 days'
-          AND NOT EXISTS (SELECT 1 FROM chat_messages w
-                           WHERE w.thread_id = m.thread_id AND w.user_id = $2 AND w.created_at > m.created_at)`,
-      [named.id, member.id]);
-    await tx.query(
-      `INSERT INTO notifications (user_id, app_id, chat_message_id, source_user_id, kind)
-       SELECT $1, $2, $3, $4, 'mention'
-        WHERE NOT EXISTS (SELECT 1 FROM notifications
-                           WHERE user_id = $1 AND chat_message_id = $3 AND kind = 'mention')`,
-      [member.id, app.id, named.id, other.id]);
-
-    // And a change to vote on.
-    await tx.query(
-      `INSERT INTO chat_sessions
-         (app_id, user_id, status, shared_at, promoted_at, pr_number, pr_title, pr_summary_md, branch_name,
-          external_agent, check_state, checks_checked_at, created_at)
-       SELECT $1, $2, 'promoted', NOW() - INTERVAL '30 hours', NOW() - INTERVAL '1 day', 9306,
-              'Staging demo: sort the tools by name',
-              'The tools are in alphabetical order. Staging demo: obviously fake.',
-              'feature/staging-demo-sort-tools', 'claude-code', 'passing', NOW() - INTERVAL '1 day', NOW() - INTERVAL '30 hours'
-        WHERE NOT EXISTS (SELECT 1 FROM chat_sessions WHERE app_id = $1 AND pr_number = 9306)`,
-      [app.id, other.id]);
-    await tx.query('COMMIT');
-  } catch (err) {
-    await tx.query('ROLLBACK');
-    log.warn('db', 'Staging Needs you run seed failed', { message: err.message });
   } finally { tx.release(); }
 }
 
@@ -24022,11 +23872,9 @@ module.exports = {
   seedStagingVisuals, seedStagingGalleryProposals,
   // #7396's shots: the closed request Needs you used to list.
   seedStagingClosedRequestWaiting,
-  // #7928's shots: the setup hand-back, a card on Needs you, which the
-  // Community's Needs you card and All workshop threads count too.
+  // #7928's shots: the setup hand-back the Community Needs you card and All
+  // workshop threads count (Needs you no longer lists it, #7956).
   seedStagingSetupHandBack,
-  // One of each thing that waits on the shots' member (Needs you, 26 Dec 2026).
-  seedStagingNeedsRun,
   seedStagingCopyingOffApp,
   // A test seam: preview-projects-source-repo.test.js counts what a preview's
   // sample apps leave room for under the limit it runs with.

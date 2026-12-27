@@ -50,8 +50,7 @@ test('#5164: the late-arrival correction re-runs the workshop screen\'s quiet re
 test('#5164, #5462: the quiet reads and re-entry ask for the current answer, not the saved copy', () => {
   assert.match(workshopTsx, /fetch\(`\/api\/workshop\/counts\$\{demo\}`, \{ cache: 'no-cache' \}\)/,
     'counts, in the wantsFreshAnswer spelling the worker reads (#4177)');
-  assert.match(workshopTsx, /return `\/api\/workshop\/needs-feed\$\{demo \? `\$\{demo\}&` : '\?'\}cards=1`;/, 'one read for the whole run');
-  assert.match(workshopTsx, /fetch\(runPath\(demo\), \{ cache: 'no-cache' \}\)/,
+  assert.match(workshopTsx, /fetch\(`\/api\/workshop\/needs-feed\$\{demo\}`, \{ cache: 'no-cache' \}\)/,
     'and the Needs you feed with it');
   // #5462: reload()'s re-entry read goes fresh the same way. The store
   // already holding a feed is what says this is a return — open() has
@@ -71,7 +70,7 @@ test('#5164, #5462: the quiet reads and re-entry ask for the current answer, not
     'reload() passes the conditional mode to a re-entry\'s counts read');
   assert.match(workshopTsx, /: sharedJson\(`\/api\/workshop\/counts\$\{demo\}`\);/,
     'and the first entry shares the read, asking for no fresh copy');
-  assert.match(workshopTsx, /fetch\(runPath\(demo\), opts\)\.catch/,
+  assert.match(workshopTsx, /fetch\(`\/api\/workshop\/needs-feed\$\{demo\}`, opts\)\.catch/,
     'and to the Needs you feed with it');
 });
 

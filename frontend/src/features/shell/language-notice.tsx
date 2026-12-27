@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { useSyncExternalStore, type CSSProperties } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { XIcon } from '@/components/ui/icons';
@@ -6,8 +6,7 @@ import { useMessages } from '../../lib/i18n/react';
 import {
   dismissNotice, getNotice, i18n, subscribeNotice, switchToEnglish,
 } from '../../lib/i18n/runtime';
-
-type ShellUI = { toastClearance?: () => number };
+import { useNoticeInset } from './notice-inset';
 
 /**
  * `#language-notice` — "Showing Homeroom in Español · Switch to English".
@@ -21,9 +20,8 @@ type ShellUI = { toastClearance?: () => number };
  * someone who cannot read the picked language still has to find it.
  *
  * It rests where a toast does, fixed above the tab bar (app.css), and stays
- * until it is answered. PlatformUI.toastClearance() is the measurement a toast
- * uses for a composer pinned above the bar; it is taken again when the screen
- * or the window changes.
+ * until it is answered. ./notice-inset.ts lifts it over a composer pinned
+ * above the bar.
  *
  * A wholly React-owned island that renders nothing until there is a notice,
  * which is also what the prerendered document and the hydrating render hold.
@@ -32,22 +30,7 @@ type ShellUI = { toastClearance?: () => number };
 export function LanguageNotice() {
   const notice = useSyncExternalStore(subscribeNotice, getNotice, () => null);
   const t = useMessages();
-  const [inset, setInset] = useState(0);
-
-  useEffect(() => {
-    if (!notice) return undefined;
-    const measure = () => {
-      const ui = (window as unknown as { PlatformUI?: ShellUI }).PlatformUI;
-      setInset(ui?.toastClearance?.() || 0);
-    };
-    measure();
-    window.addEventListener('hashchange', measure);
-    window.addEventListener('resize', measure);
-    return () => {
-      window.removeEventListener('hashchange', measure);
-      window.removeEventListener('resize', measure);
-    };
-  }, [notice]);
+  const inset = useNoticeInset(!!notice);
 
   if (!notice) return null;
 

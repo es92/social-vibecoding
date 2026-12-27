@@ -267,6 +267,30 @@
     "text": "Updating Homeroom...",
     "description": "The header's connection status, a small pill under the top bar, for a moment while Homeroom restarts for an update; the screen reconnects by itself. Homeroom is the product's name. No full stop at the end."
   },
+  "stopped.page.title": {
+    "text": "This page stopped because of an error.",
+    "description": "In the place of a page of Homeroom (Home, Messages, Settings, a project's page) after a programming error took it off the screen. The top bar and the tabs around it still work. Says what happened, with no apology."
+  },
+  "stopped.page.detail": {
+    "text": "Reload starts Homeroom again on this page.",
+    "description": "Smaller line under \"This page stopped because of an error.\", over a button that reads \"Reload\": what pressing that button does. The person comes back to the same page. Use the button's own word for Reload."
+  },
+  "stopped.region.title": {
+    "text": "This part of the page stopped because of an error.",
+    "description": "In the place of one part of a page, such as a chat or a list, after a programming error took it off the screen. A button that reads \"Reload\" is under it."
+  },
+  "stopped.notice.text": {
+    "text": "Part of Homeroom stopped because of an error.",
+    "description": "One line at the foot of the screen after a programming error took away something that is not a page: the top bar, the tabs, a menu or a dialog. A button that reads \"Reload\" is beside it, then a close button. Homeroom is the product's name."
+  },
+  "stopped.action.reload": {
+    "text": "Reload",
+    "description": "Button under or beside the words that a page, or part of Homeroom, stopped because of an error: loads Homeroom again on the page the person is on. A verb."
+  },
+  "stopped.action.dismiss": {
+    "text": "Dismiss",
+    "description": "Accessible label of the close button on the line at the foot of the screen that says part of Homeroom stopped because of an error."
+  },
   "list.pair": {
     "text": "{{first}}, {{second}}",
     "description": "How two independent facts are joined when an accessible name lists several, for example \"App: Recipe Box, still open, unread\". {{first}} is everything said so far and {{second}} the next fact. Only the punctuation between them is translated."

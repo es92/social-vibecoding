@@ -1614,18 +1614,6 @@ function workshopOverviewRoutes(config) {
   router.get('/api/workshop/needs-feed', async (req, res) => {
     try {
       if (!req.user?.id) return res.status(401).json({ error: 'Not authenticated' });
-      // 26 Dec 2026: `?cards=1` is everything that waits on the viewer as one
-      // run of cards (services/needs-cards.js), which both Needs you pages
-      // draw. Without it the answer is the votes, decisions and questions
-      // alone, as every other reader of this address counts them.
-      if (req.query.cards === '1' && !(IS_STAGING && req.query.demo === '1')) {
-        const run = await require('../services/needs-cards').needsCardsFor(pool, {
-          user: req.user,
-          showSelfHosted: !!req.user.isAdmin || !!config.selfAppPublicVoting,
-          shotsPresent: !!config.shots?.present,
-        });
-        return res.json({ ...run, max: NEEDS_FEED_MAX });
-      }
       const items = await needsFeedFor(pool, {
         user: req.user,
         showSelfHosted: !!req.user.isAdmin || !!config.selfAppPublicVoting,

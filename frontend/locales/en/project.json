@@ -6159,6 +6159,50 @@
     "text": "Last {{count}} days",
     "description": "Small heading over the card of numbers at the top of a topic's chat channel: says how many days the numbers cover, for example \"Last 7 days\". {{count}} is that number. Shown in capitals."
   },
+  "places.topicFigures.line": {
+    "text": "{{figures}} · {{period}}",
+    "description": "The one line a phone shows at the top of a topic's chat channel in place of its numbers, and the button that opens them. {{figures}} is how many numbers there are, for example \"11 figures\", and {{period}} the days they cover, for example \"last 7 days\". The space before the dot does not break, so a dot never starts a line."
+  },
+  "places.topicFigures.lineNoted": {
+    "text": "{{figures}} · <0>{{note}}</0> · {{period}}",
+    "description": "The same line on a phone when there is something to say about the numbers. {{figures}} is how many there are, for example \"11 figures\", {{note}} how many miss their target or need more people, for example \"2 miss their target\", and {{period}} the days they cover, for example \"last 7 days\". The space before each dot does not break, so a dot never starts a line."
+  },
+  "places.topicFigures.count_one": {
+    "text": "{{count}} figure",
+    "description": "First part of the line that opens a topic's numbers on a phone: how many numbers there are, when there is one."
+  },
+  "places.topicFigures.count_other": {
+    "text": "{{count}} figures",
+    "description": "First part of the line that opens a topic's numbers on a phone: how many numbers there are, for example \"11 figures\"."
+  },
+  "places.topicFigures.miss_one": {
+    "text": "{{count}} misses its target",
+    "description": "Middle part of the line that opens a topic's numbers on a phone, when one of them is off its target. Follows how many numbers there are: \"11 figures · 1 misses its target · last 7 days\"."
+  },
+  "places.topicFigures.miss_other": {
+    "text": "{{count}} miss their target",
+    "description": "Middle part of the line that opens a topic's numbers on a phone, when several are off their target. Follows how many numbers there are: \"11 figures · 2 miss their target · last 7 days\"."
+  },
+  "places.topicFigures.few_one": {
+    "text": "{{count}} needs more people",
+    "description": "Middle part of the line that opens a topic's numbers on a phone, when one of them cannot be shown yet because too few people have been counted: \"5 figures · 1 needs more people · last 30 days\"."
+  },
+  "places.topicFigures.few_other": {
+    "text": "{{count}} need more people",
+    "description": "Middle part of the line that opens a topic's numbers on a phone, when several cannot be shown yet because too few people have been counted: \"5 figures · 4 need more people · last 30 days\"."
+  },
+  "places.topicFigures.period_one": {
+    "text": "last day",
+    "description": "Last part of the line that opens a topic's numbers on a phone: the numbers cover the last day. In the middle of a line, so not capitalised."
+  },
+  "places.topicFigures.period_other": {
+    "text": "last {{count}} days",
+    "description": "Last part of the line that opens a topic's numbers on a phone: how many days the numbers cover. In the middle of a line, so not capitalised."
+  },
+  "places.topicFigures.failed": {
+    "text": "Couldn’t load the figures. <0>Try again</0>",
+    "description": "Shown on a phone in place of the line that opens a topic's numbers, when they could not be read. The whole line is a button that reads them again."
+  },
   "places.topicFigures.whatItMeans": {
     "text": "What {{label}} means",
     "description": "Accessible name of the small information button beside one number's name at the top of a topic's chat channel: shows a sentence explaining that number. {{label}} is the number's name, for example \"Reply time\"."

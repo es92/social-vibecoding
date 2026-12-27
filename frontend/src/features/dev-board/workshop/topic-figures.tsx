@@ -40,24 +40,46 @@
  * where there is no hover. The explanation is drawn on the page body, so
  * the card's rounded edge does not cut it off.
  *
+ * ON A PHONE THEY ARE ONE LINE, closed when the page opens, and a tap opens
+ * them. Eleven figures are taller than a phone, and the channel under them
+ * was left 20px for its messages. Closed, the line says how many figures
+ * there are, over how many days, and how many miss their target:
+ *
+ *   ╭──────────────────────────────────────────────────╮
+ *   │ 11 figures · 2 miss their target · last 7 days  ⌄ │
+ *   ╰──────────────────────────────────────────────────╯
+ *
+ * With none off target it says nothing about targets; with some still
+ * waiting for enough people it says how many. Both the line and the tiles
+ * are in the document, and app.css shows one or the other by the window's
+ * size: under 768px, and on a phone held sideways, the line. Whether it is
+ * open is not kept: people come here for the messages, and a line that opens
+ * itself would take their room again.
+ *
+ * AT EVERY SIZE THE CHANNEL KEEPS ITS ROOM (app.css, "THE CHANNEL KEEPS ITS
+ * ROOM"): figures taller than what is left scroll in their own card.
+ *
  * While they are read, the strip's room is held (TopicFiguresLoading), so the
- * channel under it does not move when they arrive: the height this device
- * last drew them at (lib/kept-room.ts), or as many empty tiles as the topic
- * names figures. Figures already read once are drawn at once and read again
- * behind it. A read that fails leaves no strip: the channel reads the same
+ * channel under it does not move when they arrive: on a phone the line's,
+ * which is as tall whatever it says; else the height this device last drew
+ * them at (lib/kept-room.ts), or as many empty tiles as the topic names
+ * figures. Figures already read once are drawn at once and read again
+ * behind it. After a read that fails, the line on a phone says so and a tap
+ * tries again; a wider page draws no strip, and the channel reads the same
  * without it. A topic with no figures draws nothing at all.
  */
 
-import { useCallback, useEffect, useId, useReducer, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useReducer, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
+import { Button } from '@/components/ui/button';
 import { SectionHeader } from '@/components/ui/grouped-list';
-import { InfoCircleIcon, WarningTriangleIcon } from '@/components/ui/icons';
+import { ChevronDownIcon, InfoCircleIcon, WarningTriangleIcon } from '@/components/ui/icons';
 import { Skeleton } from '@/components/ui/skeleton';
 
-import { useMessages } from '../../../lib/i18n/react';
+import { RichMessage, useMessages } from '../../../lib/i18n/react';
 import { getLanguage, t as translate } from '../../../lib/i18n/runtime';
-import { keptRoom, useKeepRoom } from '../../../lib/kept-room';
+import { keepRoom, keptRoom, useKeepRoom } from '../../../lib/kept-room';
 import type { PlaceChannel } from './community-card';
 
 export type FigureState = 'ok' | 'warn' | 'calm' | 'empty' | 'missing' | 'error';
@@ -166,9 +188,12 @@ function InfoTip({ id, tip, open, onOpen, onClose, label }: {
 
   return (
     <>
-      <button
+      <Button
         ref={infoRef}
         type="button"
+        variant="unstyled"
+        size="none"
+        ink="none"
         className="dev-ws-fig-info"
         aria-label={label}
         aria-describedby={tipId}
@@ -179,7 +204,7 @@ function InfoTip({ id, tip, open, onOpen, onClose, label }: {
         onKeyDown={(e) => { if (e.key === 'Escape') onClose(id); }}
       >
         <InfoCircleIcon aria-hidden="true" />
-      </button>
+      </Button>
       {/* Always in the document, so the ⓘ's description is there to read;
           drawn on the body while open. */}
       {open && place && typeof document !== 'undefined'
@@ -286,6 +311,62 @@ export function foldFigures(data: TopicFiguresPayload): { shown: TopicFigure[]; 
   return { shown: data.figures.filter((f) => !f.few), waiting: few.length };
 }
 
+/**
+ * What the phone's line says about the figures: how many miss their target,
+ * else how many still wait for enough people, else nothing. Pure.
+ */
+export function lineNote(figures: readonly TopicFigure[]): { says: 'miss' | 'few'; count: number } | null {
+  const miss = figures.filter((f) => f.state === 'warn').length;
+  if (miss) return { says: 'miss', count: miss };
+  const few = figures.filter((f) => f.few).length;
+  return few ? { says: 'few', count: few } : null;
+}
+
+/** The phone's line: the button that opens and closes the figures. */
+function FiguresLine({ data, days, open, panel, onToggle }: {
+  data: TopicFiguresPayload;
+  days: number;
+  open: boolean;
+  /** The id of what it opens. */
+  panel: string;
+  onToggle: () => void;
+}): ReactNode {
+  const t = useMessages('project');
+  const note = lineNote(data.figures);
+  const figures = t('project:places.topicFigures.count', { count: data.figures.length });
+  const period = t('project:places.topicFigures.period', { count: days });
+  return (
+    <Button
+      type="button"
+      variant="unstyled"
+      size="none"
+      ink="none"
+      className="dev-ws-figs-line"
+      aria-expanded={open}
+      aria-controls={panel}
+      onClick={onToggle}
+      data-topic-figures-toggle=""
+    >
+      <span className="dev-ws-figs-line-text">
+        {note ? (
+          <RichMessage
+            id="project:places.topicFigures.lineNoted"
+            values={{
+              figures,
+              period,
+              note: note.says === 'miss'
+                ? t('project:places.topicFigures.miss', { count: note.count })
+                : t('project:places.topicFigures.few', { count: note.count }),
+            }}
+            components={[<span className={note.says === 'miss' ? 'dev-ws-figs-line-miss' : undefined} />]}
+          />
+        ) : t('project:places.topicFigures.line', { figures, period })}
+      </span>
+      <ChevronDownIcon aria-hidden="true" />
+    </Button>
+  );
+}
+
 /** The page's language, for the list's own joining. */
 function listJoin(parts: string[]): string {
   if (parts.length < 2) return parts.join('');
@@ -314,6 +395,9 @@ export function TopicFiguresView({ handle, data, room = null }: {
   const [openId, setOpenId] = useState<string | null>(null);
   const onOpen = useCallback((id: string) => setOpenId(id), []);
   const onClose = useCallback((id: string) => setOpenId((cur) => (cur === id ? null : cur)), []);
+  // The phone's line: closed each time the channel opens (see the top).
+  const [unfolded, setUnfolded] = useState(false);
+  const panel = useId();
 
   if (!data.figures.length) return null;
   const days = Number(data.days) || 7;
@@ -388,16 +472,43 @@ export function TopicFiguresView({ handle, data, room = null }: {
   }
 
   return (
-    <section ref={strip} className="dev-ws-figs" data-topic-figures={handle} aria-label={t('project:places.topicFigures.label')}>
+    <section
+      ref={strip}
+      className="dev-ws-figs"
+      data-topic-figures={handle}
+      aria-label={t('project:places.topicFigures.label')}
+      data-figs-as={drawnAs}
+      data-figs-open={unfolded ? '' : undefined}
+    >
+      <FiguresLine data={data} days={days} open={unfolded} panel={panel} onToggle={() => setUnfolded((cur) => !cur)} />
       <div className="dev-ws-figs-head">
         <SectionHeader className="p-0">{t('project:places.topicFigures.window', { count: days })}</SectionHeader>
       </div>
-      {fold ? folded : card}
-      {!fold && data.note ? <p className="dev-ws-figs-note">{data.note}</p> : null}
-      {data.demo ? <p className="dev-ws-figs-note" data-topic-figures-demo="">{t('project:places.topicFigures.demo')}</p> : null}
+      <div id={panel} className="dev-ws-figs-panel">
+        {fold ? folded : card}
+        {!fold && data.note ? <p className="dev-ws-figs-note">{data.note}</p> : null}
+        {data.demo ? <p className="dev-ws-figs-note" data-topic-figures-demo="">{t('project:places.topicFigures.demo')}</p> : null}
+      </div>
     </section>
   );
 }
+
+/** The phone's line after a read that failed: a tap reads again. */
+function FiguresFailed({ onRetry }: { onRetry: () => void }): ReactNode {
+  const t = useMessages('project');
+  return (
+    <section className="dev-ws-figs dev-ws-figs-line-only" aria-label={t('project:places.topicFigures.label')} data-topic-figures-failed="">
+      <Button type="button" variant="unstyled" size="none" ink="none" className="dev-ws-figs-line" onClick={onRetry}>
+        <span className="dev-ws-figs-line-text">
+          <RichMessage id="project:places.topicFigures.failed" components={[<span className="dev-ws-figs-line-act" />]} />
+        </span>
+      </Button>
+    </section>
+  );
+}
+
+/** What is kept for a topic that has no figures. */
+const NONE = 'none';
 
 /** What a topic's strip is kept under in lib/kept-room.ts. Pure. */
 export function figuresRoom(slug: string, handle: string): string {
@@ -414,10 +525,24 @@ export function figuresAsGrid(ids: readonly string[]): boolean {
 }
 
 /**
+ * Whether `slug` is Homeroom's own project, whose topics name the figures:
+ * all of them are the platform's. Known from the project's own record, which
+ * is read before its page is drawn.
+ */
+function platformProject(slug: string): boolean {
+  if (typeof window === 'undefined') return false;
+  const app = (window as unknown as { AppView?: { appData?: { slug?: string; self_hosted?: boolean } | null } }).AppView?.appData;
+  return !!app && app.slug === slug && !!app.self_hosted;
+}
+
+/**
  * The strip's room while its figures are read, or nothing when there is
  * nothing to hold: `ids` are the figures the topic names, null while the
- * project's record is not read yet, when only a device that has drawn this
- * strip knows of it.
+ * community's record is not read yet. Then a device that has drawn this topic
+ * knows what it had, and one that has not takes a topic of Homeroom's own
+ * project to have figures: on a phone that is the line, whatever they are.
+ * On a phone the room is always the line's (app.css), and the kept height is
+ * not used.
  */
 export function TopicFiguresLoading({ slug, handle, ids }: {
   slug: string;
@@ -427,28 +552,40 @@ export function TopicFiguresLoading({ slug, handle, ids }: {
   const kept = keptRoom(figuresRoom(slug, handle));
   const [as, count] = (kept?.as || '').split(':');
   const cells = ids ? ids.length : Number(count) || 0;
+  const line = <div className="dev-ws-figs-line"><Skeleton shape="muted" className="w-1/2 animate-pulse" /></div>;
+  if (!ids && !kept && platformProject(slug)) {
+    return (
+      <section className="dev-ws-figs dev-ws-figs-loading dev-ws-figs-line-only" aria-hidden="true" data-topic-figures-loading="line">
+        {line}
+      </section>
+    );
+  }
   if (!cells) return null;
-  const layout = as || (figuresAsGrid(ids || []) ? 'grid' : 'tiles');
+  const layout = as && as !== NONE ? as : (figuresAsGrid(ids || []) ? 'grid' : 'tiles');
   return (
     <section
       className="dev-ws-figs dev-ws-figs-loading"
-      style={kept?.height ? { height: kept.height } : undefined}
+      style={kept?.height ? { '--figs-kept': `${kept.height}px` } as CSSProperties : undefined}
       aria-hidden="true"
       data-topic-figures-loading={layout}
+      data-figs-as={layout}
     >
+      {line}
       <div className="dev-ws-figs-head animate-pulse"><Skeleton shape="muted" className="w-24" /></div>
-      {layout === 'folded' ? (
-        <div className="dev-ws-figs-folded animate-pulse">
-          <Skeleton shape="muted" className="my-1 w-full max-w-md" />
-        </div>
-      ) : (
-        // The card is still; what is drawn on it breathes.
-        <div className="dev-ws-figs-card">
-          <div className="dev-ws-figs-tiles animate-pulse">
-            {Array.from({ length: cells }, (_, i) => <div key={i} className="dev-ws-fig" />)}
+      <div className="dev-ws-figs-panel">
+        {layout === 'folded' ? (
+          <div className="dev-ws-figs-folded animate-pulse">
+            <Skeleton shape="muted" className="my-1 w-full max-w-md" />
           </div>
-        </div>
-      )}
+        ) : (
+          // The card is still; what is drawn on it breathes.
+          <div className="dev-ws-figs-card">
+            <div className="dev-ws-figs-tiles animate-pulse">
+              {Array.from({ length: cells }, (_, i) => <div key={i} className="dev-ws-fig" />)}
+            </div>
+          </div>
+        )}
+      </div>
     </section>
   );
 }
@@ -468,6 +605,7 @@ export function TopicFigures({ slug, topic }: {
   // answers are kept beside it, so another topic starts from its own.
   const [failed, setFailed] = useState<string | null>(null);
   const [, answered] = useReducer((n: number) => n + 1, 0);
+  const [tries, again] = useReducer((n: number) => n + 1, 0);
 
   useEffect(() => {
     if (!url) return undefined;
@@ -482,12 +620,17 @@ export function TopicFigures({ slug, topic }: {
       })
       .catch(() => { if (!ctl?.signal.aborted) setFailed(url); });
     return () => { ctl?.abort(); };
-  }, [url, figureList]);
+  }, [url, figureList, tries]);
+
+  // A topic with none is kept as that, so the next cold load of its address
+  // holds no line for it (TopicFiguresLoading).
+  useEffect(() => {
+    if (slug && !url && platformProject(slug)) keepRoom(figuresRoom(slug, topic.handle), 0, `${NONE}:0`);
+  }, [slug, url, topic.handle]);
 
   if (!url) return null;
   const data = answers.get(url);
   if (data) return <TopicFiguresView handle={topic.handle} data={data} room={figuresRoom(slug, topic.handle)} />;
-  // No strip: the channel reads the same without it.
-  if (failed === url) return null;
+  if (failed === url) return <FiguresFailed onRetry={() => { setFailed(null); again(); }} />;
   return <TopicFiguresLoading slug={slug} handle={topic.handle} ids={topic.figures || []} />;
 }

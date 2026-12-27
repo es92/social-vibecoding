@@ -419,6 +419,6 @@ test('another project\'s thread is never followed, and the Workshop closes it on
   const workshop = read('frontend/src/features/dev-board/workshop/workshop.tsx');
   assert.match(workshop, /if \(was === undefined \|\| was === \(v\.slug \?\? null\)\) return;/, 'only a real project change closes it');
   assert.match(workshop, /route\.host === WORKSHOP_CHAT_HOST && route\.threadRootId\) closeThread\(\)/, 'the Workshop\'s own thread is closed');
-  assert.match(workshop, /newThreadIn\(\)[\s\S]{0,80}closeNewThread\(\)/, 'and its unsent new chat');
+  assert.match(workshop, /newThreadIn\(\)[\s\S]{0,140}closeNewThread\(WORKSHOP_CHAT_HOST\)/, 'and its unsent new chat');
   assert.match(workshop, /<BesideChat botId=\{botId\} failed=\{botFailed\} onRetry=\{retryBot\} slug=\{slug\} project=\{slug\}/, 'the Workshop passes the project explicitly');
 });
