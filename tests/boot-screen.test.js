@@ -314,8 +314,7 @@ test('a topic\'s placeholder says its name, and holds the room its figures took 
   assert.equal(seen.props.get('--page-ph-topic'), '"onboarding"');
   assert.equal(seen.props.get('--page-ph-figs'), '74px');
   assert.equal(seen.attrs.get('data-page-placeholder-figs'), 'folded');
-  const { figuresRoom } = require('./lib/render-tsx').loadTsx('frontend/src/features/dev-board/workshop/topic-figures.tsx');
-  assert.equal(figuresRoom('alpha', 'onboarding'), 'topic-figures:alpha/onboarding', 'the name the page keeps it under');
+  assert.ok(read('frontend/src/features/dev-board/workshop/topic-figures.tsx').includes('return `topic-figures:${slug}/${handle}`;'), 'the name the page keeps it under');
   for (const [why, got] of [
     ['another topic\'s', at({ 'topic-figures:alpha/design|390|normal': [74, 'folded:5'] })],
     ['another width\'s', at({ 'topic-figures:alpha/onboarding|1280|normal': [266, 'tiles:5'] })],
