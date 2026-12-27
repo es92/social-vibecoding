@@ -703,6 +703,31 @@ test('a channel, and Homeroom\'s own bare address, opened inside Homeroom show t
   if (skip) t.skip(skip);
 });
 
+test('a topic\'s channel drawn before its project has loaded is named in the header at once, with no bar of its own over it', { timeout: 120_000 }, async (t) => {
+  if (!shellBuilt()) { t.skip('the shell is not built (npm run ensure:shell)'); return; }
+  const skip = await linkShell(async ({ base, open }) => {
+    const { ctx, page } = await open(1280, 800);
+    const link = `${base}/app/alpha/dev/c/onboarding?demo=1`;
+    const channel = '#dev-workshop > .dev-ws[data-ws-tab="c:onboarding"]';
+    // Once, so that this browser has kept the project's channels.
+    await page.goto(link);
+    await page.waitForFunction((sel) => !!document.querySelector(sel) && !!document.querySelector('#platform-header .header-place-name'), channel, { timeout: 30_000 });
+    await page.goto('about:blank');
+    let release;
+    const held = new Promise((resolve) => { release = resolve; });
+    await page.route((url) => /^\/api\/apps\/alpha\/(?!community)/.test(url.pathname), async (r) => { await held; await r.continue().catch(() => {}); });
+    await page.goto(link);
+    await page.waitForFunction((sel) => !!document.querySelector(sel)?.checkVisibility(), channel, { timeout: 30_000 });
+    assert.deepEqual(await page.evaluate((sel) => ({
+      bar: document.querySelector(`${sel} > .dev-ws-placebar`).offsetHeight,
+      named: document.querySelector('#platform-header .header-place-name')?.textContent ?? null,
+    }), channel), { bar: 0, named: '#onboarding' });
+    release();
+    await ctx.close();
+  });
+  if (skip) t.skip(skip);
+});
+
 test('Communities keeps its cards\' places from the link to the answer, and does not wait for the votes', { timeout: 120_000 }, async (t) => {
   if (!shellBuilt()) { t.skip('the shell is not built (npm run ensure:shell)'); return; }
   const skip = await linkShell(async ({ base, open }) => {
