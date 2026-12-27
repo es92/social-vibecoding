@@ -7,16 +7,10 @@
  * the foot of the screen.
  *
  * ONE ELEMENT FOR ALL THE ROWS. app.css (NEEDS YOU, WHILE IT IS READ) draws
- * them as bars that repeat down it, at the real rows' height, from three
+ * them as a picture that repeats, at the real rows' height, from three
  * numbers: how many rows have two lines, how many have three, and whether
  * Show more is under them (./needs-rows.ts says where they come from). So a
  * list of twenty rows costs what a list of three does.
- *
- * IT STANDS STILL. Other loading placeholders pulse (SkeletonGroup's
- * `animate-pulse`). This one can be taller than the screen, and pulsing it
- * took about a fifth of a processor core for as long as the list was read,
- * while the page was working to draw the rows it stands for: they came later
- * for it on a slow phone.
  *
  * THE PRERENDER HAS NO NUMBERS ('document'), so the element has no height
  * there. On a cold load app.js's boot step puts this device's numbers on it

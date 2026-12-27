@@ -138,6 +138,7 @@ export function WorkshopScreen() {
             <ReviewFlow
               items={feed}
               error={!loading && state.feedError}
+              onRetry={() => void workshopController.retry()}
               placeholder={standIn.current ?? undefined}
               capped={state.feedCapped}
               onDone={leaveNeeds}
@@ -378,6 +379,16 @@ export const workshopController = {
     } catch {
       // Offline is a state, not a crash: the page keeps what it had.
     }
+  },
+  /**
+   * Try again, under the line that says the votes could not be read: the
+   * placeholder at once, and then what the read finds. The empty feed a
+   * failed read leaves makes this a re-entry to reload(), so it asks for the
+   * current answer and not a saved copy from before a vote.
+   */
+  retry() {
+    workshopStore.set({ reading: true, feedError: false });
+    return workshopController.reload();
   },
   async reload() {
     const demo = demoQuery();

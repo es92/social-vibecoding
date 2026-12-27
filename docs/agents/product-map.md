@@ -281,8 +281,9 @@ are in `AGENTS.md` ("Communities own projects"), which every session loads.
   `community-scope.ts`). From 768px the rail is a 212px sidebar of rows
   (`features/nav/sidebar-rows.ts`) under one **Recents** heading: the
   communities pinned to its top (`rail-pinned.tsx`), then your five most
-  recent, each kept where it first arrived (`rail-communities.tsx`); each
-  row's pin, before its count, keeps it at the top, and the header's name
+  recent, each kept where it first arrived (`rail-communities.tsx`; until
+  they are in, as many empty rows as this device keeps for the account);
+  each row's pin, before its count, keeps it at the top, and the header's name
   is only a name. **A sidebar pin is the account's**
   (`community_pins`, `services/community-pins.js`,
   `/api/me/community-pins`), apart from Home's: a member's only, ten at

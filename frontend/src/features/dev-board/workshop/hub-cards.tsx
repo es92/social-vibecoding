@@ -1108,7 +1108,7 @@ export function HubSkeleton({ others }: { others: boolean }): ReactNode {
   return (
     <>
       <div className="sr-only" role="status">{t('project:page.loading')}</div>
-      <section className="dev-ws-hero dev-ws-hero-summary animate-pulse" aria-hidden="true" data-ws-hub-skeleton="">
+      <section className="dev-ws-hero dev-ws-hero-summary loading-shape" aria-hidden="true" data-ws-hub-skeleton="">
         <div className="dev-ws-hero-id">
           <span className="dev-ws-hero-tile bg-zinc-200 dark:bg-zinc-800" />
           <span className="dev-ws-hero-id-text">
@@ -1134,7 +1134,7 @@ export function HubSkeleton({ others }: { others: boolean }): ReactNode {
           </div>
         </div>
       </section>
-      <section className="dev-ws-hub-section animate-pulse" aria-hidden="true">
+      <section className="dev-ws-hub-section loading-shape" aria-hidden="true">
         <div className={`${HUB_HEAD} text-xs font-bold uppercase leading-4`}><span className={`${BAR_SOFT} w-16`}>{'\u00a0'}</span></div>
         <div className="dev-ws-strip dev-ws-foryou">
           <SkeletonRow wide="w-24" />
@@ -1142,7 +1142,7 @@ export function HubSkeleton({ others }: { others: boolean }): ReactNode {
           <SkeletonRow wide="w-20" />
         </div>
       </section>
-      <section className="dev-ws-hub-section animate-pulse" aria-hidden="true">
+      <section className="dev-ws-hub-section loading-shape" aria-hidden="true">
         <div className={`${HUB_HEAD} text-xs font-bold uppercase leading-4`}><span className={`${BAR_SOFT} w-24`}>{'\u00a0'}</span></div>
         <div className="dev-ws-strip dev-ws-recent">
           <ul className="dev-ws-recent-list">

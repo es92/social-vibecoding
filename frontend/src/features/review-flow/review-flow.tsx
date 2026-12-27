@@ -64,11 +64,12 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { reducedMotion } from '../../lib/reduced-motion';
-import { LoadingCard, type LoadingFace } from './loading-card';
+import { CardBack, LoadingCard, type LoadingFace } from './loading-card';
 import { ProjectNeedsEmpty, ProjectWaysIn, useDescBeside } from './project-needs';
 
+import { Button } from '@/components/ui/button';
 import { GroupedList, ListRow } from '@/components/ui/grouped-list';
-import { ArrowTopRightOnSquareIcon, ChatIcon, CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, PlayIcon, SparklesIcon } from '@/components/ui/icons';
+import { ArrowTopRightOnSquareIcon, ChatIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, PlayIcon, SparklesIcon } from '@/components/ui/icons';
 
 import { useMessages } from '../../lib/i18n/react';
 import { watch } from '../../lib/live-reads';
@@ -672,9 +673,11 @@ function ChangeBody({ item, seed, arrive, still = null, onView, about = true, op
 
 /* ── The run ──────────────────────────────────────────────────────────── */
 
-export function ReviewFlow({ items, error, capped, onDone, doneLabel, onAnswered, onRetracted, onSettled, slug, placeholder = 'card', face = null, underList = false, header = 'communities', project, grows = false }: {
+export function ReviewFlow({ items, error, onRetry, capped, onDone, doneLabel, onAnswered, onRetracted, onSettled, slug, placeholder = 'card', face = null, underList = false, header = 'communities', project, grows = false }: {
   items: NeedsFeedItem[] | null;
+  /** The votes could not be read: the page says so, over a button that calls `onRetry`. */
   error: boolean;
+  onRetry: () => void;
   capped: boolean;
   onDone: () => void;
   /** The end's way on; "Back to Home" when not given. */
@@ -1117,7 +1120,14 @@ export function ReviewFlow({ items, error, capped, onDone, doneLabel, onAnswered
 
   /* ── Drawing ── */
   if (error) {
-    return <p className="rf-feed-note px-4 pt-3 text-sm text-zinc-500 dark:text-zinc-400" data-needs-error="">{t('communities:reel.error')}</p>;
+    return (
+      <div role="alert" className="rf-feed-note px-4 py-8 text-center text-sm text-zinc-500 dark:text-zinc-400" data-needs-error="">
+        <p>{t('communities:reel.error')}</p>
+        <Button type="button" variant="neutral" size="sm" ink="neutral" className="mt-3" onClick={onRetry} data-needs-retry="">
+          {t('core:common.tryAgain')}
+        </Button>
+      </div>
+    );
   }
   if (loading) {
     const goesTo = header === 'project' && project ? t('communities:review.back.label', { place: project }) : backName;
@@ -1220,15 +1230,7 @@ export function ReviewFlow({ items, error, capped, onDone, doneLabel, onAnswered
         {/* The top row: back out of Needs you, the project and where this change stands in the run, and ⌄. */}
         <div className="rf-top" data-rf-top="">
           {/* The page's way back (the chevron the shell's back disc draws): Home, or the project's hub. Its name says which. */}
-          <button
-            type="button"
-            className="rf-round rf-back"
-            data-rf-back=""
-            aria-label={backName}
-            onClick={onDone}
-          >
-            <ChevronLeftIcon aria-hidden="true" width={18} height={18} strokeWidth="2.4" />
-          </button>
+          <CardBack label={backName} onBack={onDone} />
           <p className="rf-top-where" data-rf-where="">
             {item.app ? (
               <span className="app-icon-tile rf-top-tile" data-icon={appIconKind(item.app as never)} aria-hidden="true">
@@ -1423,10 +1425,14 @@ export function ProjectReviewFlow({ slug, onDone, project, beside = [] }: {
   // as this one's while its own first read is on its way.
   const [feed, setFeed] = useState<{ slug: string; items: NeedsFeedItem[] } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  // Try again starts the watch over, so its read is a first read again: the
+  // placeholder while it is on its way, and the failure said if it fails.
+  const [attempt, setAttempt] = useState(0);
+  const retry = () => { setFailed(null); setAttempt((n) => n + 1); };
   useEffect(() => watchProjectFeed(slug, {
     items: (list) => { setFeed({ slug, items: list }); setFailed(null); },
     failed: () => setFailed(slug),
-  }, others ? others.split(',') : []), [slug, others]);
+  }, others ? others.split(',') : []), [slug, others, attempt]);
   // What to stand in while the first read is on its way, settled as the page
   // opens: the page that says nothing waits when the project's own page, read
   // just before, has nothing waiting on you and its community's other apps
@@ -1453,6 +1459,7 @@ export function ProjectReviewFlow({ slug, onDone, project, beside = [] }: {
         key={slug}
         items={feed && feed.slug === slug ? feed.items : null}
         error={failed === slug}
+        onRetry={retry}
         capped={false}
         onDone={onDone}
         doneLabel={t('communities:review.end.backToProject')}

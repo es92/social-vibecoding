@@ -2296,9 +2296,9 @@
       "expectText": "Workshop"
     },
     {
-      "name": "On a wide window the sidebar's Recents lists your communities with the one you are on lit, each row carrying its pin at the row's end (#3709, D; One Home #6361; #7070)",
+      "name": "On a wide window the sidebar's Recents lists your communities with the one you are on lit, each row carrying its pin at the row's end (#3709, D; One Home #6361; #7070), and none of the empty rows it had while it loaded",
       "path": "/?demo=1#app/usernode-2d5619/workshop",
-      "expectSelector": "#platform-tabs > .platform-rail-scroll > #platform-rail-communities > .platform-rail-row[data-rail-row=\"usernode-2d5619\"] > a.platform-rail-community[aria-current=\"page\"] ~ .platform-rail-pin[aria-pressed]",
+      "expectSelector": "#platform-tabs > .platform-rail-scroll > #platform-rail-communities:not(:has(> .platform-rail-wait)) > .platform-rail-row[data-rail-row=\"usernode-2d5619\"] > a.platform-rail-community[aria-current=\"page\"] ~ .platform-rail-pin[aria-pressed]",
       "expectText": "Homeroom"
     },
     {

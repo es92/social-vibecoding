@@ -216,8 +216,8 @@ export function WeeklyDigestScreen() {
             {state.loading && !state.data ? (
               // The line of dates, then a project's label over its rows, in
               // the elements the week itself is drawn with, so each stands
-              // where the real one will. The bars stand still.
-              <SkeletonGroup label={t('loading')} className="animate-none">
+              // where the real one will.
+              <SkeletonGroup label={t('loading')}>
                 <p className={RANGE}><SkeletonText shape="muted" className="w-3/4" /></p>
                 {[5, 3].map((rows, i) => (
                   <div key={i}>

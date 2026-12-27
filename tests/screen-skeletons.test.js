@@ -25,7 +25,7 @@
 //
 // ── The shared part is the GREYS, not the row ─────────────────────────
 //
-// @/components/ui/skeleton.tsx is two variants and a wrapper. The row shapes
+// @/components/ui/skeleton.tsx is the greys and a wrapper. The row shapes
 // stay local, because a 66px conversation row, a bordered leaderboard row, a
 // standings table and a profile identity card have nothing in common except
 // the colour — and each borrows the REAL class of the thing it stands in for,
@@ -73,21 +73,61 @@ test('the primitive is a shell component, in the shell palette', () => {
     'no computed class names — a computed class is one that never compiles');
 });
 
-test('the pulse and the label belong to the GROUP, not to each bar', () => {
-  // Per-element animation drifts out of phase and reads as several things
-  // loading independently, which is what a skeleton is trying not to say.
+test('the mark of a page still loading and the label belong to the GROUP, not to each bar', () => {
   const group = PRIMITIVE.slice(PRIMITIVE.indexOf('export function SkeletonGroup'));
-  assert.match(group, /animate-pulse/, 'the group carries the pulse');
+  assert.match(group, /cn\(className, 'loading-shape'\)/, 'the group carries the mark');
   assert.match(group, /role="status"/, 'and one live-region label');
   assert.match(group, /aria-hidden="true"/,
     'over geometry that is hidden from assistive tech — a reader should hear '
     + 'the label once, not a description of the rectangles');
-  // The bars themselves must NOT animate: two clocks is the bug above.
-  const bars = PRIMITIVE.slice(
-    PRIMITIVE.indexOf('const skeleton = cva('),
-    PRIMITIVE.indexOf('export function SkeletonGroup'),
-  );
-  assert.ok(!/animate-pulse/.test(bars), 'the variants carry no animation of their own');
+  assert.doesNotMatch(code(PRIMITIVE), /animate-(?!none)/, 'and nothing here moves');
+});
+
+// ── A placeholder stands still ─────────────────────────────────────────
+//
+// What stands for content still loading does not move, on any screen (evan,
+// 27 Dec 2026). A pulse is drawn again with every frame while the page is
+// working to draw what it is waiting for. Motion is for something that is
+// running, and those are named below, each with what it says.
+
+/** Every use of the pulse that is not a placeholder: file, how many, what it says is running. */
+const RUNNING = {
+  'frontend/@/components/ui/chat.tsx': [3, 'Homeroom bot\'s three dots: it is working on a reply'],
+  'frontend/src/features/comment-pin/comment-pin.tsx': [2, '"Writing a title…": a title is being written; "Taking a screenshot…": the picture\'s place while it is taken'],
+  'frontend/src/features/first-session/index.tsx': [2, 'the ring of the tour, round what to press next'],
+  'frontend/src/features/header/node-pill-row.tsx': [1, 'the node\'s dot while it connects'],
+  'frontend/src/features/messages/bot-track.tsx': [1, 'the step of a change being worked on now'],
+};
+/** Placeholders that may still pulse until their own change is in. Remove the line with that change. */
+const NOT_YET = new Set(['frontend/src/features/dev-board/workshop/topic-figures.tsx']);
+
+test('no loading placeholder moves: what pulses says that something is running, and is on this list', () => {
+  const files = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(path.join(__dirname, '..', dir), { withFileTypes: true })) {
+      const at = `${dir}/${entry.name}`;
+      if (entry.isDirectory()) { if (!/^(node_modules|dist)$/.test(entry.name)) walk(at); } else if (/\.(tsx?|jsx?|html)$/.test(entry.name)) files.push(at);
+    }
+  };
+  ['frontend/src', 'frontend/@', 'public/js'].forEach(walk);
+  const pulses = {};
+  for (const file of files) {
+    const n = (code(read(file)).match(/animate-(?:pulse|\[pulse)/g) || []).length;
+    if (n && !NOT_YET.has(file)) pulses[file] = n;
+  }
+  assert.deepEqual(pulses, Object.fromEntries(Object.entries(RUNNING).map(([file, [n]]) => [file, n])),
+    'a placeholder for content still loading stands still: draw it with SkeletonGroup, or give it `loading-shape` '
+    + '(frontend/@/components/ui/skeleton.tsx). Only something that says work is running may pulse: add it to RUNNING, with what it says');
+
+  // The stylesheet's own: an animation that never ends is no placeholder's.
+  const css = read('public/css/app.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const endless = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .filter(([, , body]) => /animation(?:-iteration-count)?:[^;]*\binfinite\b/.test(body)).map(([, selector]) => selector.trim());
+  assert.ok(endless.length > 10, 'the rules are read');
+  for (const selector of endless) {
+    assert.doesNotMatch(selector, /skel|loading|placeholder|page-ph|needs-wait|:empty/, `${selector}: a placeholder stands still`);
+  }
+  assert.doesNotMatch(css, /\.loading-shape(?![^{,]*::before)[^{]*\{/, 'the mark itself draws nothing');
 });
 
 // ── Each screen borrows the real thing's geometry ──────────────────────
@@ -211,7 +251,7 @@ test('challenges: the grid stands in for the CARDS, at the card’s own face', (
 
   const html = visible(paneHtml({ grid: { kind: 'loading' } }));
   assert.doesNotMatch(html, /Loading/, 'and no visible line of text is left');
-  assert.match(html, /animate-pulse/, 'the placeholders are drawn instead');
+  assert.match(html, /loading-shape/, 'the placeholders are drawn instead');
 });
 
 test('challenges: the grid is the one loading branch, and it hands off to the skeleton', () => {

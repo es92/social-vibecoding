@@ -26,14 +26,26 @@ import { cn } from '@/lib/utils';
  * rather than as text that has not arrived — the same reason the board's
  * placeholder bars vary in width by row.
  *
- * ── The pulse belongs to the GROUP ────────────────────────────────────
+ * ── It stands still ───────────────────────────────────────────────────
  *
- * <SkeletonGroup> carries `animate-pulse`, so every bar inside breathes on
- * one clock. Per-element animation drifts out of phase and reads as several
- * things loading independently, which is exactly what a skeleton is trying
- * not to say. It also carries the single `role="status"` label: a screen
- * reader should hear "Loading conversations" once, not a description of
- * fourteen decorative rectangles.
+ * A placeholder for content that is still loading does not move, on any
+ * screen: no pulse, no shimmer. It pulsed until 27 Dec 2026. An animation is
+ * drawn again with every frame while the page is working to draw what it is
+ * waiting for: on a phone's Home that was about a tenth of a processor core
+ * for as long as it loaded. What says that something is RUNNING may move:
+ * the bot's three dots, a step being built, a status dot.
+ * tests/screen-skeletons.test.js holds both lists.
+ *
+ * What a placeholder carries instead is the class `loading-shape`. It has no
+ * styles. It is how the page is asked whether it is still loading: the
+ * installed app's launch cover waits until none is on screen
+ * (public/js/native-chrome.js, firstScreenDrawn). <SkeletonGroup> puts it
+ * on; a placeholder drawn without the group names it itself, once, on its
+ * outermost element.
+ *
+ * The group also carries the single `role="status"` label: a screen reader
+ * should hear "Loading conversations" once, not a description of fourteen
+ * decorative rectangles.
  *
  * Sizes come from the CALLER, as Tailwind literals on `className` — the
  * extractor is a regex over source text, so a computed `w-${n}/4` compiles
@@ -74,8 +86,9 @@ export function SkeletonText({ className, shape, ...props }: React.HTMLAttribute
 }
 
 /**
- * The wrapper: one clock for the pulse, one label for assistive tech, and
- * `aria-hidden` over the geometry so the label is all that is announced.
+ * The wrapper: the mark of a page still loading, one label for assistive
+ * tech, and `aria-hidden` over the geometry so the label is all that is
+ * announced.
  */
 export function SkeletonGroup({
   label,
@@ -86,7 +99,7 @@ export function SkeletonGroup({
   return (
     <>
       <div className="sr-only" role="status">{label}</div>
-      <div className={cn('animate-pulse', className)} aria-hidden="true" {...props}>
+      <div className={cn(className, 'loading-shape')} aria-hidden="true" {...props}>
         {children}
       </div>
     </>

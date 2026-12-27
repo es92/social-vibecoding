@@ -11645,14 +11645,13 @@ html:root .profile-banner-pick:focus-visible { outline: 2px solid var(--ed-ink);
 .dark { --thread-skel: #2c2c2e; --thread-skel-soft: rgb(44 44 46 / 0.7); --thread-skel-card: #1c1c1e; }
 /* THE PAGE'S OWN SHELL, EMPTY. The thread mounts its shell at once (the bar, the head, the stream) and fills each part
    as its read lands: for the second or two that takes, the empty bar and the empty head draw their own outline, in
-   these greys, breathing on Home's clock, and each gives way the moment its part is drawn. Nothing is added to the page for it: an empty element paints its own placeholder. */
+   these greys, and each gives way the moment its part is drawn. Nothing is added to the page for it: an empty element paints its own placeholder. */
 .dev-request :is(#gc-thread-bar, #gc-thread-head):empty {
   margin: 0.75rem 1rem 0;
   border-radius: 20px;
   background-color: var(--bl-card, var(--thread-skel-card));
   background-repeat: no-repeat;
   box-shadow: inset 0 0 0 1px var(--app-sheet-line);
-  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 .dev-request #gc-thread-bar:empty {
   min-height: 5rem;
@@ -11809,8 +11808,9 @@ html:root .wip-head-more:active > .wip-fold-pill { box-shadow: none; transform: 
   --cm-icon-outline: rgb(255 255 255 / 0.85);
   --cm-icon-edge: rgb(0 0 0 / 0.08);
   --cm-icon-tile: #ffffff;
-  /* What a picture stands on while it loads. */
+  /* What a picture stands on while it loads, and what stands for the icon and the words. */
   --cm-pic-ground: rgb(0 0 0 / 0.05);
+  --cm-skel: #e3e3e6;
   /* A card with no picture (23 Nov 2026): its icon in the band, how much of
      the icon's colour the wash takes at the band's middle and at its edges
      (mixed into the card's own ground, so every look's card keeps its
@@ -11834,6 +11834,7 @@ html:root .wip-head-more:active > .wip-fold-pill { box-shadow: none; transform: 
   --cm-icon-edge: rgb(255 255 255 / 0.14);
   --cm-icon-tile: #2a2a2d;
   --cm-pic-ground: rgb(255 255 255 / 0.08);
+  --cm-skel: #3a3a3c;
   /* In the dark the wash is a breath of the colour and the tints are dimmed
      (a bright yellow band was the loudest thing on the dark page). */
   --cm-band-icon-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 8px 18px -6px rgb(0 0 0 / 0.6);
@@ -12270,6 +12271,56 @@ html:root .wip-head-more:active > .wip-fold-pill { box-shadow: none; transform: 
 @media (max-width: 639.98px) {
   .home-h-grid[data-cm-grid="join"] .cm-card-skel-body { height: 177px; }
 }
+/* WHAT EVERY ONE OF THOSE CARDS HAS IS DRAWN ON IT (27 Dec 2026), at its own
+   place: the icon over the band's foot, the name, the members, and at the
+   foot a face and how many collaborators. The placeholder stood still from
+   that day, and a band over nothing read as a finished card with nothing in
+   it. The icon is the words' `::before`; the rest are gradients on the words
+   (a bar is its two round ends and the length between them), so no element
+   is added.
+     --sk-x, --sk-icon, --sk-up   the icon: from the start, its size, how far over the words' top
+     --sk-tx, --sk-end, --sk-ty   the words beside it: where they start, how far from the far edge
+                                  the name ends, and its middle
+     --sk-m                       the middle of the members, under the name's
+     --sk-foot                    the middle of the last line, from the foot
+   */
+.home-h-grid .cm-card-skel-body {
+  --sk-x: 12px; --sk-icon: 56px; --sk-up: 14px; --sk-tx: 80px; --sk-ty: 28px; --sk-m: 32px; --sk-foot: 24px; --sk-face: 20px; --sk-end: 12px;
+  --sk-soft: color-mix(in srgb, var(--cm-skel) 70%, var(--cm-bg));
+  position: relative;
+  background:
+    radial-gradient(circle closest-side, var(--cm-skel) 92%, transparent) var(--sk-tx) calc(var(--sk-ty) - 6px) / 12px 12px,
+    radial-gradient(circle closest-side, var(--cm-skel) 92%, transparent) calc(100% - var(--sk-end)) calc(var(--sk-ty) - 6px) / 12px 12px,
+    linear-gradient(var(--cm-skel) 0 0) calc(var(--sk-tx) + 6px) calc(var(--sk-ty) - 6px) / calc(100% - var(--sk-tx) - var(--sk-end) - 12px) 12px,
+    radial-gradient(circle closest-side, var(--sk-soft) 92%, transparent) var(--sk-tx) calc(var(--sk-ty) + var(--sk-m) - 5px) / 10px 10px,
+    radial-gradient(circle closest-side, var(--sk-soft) 92%, transparent) calc(var(--sk-tx) + 56px - 10px) calc(var(--sk-ty) + var(--sk-m) - 5px) / 10px 10px,
+    linear-gradient(var(--sk-soft) 0 0) calc(var(--sk-tx) + 5px) calc(var(--sk-ty) + var(--sk-m) - 5px) / calc(56px - 10px) 10px,
+    radial-gradient(circle closest-side, var(--cm-skel) 96%, transparent) var(--sk-x) calc(100% - var(--sk-foot) + var(--sk-face) / 2) / var(--sk-face) var(--sk-face),
+    radial-gradient(circle closest-side, var(--sk-soft) 92%, transparent) calc(var(--sk-x) + var(--sk-face) + 7px) calc(100% - var(--sk-foot) + 5px) / 10px 10px,
+    radial-gradient(circle closest-side, var(--sk-soft) 92%, transparent) calc(var(--sk-x) + var(--sk-face) + 7px + 88px - 10px) calc(100% - var(--sk-foot) + 5px) / 10px 10px,
+    linear-gradient(var(--sk-soft) 0 0) calc(var(--sk-x) + var(--sk-face) + 7px + 5px) calc(100% - var(--sk-foot) + 5px) / calc(88px - 10px) 10px;
+  background-repeat: no-repeat;
+}
+.home-h-grid .cm-card-skel-body::before {
+  content: ""; position: absolute; top: calc(-1 * var(--sk-up)); inset-inline-start: var(--sk-x);
+  width: var(--sk-icon); height: var(--sk-icon); border-radius: calc(var(--sk-icon) / 4);
+  background: var(--cm-skel); box-shadow: 0 0 0 1.5px var(--cm-bg);
+}
+.home-h-grid .cm-card-skel[data-cm-size="lead"] .cm-card-skel-body { --sk-x: 16px; --sk-icon: 68px; --sk-up: 18px; --sk-tx: 98px; --sk-ty: 30px; --sk-m: 34px; --sk-foot: 28px; --sk-end: 16px; }
+/* The signed-out list's cards (../guest/shared-apps.tsx) have the icon in the band's middle and the words under it. */
+.gh-shared-grid .cm-card-skel-body { --sk-x: 14px; --sk-tx: 14px; --sk-end: 76px; --sk-ty: 21px; --sk-m: 20px; }
+.gh-shared-grid .cm-card-skel-body::before { content: none; }
+.gh-shared-grid .cm-card-skel .cm-card-pic::after {
+  content: ""; position: absolute; inset: 0; margin: auto; width: 52px; height: 52px; border-radius: 14px; background: var(--cm-skel);
+}
+@media (max-width: 639.98px) {
+  .home-h-grid .cm-card-skel-body { --sk-x: 10px; --sk-end: 10px; --sk-icon: 44px; --sk-up: 11px; --sk-tx: 63px; --sk-ty: 27px; --sk-foot: 22px; }
+  .home-h-grid .cm-card-skel[data-cm-size="lead"] .cm-card-skel-body { --sk-icon: 60px; --sk-up: 15px; --sk-tx: 90px; }
+  .gh-shared-grid .cm-card-skel-body { --sk-x: 11px; --sk-tx: 11px; --sk-end: 52px; --sk-ty: 18px; --sk-m: 20px; --sk-face: 18px; --sk-foot: 21px; }
+}
+/* The page that reads the other way: the gradients are placed from the left, so the words are turned round. */
+[dir="rtl"] .home-h-grid .cm-card-skel-body { transform: scaleX(-1); }
+[dir="rtl"] .home-h-grid .cm-card-skel-body::before { inset-inline: auto var(--sk-x); }
 /* The compact card's placeholder: an icon's square beside two lines, in the
    picture's own ground. Still: nothing in a placeholder card moves. */
 .cm-card-skel[data-cm-size="compact"] { flex-direction: row; align-items: center; gap: 14px; }
@@ -28729,13 +28780,51 @@ html.un-android #back-btn > #back-icon-arrow:not(.hidden) + .back-icon-android {
     flex-direction: column;
     gap: 1px;
   }
-  /* Until its rows are drawn (the heading is all it holds: the prerender,
-     and a cold load until the list is read), it keeps the height this device
-     last drew it at, so "All 31 communities" under it does not drop 185px as
-     they arrive (#10; `first-paint-reserved`, as Home's areas). */
-  html.first-paint-reserved .platform-rail-communities:has(> .platform-rail-head:last-child) {
-    min-height: var(--reserve-rail-communities);
+  /* THE ROWS ON THEIR WAY. The rows come with the bundle, and until it ran
+     the heading stood over nothing for about two seconds of a cold load. The
+     head script (frontend/src/head.html) counts the rows that are coming in
+     the lists this device keeps, `data-rail-wait` names the groups that have
+     any, and each group is one element here: its tiles and its names are one
+     box each, repeated by its shadow, still, at a row's own 39px (38px and
+     the 1px between two). It goes with the rows' first render. */
+  .platform-rail-wait { display: none; }
+  html[data-rail-wait~="pins"] .platform-rail-wait[data-rail-wait-for="pins"],
+  html[data-rail-wait~="recents"] .platform-rail-wait[data-rail-wait-for="recents"] {
+    --rail-wait-rows: var(--rail-wait-recents);
+    display: block;
+    position: relative;
+    flex: none;
+    height: calc(var(--rail-wait-rows) * 39px - 1px);
+    overflow: hidden;
+    color: color-mix(in srgb, var(--wip-nav-ink) 11%, transparent);
   }
+  html[data-rail-wait] .platform-rail-wait[data-rail-wait-for="pins"] { --rail-wait-rows: var(--rail-wait-pins); }
+  /* The two sections are 2px apart where two rows are 1px. */
+  html[data-rail-wait~="pins"] .platform-rail-wait[data-rail-wait-for="recents"] { margin-top: 1px; }
+  .platform-rail-wait::before,
+  .platform-rail-wait::after {
+    content: '';
+    position: absolute;
+    top: 8px;
+    inset-inline-start: 10px;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    background: currentColor;
+    box-shadow: 0 39px, 0 78px, 0 117px, 0 156px, 0 195px, 0 234px, 0 273px, 0 312px, 0 351px;
+  }
+  .platform-rail-wait::after {
+    top: 14px;
+    inset-inline-start: 44px;
+    width: 112px;
+    height: 10px;
+    border-radius: 4px;
+  }
+  /* Folded to its strip: the tiles alone, each group under the room of the
+     hairline that stands over it there. */
+  .platform-tabs-folded:not(.platform-tabs-peek) .platform-rail-wait::before { inset-inline-start: 11px; }
+  .platform-tabs-folded:not(.platform-tabs-peek) .platform-rail-wait::after { content: none; }
+  html[data-rail-wait~="pins"] .platform-tabs-folded:not(.platform-tabs-peek) .platform-rail-wait[data-rail-wait-for="recents"] { margin-top: 19px; }
   .platform-rail-community {
     position: relative;
     z-index: 1;
@@ -33641,9 +33730,9 @@ html:root #messages-screen .messages-list-pane .messages-list-scroll { padding: 
    (39px on a phone, 40px from 768px) when the list arrived. The placeholder
    now leads with an empty line in the heading's own box: it is named in the
    heading's rules, here and in the 768px one below, so the two cannot drift. */
-html:root #messages-screen .messages-list-pane .messages-list-scroll > .animate-pulse::before { content: "\00A0"; display: block; }
+html:root #messages-screen .messages-list-pane .messages-list-scroll > .loading-shape::before { content: "\00A0"; display: block; }
 html:root #messages-screen .messages-list-pane .messages-section-head,
-html:root #messages-screen .messages-list-pane .messages-list-scroll > .animate-pulse::before {
+html:root #messages-screen .messages-list-pane .messages-list-scroll > .loading-shape::before {
   padding: 15px 6px 8px;
   color: var(--one-ink-2);
   font-size: 12px;
@@ -33926,7 +34015,7 @@ html:root .messages-message.messages-message-bubble.messages-message-saved .mess
   html:root #messages-screen .messages-new-btn.one-fab { width: 36px; height: 36px; }
   html:root #messages-screen .messages-new-btn.one-fab svg { width: 19px; height: 19px; }
   html:root #messages-screen .messages-list-pane .messages-section-head,
-  html:root #messages-screen .messages-list-pane .messages-list-scroll > .animate-pulse::before { padding: 16px 6px 8px; }
+  html:root #messages-screen .messages-list-pane .messages-list-scroll > .loading-shape::before { padding: 16px 6px 8px; }
   html:root #messages-screen .messages-layout > .messages-thread-pane:not(.messages-no-selection) { margin: 0; margin-inline-start: 18px; padding: 12px 0 24px; }
   html:root #messages-screen .messages-layout.messages-list-collapsed > .messages-thread-pane:not(.messages-no-selection) { margin-inline: auto; }
   html:root #messages-screen .messages-layout.messages-list-collapsed.messages-has-reply-thread > .messages-thread-pane:not(.messages-no-selection) { margin-inline: 0; }
@@ -40610,7 +40699,7 @@ html:root body #messages-screen#messages-screen .messages-list-pane > .messages-
 }
 /* Unread · n, then Earlier: the shell's small-caps label, on the panel. */
 html:root body #messages-screen#messages-screen .messages-list-pane .messages-section-head,
-html:root body #messages-screen#messages-screen .messages-list-pane .messages-list-scroll > .animate-pulse::before {
+html:root body #messages-screen#messages-screen .messages-list-pane .messages-list-scroll > .loading-shape::before {
   margin: 0; padding: 14px 8px 6px;
   color: var(--one-ink-2); font-size: 12px; font-weight: 700; line-height: 16px; letter-spacing: 0.06em; text-transform: uppercase;
 }
@@ -41300,6 +41389,10 @@ html:root[data-page-placeholder="settings"] #settings-root#settings-root > .sett
   html[data-page-placeholder-cold] #platform-tabs { width: 64px !important; overflow: hidden; }
   html[data-page-placeholder-cold] #platform-tabs .platform-tab-label, html[data-page-placeholder-cold] #platform-tabs .platform-rail-head,
   html[data-page-placeholder-cold] #platform-tabs #platform-rail-settings { visibility: hidden; }
+  /* Recents' rows on their way stand where the strip will have them: the heading's room is the hairline's. */
+  html[data-page-placeholder-cold] #platform-tabs .platform-rail-head { height: 17px; margin-top: 0; }
+  html[data-page-placeholder-cold] #platform-tabs .platform-rail-wait::after { content: none; }
+  html[data-page-placeholder-cold][data-rail-wait~="pins"] #platform-tabs .platform-rail-wait[data-rail-wait-for="recents"] { margin-top: 19px; }
 }
 @media (min-width: 768px) and (max-width: 1239.98px) {
   .page-ph-ask { top: calc(50% + 14px - 148px); height: 296px; }
@@ -42203,45 +42296,28 @@ html:root body #dev-body #dev-workshop#dev-workshop .dev-ws[data-ws-tab="all"][d
    in the prerendered document, it has no height. Show more's height (30px,
    or its line at the largest text) follows where there was one.
 
-   THE BARS ARE GRADIENTS that repeat down the element: the glyph, the word
-   at the end, the title in three lengths by turns, the small line; and the
-   name, for three lines. Each is two, one 2px in from its ends and one 2px
-   in from its top and foot, which rounds its corners. They are not an SVG
-   picture, as they were for a day: the browser makes a document of its own
-   for each, and the first real row came about 45ms later for it on a phone
-   with its processor slowed four times. They are placed from the left, so
-   the element is turned round where the page reads the other way. */
+   The bars are a mask over the current colour, three rows to a picture: the
+   glyph, the title over the small line, the word at the end; and the name,
+   for three lines. The picture is drawn left to right, so it is turned
+   round where the page reads the other way. */
 .dev-ws[data-ws-view="list"] .needs-wait {
   --wait-two: max(46px, calc(1.1875rem + 1.0625rem + 12px));
   --wait-three: calc(1.1875rem + 1.0625rem + 30px);
-  --wait-soft: color-mix(in srgb, currentColor 70%, var(--ws-panel));
+  --wait-bars: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Csvg y='0' height='33.33%25'%3E%3Crect x='0' y='50%25' width='16' height='16' rx='4' transform='translate(10 -8)'/%3E%3Crect x='0' y='100%25' width='58%25' height='12' rx='4' transform='translate(38 -39.5)'/%3E%3Crect x='0' y='100%25' width='24%25' height='10' rx='4' transform='translate(38 -18.5)' opacity='.7'/%3E%3Crect x='100%25' y='50%25' width='32' height='12' rx='4' transform='translate(-40 -6)' opacity='.7'/%3E%3C/svg%3E%3Csvg y='33.33%25' height='33.33%25'%3E%3Crect x='0' y='50%25' width='16' height='16' rx='4' transform='translate(10 -8)'/%3E%3Crect x='0' y='100%25' width='44%25' height='12' rx='4' transform='translate(38 -39.5)'/%3E%3Crect x='0' y='100%25' width='30%25' height='10' rx='4' transform='translate(38 -18.5)' opacity='.7'/%3E%3Crect x='100%25' y='50%25' width='32' height='12' rx='4' transform='translate(-40 -6)' opacity='.7'/%3E%3C/svg%3E%3Csvg y='66.67%25' height='33.33%25'%3E%3Crect x='0' y='50%25' width='16' height='16' rx='4' transform='translate(10 -8)'/%3E%3Crect x='0' y='100%25' width='52%25' height='12' rx='4' transform='translate(38 -39.5)'/%3E%3Crect x='0' y='100%25' width='19%25' height='10' rx='4' transform='translate(38 -18.5)' opacity='.7'/%3E%3Crect x='100%25' y='50%25' width='32' height='12' rx='4' transform='translate(-40 -6)' opacity='.7'/%3E%3C/svg%3E%3C/svg%3E");
+  --wait-names: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Csvg y='0' height='33.33%25'%3E%3Crect x='0' y='0' width='30%25' height='11' rx='4' transform='translate(38 8.5)'/%3E%3C/svg%3E%3Csvg y='33.33%25' height='33.33%25'%3E%3Crect x='0' y='0' width='38%25' height='11' rx='4' transform='translate(38 8.5)'/%3E%3C/svg%3E%3Csvg y='66.67%25' height='33.33%25'%3E%3Crect x='0' y='0' width='26%25' height='11' rx='4' transform='translate(38 8.5)'/%3E%3C/svg%3E%3C/svg%3E");
   padding-block-end: calc(var(--needs-more, 0) * max(30px, 1.171875rem));
 }
 .dev-ws[data-ws-view="list"] .needs-wait::before,
 .dev-ws[data-ws-view="list"] .needs-wait::after {
-  --wait-row: var(--wait-two);
-  --wait-three-rows: calc(3 * var(--wait-row));
-  --wait-bars:
-    linear-gradient(transparent calc(50% - 8px), currentColor 0 calc(50% + 8px), transparent 0) 12px 0 / 12px var(--wait-row) repeat-y,
-    linear-gradient(transparent calc(50% - 6px), currentColor 0 calc(50% + 6px), transparent 0) 10px 0 / 16px var(--wait-row) repeat-y,
-    linear-gradient(transparent calc(50% - 6px), var(--wait-soft) 0 calc(50% + 6px), transparent 0) calc(100% - 10px) 0 / 28px var(--wait-row) repeat-y,
-    linear-gradient(transparent calc(50% - 4px), var(--wait-soft) 0 calc(50% + 4px), transparent 0) calc(100% - 8px) 0 / 32px var(--wait-row) repeat-y,
-    linear-gradient(transparent calc(var(--wait-row) - 39.5px), currentColor 0 calc(var(--wait-row) - 27.5px), transparent 0) 40px 0 / calc(58% - 4px) var(--wait-three-rows) repeat-y,
-    linear-gradient(transparent calc(var(--wait-row) - 37.5px), currentColor 0 calc(var(--wait-row) - 29.5px), transparent 0) 38px 0 / 58% var(--wait-three-rows) repeat-y,
-    linear-gradient(transparent calc(2 * var(--wait-row) - 39.5px), currentColor 0 calc(2 * var(--wait-row) - 27.5px), transparent 0) 40px 0 / calc(44% - 4px) var(--wait-three-rows) repeat-y,
-    linear-gradient(transparent calc(2 * var(--wait-row) - 37.5px), currentColor 0 calc(2 * var(--wait-row) - 29.5px), transparent 0) 38px 0 / 44% var(--wait-three-rows) repeat-y,
-    linear-gradient(transparent calc(3 * var(--wait-row) - 39.5px), currentColor 0 calc(3 * var(--wait-row) - 27.5px), transparent 0) 40px 0 / calc(52% - 4px) var(--wait-three-rows) repeat-y,
-    linear-gradient(transparent calc(3 * var(--wait-row) - 37.5px), currentColor 0 calc(3 * var(--wait-row) - 29.5px), transparent 0) 38px 0 / 52% var(--wait-three-rows) repeat-y,
-    linear-gradient(transparent calc(var(--wait-row) - 18.5px), var(--wait-soft) 0 calc(var(--wait-row) - 8.5px), transparent 0) 40px 0 / calc(24% - 4px) var(--wait-row) repeat-y,
-    linear-gradient(transparent calc(var(--wait-row) - 16.5px), var(--wait-soft) 0 calc(var(--wait-row) - 10.5px), transparent 0) 38px 0 / 24% var(--wait-row) repeat-y;
-  content: ""; display: block; height: calc(var(--needs-two, 0) * var(--wait-row)); background: var(--wait-bars);
+  content: ""; display: block; height: calc(var(--wait-count) * var(--wait-row)); background: currentColor;
+  -webkit-mask: var(--wait-bars) 0 0 / 100% calc(3 * var(--wait-row)) repeat-y;
+  mask: var(--wait-bars) 0 0 / 100% calc(3 * var(--wait-row)) repeat-y;
 }
+.dev-ws[data-ws-view="list"] .needs-wait::before { --wait-count: var(--needs-two, 0); --wait-row: var(--wait-two); }
 .dev-ws[data-ws-view="list"] .needs-wait::after {
-  --wait-row: var(--wait-three);
-  height: calc(var(--needs-three, 0) * var(--wait-row));
-  background: var(--wait-bars),
-    linear-gradient(transparent 8.5px, currentColor 0 19.5px, transparent 0) 40px 0 / calc(32% - 4px) var(--wait-row) repeat-y,
-    linear-gradient(transparent 10.5px, currentColor 0 17.5px, transparent 0) 38px 0 / 32% var(--wait-row) repeat-y;
+  --wait-count: var(--needs-three, 0); --wait-row: var(--wait-three);
+  -webkit-mask-image: var(--wait-bars), var(--wait-names);
+  mask-image: var(--wait-bars), var(--wait-names);
 }
 [dir="rtl"] .dev-ws[data-ws-view="list"] .needs-wait { transform: scaleX(-1); }
 @media (min-width: 768px) {

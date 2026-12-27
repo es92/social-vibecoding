@@ -87,7 +87,7 @@ import { BandRows, ListsFailed, TrayClose, useHeld, type BandMore } from '../../
 import { newCount } from '../../ai/visit';
 import { ListCard } from './list-card';
 import { ListTray, trayState } from './list-tray';
-import { keepNeedsRows, readRows, restRows, useNeedsWait, writtenRows, type NeedsWaits } from './needs-rows';
+import { keepNeedsRows, readRows, restRows, useNeedsWait, writtenRows } from './needs-rows';
 import { NeedsWait } from './needs-wait';
 import type { CardKey, OpenCards } from './open-cards';
 import { cardShown, factsOf, foldAt, placeRows, runningOf, settledRow, tagOf, type TaskWords } from './task-model';
@@ -125,11 +125,12 @@ export interface TaskCardsProps {
   narrowed: boolean;
   /**
    * 26 Dec 2026: the rows drawn under Needs you while it is read
-   * (./needs-rows.ts): the name its number is kept under, null where there is
-   * none to keep (nobody signed in, another project's rows still drawn). Left
-   * out, Needs you is its head alone until it is read.
+   * (./needs-rows.ts). `list` names the list its number is kept under; null
+   * where there is none to keep (nobody signed in, another project's rows
+   * still drawn). `guess`: the rows already known to ask, for a list with no
+   * number yet. Left out, Needs you is its head alone until it is read.
    */
-  waits?: NeedsWaits;
+  waits?: { list: string | null; guess?: readonly Line[] };
   /** The line under a card with nothing in it (Waiting on someone is not drawn then: cardShown). */
   none: (key: Exclude<OpenKey, 'others'>) => string;
   /**
@@ -229,7 +230,7 @@ export function TaskCards({
   // next time. A search or a filter says nothing of the whole list, and a
   // read that failed may have left rows out.
   const waitList = narrowed ? null : waits?.list ?? null;
-  const waiting = useNeedsWait(waits, !ready.needs && !narrowed, BAND_FIRST.needs);
+  const waiting = useNeedsWait(ready.needs ? null : waitList, waits?.guess ?? null, BAND_FIRST.needs);
   const rested = waitList && ready.needs && !failed ? writtenRows(restRows(needs.held, needsFirst, !!more.needs)) : null;
   useEffect(() => {
     const rows = rested ? readRows(rested) : null;

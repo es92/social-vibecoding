@@ -591,8 +591,8 @@ test('Featured on the Communities page is every featured community, in the admin
   const loading = draw({ apps: null });
   const held = loading.slice(loading.indexOf('data-home-join-featured="" data-loading=""'), loading.indexOf('aria-label="Loading apps"'));
   assert.equal((held.match(/class="cm-card cm-card-skel" data-cm-size="lead"/g) || []).length, FEATURED_HELD);
-  assert.match(loading, /<div class="wip-filterbar animate-pulse" data-loading="" aria-hidden="true">/);
-  assert.ok(loading.indexOf('class="wip-filterbar animate-pulse"') < loading.indexOf('data-home-join-featured=""'), 'where the real line is drawn, before Featured');
+  assert.match(loading, /<div class="wip-filterbar loading-shape" data-loading="" aria-hidden="true">/);
+  assert.ok(loading.indexOf('class="wip-filterbar loading-shape"') < loading.indexOf('data-home-join-featured=""'), 'where the real line is drawn, before Featured');
   const guestLoading = draw({ apps: null, signedIn: false });
   assert.doesNotMatch(guestLoading, /wip-filterbar|data-home-join-featured/, 'the visitor\'s landing holds neither: it draws neither this way');
   assert.deepEqual(featuredOf(draw({ signedIn: false })), slugs, 'the same list signed out');

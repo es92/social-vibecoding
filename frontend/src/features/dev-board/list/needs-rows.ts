@@ -29,7 +29,7 @@
  * tests/task-model.test.js holds the two to each other.
  */
 
-import { useEffect, useRef } from 'react';
+import { useSyncExternalStore } from 'react';
 
 import { readApiCacheScope } from '../../../lib/api-cache-identity';
 import { rowLines, type Line } from '../../ai/lines';
@@ -106,31 +106,7 @@ export function keepNeedsRows(list: string, rows: NeedsRows): void {
   delete kept.lists[name];
   kept.lists[name] = value;
   for (const old of Object.keys(kept.lists).slice(0, -MAX_LISTS)) delete kept.lists[old];
-  asked = null;
   try { window.localStorage.setItem(NEEDS_ROWS_KEY, JSON.stringify(kept)); } catch { /* the next visit draws what it does with nothing kept */ }
-}
-
-/** What this device has answered, by list, for the person signed in then: see answer. */
-let asked: { user: unknown; said: Map<string, string> } | null = null;
-
-/**
- * What is kept for `list` ("2,5,1"), 'unknown' where nothing is, or '' with
- * nobody signed in. Asked at every render while the list is read, and each
- * reading of the session's cookie costs a slow phone about half a
- * millisecond, so an answer does until somebody else is signed in (App.user)
- * or a number is kept.
- */
-export function answer(list: string): string {
-  const user = (window as unknown as { App?: { user?: { id?: unknown } | null } }).App?.user?.id;
-  if (!asked || asked.user !== user) asked = { user, said: new Map() };
-  const name = nameOf(list);
-  let said = asked.said.get(name);
-  if (said === undefined) {
-    const kept = stored();
-    said = !kept ? '' : readRows(kept.lists[name]) ? kept.lists[name] : 'unknown';
-    asked.said.set(name, said);
-  }
-  return said;
 }
 
 /**
@@ -143,34 +119,28 @@ function drawnRows(): string {
   return rows.every(Boolean) ? rows.join(',') : '';
 }
 
-/** What a list tells of its wait (./task-cards.tsx `waits`). */
-export interface NeedsWaits {
-  /** The name this list's number is kept under; null where there is none to keep. */
-  list: string | null;
-  /** The rows already known to ask, for a list with no number yet. */
-  guess?: readonly Line[];
-  /** The list is part of the prerendered document (All workshop threads). */
-  prerendered?: boolean;
-}
+const never = () => () => {};
+/** Marks the first render's answer, which is the document's whatever it holds. */
+const DOCUMENT = 'document:';
 
 /**
- * The rows to draw while `waits.list` is read; null draws nothing. `reading`
- * is false once it has been read, or while it is narrowed.
- *
- * A prerendered list's first render has to be the document's own, so it takes
- * the numbers the document carries ('document' where it has none,
- * ./needs-wait.tsx) and the device's from the next render on. That render is
- * whichever comes next, never one asked for here: the list is in every page's
- * document, so every cold load would draw it twice.
+ * The rows to draw while `list` is read; null draws nothing. `list` is null
+ * once it has been read, or while it is narrowed. `guess`: the rows already
+ * known to ask, where nothing is kept. In the first render, which has to be
+ * the document's own, they are the document's: 'document' where it has no
+ * numbers (./needs-wait.tsx).
  */
-export function useNeedsWait(waits: NeedsWaits | undefined, reading: boolean, first: number): NeedsRows | 'document' | null {
-  const started = useRef(false);
-  useEffect(() => { started.current = true; }, []);
-  if (!waits || waits.list == null || !reading) return null;
-  if (typeof window === 'undefined') return 'document';
-  if (waits.prerendered && !started.current) return readRows(drawnRows()) || 'document';
-  const said = answer(waits.list);
-  if (!said) return null;
-  const rows = readRows(said) || (waits.guess ? restRows(waits.guess, first) : UNKNOWN_ROWS);
-  return rows.two || rows.three || rows.more ? rows : null;
+export function useNeedsWait(list: string | null, guess: readonly Line[] | null, first: number): NeedsRows | 'document' | null {
+  const wait = useSyncExternalStore(
+    never,
+    () => {
+      const kept = list == null ? null : stored();
+      if (!kept) return '';
+      return writtenRows(readRows(kept.lists[nameOf(list!)]) || (guess ? restRows(guess, first) : UNKNOWN_ROWS));
+    },
+    () => (list == null ? '' : DOCUMENT + drawnRows()),
+  );
+  if (wait.startsWith(DOCUMENT)) return readRows(wait.slice(DOCUMENT.length)) || 'document';
+  const rows = readRows(wait);
+  return rows && (rows.two || rows.three || rows.more) ? rows : null;
 }
