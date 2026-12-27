@@ -246,8 +246,9 @@ test('in the dark only a decision is a filled tag: any other ask is the ask tint
     'the ask tag falls back to the strong pill, so light mode is unchanged');
   assert.match(CSS, /--one-tag-ask-bg: var\(--dark-ask-bg\);/, 'and is a tint in the dark');
   const lines = read('frontend/src/features/ai/lines.ts');
+  const verbs = read('frontend/src/features/ai/verbs.ts');
   for (const id of ['messages:ai.pill.vote', 'messages:ai.pill.approve', 'messages:ai.pill.pick']) {
-    assert.ok(lines.includes(`'${id}'`), `${id} is a decision`);
+    assert.ok(verbs.includes(`'${id}'`), `${id} is a decision`);
   }
   assert.match(lines, /decision: DECISION_VERBS\.has\(verbOf\(row\.pill\)\)/);
   assert.match(read('frontend/src/features/ai/lists.tsx'), /<StateTag state="needs" ask=\{!end\.decision\} data-ai-row-end="act">/);

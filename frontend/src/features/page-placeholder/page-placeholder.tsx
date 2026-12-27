@@ -78,10 +78,18 @@ export function PagePlaceholder(): ReactNode {
         <i className="page-ph-back" />
         <i className="page-ph-icon" />
         <b className="page-ph-name" />
+        <small data-ph-for="topic" />
         <small data-ph-for="workshop">{t('project:places.bar.workshop')}</small>
         <small data-ph-for="hub">{t('project:places.bar.hub')}</small>
+        <small data-ph-for="needs">{t('project:places.bar.needsYou')}</small>
+        <small data-ph-for="app">{t('project:places.bar.app')}</small>
         <b data-ph-for="messages">{tShell('shell:title.messages')}</b>
         <b data-ph-for="settings">{tShell('shell:title.settings')}</b>
+        <b data-ph-for="communities">{tShell('shell:title.communities')}</b>
+        <b data-ph-for="profile">{tShell('shell:title.profile')}</b>
+        <b data-ph-for="needs">{tShell('shell:title.needs')}</b>
+        <b data-ph-for="challenges">{tShell('shell:title.leaderboard.challenges')}</b>
+        <b data-ph-for="standings">{tShell('shell:title.leaderboard.standings')}</b>
       </div>
       {/* The Workshop's list, beside a thread or New chat from 784px and alone on a phone. */}
       <div className="page-ph-list">
@@ -94,6 +102,19 @@ export function PagePlaceholder(): ReactNode {
         <ThreadPlaceholder />
         <div className="page-ph-ask"><i /></div>
       </div>
+      {/* A topic's channel, as it draws itself before the project's record is
+          read (../dev-board/workshop/project-discussion.tsx): its line, the
+          room its figures took here last, and the sheet of messages. */}
+      <div className="page-ph-topic">
+        <i className="page-ph-topic-line" />
+        <i className="page-ph-topic-figs" />
+        <i className="page-ph-topic-sheet dc-lift dc-lift-session" />
+      </div>
+      {/* The pages that are cards and words on their own ground: You, Challenges
+          and Standings, Needs you, and a project's charter. app.css says what
+          each of the three blocks is on each, and where it stands at each
+          width. */}
+      <div className="page-ph-cards"><i /><i /><i /></div>
       {/* The Hub, its banner in the banner's own classes (../guest/project-card.tsx). */}
       <div className="page-ph-hub">
         <i className="page-ph-hub-back" />
@@ -108,6 +129,10 @@ export function PagePlaceholder(): ReactNode {
             <i className="page-ph-hub-line page-ph-hub-about" />
             <i className="page-ph-hub-people" />
             <i className="page-ph-hub-actions" />
+          </div>
+          {/* A community's apps (../shelf/hub-shelf.tsx): up to eight, then Add an app. */}
+          <div className="shelf-row">
+            <i /><i /><i /><i /><i /><i /><i /><i /><i />
           </div>
         </div>
         <div className="page-ph-hub-below"><i /><i /></div>

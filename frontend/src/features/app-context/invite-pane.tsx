@@ -202,7 +202,7 @@ export function InviteSkeleton({ label, unnamed = false, canShare, titled = true
       ) : null}
       {/* The pulse is opacity alone, on the compositor, and still under
           reduced motion. */}
-      <SkeletonGroup label={t('agent:appContext.invite.making')} className="motion-reduce:animate-none">
+      <SkeletonGroup label={t('agent:appContext.invite.making')}>
         <div className="px-5 pt-3">
           <div className={inputVariants()}>
             <SkeletonLine shape="line" className="w-3/4" />

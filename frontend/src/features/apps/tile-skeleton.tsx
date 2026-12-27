@@ -11,9 +11,8 @@
  * `card` is Home's Pinned projects. There the placeholder wears the same
  * rounded-xl card the real tile is drawn in (its face and hairline come from
  * app.css, scoped to `#app-list`), so the loading state reads as rows of empty
- * cards rather than bare icons. The pulse rides what is inside each card, so
- * the card's own edge and fill hold still. The signed-out directory keeps the
- * shared bare placeholder it has always drawn.
+ * cards rather than bare icons. The signed-out directory keeps the shared
+ * bare placeholder it has always drawn.
  *
  * `.app-card` is deliberately NOT on these. It carries the hover transition
  * and — more to the point — it is what the kit's placement recognizer and
@@ -25,19 +24,18 @@
 import type { ReactNode } from 'react';
 
 export function SkeletonTile({ card = false }: { card?: boolean } = {}): ReactNode {
-  const pulse = card ? ' animate-pulse' : '';
   return (
     <div className={`relative rounded-xl p-3 flex flex-col items-center text-center gap-1.5${card ? ' tile-skeleton-card' : ''}`}>
-      <div className={`w-14 h-14 rounded-2xl bg-zinc-200 dark:bg-zinc-800 shrink-0${pulse}`}></div>
+      <div className="w-14 h-14 rounded-2xl bg-zinc-200 dark:bg-zinc-800 shrink-0"></div>
       <div className="w-full h-[26px] flex justify-center pt-1">
-        <div className={`h-2.5 w-2/3 rounded bg-zinc-200/70 dark:bg-zinc-800/70${pulse}`}></div>
+        <div className="h-2.5 w-2/3 rounded bg-zinc-200/70 dark:bg-zinc-800/70"></div>
       </div>
     </div>
   );
 }
 
 /**
- * `n` of them, pulsing together, with one screen-reader label beside the
+ * `n` of them, with one screen-reader label beside the
  * geometry — a reader should hear "loading" once, not a description of
  * however many decorative rectangles.
  *
@@ -50,16 +48,16 @@ export function TileSkeleton({ n, label, className, card = false }: {
   n: number;
   label: string;
   className: string;
-  /** Home's Pinned projects: each placeholder is a card of its own, and only what is inside it pulses. */
+  /** Home's Pinned projects: each placeholder is a card of its own. */
   card?: boolean;
 }): ReactNode {
   return (
     <>
       <div className="sr-only" role="status">{label}</div>
       {/* `tile-skeleton` is the stable hook app.css holds the placeholder's
-          rows and card face on; the pulse sits inside the cards when they are
-          drawn, and on the group itself for the directory's bare placeholders. */}
-      <div className={`${className} tile-skeleton${card ? '' : ' animate-pulse'}`} aria-hidden="true">
+          rows and card face on; `loading-shape` says the page is still
+          loading (@/components/ui/skeleton). */}
+      <div className={`${className} tile-skeleton loading-shape`} aria-hidden="true">
         {Array.from({ length: n }, (_, i) => <SkeletonTile key={i} card={card} />)}
       </div>
     </>

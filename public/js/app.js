@@ -288,6 +288,16 @@ const App = {
     // …and the Workshop view the tab returns to (#2776), which names the
     // previous account's app and card in the same way.
     App._forgetWorkshopView();
+    // …and the projects this account is in (frontend/src/features/workshop/
+    // community-scope.ts): their names, icons and descriptions, private ones
+    // included. The list says whose it is and is drawn for nobody else, so it
+    // stays while only the session token has changed.
+    if (!keepUnsent) {
+      try {
+        localStorage.removeItem('communityScopeList:v1');
+        localStorage.removeItem('communityScopeInfo:v1');
+      } catch (err) { /* nothing kept, or no storage at all */ }
+    }
     // …and a one-shot Suggest link this account was holding (#7881,
     // _bindDoLink): it must not open for the next account on this tab. One
     // held signed out, for the sign-in it is waiting through, stays, and so
@@ -307,6 +317,12 @@ const App = {
     // them afresh, so no copy outlives this.
     try {
       localStorage.removeItem('usernode:browse-recent-searches');
+    } catch (err) { /* nothing stored, or no storage at all */ }
+    // …and how many rows Needs you had in each task list
+    // (frontend/src/features/dev-board/list/needs-rows.ts), which names the
+    // projects this account opened.
+    try {
+      localStorage.removeItem('usernode.needs-rows.v1');
     } catch (err) { /* nothing stored, or no storage at all */ }
     // …and what Messages and the Homeroom bot tab kept to draw offline
     // (frontend/src/lib/kept-copies.ts): the conversation list, the newest
@@ -6190,6 +6206,10 @@ const App = {
         } else {
           tab = 'app';
         }
+        // Homeroom's own project has no App tab, so its bare address is its
+        // page from the start, where this device knows that; else switchTab
+        // turns to it once the record is in, over an empty page until then.
+        if (tab === 'app' && !fullRoute && App._runsNoApp(slug)) { tab = 'dev'; subTab = 'forum'; }
         // An item's address is its project's Workshop with it open beside
         // the list (_leaveTopicForWorkshop): never a page of its own here.
         if (tab === 'dev' && subTab === 'topic' && ref
@@ -6944,6 +6964,12 @@ const App = {
       icon_color: known.iconColor || null,
       self_hosted: !!known.selfHosted,
     };
+  },
+
+  // Whether this device knows `slug` as Homeroom's own project, which runs no
+  // app of its own. False for one it has not seen.
+  _runsNoApp(slug) {
+    try { return !!(AppView.launchRecordFor?.(slug) || App._rememberedAppRecord(slug))?.self_hosted; } catch (_) { return false; }
   },
 
   // ── An app's face (frontend/src/lib/app-face.ts) ──────────────────────
@@ -8271,6 +8297,9 @@ const App = {
     if (App._inSettings) App._exitSettings();
     if (App._inMessages) App._exitMessages();
     const screen = document.getElementById('workshop-screen');
+    // A link's placeholder is this page already (window.PagePlaceholder), and
+    // open() below draws the page over it and takes it off: asked before.
+    const cut = fromIframe || !!window.PagePlaceholder?.up?.();
     App._inWorkshop = true;
     // Loads into the still-hidden root: the island renders nothing remote
     // until these fetches land, so the screen is revealed empty and fills,
@@ -8283,7 +8312,7 @@ const App = {
       App.setHeaderTitle(PlatformI18n.t('shell:title.needs'));
       // An arrow up to Home in the left slot: Needs you is a page under it
       // (One Home, #6361). _showOnlyScreen publishes that from App._BACK_SLOT.
-    }, { type: App._entryTransition(fromIframe ? 'none' : 'push', screen) });
+    }, { type: App._entryTransition(cut ? 'none' : 'push', screen) });
   },
 
   // This week (#6371): the page the Friday "Your weekly digest is ready"
@@ -9255,7 +9284,10 @@ const App = {
       const left = AppView._resumedPanel;
       if (left && left.slug === slug) return { page: 'thread', slug, steps: left.ref.kind !== 'gov' };
       const place = AppView._workshopTab(slug);
-      if (place === 'status' || place === 'settings') return { page: 'hub', slug };
+      if (place === 'status' || place === 'settings') return { page: 'hub', slug, part: place === 'settings' ? place : '' };
+      if (place === 'charter') return { page: place, slug };
+      if (place === 'needs') return { page: 'project-needs', slug };
+      if (String(place).startsWith('c:')) return { page: 'topic', slug, topic: place.slice(2) };
       return place === 'all' || place === 'workshop' ? { page: 'workshop', slug } : null;
     } catch (_) { return null; }
   },
@@ -9297,6 +9329,7 @@ const App = {
     // AppView.pendingInnerPath immediately after this call *because* this
     // teardown clears it (#743), and the outgoing page here is the other
     // app's, which the incoming app view covers either way.
+    const fromProject = !!App.currentApp && App.currentApp !== slug && App._isScreenVisible('app-view');
     if (App.currentApp && App.currentApp !== slug) {
       AppView.close();
     }
@@ -9313,14 +9346,10 @@ const App = {
     // Commit the destination while the click is still synchronous. App.open
     // may wait on metadata and the iframe may never load; neither is a reason
     // for the address bar to keep naming Home. A cached launcher record lets
-    // the self-app choose Board immediately; an uncached cold visit is safely
-    // normalised with replaceState after metadata arrives.
-    let requestedTab = tab;
-    if (!requestedTab) {
-      let launchRecord = null;
-      try { launchRecord = AppView.launchRecordFor?.(slug) || null; } catch (_) {}
-      requestedTab = launchRecord?.self_hosted ? 'dev' : 'app';
-    }
+    // the self-app choose Board immediately, and so does what this device
+    // remembers of it (Home lists no app for it); an uncached cold visit is
+    // safely normalised with replaceState after metadata arrives.
+    const requestedTab = tab || (App._runsNoApp(slug) ? 'dev' : 'app');
     const initialRoute = App._normalizeTab(requestedTab, ref, subTab);
     // Capture the user's intent before app metadata/token waits. It is only
     // committed after the accessible App tab renders below, so a failed,
@@ -9339,6 +9368,14 @@ const App = {
     else App._appReturn = null;
     App.updateHash({ ref: initialRoute.ref });
     App._pinAppReturn();
+    // From one project straight to another, the last one's page goes now
+    // rather than when the next one's reads are in (AppView.startNextProject),
+    // and the sidebar's lit row with it: a link, Back or Forward writes no
+    // address here (updateHash, _isRestoring), which is what moved it.
+    if (fromProject) {
+      if (App.currentTab === 'dev') App._publishCommunityScope(slug);
+      AppView.startNextProject?.(App.currentTab, App.currentSubTab);
+    }
     // Resolved BEFORE the _exitX flags are cleared — _departingScreen
     // reads them to name whichever screen root is actually on screen.
     const departing = App._departingScreen();
@@ -9500,9 +9537,13 @@ const App = {
         }
       } catch (_) { /* the page reads itself */ }
     }
+    const opened = AppView.open(slug, { needsToken: !(tab && initialRoute.tab === 'dev') });
     const load = {
       slug,
-      promise: AppView.open(slug, { needsToken: !(tab && initialRoute.tab === 'dev') }),
+      // The last project's page is gone: a read that gets no answer at all
+      // goes on as a refused one does, so the board asks once more and then
+      // says it could not load, with Try again (renderDevView).
+      promise: fromProject && initialRoute.tab === 'dev' ? Promise.resolve(opened).catch(() => false) : opened,
     };
     App._appLoad = load;
     // The record its Hub and Workshop wait for, beside the project's own. Not
@@ -9537,6 +9578,7 @@ const App = {
         reveal();
       }
       await load.promise;
+      window.PagePlaceholder?.tell?.(AppView.appData);
     } catch (err) {
       // The connection failed. Under a link's placeholder the page goes on to
       // say so, with Try again (AppView._renderAppUnavailable), where it was
@@ -10452,6 +10494,8 @@ App._applyBootScreen = function _applyBootScreen() {
     if (room) {
       try { App._drawBootColumn(); } catch (err) { /* hydration draws them, as before */ }
     }
+    // …and the rows that stand under Needs you while it is read.
+    try { App._drawBootNeeds(frag); } catch (err) { /* hydration draws them */ }
   }
   try { App._drawBootChrome(target, frag, location.pathname); } catch (err) { /* the router draws it */ }
   try { window.PagePlaceholder?.parsed?.(); } catch (err) { /* it keeps the widths it started with */ }
@@ -10491,7 +10535,8 @@ App._applyBootScreen = function _applyBootScreen() {
  * that is shown instead takes it off here: called with every root the boot
  * step and the router reveal.
  */
-App._PLACEHOLDER_SCREEN = { messages: 'messages-screen', settings: 'settings-screen' };
+App._PLACEHOLDER_SCREEN = { messages: 'messages-screen', settings: 'settings-screen', communities: 'communities-screen',
+  profile: 'profile-screen', leaderboard: 'leaderboard-screen', needs: 'workshop-screen' };
 App._placeholderOver = function _placeholderOver(screen) {
   try {
     const placeholder = typeof window !== 'undefined' ? window.PagePlaceholder : null;
@@ -10553,6 +10598,42 @@ App._drawBootList = function _drawBootList() {
   if (room) root.setAttribute('data-ws-list-split', '');
   if (room === 'compact') root.setAttribute('data-ws-list-compact', '');
   return room;
+};
+
+/**
+ * NEEDS YOU'S ROWS FROM THE FIRST PAINT, WHILE THEY ARE READ (26 Dec 2026;
+ * frontend/src/features/dev-board/list/needs-rows.ts and needs-wait.tsx).
+ *
+ * The prerender carries the element that draws them, with no numbers and so
+ * no height. This device knows them, so they go on the element here, spelled
+ * as React spells a style: the page hydrates with what the document carries
+ * (needs-rows.ts drawnRows), as it does with the List's marks (above).
+ * Without this the sections' heads stood together until the bundle had run,
+ * and Waiting on someone moved down then instead.
+ *
+ * None where the page will draw none: nobody signed in, Needs you folded by
+ * the person or left out of `?cards=` (list/open-cards.ts), the list narrowed
+ * by its address (features/ai/filter-address.ts), or a page in place of the
+ * cards (Waiting on you, In progress, a week, the list of weeks).
+ */
+App._drawBootNeeds = function _drawBootNeeds(frag) {
+  const [place, query = ''] = String(frag || '').split('?');
+  if (/(^|&)(project|kind)=/.test(query) || /^[^/]+\/(waiting|progress|week|weeks)(\/|$)/.test(place)) return;
+  const scope = App._sessionCacheScope();
+  const rows = document.querySelector('#ai-board-list [data-needs-wait]');
+  if (!scope || !rows) return;
+  const read = (key) => {
+    try { return JSON.parse(localStorage.getItem(key) || 'null') || {}; } catch (err) { return {}; }
+  };
+  const params = new URLSearchParams(location.search);
+  const cards = params.get('cards');
+  const open = cards == null ? read('aiTabCardsOpen').needs !== false : cards.split(',').some((key) => key.trim() === 'needs');
+  if (!open) return;
+  const kept = read('usernode.needs-rows.v1');
+  const list = params.get('demo') === '1' ? 'demo:all' : 'all';
+  const known = /^(\d{1,2}),(\d{1,2}),([01])$/.exec((kept.scope === scope && kept.lists && kept.lists[list]) || '');
+  const [two, three, more] = known ? known.slice(1) : ['0', '3', '0'];
+  rows.setAttribute('style', `--needs-two:${two};--needs-three:${three};--needs-more:${more}`);
 };
 
 /**

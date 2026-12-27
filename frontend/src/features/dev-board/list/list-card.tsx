@@ -24,6 +24,15 @@
  * while it is shut, so shutting it folds them back rather than dropping
  * them. No motion for reduced motion.
  *
+ * WHILE IT IS READ IT MAY HOLD ROWS (26 Dec 2026; `wait`, ./needs-wait.tsx).
+ * Since 30 Nov a section still being read was its head alone. Needs you
+ * opens by itself, so its rows then arrived between two heads that stood
+ * together and pushed Waiting on someone down the page. Given a `wait`, a
+ * section that is open draws it in the fold's own boxes until it has been
+ * read, and the rows take its place there without unfolding. A section with
+ * no `wait` (every other one), one the person has folded, and one that turns
+ * out to hold nothing are their head alone, as before.
+ *
  * app.css draws it (THE LIST, QUIET, 10 Dec 2026): one small-caps line and
  * its count, flat on the panel. The line that says what a section is made
  * of stays in the head for the page's checks and is drawn only where the
@@ -98,19 +107,21 @@ export interface ListCardProps {
   toward?: boolean;
   /** Under the head, outside the fold: an action for a card that is empty and has no rows to open. */
   underHead?: ReactNode;
+  /** What stands where its rows will be while it is read (`count` is null) and open: Needs you's (./needs-wait.tsx). */
+  wait?: ReactNode;
   children?: ReactNode;
 }
 
 export function ListCard({
   id, sheet, cardRef, list, name, count, line, badge = null, aside = null,
-  owe = false, open, some, held = false, onToggle, summary = false, toward, underHead = null, children = null,
+  owe = false, open, some, held = false, onToggle, summary = false, toward, underHead = null, wait = null, children = null,
 }: ListCardProps): ReactNode {
   const t = useMessages('project');
   const tm = useMessages('messages');
   const bodyId = useId();
   const loading = count == null;
-  // Open while it has something; a card that holds nothing, or is still
-  // being read, is its head alone.
+  // Open while it has something; a card that holds nothing is its head
+  // alone, and so is one still being read, unless it is given a `wait`.
   const shown = !loading && some && (open || held);
   const toggles = !loading && some && !held;
   // Once opened, the rows stay, folded while shut, so the section can fold
@@ -188,7 +199,14 @@ export function ListCard({
           )}
         </h3>
         {underHead}
-        {mounted ? (
+        {loading && wait && (open || held) ? (
+          // The fold's own boxes, in its place, so React keeps them when the rows arrive.
+          <div className="board-card-fold" data-fold="open" data-wait="">
+            <div className="board-card-fold-in">
+              <div className="pt-1">{wait}</div>
+            </div>
+          </div>
+        ) : mounted ? (
           <div id={bodyId} className="board-card-fold" data-board-card-body="" data-fold={shown ? 'open' : 'shut'} inert={!shown}>
             <div className="board-card-fold-in">
               <div className="pt-1">{children}</div>

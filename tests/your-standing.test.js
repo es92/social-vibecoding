@@ -205,3 +205,198 @@ test('the ledger is read for every viewer with a season, and the gap to the rank
     globalThis.fetch = realFetch;
   }
 });
+
+// ── While it is read, and when it cannot be ─────────────────────────────
+//
+// "Point challenges are paused" was drawn at the top and then pushed down by
+// the card. Its room is held for somebody it is expected for, and somebody
+// with no place in the standings gets neither a card nor room for one.
+
+const YOURS = 'frontend/src/features/leaderboard/your-standing.tsx';
+const EMPTY = { ...RANKING, rank: null, total_points: 0, season_id: 3 };
+const drawWait = (status, expected) => {
+  const real = loadTsx(STANDING);
+  const mod = loadTsx(YOURS, {
+    stubs: { './my-standing.js': { ...real, standingExpected: () => expected, myStandingStore: { get: () => ({ status, ranking: null }), subscribe: () => () => {} } } },
+  });
+  return renderToHtml(createElement(mod.YourStanding, {}));
+};
+
+test('the card\'s room is held while it is read, and nobody without a standing gets any', () => {
+  for (const status of ['idle', 'loading']) {
+    const guess = drawWait(status, { card: 'card', height: null });
+    assert.match(guess, /^<section class="[^"]*min-h-[^"]*" data-standing-loading="card">/, 'the usual height');
+    assert.ok(guess.includes(message('leaderboard:standing.loading')));
+    assert.match(drawWait(status, { card: 'card', height: 318 }), /style="height:318px;min-height:0" data-standing-loading="card"/);
+    assert.match(drawWait(status, { card: 'unknown', height: null }), /data-standing-loading="unknown"/);
+    assert.equal(drawWait(status, { card: 'none', height: 0 }), '', 'no empty room');
+  }
+  assert.equal(drawWait('none', { card: 'card', height: 318 }), '', 'signed out, or no season');
+  const css = read('public/css/app.css');
+  assert.match(css, /\[data-standing-loading="unknown"\] \+ \[data-challenges-paused\] \{ animation: standing-unknown 0s 1s backwards; \}/,
+    'not known: what is under it waits for the answer, for a second at most');
+  assert.match(css, /@keyframes standing-unknown \{ from \{ visibility: hidden; \} \}/);
+});
+
+test('a read with no answer says so where the card was expected, with a way to try again', () => {
+  const html = drawWait('failed', { card: 'card', height: 318 });
+  assert.match(html, /^<section id="lb-standing-failed" role="alert"/);
+  assert.ok(html.includes(message('leaderboard:standing.failed')));
+  assert.match(html, />Try again<\/button>/);
+  assert.equal(drawWait('failed', { card: 'none', height: 0 }), '');
+});
+
+function browser({ user = { username: 'evan' }, profile = null } = {}) {
+  const store = new Map();
+  const real = { window: globalThis.window, document: globalThis.document, localStorage: globalThis.localStorage };
+  const localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, v) };
+  Object.assign(globalThis, {
+    window: { outerWidth: 390, localStorage, App: { user }, Profile: { _ownCache: profile } },
+    document: { cookie: '', documentElement: { getAttribute: () => null } },
+    localStorage,
+  });
+  return () => Object.assign(globalThis, real);
+}
+
+test('what is expected comes from what is already known: nobody signed in, the Me page\'s ranking, this device\'s last visit', () => {
+  const ask = (options, before = () => {}) => {
+    const restore = browser(options);
+    try {
+      const mod = loadTsx(STANDING);
+      before(loadTsx('frontend/src/lib/kept-room.ts'));
+      return mod.standingExpected();
+    } finally { restore(); }
+  };
+  const me = (ranking, username = 'evan') => ({ profile: { username, data: { ranking } } });
+  assert.deepEqual(ask({ user: null }), { card: 'none', height: null });
+  assert.deepEqual(ask(), { card: 'unknown', height: null });
+  assert.equal(ask(me(RANKING)).card, 'card');
+  assert.equal(ask(me(EMPTY)).card, 'none');
+  assert.equal(ask(me(RANKING, 'somebody-else')).card, 'unknown', 'another person\'s page says nothing about this one');
+  assert.deepEqual(ask({}, (kept) => kept.keepRoom('standing', 318, 'card')), { card: 'card', height: 318 });
+  assert.equal(ask({}, (kept) => kept.keepRoom('standing', 0, 'none')).card, 'none');
+  assert.equal(ask(me(RANKING), (kept) => kept.keepRoom('standing', 0, 'none')).card, 'card', 'a place taken since');
+});
+
+test('a refusal draws no card, no answer is a failure, and neither a failed refresh nor a live one takes the card away', async () => {
+  const restore = browser();
+  const realFetch = globalThis.fetch;
+  try {
+    const { MyStanding, myStandingStore } = loadTsx(STANDING);
+    const { keptRoom } = loadTsx('frontend/src/lib/kept-room.ts');
+    const status = () => myStandingStore.get().status;
+    const answer = (code, ranking) => {
+      globalThis.fetch = async (url) => {
+        if (code === 0) throw new TypeError('Failed to fetch');
+        return { ok: code < 400, status: code, json: async () => ({ success: true, data: /ranking/.test(url) ? ranking : [] }) };
+      };
+    };
+    answer(0);
+    await MyStanding.load();
+    assert.equal(status(), 'failed');
+    const again = MyStanding.load();
+    assert.equal(status(), 'loading', 'trying again waits again');
+    await again;
+    answer(500);
+    // The live re-read of an open tab (#7803) can overtake the first one.
+    void MyStanding.load();
+    await MyStanding.load({ quiet: true });
+    assert.equal(status(), 'failed', 'and is then the one that ends the wait');
+    answer(401);
+    await MyStanding.load();
+    assert.equal(status(), 'none');
+    answer(200, EMPTY);
+    await MyStanding.load();
+    assert.equal(status(), 'ready');
+    assert.deepEqual(keptRoom('standing'), { height: 0, as: 'none' }, 'the next visit holds no room');
+    answer(200, RANKING);
+    await MyStanding.load();
+    answer(0);
+    await MyStanding.load();
+    assert.equal(status(), 'ready');
+    assert.equal(myStandingStore.get().ranking.rank, 3, 'a refresh with no answer leaves the card');
+    // The app's limit on a read covers /api/ alone, so this one brings its own.
+    assert.match(read(STANDING), /await fetchWithin\(\(input, init\) => fetch\(input, init\), path, \{ credentials: 'same-origin' \}, READ_TIMEOUT_MS\);/);
+  } finally {
+    globalThis.fetch = realFetch;
+    restore();
+  }
+});
+
+// ── The height a placeholder takes ────────────────────────────────────
+//
+// The heights a loading placeholder takes from the last time this device drew
+// the part (frontend/src/lib/kept-room.ts): kept per part, window width and
+// text size, for the session that drew it, and never more than a height and a
+// word for what was drawn.
+{
+  const real = { window: globalThis.window, document: globalThis.document };
+  test.afterEach(() => Object.assign(globalThis, real));
+
+  const session = (letter) => `__Host-usernode_api_scope=${letter.repeat(64)}`;
+
+  function device({ width = 390, textSize = null, full = false } = {}) {
+    const store = new Map();
+    globalThis.window = {
+      // Asked while drawing: `innerWidth` would lay the page out first.
+      get innerWidth() { throw new Error('forces a layout'); },
+      outerWidth: width,
+      localStorage: {
+        getItem: (key) => (store.has(key) ? store.get(key) : null),
+        setItem: (key, value) => { if (full) throw new Error('QuotaExceededError'); store.set(key, value); },
+      },
+    };
+    globalThis.document = {
+      cookie: session('a'),
+      documentElement: { getAttribute: () => textSize },
+    };
+    return { store, ...loadTsx('frontend/src/lib/kept-room.ts') };
+  }
+
+  test('a part is as tall as it was last drawn at this width, and only its word is known at another', () => {
+    const { keepRoom, keptRoom } = device();
+    assert.equal(keptRoom('strip'), null, 'never drawn here');
+    keepRoom('strip', 74, 'folded:5');
+    assert.deepEqual(keptRoom('strip'), { height: 74, as: 'folded:5' });
+    assert.equal(keptRoom('strip-two'), null, 'another part, whose name starts the same');
+    keepRoom('strip', 381, 'tiles:5');
+    assert.deepEqual(keptRoom('strip'), { height: 381, as: 'tiles:5' }, 'the newest replaces it');
+    globalThis.window.outerWidth = 1280;
+    assert.deepEqual(keptRoom('strip'), { height: null, as: 'tiles:5' });
+    keepRoom('strip', 314, 'tiles:5');
+    assert.equal(keptRoom('strip').height, 314);
+    globalThis.window.outerWidth = 390;
+    assert.equal(keptRoom('strip').height, 381, 'the other width is untouched');
+    globalThis.document.documentElement.getAttribute = () => 'large';
+    assert.equal(keptRoom('strip').height, null, 'another text size is another height');
+  });
+
+  test('another session on this device starts with nothing kept', () => {
+    const { keepRoom, keptRoom, KEPT_ROOM_KEY, store } = device();
+    keepRoom('standing', 0, 'none');
+    globalThis.document.cookie = session('b');
+    assert.equal(keptRoom('standing'), null);
+    keepRoom('standing', 318, 'card');
+    assert.deepEqual(Object.values(JSON.parse(store.get(KEPT_ROOM_KEY)).rooms), [[318, 'card']], 'and the first one\'s is gone');
+  });
+
+  test('it is bounded, and a full or broken store only costs the height', () => {
+    const { keepRoom, keptRoom, KEPT_ROOM_KEY, KEPT_ROOM_MAX, store } = device();
+    for (let i = 0; i < KEPT_ROOM_MAX + 5; i += 1) keepRoom(`part-${i}`, i + 1, 'x');
+    assert.equal(Object.keys(JSON.parse(store.get(KEPT_ROOM_KEY)).rooms).length, KEPT_ROOM_MAX);
+    assert.equal(keptRoom('part-0'), null, 'the oldest went first');
+    assert.equal(keptRoom(`part-${KEPT_ROOM_MAX + 4}`).height, KEPT_ROOM_MAX + 5);
+    store.set(KEPT_ROOM_KEY, '{not json');
+    assert.equal(keptRoom('part-9'), null);
+    const refused = device({ full: true });
+    assert.doesNotThrow(() => refused.keepRoom('strip', 74, 'folded:5'));
+    assert.equal(refused.keptRoom('strip'), null);
+  });
+
+  test('with no window (the prerender) nothing is known', () => {
+    const { keepRoom, keptRoom } = device();
+    globalThis.window = undefined;
+    assert.equal(keptRoom('strip'), null);
+    assert.doesNotThrow(() => keepRoom('strip', 74, 'folded:5'));
+  });
+}

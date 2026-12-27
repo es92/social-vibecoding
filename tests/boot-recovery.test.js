@@ -4,7 +4,9 @@
 // cleanup are all pure or window-driven, so the whole module runs here with a
 // stub window and document and no browser. The service worker's half of the
 // contract (a `fresh-shell` navigation is bypassed) is pinned in
-// tests/pwa-sw-classify.test.js.
+// tests/pwa-sw-classify.test.js. One case runs the built shell in Chromium;
+// it is skipped, with the reason, where Chromium cannot launch or the shell
+// has not been built (npm run ensure:shell).
 //
 // Run with: node --test tests/boot-recovery.test.js
 
@@ -256,6 +258,99 @@ test('a screen shown empty for a moment (one being opened) is looked at again an
   assert.equal(f.storage.values[KEY], undefined, 'nothing remembered, so a real blank later still gets its fresh copy');
 });
 
+test('an app view empty while its project is read is looked at again, not replaced', () => {
+  // 26 Dec 2026: #general's address opens Homeroom's Hub after the Messages
+  // screen. The Hub draws once the project and then its board are read; both
+  // looks fell in that time, and the page was replaced and came back on the
+  // Workshop.
+  const { installBootRecovery } = bootModule();
+  let shown = [screen({ id: 'app-view' })];
+  const f = fixture({
+    doc: { querySelectorAll: () => shown },
+    window: { App: { _appLoad: { slug: 'staging-demo-app' } }, AppView: { _devDataInflight: null } },
+  });
+  installBootRecovery(f.window);
+  for (let look = 0; look < 3; look += 1) f.timers[look].fn();
+  f.window.App._appLoad = null;
+  f.window.AppView._devDataInflight = Promise.resolve();
+  for (let look = 3; look < 6; look += 1) f.timers[look].fn();
+  assert.equal(f.timers.length, 7, 'every look schedules the next one');
+  assert.equal(f.timers[6].ms, 1500);
+  assert.equal(f.replaced.length, 0);
+  assert.equal(f.window.__unBoot.errors.length, 0, 'nothing recorded');
+
+  f.window.AppView._devDataInflight = null;
+  shown = [screen({ id: 'app-view', text: 'Hub' })];
+  f.timers[6].fn();
+  assert.equal(f.timers.length, 7, 'drawn: no further look');
+  assert.equal(f.replaced.length, 0);
+  assert.equal(f.storage.values[KEY], undefined, 'a real blank later still gets its fresh copy');
+});
+
+test('an app view still empty after its project\'s reads have ended is replaced after two looks', () => {
+  const { installBootRecovery } = bootModule();
+  const f = fixture({
+    screens: [screen({ id: 'app-view' })],
+    window: { App: { _appLoad: { slug: 'staging-demo-app' } }, AppView: { _devDataInflight: null } },
+  });
+  installBootRecovery(f.window);
+  f.timers[0].fn();
+  f.window.App._appLoad = null;
+  f.timers[1].fn();
+  assert.equal(f.replaced.length, 0, 'the look during the read does not count as the first one');
+  f.timers[2].fn();
+  assert.equal(f.replaced.length, 1);
+  assert.equal(JSON.parse(f.storage.values[KEY]).reason, 'empty-screen');
+});
+
+test('a project read that never ends does not switch the recovery off: replaced after 30 s of waiting', () => {
+  const { installBootRecovery } = bootModule();
+  const f = fixture({
+    screens: [screen({ id: 'app-view' })],
+    window: { App: { _appLoad: { slug: 'staging-demo-app' } }, AppView: { _devDataInflight: null } },
+  });
+  installBootRecovery(f.window);
+  let waited = 0;
+  for (let look = 0; look < 100 && !f.replaced.length; look += 1) {
+    waited += f.timers[look].ms;
+    f.timers[look].fn();
+  }
+  assert.equal(f.replaced.length, 1);
+  assert.equal(waited, 4000 + 30_000 + 1500, 'the start-up look, the wait for the two reads, the second look');
+  assert.equal(JSON.parse(f.storage.values[KEY]).reason, 'empty-screen');
+});
+
+test('a read on its way excuses an empty screen only, not a shell that never came up', () => {
+  // Nothing shown, code that never loaded, a page React never took over: as
+  // before, replaced at the second look, whatever is being read.
+  const { installBootRecovery } = bootModule();
+  const reading = { _devDataInflight: Promise.resolve() };
+  const notStarted = {
+    'no-screen': { screens: [], window: { App: { _appLoad: { slug: 'staging-demo-app' } }, AppView: reading } },
+    'no-app': { window: { App: undefined, AppView: reading } },
+    'not-hydrated': { doc: { body: {} }, window: { App: { _appLoad: { slug: 'staging-demo-app' } }, AppView: reading } },
+  };
+  for (const [reason, stubs] of Object.entries(notStarted)) {
+    const f = fixture(stubs);
+    installBootRecovery(f.window);
+    f.timers[0].fn();
+    f.timers[1].fn();
+    assert.equal(f.replaced.length, 1, reason);
+    assert.equal(JSON.parse(f.storage.values[KEY]).reason, reason);
+  }
+});
+
+test('the two reads the recovery waits for keep their names and are cleared when they end', () => {
+  // Read by name from the module: set before the read is waited for, cleared
+  // whichever way it ends.
+  const app = read('public/js/app.js');
+  assert.match(app, /App\._appLoad = load;[\s\S]*?try \{[\s\S]*?await load\.promise;[\s\S]*?\} finally \{\s*if \(App\._appLoad === load\) App\._appLoad = null;/);
+  const view = read('public/js/app-view.js');
+  assert.match(view, /const clear = \(\) => \{\s*if \(AppView\._devDataInflight === run\) \{\s*AppView\._devDataInflight = null;/);
+  assert.match(view, /\(ok\) => \{ clear\(\); return ok; \},\s*\(err\) => \{ clear\(\); throw err; \}/);
+  assert.match(view, /AppView\._devDataInflight = run;/);
+});
+
 test('an empty screen under its loading placeholder is waited for, and only a blank one after it is replaced', () => {
   // A link's page on a slow connection: its first reads take longer than
   // both looks, and the reload threw away what had arrived.
@@ -274,6 +369,37 @@ test('an empty screen under its loading placeholder is waited for, and only a bl
   assert.equal(f.replaced.length, 0, 'off, and blank at the first look');
   f.timers[6].fn();
   assert.equal(f.replaced.length, 1, 'still blank a moment later: a shell that never came up');
+});
+
+test('a placeholder that goes while its project is still being read does not end the wait', () => {
+  // The two waits meet on a link's page: its placeholder comes off (its own
+  // limit is 20 s) with the project's reads still running. It is replaced only
+  // when nothing is left to wait for and it is still empty.
+  const { installBootRecovery } = bootModule();
+  let placeholder = true;
+  const f = fixture({
+    screens: [screen({ id: 'app-view' })],
+    doc: { documentElement: { hasAttribute: (name) => name === 'data-page-placeholder' && placeholder } },
+    window: { App: { _appLoad: { slug: 'staging-demo-app' } }, AppView: { _devDataInflight: null } },
+  });
+  installBootRecovery(f.window);
+  let look = 0;
+  const looks = (n) => { for (let i = 0; i < n; i += 1) { f.timers[look].fn(); look += 1; } };
+  looks(3);
+  assert.equal(f.replaced.length, 0, 'the placeholder is up');
+  placeholder = false;
+  looks(3);
+  assert.equal(f.replaced.length, 0, 'the placeholder is off, the project is still being read');
+  f.window.App._appLoad = null;
+  f.window.AppView._devDataInflight = Promise.resolve();
+  looks(3);
+  assert.equal(f.replaced.length, 0, 'its board is still being read');
+  f.window.AppView._devDataInflight = null;
+  looks(1);
+  assert.equal(f.replaced.length, 0, 'everything has ended: blank at the first look');
+  looks(1);
+  assert.equal(f.replaced.length, 1, 'and still blank at the second');
+  assert.equal(JSON.parse(f.storage.values[KEY]).reason, 'empty-screen');
 });
 
 test('a healthy shell is checked and left alone', () => {
@@ -363,4 +489,59 @@ test('boot-recovery records and warns, never console.error', () => {
     .replace(/^\s*\/\/.*$/gm, '');
   assert.doesNotMatch(source, /console\.error\s*\(/);
   assert.match(source, /console\.warn\s*\(/);
+});
+
+// ── In the built shell ─────────────────────────────────────────────────
+
+test('a project whose reads outlast both looks opens where its link led, in the same page', { timeout: 60_000 }, async (t) => {
+  // As #general's address does: a page that is up opens a project's
+  // Discussion (App.openDiscussionInHub), and the project's reads are slow.
+  // Replaced, the page came back at the project's bare address, which opens
+  // its Workshop.
+  const { launch, server, shellBuilt, until } = require('./lib/fixture-shell');
+  if (!shellBuilt()) { t.skip('the shell is not built (npm run ensure:shell)'); return; }
+  const { browser, skip } = await launch();
+  if (skip) { t.skip(skip); return; }
+  const sockets = [];
+  const { srv, wss } = server(new Map(), sockets, []);
+  await new Promise((resolve) => srv.listen(0, '127.0.0.1', resolve));
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' });
+    const page = await ctx.newPage();
+    // The project's own read, then its board's: each held until let go.
+    const gate = () => { const g = { reads: 0 }; g.open = new Promise((resolve) => { g.release = resolve; }); return g; };
+    const record = gate();
+    const board = gate();
+    await page.route((url) => url.pathname.startsWith('/api/apps/alpha'), async (route) => {
+      const held = new URL(route.request().url()).pathname === '/api/apps/alpha' ? record : board;
+      held.reads += 1;
+      await held.open;
+      await route.continue();
+    });
+    const documents = [];
+    page.on('request', (request) => { if (request.isNavigationRequest() && request.frame() === page.mainFrame()) documents.push(request.url()); });
+    await page.goto(`http://127.0.0.1:${srv.address().port}/?demo=1`, { waitUntil: 'load' });
+    const loadedAt = Date.now();
+    const sinceLoad = (ms) => page.waitForTimeout(Math.max(0, ms - (Date.now() - loadedAt)));
+    await page.waitForFunction(() => window.App?.openDiscussionInHub && window.App.user);
+    await page.evaluate(() => window.App.openDiscussionInHub('alpha', null));
+
+    // The looks are 4 s after the load and every 1.5 s from there: the first
+    // falls in the project's own read, the next two in the board's.
+    await until(() => record.reads > 0, 'the project is asked for');
+    await sinceLoad(4700);
+    record.release();
+    await until(() => board.reads > 0, 'its board is asked for');
+    await sinceLoad(7700);
+    assert.equal(documents.length, 1, `the page was not replaced: ${documents.join(' ')}`);
+
+    board.release();
+    await page.waitForSelector('#app-view .dev-ws[data-ws-tab="status"][data-ws-slug="alpha"]', { timeout: 20_000 });
+    assert.equal(documents.length, 1);
+  } finally {
+    await browser.close();
+    for (const s of sockets) s.ws.terminate();
+    wss.close();
+    await new Promise((resolve) => srv.close(resolve));
+  }
 });

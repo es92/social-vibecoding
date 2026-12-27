@@ -105,8 +105,10 @@ test('every #app-content mount point declares its surface', () => {
   // shell's own screen while the Homeroom bot builds a first version) and
   // its screenshot state; and since N6, that screen updated in place on its
   // recheck (_repaintFirstVersion), which owns the host as the branch does.
-  assert.equal(platformCalls.length, 7,
-    `expected 7 platform-surface call sites, found ${platformCalls.length}`);
+  // startNextProject too: from a running app straight to another project, the
+  // project's loading frame takes the host before renderDevView does.
+  assert.equal(platformCalls.length, 8,
+    `expected 8 platform-surface call sites, found ${platformCalls.length}`);
 });
 
 test('the keep/adopt early-exit still asserts the app surface', () => {

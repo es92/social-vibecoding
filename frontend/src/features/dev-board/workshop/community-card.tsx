@@ -91,6 +91,7 @@ import { RichMessage, useMessages } from '../../../lib/i18n/react';
 import { listText, t as translate } from '../../../lib/i18n/runtime';
 import { offerJoin, registerJoinAnchor } from '../../../lib/join-required';
 import { AppIconContent, appIconKind } from '../../apps/app-card-view';
+import { primeAsks } from '../../notify-ask/ask-state';
 import { askToVerifyForPublic, identityNeededHere } from '../../auth/verify-identity';
 import { invitedByLine, joinByInvite, useInviteOffer, type InviteJoin, type InviteOffer } from './invite-offer';
 import { hubShot, hubShotPayload } from './hub-shot';
@@ -570,6 +571,11 @@ export function communityInflight(slug: string): boolean {
   return !!slug && inflight.has(slug);
 }
 
+/** Whether `slug`'s record was asked for and could not be read, with none known from before. */
+export function communityFailed(slug: string): boolean {
+  return !!slug && answeredAt.has(slug) && !communities.has(slug) && !inflight.has(slug);
+}
+
 /**
  * ONE DRAW, NOT TWO (onboarding run two, 12 Oct 2026, iPhone 17 Safari): the
  * hub drew once with the board's data, "For you · Nothing more to vote on ·
@@ -608,6 +614,10 @@ export function useCommunity(slug: string): CommunityPayload | null {
     listeners.add(bump);
     return () => { listeners.delete(bump); };
   }, []);
+  // Just ahead of the record the hub is drawn with: what decides whether the
+  // hub has its notification card, so both are known when it is drawn
+  // (../../notify-ask/community-ask.tsx).
+  useLayoutEffect(() => { if (slug) void primeAsks(); }, [slug]);
   // Before the first paint, so a hub with no record yet draws its skeleton
   // rather than a draft of itself (ONE DRAW, NOT TWO, communityPending).
   useLayoutEffect(() => {

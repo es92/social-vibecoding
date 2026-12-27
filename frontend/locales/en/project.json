@@ -6303,6 +6303,10 @@
     "text": "This project has no #{{handle}} channel.",
     "description": "Shown on a project's page when a link names a topic channel the project does not have. {{handle}} is the channel's short name, shown after #."
   },
+  "discussion.topic.failed": {
+    "text": "Couldn’t load this channel.",
+    "description": "Shown in place of a topic’s channel (a lasting conversation about one part of a project) when the project’s record could not be read, for example with no connection. A Try again button stands under it."
+  },
   "discussion.topic.mergedInto": {
     "text": "#{{handle}} was merged into #{{into}}. Its history stays here to read.",
     "description": "Notice under a topic channel that was merged into another, in place of the message box. {{handle}} is this channel's short name and {{into}} the one it joined, each shown after #."

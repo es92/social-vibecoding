@@ -23,7 +23,9 @@
 //     three nor the foot, and shows its last row above the foot;
 //   - in a tall window nothing scrolls, the foot rests 8px off the window's
 //     bottom edge (and a reported home indicator pushes it down by its
-//     inset), and Settings shares You's line.
+//     inset), and Settings shares You's line;
+//   - the empty rows drawn until the list is read (27 Dec 2026) stand where
+//     the real ones land, open and folded.
 //
 // Skipped (with the reason) where Chromium cannot launch.
 //
@@ -47,9 +49,11 @@ async function launch() {
   }
 }
 
+const prerendered = () => renderComponent('frontend/src/features/nav/tab-bar.tsx', 'PlatformTabs', {});
+
 /** The sidebar as the prerender draws it, then with its rows: five pinned, six recent. */
 function sidebar() {
-  const bar = renderComponent('frontend/src/features/nav/tab-bar.tsx', 'PlatformTabs', {});
+  const bar = prerendered();
   const rows = (slugs) => {
     const html = renderComponent('frontend/src/features/nav/rail-communities.tsx', 'RailCommunities', { shown: slugs });
     return html.slice(html.indexOf('<div class="platform-rail-row"'), html.lastIndexOf('</div>'));
@@ -81,7 +85,8 @@ const SHAPES = [
 test('the sidebar\'s foot stays on screen at a short height, and its middle scrolls', async (t) => {
   const { browser, skip } = await launch();
   if (skip) { t.skip(skip); return; }
-  const nav = sidebar();
+  const filled = sidebar();
+  const empty = prerendered();
   const server = http.createServer((req, res) => {
     const url = req.url.split('?')[0];
     if (url === '/app.css') {
@@ -89,11 +94,16 @@ test('the sidebar\'s foot stays on screen at a short height, and its middle scro
       res.end(APP_CSS);
       return;
     }
-    const folded = url === '/folded';
+    const folded = url === '/folded' || url === '/wait-folded';
+    // The document before the bundle runs, on a device that keeps both lists
+    // (the head script's marks), and at the widths where it starts as a strip.
+    const wait = url.startsWith('/wait');
+    const nav = wait ? empty : filled;
+    const root = wait ? ` data-rail-wait="pins recents" style="--rail-wait-pins:5;--rail-wait-recents:6"${url === '/wait-cold' ? ' data-page-placeholder-cold' : ''}` : '';
     res.setHeader('Content-Type', 'text/html');
-    // `.hidden` is Tailwind's, which this page does not load.
-    res.end(`<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1">
-      <link rel="stylesheet" href="/app.css"><style>.hidden{display:none!important}</style></head>
+    // `.hidden` and the box sizing are Tailwind's, which this page does not load.
+    res.end(`<!doctype html><html${root}><head><meta name="viewport" content="width=device-width, initial-scale=1">
+      <link rel="stylesheet" href="/app.css"><style>.hidden{display:none!important}*,::before,::after{box-sizing:border-box}</style></head>
       <body style="margin:0">${folded ? nav.replace('class="platform-tabs"', 'class="platform-tabs platform-tabs-folded"') : nav}</body></html>`);
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -147,6 +157,42 @@ test('the sidebar\'s foot stays on screen at a short height, and its middle scro
             'scrolling the middle moves neither the top nor the foot');
           assert.ok(end.last.bottom <= end.middle.bottom + 1 && end.last.top >= end.middle.top,
             `the last row (${end.last.top}–${end.last.bottom}) is in view in the middle (${end.middle.top}–${end.middle.bottom})`);
+        } finally {
+          await context.close();
+        }
+      });
+    }
+
+    for (const [name, width, held, real] of [
+      ['open', 1280, 'wait-open', 'open'],
+      ['folded', 890, 'wait-folded', 'folded'],
+      ['a strip before app.js has folded it', 890, 'wait-cold', 'folded'],
+    ]) {
+      await t.test(`the empty rows stand where the rows land: ${name}`, async () => {
+        const context = await browser.newContext({ viewport: { width, height: 1000 } });
+        const page = await context.newPage();
+        try {
+          await page.goto(`${base}/${real}`);
+          const rows = await page.evaluate(() => ({
+            tiles: [...document.querySelectorAll('.platform-rail-tile')].map((el) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }),
+            height: document.querySelector('.platform-rail-scroll').scrollHeight,
+          }));
+          assert.equal(rows.tiles.length, 11);
+          await page.goto(`${base}/${held}`);
+          const wait = await page.evaluate(() => {
+            const tiles = [];
+            for (const el of document.querySelectorAll('.platform-rail-wait')) {
+              const box = el.getBoundingClientRect();
+              const tile = getComputedStyle(el, '::before');
+              const at = [box.left + parseFloat(tile.left), box.top + parseFloat(tile.top)];
+              const size = [parseFloat(tile.width), parseFloat(tile.height)];
+              // The tile itself, then its shadows down to the element's end.
+              const steps = [0, ...[...tile.boxShadow.matchAll(/ 0px (\d+)px 0px 0px/g)].map((m) => Number(m[1]))];
+              for (const y of steps) if (at[1] + y < box.bottom) tiles.push([at[0], at[1] + y, ...size]);
+            }
+            return { tiles, height: document.querySelector('.platform-rail-scroll').scrollHeight };
+          });
+          assert.deepEqual(wait, rows);
         } finally {
           await context.close();
         }

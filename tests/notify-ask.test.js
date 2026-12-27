@@ -9,6 +9,7 @@
 //   3. /get-app, where the computer's code to scan sends a phone.
 //   4. The card renders nothing until its effect has read the answers, so
 //      nothing of it is in the prerendered shell.
+//      On a hub it is drawn with the page or left out of it (4b).
 //   5. Members are told when a project they joined while it was made opens
 //      (services/project-opened.js), and the email that stands in for a
 //      push: project_opened. The vote digest is not emailed (#5794).
@@ -23,6 +24,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { loadTsx, renderToHtml, createElement } = require('./lib/render-tsx');
+const { hookRunner } = require('./lib/hook-runner');
 
 const ROOT = path.join(__dirname, '..');
 const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
@@ -332,6 +334,218 @@ test('only a real refusal draws the off line, and every tap settles', () => {
 
   assert.ok(ask.indexOf('await askOs()') < ask.indexOf("recordAsk('app', moment, 'yes')"),
     'the answer is read before it is recorded');
+});
+
+// ── 4b. A card drawn with the page around it ────────────────────────────
+//
+// On a project's hub the card stands between the banner and everything else.
+// It was asked for once the hub was drawn and pushed the rest down half a
+// second later (166px on a phone). What decides it is read beside the
+// project's record now, and an answer that is late leaves the card out.
+
+const ASK_STATE = 'frontend/src/features/notify-ask/ask-state.ts';
+const NO_ANSWERS = { asks: [], phone: false, email: true };
+const STORES = { ios: 'https://apps.apple.com/app/id1', android: null };
+const settle = () => new Promise((resolve) => { setTimeout(resolve, 5); });
+
+/** ask-state.ts over a made-up window and network. `answer(url, init)` returns a body, or null for a failure. */
+async function withAskPage({ answer, win = {} }, run) {
+  const had = Object.prototype.hasOwnProperty.call(globalThis, 'window');
+  const prior = {
+    window: globalThis.window, fetch: globalThis.fetch, warn: console.warn,
+    raf: globalThis.requestAnimationFrame, caf: globalThis.cancelAnimationFrame,
+  };
+  const calls = [];
+  // A frame comes when the test says so (paint): what waits for it then runs.
+  let waiting = new Map();
+  let frames = 0;
+  globalThis.requestAnimationFrame = (fn) => { frames += 1; waiting.set(frames, fn); return frames; };
+  globalThis.cancelAnimationFrame = (id) => { waiting.delete(id); };
+  const paint = () => { const due = waiting; waiting = new Map(); for (const fn of due.values()) fn(); };
+  globalThis.window = { App: { user: { id: 7 } }, ...win };
+  globalThis.fetch = async (url, init = {}) => {
+    calls.push({ url, method: init.method || 'GET', priority: init.priority });
+    const body = await answer(url, init);
+    return { ok: body !== null, async json() { return body; } };
+  };
+  console.warn = () => {};
+  try {
+    await run(loadTsx(ASK_STATE), calls, paint);
+  } finally {
+    globalThis.fetch = prior.fetch;
+    globalThis.requestAnimationFrame = prior.raf;
+    globalThis.cancelAnimationFrame = prior.caf;
+    console.warn = prior.warn;
+    if (had) globalThis.window = prior.window; else delete globalThis.window;
+  }
+}
+
+const answers = (url) => (url === '/api/public/mobile-app' ? STORES : NO_ANSWERS);
+
+test('what decides the hub\'s card is read ahead: once, at a low priority, and for nobody signed out', async () => {
+  await withAskPage({ answer: answers }, async (state, calls) => {
+    assert.equal(state.planAskNow('community'), null, 'nothing read yet: nothing to draw from');
+    state.primeAsks();
+    assert.equal(state.planAskNow('community'), null, 'on their way is not read');
+    await settle();
+    assert.deepEqual(calls.map((c) => [c.url, c.priority]).sort(),
+      [['/api/me/notification-asks', 'low'], ['/api/public/mobile-app', 'low']],
+      'two reads, behind the page\'s own when a browser has to choose');
+    assert.deepEqual(state.planAskNow('community').plan, { show: 'web', email: false }, 'read: the plan is there at once');
+    state.primeAsks();
+    await settle();
+    assert.equal(calls.length, 2, 'read once per page');
+    globalThis.window.App.user = { id: 8 };
+    assert.equal(state.planAskNow('community'), null, 'another account is not drawn from the first one\'s answers');
+  });
+  await withAskPage({ answer: answers, win: { App: { user: null } } }, async (state, calls) => {
+    state.primeAsks();
+    await settle();
+    assert.deepEqual(calls, [], 'signed out there is nothing to read');
+  });
+});
+
+test('a read that failed draws no card, and is made again next time', async () => {
+  let down = true;
+  await withAskPage({ answer: (url) => (down ? null : answers(url)) }, async (state) => {
+    state.primeAsks();
+    await settle();
+    assert.equal(state.planAskNow('community'), null);
+    down = false;
+    state.primeAsks();
+    await settle();
+    assert.equal(state.planAskNow('community').plan.show, 'web', 'neither failure was kept');
+  });
+});
+
+test('a Not now holds on this page from the tap, whatever becomes of its request', async () => {
+  await withAskPage({ answer: (url, init) => (init.method === 'POST' ? null : answers(url)) }, async (state) => {
+    state.primeAsks();
+    await settle();
+    const said = state.recordAsk('web', 'community', 'not_now');
+    assert.equal(state.planAskNow('community').plan.show, null, 'before the server has answered');
+    await said;
+    assert.equal(state.planAskNow('community').plan.show, null, 'and when it never recorded it');
+    assert.equal((await state.planAsk('community')).plan.show, null);
+  });
+});
+
+test('in the app the phone\'s permission is read ahead, and an old reading is not used', async () => {
+  let permission = 'undetermined';
+  const win = {
+    usernode: { isNative: true },
+    NativeChrome: { notifyAskPermission: async () => ({ isNative: true, permission, canRequest: true }) },
+  };
+  const now = Date.now;
+  try {
+    await withAskPage({ answer: answers, win }, async (state, calls) => {
+      state.primeAsks();
+      await settle();
+      assert.equal(state.planAskNow('community').plan.show, 'app');
+      assert.deepEqual(calls.map((c) => c.url), ['/api/me/notification-asks'], 'no store links in the app');
+      const at = now();
+      Date.now = () => at + state.PHONE_FRESH_MS + 1000;
+      assert.equal(state.planAskNow('community'), null, 'it can have been changed since');
+      permission = 'granted';
+      state.primeAsks();
+      await settle();
+      assert.equal(state.planAskNow('community').plan.show, null, 'read again, and allowed: nothing to ask');
+    });
+  } finally {
+    Date.now = now;
+  }
+});
+
+/** NotifyAsk's own renders and effects, over a given ask-state. */
+function askCard(state, props) {
+  const runner = hookRunner();
+  const { NotifyAsk } = loadTsx('frontend/src/features/notify-ask/notify-ask.tsx', {
+    stubs: {
+      react: { ...runner.React, useLayoutEffect: runner.React.useEffect },
+      './ask-state': state,
+      '../../lib/i18n/react': { useMessages: () => (id) => id },
+    },
+  });
+  runner.render(NotifyAsk, props);
+  return { drawn: () => !!runner.result, unmount: () => runner.unmount() };
+}
+
+test('withPage: in the page\'s first frame, or not in that page at all', async () => {
+  let land;
+  const held = new Promise((resolve) => { land = resolve; });
+  await withAskPage({ answer: async (url) => { await held; return answers(url); } }, async (state, calls, paint) => {
+    state.primeAsks();
+    const late = askCard(state, { moment: 'community', withPage: true });
+    assert.equal(late.drawn(), false, 'the answers are not in: the page is drawn without it');
+    paint();
+    land();
+    await settle();
+    assert.equal(late.drawn(), false, 'and it does not come into the page afterwards');
+    late.unmount();
+    const next = askCard(state, { moment: 'community', withPage: true });
+    assert.equal(next.drawn(), true, 'the next draw has it from the start');
+    next.unmount();
+  });
+});
+
+test('withPage: an answer that comes before the first frame is on screen is in that frame', async () => {
+  let land;
+  const held = new Promise((resolve) => { land = resolve; });
+  await withAskPage({ answer: async (url) => { await held; return answers(url); } }, async (state, calls, paint) => {
+    state.primeAsks();
+    const card = askCard(state, { moment: 'community', withPage: true });
+    assert.equal(card.drawn(), false);
+    land();
+    await settle();
+    assert.equal(card.drawn(), true, 'nothing of the page has been seen yet');
+    paint();
+    assert.equal(card.drawn(), true, 'and the frame itself takes nothing away');
+    assert.equal(calls.length, 2, 'each answer read once');
+    card.unmount();
+  });
+  // Left before its first frame: nothing is drawn, and the moment is free for the next page.
+  await withAskPage({ answer: answers }, async (state) => {
+    const gone = askCard(state, { moment: 'community', withPage: true });
+    gone.unmount();
+    await settle();
+    assert.equal(gone.drawn(), false);
+    const next = askCard(state, { moment: 'community', withPage: true });
+    assert.equal(next.drawn(), true);
+    next.unmount();
+  });
+});
+
+test('without withPage a card still comes when its answers do, and at once when they are in hand', async () => {
+  await withAskPage({ answer: answers }, async (state) => {
+    const first = askCard(state, { moment: 'reply' });
+    assert.equal(first.drawn(), false);
+    await settle();
+    assert.equal(first.drawn(), true, 'after a message sent: it comes when it is known');
+    first.unmount();
+    const second = askCard(state, { moment: 'invite_sent' });
+    assert.equal(second.drawn(), true, 'a later moment on the same page needs no read');
+    second.unmount();
+  });
+});
+
+test('what decides the hub\'s card is read just ahead of the hub\'s record, and the card taken only with the page', () => {
+  assert.match(read('frontend', 'src', 'features', 'notify-ask', 'community-ask.tsx'), /<NotifyAsk moment="community"[^>]* withPage \/>/);
+  const card = read('frontend', 'src', 'features', 'dev-board', 'workshop', 'community-card.tsx');
+  const hook = card.slice(card.indexOf('export function useCommunity('), card.indexOf('export const HERO_FACES'));
+  const record = hook.indexOf('void reloadCommunity(slug);');
+  const ask = hook.indexOf('useLayoutEffect(() => { if (slug) void primeAsks(); }, [slug]);');
+  assert.ok(ask > 0 && record > ask, 'sent after it, they came back just after the hub was drawn');
+  // And a step earlier, once the board's reads are in: on a phone the record
+  // is asked for as the page is drawn from them, and the hub when it lands.
+  const view = read('public', 'js', 'app-view.js');
+  const load = view.slice(view.indexOf('async _fetchDevData('));
+  const reads = load.indexOf("want('categories') ? AppView._loadAppCategories(pager) : KEEP,");
+  const prime = load.indexOf('if (phased) window.UsernodeReact?.notifyAsk?.prime?.();');
+  const drawn = load.indexOf('const [ghRes, issuesRes, promotedRes, orderRes] = results.map(');
+  assert.ok(reads > 0 && prime > reads && drawn > prime, 'after those reads, before the page is drawn from them');
+  const { primeAsks } = loadTsx(ASK_STATE);
+  assert.equal(typeof primeAsks, 'function');
+  assert.match(read('frontend', 'src', 'features', 'notify-ask', 'suggestion-ask.tsx'), /notifyAsk = \{[^}]*prime: primeAsks \}/);
 });
 
 test('a small group is 2 to 8 people in a private project', () => {

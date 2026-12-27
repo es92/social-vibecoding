@@ -199,7 +199,7 @@ function placeholderAt(address, { session = saved({}), cookie = `usernode_api_sc
   const timers = [];
   const store = { 'usernode.session.v1': session, ...kept };
   const heard = {};
-  const window = { innerWidth: width, addEventListener: (type, fn) => { heard[type] = fn; } };
+  const window = { innerWidth: width, outerWidth: width, addEventListener: (type, fn) => { heard[type] = fn; } };
   vm.runInNewContext(src, {
     window, URLSearchParams, JSON, Map,
     location: { hash: url.hash, pathname: url.pathname, search: url.search, protocol: 'http:' },
@@ -231,11 +231,26 @@ const LINKS = [
   ['/app/alpha/dev/governance/4', 'thread', 'app-view'],
   ['/app/alpha/dev/hub', 'hub', 'app-view'],
   ['/#apps/alpha', 'hub', 'app-view'],
+  // A project's Discussion is on its Hub; its other channels are its topics.
+  ['/app/alpha/dev/discussion', 'hub', 'app-view'],
+  ['/app/alpha/dev/c/general', 'hub', 'app-view'],
+  ['/app/alpha/dev/c/onboarding', 'topic', 'app-view'],
   ['/app/alpha/workshop', 'workshop', 'app-view'],
   ['/app/alpha/workshop?ws=status', 'hub', 'app-view'],
   ['/app/alpha', 'app', 'app-view'],
   ['/#messages', 'messages', 'messages-screen'],
   ['/#settings', 'settings', 'settings-screen'],
+  ['/#communities', 'communities', 'communities-screen'],
+  // One of Settings' pages is Settings; a project's settings are on its Hub.
+  ['/#settings/contact-privacy', 'settings', 'settings-screen'],
+  ['/app/alpha/workshop?ws=settings', 'hub', 'app-view'],
+  ['/app/alpha/workshop?ws=charter', 'charter', 'app-view'],
+  ['/#profile', 'profile', 'profile-screen'],
+  ['/#leaderboard', 'leaderboard', 'leaderboard-screen'],
+  ['/#leaderboard/topochain', 'leaderboard', 'leaderboard-screen'],
+  // Needs you, every project's and one's own.
+  ['/#needs', 'needs', 'workshop-screen'],
+  ['/app/alpha/workshop?ws=needs', 'project-needs', 'app-view'],
 ];
 
 test('an address names the placeholder of the page it opens, and the boot step keeps that one', () => {
@@ -259,8 +274,11 @@ test('an address names the placeholder of the page it opens, and the boot step k
   assert.equal(placeholderAt('/app/alpha/dev/issues/4').attrs.has('data-page-placeholder-steps'), true, 'a request has');
   // A reload comes back to the place the entry was left on.
   assert.equal(placeholderAt('/app/alpha/workshop', { state: { __unProjectTab: { slug: 'alpha', tab: 'status' } } }).page, 'hub');
+  assert.equal(placeholderAt('/app/alpha/workshop', { state: { __unProjectTab: { slug: 'alpha', tab: 'c:onboarding' } } }).page, 'topic');
   // What it has no shape for is left as it was: Home, or what the page draws.
-  for (const address of ['/', '/#communities', '/#settings/privacy', '/#messages/42', '/app/alpha/dev/sessions/4', '/app/alpha/workshop?ws=members', '/#admin']) {
+  // A Plan's address is the Hub's where a project has none, and nothing here says which.
+  for (const address of ['/', '/app/alpha/dev/c/9%20x', '/#messages/42', '/app/alpha/dev/sessions/4', '/app/alpha/workshop?ws=members', '/app/alpha/workshop?ws=plan', '/#admin',
+    '/#profile/ada', '/#leaderboard/challenge-history', '/#leaderboard/challenges/3/7']) {
     assert.equal(placeholderAt(address).page, null, `${address}: no placeholder`);
   }
 });
@@ -283,6 +301,146 @@ test('nobody signed out sees a placeholder, and no other person\'s projects are 
   const odd = { 'communityScopeList:v1': JSON.stringify({ viewer: 'ada', info: { alpha: { name: 'A"b', iconUrl: 'https://elsewhere.test/x.png' } } }) };
   assert.equal(placeholderAt(link, { kept: odd }).props.get('--page-ph-name'), '"A\\"b"', 'a name is one quoted string');
   assert.equal(placeholderAt(link, { kept: odd }).props.has('--page-ph-icon'), false, 'an icon is this site\'s own');
+});
+
+test('Communities holds as many cards as this session last saw here, and a few on a first visit', () => {
+  const cards = (kept) => {
+    const { attrs, api } = placeholderAt('/#communities', { kept: kept ? { 'usernode.first-paint.v1': JSON.stringify({ sizes: {}, communities: kept }) } : {} });
+    const held = ['pins', 'joined'].map((group) => attrs.get(`data-page-placeholder-${group}`));
+    api.drop('communities');
+    assert.deepEqual([...attrs.keys()].filter((k) => k.startsWith('data-page-placeholder')), [], 'nothing of it is left');
+    return held;
+  };
+  assert.deepEqual(cards({ scope: SCOPE, pinned: 3, joined: 1 }), ['3', '1']);
+  assert.deepEqual(cards({ scope: SCOPE, pinned: 0, joined: 40 }), ['0', '12'], 'no more than a group folds to');
+  const first = read('frontend/src/features/home/home-pins-store.ts').match(/FIRST_VISIT_HELD = \{ pinned: (\d+), joined: (\d+) \}/);
+  assert.deepEqual(cards(null), first.slice(1), 'nothing kept: what the page itself holds then');
+  assert.deepEqual(cards({ scope: 'cd'.repeat(32), pinned: 9, joined: 9 }), first.slice(1), 'kept for another session: not used');
+});
+
+test('You, Challenges and Standings hold the room their first part took here last, and say which parts there were', () => {
+  const at = (address, name, room, options = {}) => {
+    const got = placeholderAt(address, { kept: { 'usernode.kept-room.v1': JSON.stringify({ scope: SCOPE, rooms: { [`${name}|390|normal`]: room } }) }, ...options });
+    return [got.attrs.get('data-page-placeholder-part'), got.props.get('--page-ph-first') ?? null];
+  };
+  assert.deepEqual(at('/#profile', 'you', [284.5, 'figs week']), ['figs week', '284.5px'], 'a profile with nothing missing from it');
+  assert.deepEqual(at('/#profile', 'other', [1, 'x']), ['figs card week', null], 'never drawn here: a usual page');
+  assert.deepEqual(at('/#leaderboard', 'standing', [318, 'card']), ['challenges card', '318px']);
+  assert.deepEqual(at('/#leaderboard', 'standing', [0, 'none']), ['challenges', null], 'nobody without a place gets a card for one');
+  assert.deepEqual(at('/#leaderboard/topochain', 'standings-lead', [162.5, 'lead']), ['standings lead', '162.5px']);
+  assert.deepEqual(at('/#leaderboard/topochain', 'standing', [318, 'card']), ['standings', null], 'the table alone, where what is over it is not known');
+  assert.deepEqual(at('/#profile', 'you', [284.5, 'week'], { width: 1280 }), ['figs card week', null], 'kept for another width');
+  // The names the pages keep them under.
+  assert.match(read('frontend/src/features/profile/profile-view.tsx'), /useKeepRoom\(card, pending \|\| editing \? null : 'you', under\);/);
+  assert.match(read('frontend/src/features/leaderboard/my-standing.js'), /STANDING_ROOM = 'standing';/);
+  assert.match(read('frontend/src/features/leaderboard/topochain-standings.tsx'), /LEAD_ROOM = 'standings-lead';/);
+  // Your own banner stands where the sky does.
+  assert.equal(placeholderAt('/#profile', { session: saved({ banner: 'dawn' }) }).attrs.get('data-page-placeholder-part'), 'figs card week banner');
+  assert.equal(placeholderAt('/#profile', { session: saved({ banner: 'sky' }) }).attrs.get('data-page-placeholder-part'), 'figs card week');
+});
+
+test('Needs you holds a vote\'s card, or the page that says nothing waits where this person last saw that', () => {
+  const part = (address, key, value) => placeholderAt(address, { kept: { [key]: JSON.stringify(value) } }).attrs.get('data-page-placeholder-part') ?? null;
+  const all = (value) => part('/#needs', 'usernode.needs-shape.v1', value);
+  assert.equal(all({ viewer: 'ada', votes: true }), null);
+  assert.equal(all({ viewer: 'ada', votes: false }), 'empty');
+  assert.equal(all({ viewer: 'grace', votes: false }), null, 'kept for somebody else');
+  assert.ok(read('frontend/src/features/workshop/needs-shape.ts').includes("const KEY = 'usernode.needs-shape.v1';"), 'the name the page keeps it under');
+  // A project's own: no votes in any project is none in this one.
+  const one = (value) => part('/app/alpha/workshop?ws=needs', 'communityScopeList:v1', { viewer: 'ada', list: ['alpha'], info: {}, ...value });
+  assert.deepEqual([one({}), one({ votes: true }), one({ votes: false })], [null, null, 'empty']);
+});
+
+test('a topic\'s placeholder says its name, and holds the room its figures took here last', () => {
+  const at = (rooms, options = {}) => placeholderAt('/app/alpha/dev/c/Onboarding', {
+    kept: { 'usernode.kept-room.v1': JSON.stringify({ scope: options.scope || SCOPE, rooms }) }, ...options,
+  });
+  const seen = at({ 'topic-figures:alpha/onboarding|390|normal': [74, 'folded:5'] });
+  assert.equal(seen.props.get('--page-ph-topic'), '"onboarding"');
+  assert.equal(seen.props.get('--page-ph-figs'), '74px');
+  assert.equal(seen.attrs.get('data-page-placeholder-figs'), 'folded');
+  assert.ok(read('frontend/src/features/dev-board/workshop/topic-figures.tsx').includes('return `topic-figures:${slug}/${handle}`;'), 'the name the page keeps it under');
+  for (const [why, got] of [
+    ['another topic\'s', at({ 'topic-figures:alpha/design|390|normal': [74, 'folded:5'] })],
+    ['another width\'s', at({ 'topic-figures:alpha/onboarding|1280|normal': [266, 'tiles:5'] })],
+    ['another session\'s', at({ 'topic-figures:alpha/onboarding|390|normal': [74, 'folded:5'] }, { scope: 'cd'.repeat(32) })],
+  ]) assert.equal(got.attrs.has('data-page-placeholder-figs'), false, `${why}: no room held`);
+});
+
+test('the Hub\'s placeholder has a picture, its words and its apps as the project list on this device says', () => {
+  const at = (info) => {
+    const got = placeholderAt('/app/alpha/dev/hub', { kept: { 'communityScopeList:v1': JSON.stringify({ viewer: 'ada', info: { alpha: { name: 'Alpha', ...info } } }) } });
+    return { bare: got.attrs.has('data-page-placeholder-bare'), apps: got.attrs.get('data-page-placeholder-apps') ?? null, about: got.props.get('--page-ph-about') ?? null, got };
+  };
+  const said = (info) => { const { got, ...rest } = at(info); return rest; };
+  assert.deepEqual(said({}), { bare: false, apps: null, about: null }, 'a list kept before it said more: a picture, as ever');
+  assert.deepEqual(said({ about: 'Swap "cuttings"' }), { bare: false, apps: null, about: '"Swap \\"cuttings\\""' }, 'its words, one quoted string');
+  assert.equal(said({ firstVersion: 'building' }).bare, true, 'no app to picture while the first version is made');
+  assert.equal(said({ firstVersion: 'live' }).bare, false, 'one once it is live');
+  assert.equal(said({ selfHosted: true }).bare, true, 'Homeroom\'s own has none');
+  assert.deepEqual(said({ apps: ['b', 'c'] }), { bare: true, apps: '3', about: null }, 'the apps beside it and itself, in place of a picture');
+  assert.equal(said({ apps: Array(12).fill('b') }).apps, '8', 'as many as are drawn');
+  assert.equal(said({ apps: [] }).bare, false);
+  const { got } = at({ apps: ['b'], about: 'Words' });
+  got.api.drop('hub');
+  assert.deepEqual([...got.attrs.keys()].filter((k) => k.startsWith('data-page-placeholder')), [], 'nothing of it is left');
+  assert.equal(placeholderAt('/app/alpha/dev/hub').attrs.has('data-page-placeholder-bare'), false, 'a project this device does not know');
+  // The project's colour stands for its picture only where the project is known.
+  const bar = { 'homeroom:project-bar:alpha': JSON.stringify({ c: '#85584c' }) };
+  const known = { 'communityScopeList:v1': JSON.stringify({ viewer: 'ada', info: { alpha: { name: 'Alpha' } } }) };
+  assert.equal(placeholderAt('/app/alpha/dev/hub', { kept: { ...bar, ...known } }).props.get('--page-ph-pic'), '#85584c');
+  assert.equal(placeholderAt('/app/alpha/dev/hub', { kept: bar }).props.has('--page-ph-pic'), false, 'opened here once, and not in the list');
+  assert.equal(placeholderAt('/app/alpha/dev/hub', { kept: bar }).props.get('--page-ph-tint'), '#85584c', 'the bar has it either way');
+});
+
+test('a description is drawn as it was written, and only for the person whose list it is in', () => {
+  const kept = (about) => ({ 'communityScopeList:v1': JSON.stringify({ viewer: 'ada', info: { alpha: { name: 'Private\nplans', audience: 'invited', about } } }) });
+  const drawn = (about, options = {}) => placeholderAt('/app/alpha/dev/hub', { kept: kept(about), ...options }).props;
+  // CSS reads \n as the letter n: a break must be a space before it gets there.
+  assert.equal(drawn('One\nline,\r\n\tthen "two" \\ 🧹').get('--page-ph-about'), '"One line, then \\"two\\" \\\\ 🧹"');
+  assert.equal(drawn('Words').get('--page-ph-name'), '"Private plans"');
+  const other = placeholderAt('/app/alpha/dev/hub', { kept: { 'communityScopeList:v1': kept('Secret')['communityScopeList:v1'].replace('"ada"', '"grace"') } });
+  assert.equal(other.props.has('--page-ph-about'), false, 'kept for somebody else');
+  assert.equal(other.attrs.has('data-page-placeholder-about'), false);
+  assert.equal(drawn('Secret', { session: null }).has('--page-ph-about'), false, 'signed out');
+  // Said once, by the page: a screen reader passes over the whole placeholder.
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'frontend/src/features/page-placeholder/page-placeholder.tsx'), 'utf8'),
+    /<div id="page-placeholder" aria-hidden="true">/);
+});
+
+test('what this device did not know of a project is said as its record comes in', () => {
+  const record = { slug: 'alpha', name: 'Alpha', icon_url: '/icons/a.png', first_version: { line: 'building' }, manifest_snapshot: { description: 'One\nline' }, added_apps: null, self_hosted: false };
+  const got = placeholderAt('/app/alpha/dev/hub');
+  assert.equal(got.props.has('--page-ph-name'), false, 'nothing here knows its name');
+  got.api.tell({ ...record, slug: 'beta', name: 'Beta' });
+  got.api.tell(null);
+  assert.equal(got.props.has('--page-ph-name'), false, 'another project\'s record, or none, says nothing of this one');
+  got.api.tell(record);
+  assert.equal(got.props.get('--page-ph-name'), '"Alpha"');
+  assert.equal(got.props.get('--page-ph-icon'), 'url("/icons/a.png")');
+  assert.equal(got.props.get('--page-ph-about'), '"One line"');
+  assert.deepEqual(['alone', 'bare', 'own'].map((k) => got.attrs.has(`data-page-placeholder-${k}`)), [false, true, false], 'the record does not say how many are in it');
+  assert.equal(got.api.up(), 'hub', 'and it stays until the page is in');
+  got.api.drop('hub');
+  got.props.clear();
+  got.api.tell(record);
+  assert.equal(got.props.size, 0, 'once it is off, nothing');
+
+  // One this device knows is drawn already: its record says less (no count of
+  // members), and nothing may move while the page is still coming.
+  const knew = placeholderAt('/app/alpha/dev/hub', { kept: { 'communityScopeList:v1': JSON.stringify({ viewer: 'ada', info: { alpha: { name: 'Alpha', memberCount: 1, about: 'Words' } } }) } });
+  const before = [[...knew.attrs], [...knew.props]];
+  knew.api.tell(record);
+  assert.deepEqual([[...knew.attrs], [...knew.props]], before);
+});
+
+test('an app\'s link has its name in the bar from 768px, where the bar is Homeroom\'s', () => {
+  const css = read('public/css/app.css');
+  const wide = css.slice(css.indexOf('/* An app\'s name is in the bar from here;'));
+  assert.ok(css.lastIndexOf('@media (min-width: 768px) {', css.indexOf('/* An app\'s name is in the bar from here;')) > css.indexOf('.page-ph-hub { padding: 11px 16px 0; }'), 'in the block for a wide window');
+  assert.match(wide, /^[^\n]*\n\s*html\[data-page-placeholder="app"\] \.page-ph-bar \{ display: block;/);
+  assert.match(wide, /html\[data-page-placeholder="app"\] body #platform-header#platform-header #header-title,[^{]*\{ opacity: 0; \}/, 'over the header\'s own words, which said Homeroom');
+  assert.match(read('frontend/src/features/page-placeholder/page-placeholder.tsx'), /<small data-ph-for="app">\{t\('project:places\.bar\.app'\)\}<\/small>/);
 });
 
 test('a page takes off its own placeholder only, and none outlives the limit', () => {

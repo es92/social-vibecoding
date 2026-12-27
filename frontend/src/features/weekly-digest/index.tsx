@@ -24,7 +24,7 @@ import { useRef } from 'react';
 import { flushSync } from 'react-dom';
 
 import { GroupedList, ListRow, SectionHeader } from '@/components/ui/grouped-list';
-import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton';
+import { SkeletonGroup, SkeletonText } from '@/components/ui/skeleton';
 
 import { useMessages } from '../../lib/i18n/react';
 import { createStore } from '../../lib/plain-store.js';
@@ -192,6 +192,9 @@ function ProjectCard({ project }: { project: WeekProject }) {
   );
 }
 
+/** The week's dates and counts, over its first project. */
+const RANGE = 'px-4 pb-2 text-[13px] text-zinc-500 dark:text-zinc-400';
+
 export function WeeklyDigestScreen() {
   const t = useMessages('weekly-digest');
   const state = useStoreState(weeklyDigestStore) as WeeklyDigestState;
@@ -211,27 +214,28 @@ export function WeeklyDigestScreen() {
         {state.open ? (
           <div data-weekly-digest-pane="">
             {state.loading && !state.data ? (
-              <SkeletonGroup label={t('loading')} className="pt-3">
-                {[0, 1].map((i) => (
-                  <div key={i} className="mb-5">
-                    <Skeleton shape="muted" className="mx-4 mb-2 w-24" />
+              // The line of dates, then a project's label over its rows, in
+              // the elements the week itself is drawn with, so each stands
+              // where the real one will.
+              <SkeletonGroup label={t('loading')}>
+                <p className={RANGE}><SkeletonText shape="muted" className="w-3/4" /></p>
+                {[5, 3].map((rows, i) => (
+                  <div key={i}>
+                    <SectionHeader><SkeletonText shape="muted" className="w-24" /></SectionHeader>
                     <GroupedList>
-                      {[0, 1, 2].map((r) => (
-                        <div
+                      {Array.from({ length: rows }, (_, r) => (
+                        <ListRow
                           key={r}
-                          className={r < 2
-                            ? 'border-b border-[color:var(--app-sheet-line)] px-4 py-3'
-                            : 'px-4 py-3'}
-                        >
-                          <Skeleton shape="line" className="mb-2 w-3/4" />
-                          <Skeleton shape="muted" className="w-1/3" />
-                        </div>
+                          chevron={false}
+                          title={<SkeletonText className={r % 2 ? 'w-1/2' : 'w-3/4'} />}
+                          subtitle={<SkeletonText shape="muted" className="w-1/3" />}
+                        />
                       ))}
                     </GroupedList>
                   </div>
                 ))}
               </SkeletonGroup>
-            ) : state.error ? (
+            ) : state.error && !state.data ? (
               <div className="px-4 pt-3" role="status">
                 <p className="text-sm text-zinc-500 dark:text-zinc-400">{t('error')}</p>
                 <button
@@ -246,7 +250,7 @@ export function WeeklyDigestScreen() {
               <p className="px-4 pt-3 text-sm text-zinc-500 dark:text-zinc-400">{t('empty')}</p>
             ) : (
               <>
-                <p className="px-4 pb-2 text-[13px] text-zinc-500 dark:text-zinc-400">
+                <p className={RANGE}>
                   {t('range', { from: longDate(state.data.since), to: longDate(state.data.until) })}
                   {' · '}
                   {t('wentLiveCount', { count: state.data.mergedTotal })

@@ -1444,10 +1444,15 @@ export function PlatformTabs() {
                 Its page is under Communities now, so the count is too: one
                 grey disc, the rooms with something unread and the bot's
                 unread messages together, and its title says each.
+
+                IT WAITS FOR THE VOTES, which take its place: drawn before
+                they were counted it read 46 and then 24. `votesSettled`
+                (../workshop/community-scope.ts) says when there is nothing
+                to wait for.
             */}
             {key === 'workshop' ? (
               <TabBadge
-                count={communities + ai}
+                count={scope.votesSettled ? communities + ai : 0}
                 id="platform-tabs-badge-communities"
                 label={ai && !communities ? t('core:tabs.unreadAi') : t('core:tabs.unreadChannels')}
                 title={ai ? t('core:tabs.unreadAiTitle', { count: ai }) : undefined}

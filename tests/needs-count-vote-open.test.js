@@ -192,7 +192,7 @@ test('a project\'s Needs you reads again on a push about it, quietly, and stops 
   const stop = flow.watchProjectFeed('garden', { items: (list) => got.push(list.map((it) => it.id)), failed: () => { failures += 1; } });
   await settle();
   assert.equal(asked.length, 1, 'read as it opens');
-  assert.equal(asked[0].url, '/api/workshop/needs-feed');
+  assert.equal(asked[0].url, '/api/workshop/needs-feed?cards=1', 'everything that waits, as one run');
   assert.deepEqual(asked[0].init, { cache: 'no-cache', credentials: 'same-origin' }, 'the current answer, not a saved copy');
   assert.deepEqual(got, [[]], 'nothing is waiting yet');
 
@@ -262,8 +262,8 @@ test('a later read: the change on show stays; with nothing on show the page open
 
   // The tester's case: the page said nothing was waiting, then the vote opened.
   assert.deepEqual(plain(takeRead(standing(), [p(41)])), { list: [p(41)], open: 0 });
-  // Only pages decided elsewhere were listed (#6344): the change opens.
-  assert.deepEqual(plain(takeRead(standing({ list: [gov] }), [p(41), gov])), { list: [gov, p(41)], open: 1 });
+  // A card of another kind is on show: it stays too.
+  assert.deepEqual(plain(takeRead(standing({ list: [gov] }), [p(41), gov])), { list: [gov, p(41)], open: null });
 
   // A change is on show: it does not move, and Next reaches the arrival.
   const reading = takeRead(standing({ list: [p(1), p(2)], index: 1, votes: { 'proposal:1': 'yes' } }), [p(2), p(3)]);
@@ -281,12 +281,14 @@ test('a later read: the change on show stays; with nothing on show the page open
   assert.deepEqual(plain(takeRead(skippedEnd, [p(2), p(3)])), { list: [p(1), p(2), p(3)], open: 2 });
 });
 
-test('only a project\'s own run grows', () => {
+test('only a project\'s own run grows, once it holds something', () => {
   const project = FLOW_SRC.slice(FLOW_SRC.indexOf('export function ProjectReviewFlow('));
   assert.match(project, /useEffect\(\(\) => watchProjectFeed\(slug, \{/);
   assert.match(project, /\s+grows\n/, 'the project\'s flow takes in later reads');
   assert.match(FLOW_SRC, /header = 'communities', project, grows = false \}/, 'Needs you\'s own run stays what its first read held');
-  assert.match(FLOW_SRC, /if \(!grows\) return;\s+const took = takeRead\(\{ list, index, done, votes, skipped \}, shaped\);\s+if \(took\.list === list\) return;\s+setList\(took\.list\);/);
+  // …unless it held nothing to vote on: a page that says nothing waits takes
+  // in the vote a later read finds, wherever it is drawn (26 Dec 2026).
+  assert.match(FLOW_SRC, /if \(!grows && list\.length\) return;\s+const took = takeRead\(\{ list, index, done, votes, skipped \}, shaped\);\s+if \(took\.list === list\) return;\s+setList\(took\.list\);/);
   assert.match(FLOW_SRC, /if \(took\.open == null\) return;\s+setSheet\('ask'\);\s+setIndex\(took\.open\);\s+setDone\(false\);/);
 });
 
@@ -297,15 +299,15 @@ test('a project\'s own page says nothing waits in that project; Needs you speaks
   const html = (props) => renderToHtml(createElement(flow.ReviewFlow, {
     items: [], error: false, capped: false, onDone: () => {}, ...props,
   }));
-  assert.equal(message('communities:reel.emptyProject', { project: 'Garden Club' }), 'Nothing is waiting on your vote in Garden Club.');
+  assert.equal(message('communities:reel.emptyProject', { project: 'Garden Club' }), 'Nothing is waiting on you in Garden Club.');
   const own = html({ header: 'project', project: 'Garden Club', grows: true });
-  assert.match(own, /data-needs-empty=""[^>]*>Nothing is waiting on your vote in Garden Club\.<\/p>/);
+  assert.match(own, /data-needs-empty=""[^>]*>Nothing is waiting on you in Garden Club\.<\/p>/);
   assert.doesNotMatch(own, /in any of your projects/);
   // Needs you's own page, across every project, says it as the caught-up card
   // (3 Dec 2026): the same sentence, as the card's line rather than a bare one.
   const all = html({});
   assert.match(all, /class="wip-caught-title">You&#x27;re all caught up</);
-  assert.match(all, /class="wip-caught-text">Nothing is waiting on your vote in any of your projects\.<\/p>/);
+  assert.match(all, /class="wip-caught-text">Nothing is waiting on you in any of your projects\.<\/p>/);
   assert.doesNotMatch(all, /in Garden Club/);
   assert.match(WORKSHOP_TSX, /<ProjectReviewFlow slug=\{slug\} onDone=\{\(\) => upTab\('status'\)\} project=\{projectName\} beside=\{besideApps\} \/>/);
   assert.match(FLOW_SRC, /project=\{project\}\s+grows/);

@@ -647,6 +647,18 @@ export function CommunityCardSkeleton({ lead = false, compact = false }: { lead?
   );
 }
 
+/**
+ * The Communities page's placeholders in the shipped document, `count` of
+ * them. The same cards to look at, one element each (app.css
+ * `.cm-card-held`): a link to the page has them on screen while Homeroom
+ * starts, which restyles every element about a hundred times. As plain
+ * markup, because every page's document has them and React would walk through
+ * each as it starts.
+ */
+export function heldCardsHtml(count: number): string {
+  return '<span class="cm-card cm-card-held" aria-hidden="true"></span>'.repeat(count);
+}
+
 /** The most featured communities a larger row holds. */
 export const LEAD_MAX = 3;
 

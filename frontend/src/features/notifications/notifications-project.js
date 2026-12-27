@@ -50,6 +50,8 @@ const ProjectNotifications = {
   // empty, and no live row is ever taken in.
   app: null,
   loaded: false,
+  // The newest first page failed, and none was ever answered.
+  failed: false,
   items: [],
   // The PROJECT's two figures (the route's `unread` / `messageUnread` under
   // `?app=`), never the account's.
@@ -160,6 +162,7 @@ const ProjectNotifications = {
     P.slug = slug;
     P.app = null;
     P.loaded = false;
+    P.failed = false;
     P.items = [];
     P.unread = 0;
     P.messageUnread = 0;
@@ -232,6 +235,9 @@ const ProjectNotifications = {
     P._feedGeneration = feed ? feed._refreshGeneration : null;
     P._fetching = true;
     P._again = false;
+    // Tried again: back to waiting.
+    if (P.failed) { P.failed = false; P._render(); }
+    let read = false;
     try {
       // `no-cache`: the network's answer, as every read of the feed asks.
       const res = await fetch(P._query({}), { cache: 'no-cache' });
@@ -261,6 +267,7 @@ const ProjectNotifications = {
       P.loaded = true;
       P.refreshTick += 1;
       P._tally = P._count();
+      read = true;
       return true;
     } catch (err) {
       console.warn('[notifications] project refresh failed', err);
@@ -268,10 +275,10 @@ const ProjectNotifications = {
     } finally {
       if (generation === P._generation) {
         P._fetching = false;
-        // An answer that could not be read still ends the wait: the list
-        // says it is empty instead of staying blank. One set aside for a
-        // local read is asked for again (readSettled), so the wait goes on.
-        if (!P._again) P.loaded = true;
+        // A first page that could not be read ends the wait too: the list
+        // says so, with a way to try again. One set aside for a local read
+        // is asked for again (readSettled), so the wait goes on.
+        if (!read && !P._again && !P.loaded) P.failed = true;
         P._draw();
       }
     }
@@ -628,6 +635,7 @@ const ProjectNotifications = {
     store.set({
       name: P.app ? P.app.name : null,
       loaded: P.loaded,
+      failed: P.failed,
       screenList: P.slug != null ? views : null,
       screenCanLoadMore: P.hasMore,
       loadingMore: P.loading,

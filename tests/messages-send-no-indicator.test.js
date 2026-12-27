@@ -186,8 +186,11 @@ test('a failed send can be discarded', async () => {
 // ── The screen and the row ───────────────────────────────────────────────
 
 test('#2907: no loading row over a visible thread, no "sending…", no busy send button', () => {
-  assert.match(SCREEN, /\{snap\.loadingThread && !snap\.messages\.length \? <div className="messages-state">/,
-    'the spinner row is only for a thread with nothing to show yet');
+  // 26 Dec 2026: shapes of messages in its place (./messages-loading-browser.test.js).
+  assert.match(SCREEN, /const firstRead = snap\.loadingThread && !snap\.messages\.length && /);
+  assert.match(SCREEN, /\{firstRead && snap\.active\?\.membershipStatus !== 'invited' \? \(/,
+    'a loading state is only for a thread with nothing to show yet');
+  assert.equal((SCREEN.match(/<MessagesLoading /g) || []).length, 1);
   assert.doesNotMatch(ROW, /<span>sending…<\/span>/);
   assert.doesNotMatch(COMPOSER, /setSending|sending \? '…'/);
   // #2387: the send names the thread it goes into, when the composer is a thread's.

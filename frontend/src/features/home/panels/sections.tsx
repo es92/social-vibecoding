@@ -106,7 +106,7 @@ function Section({
  * says "Loading" to a screen reader once.
  */
 const CHALLENGES_SKELETON = (
-  <div className="home-panel-body pt-2 animate-pulse" aria-hidden="true">
+  <div className="home-panel-body pt-2 loading-shape" aria-hidden="true">
     <div className="flex flex-col gap-2.5">
       <div className="h-[104px] rounded-3xl bg-zinc-200/70 dark:bg-zinc-800/70" />
       <div className="h-[104px] rounded-3xl bg-zinc-200/70 dark:bg-zinc-800/70" />

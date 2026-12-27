@@ -320,11 +320,13 @@ export function ConnectorsSection() {
           {t('settings:connectors.url.label')}
         </Label>
         {/*
-            Wraps on a phone so the address keeps its width and the Test
-            connection button takes a line of its own (the button's
-            `w-full` is what forces the break); from 640px it is one row.
+            Wraps so the address keeps its width. On a phone the Test
+            connection button always takes a line of its own (its `w-full` is
+            what forces the break); from 640px it is one row wherever the
+            three fit, and in a narrow page beside the list of pages the
+            buttons go under the address.
         */}
-        <div className="flex flex-wrap sm:flex-nowrap gap-2 mb-2">
+        <div className="flex flex-wrap gap-2 mb-2">
           {/*
               `mono` as a PROP, not className: this field writes `font-mono`
               before the focus ring, where #settings-openrouter-key writes it after.
@@ -341,7 +343,7 @@ export function ConnectorsSection() {
             spellCheck="false"
             width="flex"
             mono
-            className="text-ellipsis"
+            className="text-ellipsis basis-48"
           />
           {/*
               This one KEEPS the violet fill: it is the section's primary
@@ -644,6 +646,7 @@ export function ConnectorsSection() {
                   spellCheck="false"
                   width="flex"
                   mono
+                  className="max-w-full"
                   placeholder="homeroom"
                 />
               </div>

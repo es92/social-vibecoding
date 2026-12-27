@@ -136,7 +136,7 @@ export function CommunitiesToJoin({ apps, failed = false, exclude, signedIn, que
         // 2026): the line's own box with two chips' shapes in it, so it is
         // the line's height and the cards under it do not drop by it when
         // the kinds land.
-        <div className="wip-filterbar animate-pulse" data-loading="" aria-hidden="true">
+        <div className="wip-filterbar loading-shape" data-loading="" aria-hidden="true">
           <span className="flex min-w-0 flex-1 gap-2">
             <span className="h-11 w-16 shrink-0 rounded-full bg-zinc-200/70 dark:bg-zinc-800/70" />
             <span className="h-11 w-24 shrink-0 rounded-full bg-zinc-200/70 dark:bg-zinc-800/70" />
@@ -147,7 +147,7 @@ export function CommunitiesToJoin({ apps, failed = false, exclude, signedIn, que
         // Its place is held while the directory is read, by placeholders in
         // Featured's own rows, so the rows under it move little when the
         // cards land (FEATURED_HELD says how many).
-        <div data-home-join-featured="" data-loading="" className="pb-4 animate-pulse" aria-hidden="true">
+        <div data-home-join-featured="" data-loading="" className="pb-4 loading-shape" aria-hidden="true">
           <h3 className={`${SMALL_CAPS_LABEL} px-1 pb-2`}>{t('home:join.featured')}</h3>
           <FeaturedRows apps={null} cols={cols} probeRef={setProbe} />
         </div>
@@ -177,6 +177,19 @@ export function CommunitiesToJoin({ apps, failed = false, exclude, signedIn, que
   );
 }
 
+/** The last try at the public directory: when it was sent, and its whole answer, null if it could not be read. */
+let lastTry: { at: number; body: Promise<any> } | null = null;
+
+/**
+ * The answer of a try sent in the last moments, or still on its way; null
+ * without one. The signed-out page opens on this same list (../auth/
+ * landing.tsx), and is shown only once the sign-in check has answered: Home
+ * asked for it as the shell started, so it is there by then or nearly.
+ */
+export function directoryJustAsked(): Promise<any> | null {
+  return lastTry && Date.now() - lastTry.at < 20_000 ? lastTry.body : null;
+}
+
 /** One try at the public directory: its list, or null if it could not be read. */
 function readOnce(): Promise<GuestApp[] | null> {
   // An answer the server never sends ends as a failed read, not as loading
@@ -189,8 +202,11 @@ function readOnce(): Promise<GuestApp[] | null> {
   if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
     init.signal = AbortSignal.timeout(8000);
   }
-  return fetch('/api/public/apps?include_wallets=0', init)
+  const asked = fetch('/api/public/apps?include_wallets=0', init)
     .then((res) => (res.ok ? res.json() : null))
+    .catch(() => null);
+  lastTry = { at: Date.now(), body: asked };
+  return asked
     .then((body) => {
       if (!Array.isArray(body?.apps)) return null;
       // The month's figures ride the same answer (publicMonthActivity):

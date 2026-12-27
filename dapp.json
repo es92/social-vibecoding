@@ -1069,7 +1069,7 @@
     {
       "name": "Challenges tab says point challenges are paused, in place of the cards and their summary",
       "path": "/#leaderboard/challenges",
-      "expectSelector": "#leaderboard-screen:not(.hidden) #challenges-root:not(.hidden) #tc-se-grid:not(:has(#tc-se-challenge-summary, [role=progressbar])) [data-challenges-paused]",
+      "expectSelector": "#leaderboard-screen:not(.hidden) #challenges-root:not(.hidden) #tc-se-grid:not(:has(#tc-se-challenge-summary, [role=progressbar], [data-standing-loading], #lb-standing-failed)) [data-challenges-paused]",
       "expectText": "Point challenges are paused for now"
     },
     {
@@ -2163,9 +2163,9 @@
     },
     {
       "id": "board.list-view",
-      "name": "All items as one list: Needs you, In progress and Done in short rows, beside the board's columns; Back to Hub ends the head's own line, not the controls' (the Workshop is one card, 10 Dec 2026)",
+      "name": "All items as one list: Needs you, In progress and Done in short rows, beside the board's columns; Back to Hub ends the head's own line, not the controls' (the Workshop is one card, 10 Dec 2026); the loading placeholder is gone (26 Dec 2026)",
       "path": "/?demo=1&ws=all&board=list#app/usernode-2d5619/workshop",
-      "expectSelector": "#dev-workshop .dev-ws[data-ws-view=\"list\"]:has([data-ws-head-hero] > [data-ws-back-hub]):not(:has(.dev-ws-allbar [data-ws-back-hub])) #dev-board-list:has([data-board-list-group=\"needs\"]):has([data-board-list-group=\"progress\"]):has([data-board-list-group=\"done\"]) [data-ai-row] [data-ai-line-title]",
+      "expectSelector": "#dev-workshop .dev-ws[data-ws-view=\"list\"]:has([data-ws-head-hero] > [data-ws-back-hub]):not(:has(.dev-ws-allbar [data-ws-back-hub])) #dev-board-list:not(:has([data-needs-wait])):has([data-board-list-group=\"needs\"]):has([data-board-list-group=\"progress\"]):has([data-board-list-group=\"done\"]) [data-ai-row] [data-ai-line-title]",
       "visual": true,
       "impact": [
         "frontend/src/features/dev-board/list/**",
@@ -2247,9 +2247,10 @@
       "expectText": "requests"
     },
     {
-      "name": "A project's Needs you draws the review flow, one change's page at a time",
-      "path": "/?demo=1&ws=needs#app/usernode-2d5619/workshop",
-      "expectSelector": "#dev-workshop [data-rf-project=\"usernode-2d5619\"] [data-review-flow]"
+      "name": "A project's Needs you draws the review flow, one card at a time, with its loading placeholder gone once it is read; what waits there and is not a vote is a card too: a plan shows its steps and one button, Review plan, where a vote has Yes and No (26 Dec 2026)",
+      "path": "/?ws=needs#app/staging-demo-tool-library/workshop",
+      "expectSelector": "#dev-workshop [data-rf-project=\"staging-demo-tool-library\"]:has([data-review-flow]):not(:has(.rf-loading, [data-needs-empty])) [data-rf-page]:has([data-rf-box=\"plan\"]):not(:has([data-rf-vote])) [data-rf-vrow] a[data-rf-act]",
+      "expectText": "Review plan"
     },
     {
       "name": "Needs you draws the review flow's change card in place in the pane, not over the shell, with no vote-type chips above it: its top row led by its own back, its vote row by the previous-change arrow (#6276; the card redone, Dec 2026); the Communities page's ?ws=needs address lands on it (One Home, #6361; #workshop, the address this check used, is All workshop threads since 11 Dec 2026)",
@@ -2296,9 +2297,9 @@
       "expectText": "Workshop"
     },
     {
-      "name": "On a wide window the sidebar's Recents lists your communities with the one you are on lit, each row carrying its pin at the row's end (#3709, D; One Home #6361; #7070)",
+      "name": "On a wide window the sidebar's Recents lists your communities with the one you are on lit, each row carrying its pin at the row's end (#3709, D; One Home #6361; #7070), and none of the empty rows it had while it loaded",
       "path": "/?demo=1#app/usernode-2d5619/workshop",
-      "expectSelector": "#platform-tabs > .platform-rail-scroll > #platform-rail-communities > .platform-rail-row[data-rail-row=\"usernode-2d5619\"] > a.platform-rail-community[aria-current=\"page\"] ~ .platform-rail-pin[aria-pressed]",
+      "expectSelector": "#platform-tabs > .platform-rail-scroll > #platform-rail-communities:not(:has(> .platform-rail-wait)) > .platform-rail-row[data-rail-row=\"usernode-2d5619\"] > a.platform-rail-community[aria-current=\"page\"] ~ .platform-rail-pin[aria-pressed]",
       "expectText": "Homeroom"
     },
     {
@@ -2452,7 +2453,7 @@
     {
       "name": "The Notifications sheet renders notification rows (Streamlined Concept)",
       "path": "/?demo=1#notifications",
-      "expectSelector": "#notifications-sheet[data-open]:has([data-notif-id=\"990210\"]) [data-notif-id]",
+      "expectSelector": "#notifications-sheet[data-open]:has([data-notif-id=\"990210\"]):not(:has([data-notifications-loading], #notifications-failed)) [data-notif-id]",
       "expectText": "40 of 50 apps in use."
     },
     {
@@ -2821,7 +2822,7 @@
     {
       "name": "Needs you (#needs) is the review flow, one change's card in the pane with its vote row at its foot (#6276; One Home, #6361; the card redone, Dec 2026)",
       "path": "/?demo=1&shot=needs-approve#needs",
-      "expectSelector": "#workshop-screen:not(.hidden) [data-workshop-pane=\"needs\"] [data-rf-page] [data-rf-vote=\"yes\"]",
+      "expectSelector": "#workshop-screen:not(.hidden) [data-workshop-pane=\"needs\"] [data-rf-page] [data-rf-vrow] :is([data-rf-vote=\"yes\"], a[data-rf-act])",
       "expectText": "Skip"
     },
     {
@@ -4350,9 +4351,9 @@
       "expectText": "New chat"
     },
     {
-      "name": "Homeroom bot: your own change whose checks failed is Needs you's, with Fix it, not Waiting for checks, and the search field is always on the head card (#6398); at its address, #workshop (11 Dec 2026)",
+      "name": "Homeroom bot: your own change whose checks failed is Needs you's, with Fix it, not Waiting for checks, and the search field is always on the head card (#6398); at its address, #workshop (11 Dec 2026); the loading placeholder is gone (26 Dec 2026)",
       "path": "/?demo=1#workshop",
-      "expectSelector": "#ai-screen:has([data-ai-sheet=head] input[data-ai-search]) [data-ai-sheet=\"open\"] [data-ai-line=\"fix_yours\"] [data-ai-row-end=\"act\"]",
+      "expectSelector": "#ai-screen:has([data-ai-sheet=head] input[data-ai-search]):not(:has([data-needs-wait])) [data-ai-sheet=\"open\"] [data-ai-line=\"fix_yours\"] [data-ai-row-end=\"act\"]",
       "expectText": "Fix it"
     },
     {

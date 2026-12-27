@@ -187,9 +187,9 @@ test('while searching the headings, pinned sections and pager step aside', () =>
     'none of the pager footers render while searching'
   );
   assert.ok(
-    // The last clause (#7884): one project's list says it is empty only
-    // once it has been read.
-    SHEET_SRC.includes('{!searching && !isThreads && !entries.length && !(filtered && !projectSnap.loaded) ? ('),
+    // The last clause: a list says it is empty only once it has been read
+    // (#7884 for one project's; tests/notifications-screen.test.js).
+    SHEET_SRC.includes('{!searching && !isThreads && !entries.length && snap.loaded ? ('),
     'the ordinary empty state is replaced while searching'
   );
   assert.ok(

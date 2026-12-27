@@ -267,7 +267,7 @@ test('the row holds its line\'s place at the subtitle\'s height, with words for 
   const mod = loadTsx('frontend/src/features/profile/account-panel.tsx');
   const pending = renderToHtml(createElement(mod.WorkPanel, { rows: { challenges: null, kudos: null, requestsPending: true } }));
   const row = pending.slice(pending.indexOf('id="profile-row-feedback"'), pending.indexOf('id="profile-row-feedback-history"'));
-  assert.match(row, /<div class="flex h-\[1\.1875rem\] md:h-\[1\.125rem\] items-center"><span class="sr-only">Counting your requests<\/span><div class="[^"]*animate-pulse[^"]*" aria-hidden="true"><\/div><\/div>/);
+  assert.match(row, /<div class="flex h-\[1\.1875rem\] md:h-\[1\.125rem\] items-center"><span class="sr-only">Counting your requests<\/span><div class="[^"]*loading-shape[^"]*" aria-hidden="true"><\/div><\/div>/);
   assert.doesNotMatch(row, /What you asked for/, 'the fallback is not said while the counts are coming');
   // The bar stands in for ListRow's one subtitle line (14px on 1.1875rem on a phone, 13px on 1.125rem from 768px,
   // the design review's row ramp of 25 Nov 2026).

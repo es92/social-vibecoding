@@ -1421,7 +1421,7 @@ test('#2795, #2798: the peeked strip is the frosted one and fades; a blue hover 
 test('#6194: the bot\'s count says what it counts when pointed at, on Communities since 1 Dec 2026', () => {
   const src = read('frontend/src/features/nav/tab-bar.tsx');
   // The bot's unread messages ride Communities' grey count, whose tooltip says them.
-  assert.match(src, /count=\{communities \+ ai\}\s*id="platform-tabs-badge-communities"/);
+  assert.match(src, /count=\{scope\.votesSettled \? communities \+ ai : 0\}\s*id="platform-tabs-badge-communities"/);
   assert.match(src, /title=\{ai \? t\('core:tabs\.unreadAiTitle', \{ count: ai \}\) : undefined\}/);
   // Only above zero: at zero the badge is hidden, and the prerender (count 0)
   // ships no title, so the first client render still agrees.

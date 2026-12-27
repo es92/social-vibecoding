@@ -24,6 +24,7 @@ import {
 } from './model';
 import { askOfKey, glyphOf, rowNumbers, type RowPicture, type TaskFacts, type TaskKind } from '../dev-board/list/task-model';
 import { cleanQuery, foundDay, markParts, type Found, type MarkPart } from './search';
+import { DECISION_VERBS, verbOf } from './verbs';
 import {
   arrivedInDone, arrivedInNeeds, movedInProgress, newCount, newFirst, sinceWords, threadIdentity, type LastVisit,
 } from './visit';
@@ -164,6 +165,28 @@ export interface Line {
 }
 
 /**
+ * Pure (#7781): whether a row says its project's name on a line of its own
+ * above the title. A private thread in no project is only its "Only you",
+ * which stays on its small line.
+ */
+export function namesProject(line: Pick<Line, 'kind' | 'project' | 'ref'>): boolean {
+  const project = line.project || '';
+  const ref = line.ref || '';
+  return Boolean(project) && project !== ref && !(line.kind === 'private' && !ref);
+}
+
+/**
+ * Pure (26 Dec 2026): how many lines tall a row of the task lists is: its
+ * title, the small line under it, and its project's name over them. A row
+ * with only one of the last two, or neither, is as tall as two lines
+ * (app.css gives every row that height at least). Read by the rows drawn
+ * while Needs you is read (../dev-board/list/needs-rows.ts).
+ */
+export function rowLines(line: Pick<Line, 'kind' | 'project' | 'ref' | 'sub'>): 2 | 3 {
+  return namesProject(line) && !!(line.ref || (line.kind === 'private' && line.sub)) ? 3 : 2;
+}
+
+/**
  * A message the search found (13 Nov 2026, ./search.ts): a link to it, its
  * snippet split at the words that matched, where it is (its thread's name,
  * or the chat itself), its day, and the whole of that as its name.
@@ -235,38 +258,7 @@ function dayOf(at: string | null, t: Say): string {
   return d.toLocaleDateString(undefined, inZone({ weekday: 'short' }));
 }
 
-/**
- * THE THREE BANDS' ROW (24 Nov 2026, Evan's review of the thread list). A
- * Needs you row ends in what the person does, said as a verb: the pill the
- * model gives it where that is one already, and these where it is not. The
- * look's list keeps the model's own words (`right`).
- */
-const VERBS: Readonly<Record<string, string>> = {
-  'messages:ai.pill.answer': 'messages:ai.pill.reply',
-  'messages:ai.pill.decide': 'messages:ai.pill.reply',
-  // #6389: your own change waits on your fix; its reason line says which.
-  'messages:ai.pill.testsFailing': 'messages:ai.pill.fixIt',
-  'messages:ai.pill.conflicts': 'messages:ai.pill.fixIt',
-  // Mobile 04: somebody named you with @.
-  'messages:ai.pill.named': 'messages:ai.pill.reply',
-};
-
-/**
- * The verbs that are a decision: a vote, an approval, a pick between
- * versions. Their tag stays filled in the dark; any other ask (Reply, Read,
- * Fix it) is StateTag's `ask` tint there (app.css, THE DARK INK CEILING).
- */
-export const DECISION_VERBS: ReadonlySet<string> = new Set([
-  'messages:ai.pill.vote',
-  'messages:ai.pill.approve',
-  'messages:ai.pill.pick',
-]);
-
-/** A Needs you row's verb: its pill's (VERBS where that is no verb), or Read for a private thread. */
-export function verbOf(pill: Phrase | null): string {
-  if (!pill) return 'messages:ai.pill.read';
-  return VERBS[pill.id] || pill.id;
-}
+export { DECISION_VERBS, verbOf };
 
 /**
  * A private thread's reason, the part of its line after "Only you · Garden

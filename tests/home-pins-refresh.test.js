@@ -125,6 +125,46 @@ test('a refresh during a read queues ONE more, and the tiles end on the newer nu
   assert.equal(store.homePinsStore.get().owed.a, 2, 'the refresh ends on the newer answer');
 });
 
+test('the lists are drawn as soon as they are read, and the votes\' numbers join them', async () => {
+  fakeWindow();
+  const calls = [];
+  globalThis.fetch = (url) => new Promise((resolve) => { calls.push({ url: String(url), resolve }); });
+  const answer = (path, body) => {
+    const at = calls.findIndex((c) => c.url === path);
+    calls.splice(at, 1)[0].resolve({ ok: true, json: async () => body });
+  };
+  const store = loadStore();
+  const draws = [];
+  store.homePinsStore.subscribe(() => draws.push(store.homePinsStore.get()));
+  const pins = [{ slug: 'a', name: 'A' }];
+  let done = false;
+  const read = store.loadHomePins().then(() => { done = true; });
+  assert.deepEqual(calls.map((c) => c.url), ['/api/me/home-pins', '/api/apps?scope=joined', '/api/workshop/counts'], 'the lists are asked for first');
+  answer('/api/me/home-pins', { pins });
+  await tick();
+  assert.equal(store.homePinsStore.get().ready, false, 'which group a community is in takes both lists');
+  answer('/api/apps?scope=joined', { apps: [{ slug: 'b', is_member: true }] });
+  await tick();
+  const drawn = store.homePinsStore.get();
+  assert.equal(drawn.ready, true, 'the counts are still on their way');
+  assert.deepEqual([drawn.pins.length, drawn.joined.length, Object.keys(drawn.owed).length], [1, 1, 0]);
+  assert.equal(done, false, 'the read ends with the numbers: a refresh waits for them');
+  answer('/api/workshop/counts', { counts: { a: { needs: 2 } } });
+  await read;
+  assert.equal(store.homePinsStore.get().owed.a, 2);
+  assert.equal(store.homePinsStore.get().pins, drawn.pins, 'the lists are not drawn again');
+
+  // All three together are one draw.
+  draws.length = 0;
+  const next = store.loadHomePins();
+  answer('/api/workshop/counts', { counts: { a: { needs: 1 } } });
+  await tick();
+  answer('/api/me/home-pins', { pins });
+  answer('/api/apps?scope=joined', { apps: [] });
+  await next;
+  assert.deepEqual(draws.map((d) => d.owed.a), [1]);
+});
+
 test('a failed counts read keeps the number already on the tiles', async () => {
   fakeWindow();
   let failing = false;

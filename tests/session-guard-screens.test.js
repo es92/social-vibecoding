@@ -209,6 +209,36 @@ test('guest Discover shows the directory whatever the session does while it is r
   });
 });
 
+test('the first read takes the list Home has just asked for, and asks itself without one', async () => {
+  const { createAppsReader } = loadTsx(LANDING);
+  const mine = [{ ...APPS[0], name: 'From Home' }];
+  for (const [why, begun, list, requests] of [
+    ['on its way', async () => ({ apps: mine }), mine, 0],
+    ['none asked for', () => null, APPS, 1],
+    ['it failed', async () => null, APPS, 1],
+    ['not a list', async () => ({ error: 'no' }), APPS, 1],
+  ]) {
+    const page = guardedPage({ routes: { [APPS_PATH]: () => ({ apps: APPS }) } });
+    try {
+      const shown = { failed: [], lists: [] };
+      let asked = 0;
+      const read = createAppsReader({ failed: (f) => shown.failed.push(f), apps: (l) => shown.lists.push(l) },
+        async () => {}, () => { asked += 1; return begun(); });
+      await read();
+      assert.deepEqual(shown.lists, [list], why);
+      assert.deepEqual(shown.failed, [false, false], why);
+      assert.equal(readsOf(page, APPS_PATH), requests, why);
+      // Pulled to refresh, or Try again: the server is asked.
+      await read();
+      assert.deepEqual(shown.lists[1], APPS, `${why}: a later read is a new one`);
+      assert.equal(readsOf(page, APPS_PATH), requests + 1, why);
+      assert.equal(asked, 1, why);
+    } finally {
+      page.restore();
+    }
+  }
+});
+
 test('a directory read that fails twice is tried again, and only a third failure is reported', async () => {
   const { APPS_ATTEMPTS, APPS_RETRY_MS } = loadTsx(LANDING);
   assert.equal(APPS_ATTEMPTS, 3);

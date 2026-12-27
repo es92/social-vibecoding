@@ -6,12 +6,10 @@
  *
  * The prerendered document paints before the bundle hydrates, and it is
  * skeletons: eight tile placeholders in Home's grid, a card placeholder under
- * Discover, three under Challenges, and a desktop sidebar with no community
- * rows at all. Then the reads land and the real page takes their place at
- * different heights: the grid shows as many rows as the screen has room for
- * plus "Show all 21 apps", Discover is a rail of cards or one card,
- * Challenges is one to five cards, and five community rows (185px) appear in
- * the sidebar above "All 31 communities". On a desktop that was one layout
+ * Discover and three under Challenges. Then the reads land and the real page
+ * takes their place at different heights: the grid shows as many rows as the
+ * screen has room for plus "Show all 21 apps", Discover is a rail of cards or
+ * one card, and Challenges is one to five cards. On a desktop that was one layout
  * shift of 0.0585 on every cold load (Discover 54 → 121px, Challenges pushed
  * from y 392 to 523), and on a phone the "Show all" row pushing the page
  * down.
@@ -52,12 +50,22 @@
  * shows only the placeholders named there ("WHILE THE HERO'S PARTS ARE ON
  * THEIR WAY").
  *
+ * The desktop sidebar's Recents is held the same way, by its number of rows.
+ * Nothing is kept here for it: the head script counts them in the two lists
+ * the sidebar draws them from (features/nav/rail-communities.tsx).
+ *
  * The greeting is kept as its words, the morning's, the afternoon's and the
  * evening's, and drawn as they are; the votes button's words are kept for its
  * width alone. The greeting has the member's own name in it, so the
  * record names the session it was drawn for (`scope`), the head uses it only
  * while both the session snapshot and the browser's cookie still name that
  * session, and App._dropCachedSession removes it at sign-out.
+ *
+ * ── The Communities page: how many cards it had ────────────────────────
+ *
+ * A link to `#communities` is held by its number of cards, Pinned and Joined
+ * (`communities` below; features/communities/index.tsx), and that number is
+ * the session's own too.
  */
 
 import { gridStore } from '../features/home/grid-store';
@@ -77,8 +85,6 @@ export interface Reserve {
   homeDiscover?: number;
   /** #home-challenges-section. */
   homeChallenges?: number;
-  /** #platform-rail-communities: the desktop sidebar's community rows. */
-  railCommunities?: number;
 }
 
 /** `<width>x<height>|<text size>`: what decides how tall these draw. */
@@ -102,7 +108,10 @@ export interface HeroKept {
   votes?: string[];
 }
 
-type Stored = { sizes: Record<string, Reserve & { at: number }>; hero?: HeroKept };
+/** How many cards the Communities page had, for the session that saw them. */
+export interface CommunitiesKept { scope: string; pinned: number; joined: number }
+
+type Stored = { sizes: Record<string, Reserve & { at: number }>; hero?: HeroKept; communities?: CommunitiesKept };
 
 function read(): Stored {
   try {
@@ -138,6 +147,27 @@ export function saveHero(patch: Omit<HeroKept, 'scope'>): void {
     stored.hero = next;
     window.localStorage.setItem(RESERVE_KEY, JSON.stringify(stored));
   } catch { /* the next load draws Home without them, as a first visit does */ }
+}
+
+/** Keep how many cards the Communities page has, for the session signed in now. Never throws. */
+export function saveCommunities(pinned: number, joined: number): void {
+  try {
+    const scope = readApiCacheScope(document);
+    if (!scope) return;
+    const stored = read();
+    const had = stored.communities;
+    if (had && had.scope === scope && had.pinned === pinned && had.joined === joined) return;
+    stored.communities = { scope, pinned, joined };
+    window.localStorage.setItem(RESERVE_KEY, JSON.stringify(stored));
+  } catch { /* the next load holds a first visit's number */ }
+}
+
+/** How many cards the Communities page had when this device last read it, or null. */
+export function keptCommunities(): CommunitiesKept | null {
+  try {
+    const kept = read().communities;
+    return kept && kept.scope === readApiCacheScope(document) && kept.pinned >= 0 && kept.joined >= 0 ? kept : null;
+  } catch { return null; }
 }
 
 /** How long the newest change is shown for (src/services/home-week.js). */
@@ -183,9 +213,7 @@ function shown(el: Element | null): boolean {
 /**
  * What is on screen now, for the boxes that are in their resting shape: Home
  * when the launcher is at rest (not a search, not edit mode, not "Show all"
- * pressed, no load notice) and both sections are painted; the sidebar's
- * community rows when they are drawn beside Home (a community's page nests
- * its places under its row, which a cold load of Home does not).
+ * pressed, no load notice) and both sections are painted.
  */
 export function measure(doc: Document = document): Reserve {
   const out: Reserve = {};
@@ -199,8 +227,6 @@ export function measure(doc: Document = document): Reserve {
     out.homeDiscover = heightOf(doc.getElementById('home-discover-section'));
     out.homeChallenges = heightOf(doc.getElementById('home-challenges-section'));
   }
-  const rail = doc.getElementById('platform-rail-communities');
-  if (shown(rail) && rail!.childElementCount > 1) out.railCommunities = heightOf(rail);
   return out;
 }
 
@@ -223,7 +249,7 @@ export function installFirstPaintReserve(): void {
     if (!frame) frame = window.requestAnimationFrame(record);
   };
   const observer = new window.ResizeObserver(schedule);
-  for (const id of ['home-apps-section', 'home-discover-section', 'home-challenges-section', 'platform-rail-communities']) {
+  for (const id of ['home-apps-section', 'home-discover-section', 'home-challenges-section']) {
     const el = document.getElementById(id);
     if (el) observer.observe(el);
   }

@@ -60,7 +60,7 @@ const BOOT_ORDER = [
   'seedCaptureAdminUser', 'seedStagingLongInbox', 'seedStagingLinkedBrowsers', 'seedStagingDemoUser',
   'seedStagingAdminDetailsUser', 'seedStagingSupportUser', 'seedStagingDuplicateUser',
   'seedSelfApp', 'seedTermsVersions', 'seedStagingPrivateRequest',
-  'seedStagingCollabOnlyVote', 'seedStagingLinkCard', 'seedStagingWhoDecidesPending', 'seedStagingCloseVote', 'seedStagingCloseVoteNo', 'seedStagingOldWordsCloseVote', 'seedStagingSpunOutChange', 'seedStagingFailingChecksCard', 'seedStagingSeenSentenceCard', 'seedStagingNeverBuiltArchived', 'seedStagingJoinedBuildOffer', 'seedStagingNamedInThread',
+  'seedStagingCollabOnlyVote', 'seedStagingLinkCard', 'seedStagingWhoDecidesPending', 'seedStagingCloseVote', 'seedStagingCloseVoteNo', 'seedStagingOldWordsCloseVote', 'seedStagingSpunOutChange', 'seedStagingFailingChecksCard', 'seedStagingSeenSentenceCard', 'seedStagingNeverBuiltArchived', 'seedStagingJoinedBuildOffer', 'seedStagingNamedInThread', 'seedStagingNeedsRun',
   'seedStagingBotWaitingRows', 'seedStagingBotHandedBackFix', 'seedStagingChangePictures',
   'seedStagingChangeClaim', 'seedStagingFixInThread', 'seedStagingGoneRequestChange', 'seedStagingBotAlreadyWorks', 'seedStagingBotGoneCloseOffer',
   'seedStagingBotWrongProject', 'seedStagingBotOutdatedReason', 'seedStagingClosedPrivateThread',

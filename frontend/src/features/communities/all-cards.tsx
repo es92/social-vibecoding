@@ -42,7 +42,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 
 import { useMessages } from '../../lib/i18n/react';
-import { keepCopy, keptCopy } from '../../lib/kept-copies';
+import { keepCopy, keptCopy, keptLoaded } from '../../lib/kept-copies';
 import { FRESH } from '../../lib/live-reads';
 import { SectionHeading } from '../home/panels/ui';
 import { BOT_TAB } from '../ai/door';
@@ -104,7 +104,10 @@ export function AllCommunitiesCards({ shown, ready }: { shown: boolean; ready: b
   useEffect(() => {
     if (!shown || !ready || typeof window === 'undefined' || !(window as any).App?.user) return undefined;
     let live = true;
-    void readThreads().then((read) => {
+    // Once this device's copies are readable: a read that fails draws them.
+    // That is also after the page's own lists are asked for, which these two
+    // long ones would hold up.
+    void keptLoaded().then(readThreads).then((read) => {
       if (!live) return;
       if (!read) {
         setNeeds('failed');

@@ -163,7 +163,7 @@ export function Skeleton({ rows }: { rows?: number }) {
   const widths = ['w-3/4', 'w-full', 'w-5/6', 'w-2/3'];
   return (
     <>
-      <div className="animate-pulse space-y-2 py-2" aria-hidden="true">
+      <div className="loading-shape space-y-2 py-2" aria-hidden="true">
         {Array.from({ length: n }, (_, i) => (
           <div key={i} className={`h-4 ${widths[i % 4]} rounded bg-zinc-200 dark:bg-zinc-800`} />
         ))}

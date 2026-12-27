@@ -69,6 +69,18 @@ export const notificationsStore = createStore({
    * of history reads as the drawer having lost it.
    */
   caughtUp: false,
+  /**
+   * A read of the feed has been answered, so an empty list is really empty.
+   * Until then the sheet draws its loading placeholder and says nothing about
+   * what there is: "You're all caught up." is an answer.
+   */
+  loaded: false,
+  /**
+   * The newest read failed and none was ever answered: the sheet says the
+   * list could not be loaded, with a way to try again. A later refresh that
+   * fails leaves the rows it has, and this false.
+   */
+  failed: false,
   /** How many read notifications the older view would reveal. */
   olderCount: 0,
   /** Whether the older ones are currently revealed. Per drawer open. */

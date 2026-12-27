@@ -25,13 +25,16 @@ type IdentityUser = { displayName?: string | null; bio?: string | null };
 export type InlineEditProps = {
   user: IdentityUser | null | undefined;
   open: boolean;
+  /** The page is still being read. The button is in its place and waits:
+   *  a read that fails replaces the page, and what was typed with it. */
+  disabled?: boolean;
   onOpen: () => void;
   onClose: () => void;
 };
 
 /** A pencil beside the name. Open, it is the name as a box with its actions
  *  in place of the name's own line. */
-export function InlineNameEdit({ user, open, onOpen, onClose }: InlineEditProps) {
+export function InlineNameEdit({ user, open, disabled, onOpen, onClose }: InlineEditProps) {
   const t = useMessages('profile');
   const stored = user?.displayName || '';
   const [value, setValue] = useState(stored);
@@ -45,6 +48,7 @@ export function InlineNameEdit({ user, open, onOpen, onClose }: InlineEditProps)
         type="button"
         id="profile-name-edit"
         className="profile-name-edit"
+        disabled={disabled}
         aria-label={t('profile:identity.editName')}
         title={t('profile:identity.editName')}
         onClick={() => { setValue(stored); setError(''); setErrors({}); onOpen(); }}
@@ -109,7 +113,7 @@ export function InlineNameEdit({ user, open, onOpen, onClose }: InlineEditProps)
 
 /** The bio under the @handle, with its Edit bio (or Add a bio, when there is
  *  none) beneath it. */
-export function InlineBioEdit({ user, open, onOpen, onClose }: InlineEditProps) {
+export function InlineBioEdit({ user, open, disabled, onOpen, onClose }: InlineEditProps) {
   const t = useMessages('profile');
   const stored = user?.bio || '';
   const [value, setValue] = useState(stored);
@@ -140,6 +144,7 @@ export function InlineBioEdit({ user, open, onOpen, onClose }: InlineEditProps) 
           type="button"
           id="profile-bio-edit"
           className="profile-bio-edit"
+          disabled={disabled}
           onClick={() => { setValue(stored); setError(''); setErrors({}); onOpen(); }}
         >
           {stored ? t('profile:identity.editBio') : t('profile:identity.addBio')}

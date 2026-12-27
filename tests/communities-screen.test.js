@@ -429,13 +429,42 @@ test('a group this device saw none of is not held, and a long one holds its fold
   assert.match(joined, /data-communities-held-edit=""/, 'with nothing pinned, Edit rides Joined');
 });
 
-test('nothing is held for a person in no community, or on a device with no copy', () => {
-  const first = renderComponent(PAGE, 'CommunitiesScreen', {});
-  for (const held of [{ known: false, pinned: 0, joined: 0 }, { known: true, pinned: 0, joined: 0 }]) {
-    const html = withHeld(held, null, (mod) => renderToHtml(createElement(mod.CommunitiesScreen, {})));
-    assert.equal(html, first, 'the shipped page, as before');
-    assert.doesNotMatch(html, /cm-card-skel|data-communities-holding/);
+test('nothing is held for a person in no community', () => {
+  const html = withHeld({ known: true, pinned: 0, joined: 0 }, null, (mod) => renderToHtml(createElement(mod.CommunitiesScreen, {})));
+  assert.doesNotMatch(html, /cm-card-skel|cm-card-held|data-communities-holding|data-held-new/);
+  assert.match(html, /<section id="communities-pinned-section" class="px-3" hidden="">/);
+  assert.match(html, /<section id="communities-joined-section" class="px-3" hidden="">/);
+});
+
+// ── A link to the page (27 Dec 2026) ─────────────────────────────────────
+// It drew Home's placeholder, then an empty page until the bundle had run.
+// The document has a full group of placeholders in each hidden section, and
+// app.css shows as many as the head script says this device last saw
+// (tests/boot-screen.test.js has the script).
+test('the shipped page holds a full group of each, hidden, for a link to show as many as this device last saw', () => {
+  const html = renderComponent(PAGE, 'CommunitiesScreen', {});
+  const css = read('public/css/app.css');
+  for (const [key, group] of [['pins', 'pinned'], ['joined', 'joined']]) {
+    const drawn = section(html, `communities-${group}-section`);
+    assert.match(drawn, /^<section id="communities-\w+-section" class="px-3" hidden="">/, `${group} ships hidden`);
+    assert.equal((drawn.match(/<span class="cm-card cm-card-held" aria-hidden="true"><\/span>/g) || []).length, 12, 'one element each');
+    for (let n = 1; n < 12; n += 1) {
+      assert.ok(css.includes(`html[data-page-placeholder-${key}="${n}"] #communities-screen [data-cm-grid="${group}"] > .cm-card-held:nth-child(n+${n + 1})`), `${n} of ${group}`);
+    }
   }
+  assert.doesNotMatch(html, /cm-card-skel|data-communities-holding/, 'the page\'s own start once it is counted');
+  assert.ok(css.includes('html[data-page-placeholder="communities"] #communities-body > section[hidden] { display: block; }'));
+  // As tall as the page's own placeholders, which take their place.
+  assert.match(css, /> \.cm-card-held \{\s*--cm-held-words: 62\.75px;/);
+  assert.match(css, /> \.cm-card-held \{ --cm-held-words: 88px; \}/);
+  assert.match(css, /\[data-cm-grid="joined"\] > \.cm-card-held \{ min-height: 62px; \}/);
+  assert.match(css, /\[data-cm-grid="joined"\] > \.cm-card-held \{ min-height: 68px; \}/);
+  assert.match(read(PAGE), /if \(!shipped\) \(window as any\)\.PagePlaceholder\?\.drop\?\.\('communities'\);/, 'the page takes it off with its own in its place');
+});
+
+test('a phone card is as tall with a vote waiting as without: the votes are counted after it is drawn', () => {
+  const css = read('public/css/app.css');
+  assert.match(css, /html:root #communities-screen \.cm-grid \.cm-card-name-row > \.one-tag \{ margin-block: -2\.5px; \}/);
 });
 
 test('the placeholders give way to the answer', () => {
@@ -471,10 +500,12 @@ test('the placeholders are the cards\' own size, and still', () => {
   assert.doesNotMatch(read('frontend/src/features/communities/card.tsx').match(/export function CommunityCardSkeleton[\s\S]*?\n}\n/)[0], /animate-/);
 });
 
-test('the count comes from the kept copy, after mount, and never once an answer is in', () => {
+test('the count comes from this session\'s last visit, after mount, and never once an answer is in', () => {
   const store = read('frontend/src/features/home/home-pins-store.ts');
   const hold = store.slice(store.indexOf('export async function holdHomePins'), store.indexOf('* A community\'s face changed'));
-  assert.match(hold, /if \(homePinsStore\.get\(\)\.ready\) return;\n {2}await keptLoaded\(\);\n {2}if \(homePinsStore\.get\(\)\.ready\) return;/);
+  assert.match(hold, /if \(homePinsStore\.get\(\)\.ready \|\| !readApiCacheScope\(\)\) return;\n {2}const saved = keptCommunities\(\);/, 'the number kept, at once');
+  assert.match(hold, /await keptLoaded\(\);\n {2}if \(homePinsStore\.get\(\)\.ready\) return;/, 'else the copy');
+  assert.match(hold, /kept \? groupCounts\(kept\.pins, kept\.joined\) : FIRST_VISIT_HELD/, 'else a first visit\'s');
   assert.match(hold, /keptCopy<KeptPins>\(KEPT_NAME\)/);
   assert.match(read(PAGE), /useEffect\(\(\) => \{ if \(shown && !state\.ready\) void holdHomePins\(\); \}, \[shown, state\.ready\]\);/);
 });

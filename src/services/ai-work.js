@@ -148,6 +148,51 @@ function threadsInSql(viewer, { named = false } = {}) {
   ) why GROUP BY thread_id`;
 }
 
+// 26 Dec 2026 (Needs you as one run of cards): the threads that can be in
+// `needs` at all, so the Needs you pages and the counts do not read every
+// thread the viewer is in to find a handful. A superset, on purpose:
+// standing() alone decides, on these rows as on every other, and
+// tests/needs-cards-postgres.test.js holds that it loses none.
+//   - a request Homeroom bot handed back or stopped on, for its requester
+//     and for whoever runs its project (VIEWER_SQL);
+//   - a change of the viewer's own that is open;
+//   - a change made for a request of theirs, which the bot may have given up
+//     fixing;
+//   - a request of theirs, or on a project they run, with no stored state yet
+//     (one from before the table, or just made): statesFor derives it, so it
+//     has to be read to be known.
+const MAY_NEED_SQL = `
+  SELECT r.thread_id
+    FROM work_states ws
+    JOIN requests r ON r.app_id = ws.app_id AND r.number = ws.item_ref
+    JOIN apps na ON na.id = ws.app_id
+   WHERE ws.item_kind = 'request' AND ws.stage IN ('waiting_for_you', 'stopped') AND r.thread_id IS NOT NULL
+     AND (ws.requester_id = $1 OR r.created_by = $1
+          OR EXISTS (SELECT 1 FROM homeroom_bot_requesters nb
+                      WHERE nb.app_id = ws.app_id AND nb.issue_number = ws.item_ref AND nb.user_id = $1)
+          OR (na.self_hosted IS NOT TRUE
+              AND (na.created_by = $1 OR EXISTS (SELECT 1 FROM app_admins nd WHERE nd.app_id = na.id AND nd.user_id = $1))))
+  UNION
+  SELECT nc.thread_id FROM chat_sessions nc
+   WHERE nc.user_id = $1 AND nc.status IN ('active', 'paused', 'promoted') AND nc.thread_id IS NOT NULL
+  UNION
+  SELECT nc.thread_id
+    FROM work_states ws
+    JOIN chat_sessions nc ON nc.id = COALESCE(ws.lead_change_id, ws.session_id) AND nc.status = 'promoted'
+   WHERE ws.requester_id = $1 AND nc.thread_id IS NOT NULL
+  UNION
+  SELECT r.thread_id
+    FROM requests r
+    JOIN apps na ON na.id = r.app_id
+   WHERE r.state = 'open' AND r.thread_id IS NOT NULL
+     AND (r.created_by = $1
+          OR EXISTS (SELECT 1 FROM homeroom_bot_requesters nb
+                      WHERE nb.app_id = r.app_id AND nb.issue_number = r.number AND nb.user_id = $1)
+          OR (na.self_hosted IS NOT TRUE
+              AND (na.created_by = $1 OR EXISTS (SELECT 1 FROM app_admins nd WHERE nd.app_id = na.id AND nd.user_id = $1))))
+     AND NOT EXISTS (SELECT 1 FROM work_states ws
+                      WHERE ws.app_id = r.app_id AND ws.item_kind = 'request' AND ws.item_ref = r.number)`;
+
 // $1 viewer, $2 show self-hosted, $3 admin, $4 the most rows of each kind,
 // $5 days a closed thread stays listed (Live this week).
 //
@@ -160,8 +205,9 @@ function threadsInSql(viewer, { named = false } = {}) {
 // them. Nor are threads read that standing() can never list: closed with
 // nothing merged, live more than $5 days ago, or merged and not live yet in
 // a thread that is not theirs.
-const THREADS_SQL = `
-WITH mine AS (${threadsInSql('$1', { named: true })})
+const threadsSql = ({ needsOnly = false } = {}) => `
+WITH mine AS (${threadsInSql('$1', { named: true })})${needsOnly ? `,
+mayNeed AS (${MAY_NEED_SQL})` : ''}
 SELECT * FROM (
 SELECT t.id, t.app_id, mine.own, mine.wrote, t.number, t.kind, t.title AS thread_title,
        -- 15 Dec 2026: a vote to reopen a request names its thread from its data.
@@ -202,7 +248,8 @@ SELECT t.id, t.app_id, mine.own, mine.wrote, t.number, t.kind, t.title AS thread
                   COALESCE(ch.live_at, ch.merged_at, ch.promoted_at, req.updated_at, t.created_at) DESC
        ) AS place
   FROM threads t
-  JOIN mine ON mine.thread_id = t.id
+  JOIN mine ON mine.thread_id = t.id${needsOnly ? `
+  JOIN mayNeed ON mayNeed.thread_id = t.id` : ''}
   JOIN apps a ON a.id = t.app_id
   LEFT JOIN app_collaborators me ON me.app_id = a.id AND me.user_id = $1 AND me.status = 'member'
   LEFT JOIN LATERAL (
@@ -335,6 +382,8 @@ SELECT t.id, t.app_id, mine.own, mine.wrote, t.number, t.kind, t.title AS thread
 ) listed
  WHERE place <= $4
  ORDER BY sort_at DESC`;
+const THREADS_SQL = threadsSql();
+const NEEDS_THREADS_SQL = threadsSql({ needsOnly: true });
 
 // How the change a private thread is about ended, as one row (at, outcome),
 // or none while the thread is still Needs you's. Written for the two reads
@@ -543,6 +592,11 @@ function standing(row, viewerId, now = new Date(), botId = null, work = null, vi
   const stored = {
     stage: state.stage, why: state.why || null, reason: state.reason || null, line: state.line || null, since: at,
     words: state.words || workState.phrasesOf(state),
+    // Who or what a hand-back waits on (bot-stop-cause.js), which its row's
+    // button is picked by ("Move it", "Close it"). Until 26 Dec 2026 only a
+    // push carried it, so a page just opened said Reply to all of them.
+    ...(state.cause ? { cause: state.cause } : {}),
+    ...(state.cause === 'others' && Array.isArray(state.causeNames) && state.causeNames.length ? { causeNames: state.causeNames } : {}),
   };
   if (state.stage === 'live') {
     const liveAt = row.live_at || state.since;
@@ -624,7 +678,10 @@ function standing(row, viewerId, now = new Date(), botId = null, work = null, vi
   // them to build it, so it is Needs you until it is. For anybody else it is
   // not theirs to move and keeps its place.
   const unbuilt = row.unbuilt_version === true && theirs;
-  const placed = unbuilt ? 'needs' : place;
+  // 26 Dec 2026: a hand-back its project's creator or admins decide waits on
+  // them, not on the person who asked: only who decides has it in Needs you.
+  const othersDecide = state.stage === 'waiting_for_you' && state.cause === 'others' && viewer?.runs !== true;
+  const placed = unbuilt ? 'needs' : place === 'needs' && othersDecide ? 'waiting' : place;
   if (!placed) return null;
   const out = { group: placed, work: stored, at };
   if (unbuilt) out.unbuilt = true;
@@ -665,7 +722,16 @@ function standing(row, viewerId, now = new Date(), botId = null, work = null, vi
   if ((state.stage === 'building' || state.stage === 'planning') && status && status !== 'promoted'
       && status !== 'merging' && !byBot && row.last_activity_at) {
     const quiet = Math.floor((now - new Date(row.last_activity_at)) / DAY_MS);
-    if (quiet >= 7) out.quietDays = quiet;
+    if (quiet >= 7) {
+      out.quietDays = quiet;
+      // 26 Dec 2026: one of theirs that stopped because something went wrong
+      // (its checks failed, its preview did not build, it conflicts) waits
+      // for their fix however old it is. One they simply left does not.
+      if (theirs && row.needs_fix === true && !updating) {
+        out.group = 'needs';
+        out.fixYours = true;
+      }
+    }
   }
   return out;
 }
@@ -842,7 +908,12 @@ SELECT w.app_id, w.number, a.slug,
                     WHERE br.app_id = w.app_id AND br.issue_number = w.number AND br.user_id = $1)
         OR (a.self_hosted IS NOT TRUE
             AND (a.created_by = $1 OR EXISTS (
-              SELECT 1 FROM app_admins aa WHERE aa.app_id = a.id AND aa.user_id = $1)))) AS viewer_decides
+              SELECT 1 FROM app_admins aa WHERE aa.app_id = a.id AND aa.user_id = $1)))) AS viewer_decides,
+       -- They run its project: its creator or an admin of it, who decide what
+       -- its requester does not.
+       (a.self_hosted IS NOT TRUE
+        AND (a.created_by = $1 OR EXISTS (
+          SELECT 1 FROM app_admins ar WHERE ar.app_id = a.id AND ar.user_id = $1))) AS viewer_runs
   FROM (SELECT DISTINCT * FROM UNNEST($2::int[], $3::int[]) AS w(app_id, number)) w
   JOIN apps a ON a.id = w.app_id
   LEFT JOIN requests rq ON rq.app_id = w.app_id AND rq.number = w.number`;
@@ -855,7 +926,7 @@ async function viewerFacts(pool, rows, viewerId) {
   try {
     const { rows: found } = await pool.query(VIEWER_SQL, [
       viewerId, wanted.map((r) => Number(r.app_id)), wanted.map((r) => Number(r.number))]);
-    for (const f of found) out.set(botKey(f.slug, f.number), { decides: f.viewer_decides === true });
+    for (const f of found) out.set(botKey(f.slug, f.number), { decides: f.viewer_decides === true, runs: f.viewer_runs === true });
   } catch (err) {
     log.warn('ai-work', 'Could not read who decides', { message: err.message });
   }
@@ -1159,6 +1230,25 @@ async function workFor(pool, { user, showSelfHosted = false, deps = {} }) {
 }
 
 /**
+ * 26 Dec 2026: workFor's `needs` list alone, newest first, each thread with
+ * the row it was shaped from: `[{ thread, row }]`. The same rows and the same
+ * rules (THREADS_SQL, standing), read for the few threads that can be in it
+ * (MAY_NEED_SQL), for the Needs you pages and the counts, which need no
+ * other list.
+ */
+async function needsThreadsFor(pool, { user, showSelfHosted = false, bot = null, deps = {} }) {
+  const { rows } = await pool.query(NEEDS_THREADS_SQL, [user.id, !!showSelfHosted, !!user.isAdmin, THREADS_MAX, LIVE_DAYS]);
+  if (!rows.length) return [];
+  const [states, viewers] = await Promise.all([statesFor(pool, rows), viewerFacts(pool, rows, user.id)]);
+  await markBotHandedOff(pool, rows, user.id, bot, states, deps);
+  const now = new Date();
+  return rows
+    .map((row) => ({ row, thread: shapeThread(row, user.id, now, bot ? bot.id : null, states, viewers) }))
+    .filter(({ thread }) => thread && thread.group === 'needs')
+    .sort((a, b) => String(b.thread.at || '').localeCompare(String(a.thread.at || '')));
+}
+
+/**
  * 11 Dec 2026: each thread's `lastAt`, when its thread last had a message
  * (thread-reads.js lastActivityFor), where it has one. Never throws: a list
  * whose times cannot be read is drawn without them.
@@ -1280,16 +1370,11 @@ function namedSays(n) {
 }
 
 /**
- * Pure: the tab's four lists from the Needs you feed (`needs`, its items)
- * and workFor's lists (`work`), as my_work hands them to the bot: each row
- * `{ project, projectName, number?, title, says }`. `botUsername` is
- * Homeroom bot's: its changes up for a vote hold its build slots.
+ * Pure: what the Needs you feed's items are about, by request and by change,
+ * so a thread the feed already lists is not listed twice (model.ts owedKeys
+ * is the tab's copy).
  */
-function listsOf(needs, work, { botUsername = null } = {}) {
-  const items = Array.isArray(needs) ? needs : [];
-  // A feed card names a change by its request, as the tab does (model.ts shownNumber).
-  const needNumber = (item) => (item.kind === 'ballot' ? item.ballot?.number || item.number : item.number) || null;
-  const shownNumber = (item) => (item.kind === 'proposal' && item.request?.number) || needNumber(item);
+function owedBy(items) {
   // A thread the feed already lists, by its request or its change, kept
   // apart as model.ts keeps them (18 Nov 2026: on GitHub, PR 6792 is not
   // request #6792, and a vote owed on #6792's change hid PR 6792).
@@ -1314,6 +1399,21 @@ function listsOf(needs, work, { botUsername = null } = {}) {
     return (!!request && owed.has(requestKey(t.app.slug, request)))
       || (!!change && owed.has(changeKey(t.app.slug, change)));
   };
+  return { owed, requestKey, threadRequest, isOwed };
+}
+
+/**
+ * Pure: the tab's four lists from the Needs you feed (`needs`, its items)
+ * and workFor's lists (`work`), as my_work hands them to the bot: each row
+ * `{ project, projectName, number?, title, says }`. `botUsername` is
+ * Homeroom bot's: its changes up for a vote hold its build slots.
+ */
+function listsOf(needs, work, { botUsername = null } = {}) {
+  const items = Array.isArray(needs) ? needs : [];
+  // A feed card names a change by its request, as the tab does (model.ts shownNumber).
+  const needNumber = (item) => (item.kind === 'ballot' ? item.ballot?.number || item.number : item.number) || null;
+  const shownNumber = (item) => (item.kind === 'proposal' && item.request?.number) || needNumber(item);
+  const { owed, requestKey, threadRequest, isOwed } = owedBy(items);
   const row = (app, number, title, says) => ({
     project: app?.slug || null,
     projectName: app?.name || app?.slug || null,
@@ -1418,6 +1518,7 @@ module.exports = {
   VISIBLE_APP_WHERE: VISIBLE_APP_WHERE,
   CLAIM_DAYS,
   THREADS_SQL,
+  NEEDS_THREADS_SQL,
   YOURS_SQL,
   yoursOf,
   yoursOn,
@@ -1441,6 +1542,8 @@ module.exports = {
   tracksFor,
   privateFor,
   workFor,
+  needsThreadsFor,
+  owedBy,
   threadSays,
   namedSays,
   listsOf,

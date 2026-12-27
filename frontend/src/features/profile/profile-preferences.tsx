@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { GroupedList, ListRow, SectionHeader } from '@/components/ui/grouped-list';
 import { IconTile } from '@/components/ui/icon-tile';
 import { BellIcon, ShieldCheckIcon, SunIcon } from '@/components/ui/icons';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useMessages } from '../../lib/i18n/react';
 import { useIsomorphicLayoutEffect } from '../../lib/legacy-dom';
 import { tabAddress, type YouTab } from './you-tabs';
@@ -84,6 +85,25 @@ export function ProfilePreferences() {
           subtitle={t('profile:preferences.privacyHint')}
           subtitleClassName={SUBTITLE}
         />
+      </GroupedList>
+    </section>
+  );
+}
+
+/**
+ * The card while your page is read (./profile-view.tsx): its name over three
+ * rows' tiles and titles, at the rows' height.
+ */
+export function PreferencesPlaceholder() {
+  const t = useMessages('profile');
+  return (
+    <section id="profile-preferences" className="mt-2">
+      <SectionHeader>{t('profile:preferences.title')}</SectionHeader>
+      <GroupedList className="mx-0 grid h-[13.5rem] grid-cols-[2.75rem_1fr] items-center gap-x-4 px-4" tone="plane" aria-hidden="true">
+        {['w-24', 'w-28', 'w-16'].flatMap((width) => [
+          <Skeleton key={`${width}-tile`} shape="block" className="h-11 w-11 rounded-xl" />,
+          <Skeleton key={width} className={width} />,
+        ])}
       </GroupedList>
     </section>
   );

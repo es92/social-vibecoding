@@ -9,7 +9,7 @@
  * nothing.
  */
 
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import {
   ChatIcon, CheckIcon, ChevronRightIcon, HomeIcon, HomeroomBotIcon, PlayIcon, SparklesIcon, UserGroupIcon,
@@ -32,12 +32,13 @@ const DESC_BESIDE = WIDE_QUERY;
  * bar: on a large screen. A project's own Needs you always draws it; Needs
  * you's own page (#needs, every project's) asks for it too (`everywhere`,
  * asked 2 Dec 2026), so the two pages read the same. Read after mount, so the
- * first render knows no width.
+ * first render knows no width, and before the paint, so the card is never
+ * drawn alone first.
  */
 export function useDescBeside(slug?: string, project?: string, everywhere = false): boolean {
   const drawn = useDrawn(slug, project) || everywhere;
   const [large, setLarge] = useState(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
     const mq = window.matchMedia(DESC_BESIDE);
     const read = () => setLarge(mq.matches);
@@ -123,16 +124,33 @@ export function NeedsWaysOn(): ReactNode {
  * under it. `children` is the plain line drawn anywhere else. With no
  * project it is Needs you's own page (#needs, every project's), which draws
  * the same card with no project to name and its own ways on.
+ *
+ * `loading` is the same page before its read has answered, for a page whose
+ * count says nothing waits: the ways on, which are known, under the card with
+ * grey where its words go. Only a read that found nothing says so.
  */
-export function ProjectNeedsEmpty({ slug, project, anchorRef, children }: {
+export function ProjectNeedsEmpty({ slug, project, anchorRef, loading = false, children }: {
   slug?: string;
   project?: string;
   anchorRef: RefObject<HTMLDivElement | null>;
-  children: ReactNode;
+  loading?: boolean;
+  children?: ReactNode;
 }): ReactNode {
   const t = useMessages('communities');
   // Needs you's own page names no project: it draws this card too (3 Dec 2026).
   const drawn = useDrawn(slug, project) || (!slug && !project);
+  if (loading) {
+    return (
+      <div className="wip-needs" data-needs-loading-empty={project ? 'project' : 'all'}>
+        <div className="wip-caught" aria-hidden="true">
+          <span className="wip-caught-mark" />
+          <span className="wip-caught-title"><span className="rf-load-bar w-52" /></span>
+          <span className="wip-caught-text"><span className="rf-load-bar w-64" /></span>
+        </div>
+        {project ? <ProjectWaysIn slug={slug} project={project} /> : <NeedsWaysOn />}
+      </div>
+    );
+  }
   if (!drawn) return children;
   return (
     <div ref={anchorRef} className="wip-needs" data-needs-empty="" data-review-flow="">

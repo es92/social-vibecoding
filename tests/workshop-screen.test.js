@@ -345,7 +345,7 @@ test('opening Needs you while the community list reads the counts asks for them 
     const settle = (answer) => {
       for (const read of pending.splice(0)) {
         read.resolve(read.url === '/api/workshop/counts' ? answer
-          : read.url === '/api/workshop/needs-feed' ? feed : apps);
+          : read.url === '/api/workshop/needs-feed?cards=1' ? feed : apps);
       }
     };
     const asked = (url) => pending.filter((read) => read.url === url).length;
@@ -355,7 +355,7 @@ test('opening Needs you while the community list reads the counts asks for them 
     const listed = scope.loadCommunities();
     const opened = workshopController.open();
     assert.equal(asked('/api/workshop/counts'), 1, 'one request serves the list and the page');
-    assert.equal(asked('/api/workshop/needs-feed'), 1, 'the feed is the page\'s own read');
+    assert.equal(asked('/api/workshop/needs-feed?cards=1'), 1, 'the feed is the page\'s own read');
     settle(counts(2));
     await Promise.all([listed, opened]);
     assert.deepEqual(workshopStore.get().feed, []);
@@ -399,7 +399,7 @@ test('a first entry whose shared counts read fails still draws the feed (#6591)'
       return { ok: true, json: async () => ({ items: [], max: 0 }) };
     };
     await workshopController.open();
-    assert.deepEqual(asked, ['/api/workshop/counts', '/api/workshop/needs-feed', '/api/ai/work']);
+    assert.deepEqual(asked, ['/api/workshop/counts', '/api/workshop/needs-feed?cards=1']);
     assert.equal(workshopStore.get().feedError, false, 'the counts are the optional half');
     workshopController.close();
   } finally {
@@ -423,13 +423,13 @@ test('the controller reads the feed and the counts, survives losing the counts, 
     const asked = [];
     const answers = new Map([
       ['/api/workshop/counts', { ok: true, json: async () => ({ counts: { a: { working: 0, needs: 1 } } }) }],
-      ['/api/workshop/needs-feed', { ok: true, json: async () => ({ items: [item(1, 0)], max: 60 }) }],
+      ['/api/workshop/needs-feed?cards=1', { ok: true, json: async () => ({ items: [item(1, 0)], max: 60 }) }],
     ]);
     global.fetch = async (url) => { asked.push(url); return answers.get(url) || { ok: false, json: async () => ({}) }; };
     await workshopController.open();
     assert.equal(workshopStore.get().open, true);
-    assert.deepEqual(asked, ['/api/workshop/counts', '/api/workshop/needs-feed', '/api/ai/work'],
-      'the three reads, and no list of communities: that is Home\'s now');
+    assert.deepEqual(asked, ['/api/workshop/counts', '/api/workshop/needs-feed?cards=1'],
+      'the two reads, and no list of communities: that is Home\'s now');
     assert.deepEqual(workshopStore.get().feed.map((it) => it.id), [1]);
     assert.equal(workshopStore.get().feedError, false);
     assert.equal(workshopStore.get().feedCapped, false);
@@ -440,15 +440,25 @@ test('the controller reads the feed and the counts, survives losing the counts, 
     assert.deepEqual(workshopStore.get().feed.map((it) => it.id), [1]);
     assert.equal(workshopStore.get().feedError, false);
 
-    // LOSING THE FEED is the feed's own error state, which offers it again.
-    answers.set('/api/workshop/needs-feed', { ok: false, json: async () => ({}) });
+    // A FAILED READ TAKES NOTHING AWAY (26 Dec 2026): what the last one left
+    // stays up, as it does when a quiet read fails.
+    answers.set('/api/workshop/needs-feed?cards=1', { ok: false, json: async () => ({}) });
     await workshopController.reload();
-    assert.equal(workshopStore.get().feedError, true);
-    assert.deepEqual(workshopStore.get().feed, []);
+    assert.equal(workshopStore.get().feedError, false);
+    assert.deepEqual(workshopStore.get().feed.map((it) => it.id), [1]);
+
+    // LOSING IT WITH NOTHING TO KEEP is the feed's own error state, which
+    // offers it again.
+    for (const feed of [null, []]) {
+      workshopStore.set({ feed });
+      await workshopController.reload();
+      assert.equal(workshopStore.get().feedError, true);
+      assert.deepEqual(workshopStore.get().feed, []);
+    }
 
     // A LOAD THAT LANDS AFTER THE VIEWER LEFT PUBLISHES NOTHING. `open` is
     // the liveness flag, not decoration.
-    answers.set('/api/workshop/needs-feed', { ok: true, json: async () => ({ items: [item(2, 0)], max: 60 }) });
+    answers.set('/api/workshop/needs-feed?cards=1', { ok: true, json: async () => ({ items: [item(2, 0)], max: 60 }) });
     workshopStore.set({ feed: [item(9, 0)], feedError: false });
     const inFlight = workshopController.reload();
     workshopController.close();
@@ -483,7 +493,7 @@ test('#4794: a quiet re-read keeps the feed fresh, and a vote cast in it stays c
       reads.push(url);
       return answers.get(url) || { ok: false, json: async () => ({}) };
     };
-    const feedAnswer = (items) => answers.set('/api/workshop/needs-feed', { ok: true, json: async () => ({ items, max: 0 }) });
+    const feedAnswer = (items) => answers.set('/api/workshop/needs-feed?cards=1', { ok: true, json: async () => ({ items, max: 0 }) });
     const countsAnswer = (counts) => answers.set('/api/workshop/counts', { ok: true, json: async () => ({ counts }) });
     feedAnswer([item(7, 2), item(8, 2)]);
     countsAnswer(countsFor([7, 8]));
@@ -496,12 +506,12 @@ test('#4794: a quiet re-read keeps the feed fresh, and a vote cast in it stays c
     feedAnswer([item(8, 2)]);
     countsAnswer(countsFor([8]));
     await workshopController.refreshNeeds();
-    assert.deepEqual(reads, ['/api/workshop/counts', '/api/workshop/needs-feed', '/api/ai/work']);
+    assert.deepEqual(reads, ['/api/workshop/counts', '/api/workshop/needs-feed?cards=1']);
     assert.deepEqual(workshopStore.get().feed.map((it) => it.id), [8],
       'the feed takes the fresh answer, without a skeleton or a flash');
 
     // A READ THAT FAILS LEAVES THE FEED AS IT WAS. Offline is a state.
-    answers.set('/api/workshop/needs-feed', { ok: false, json: async () => ({}) });
+    answers.set('/api/workshop/needs-feed?cards=1', { ok: false, json: async () => ({}) });
     await workshopController.refreshNeeds();
     assert.deepEqual(workshopStore.get().feed.map((it) => it.id), [8], 'the feed is untouched');
     assert.equal(workshopStore.get().feedError, false);
@@ -548,7 +558,7 @@ test('#5164: the open screen quietly re-reads what waits, and stops when it clos
     const answers = new Map([
       ['/api/apps?scope=joined', { ok: true, json: async () => ({ apps }) }],
       ['/api/workshop/counts', { ok: true, json: async () => ({ counts }) }],
-      ['/api/workshop/needs-feed', { ok: true, json: async () => ({ items: [], max: 0 }) }],
+      ['/api/workshop/needs-feed?cards=1', { ok: true, json: async () => ({ items: [], max: 0 }) }],
     ]);
     global.fetch = async (url, opts) => {
       reads.push([url, opts && opts.cache]);
@@ -585,8 +595,7 @@ test('#5164: the open screen quietly re-reads what waits, and stops when it clos
     await settle();
     assert.deepEqual(reads, [
       ['/api/workshop/counts', 'no-cache'],
-      ['/api/workshop/needs-feed', 'no-cache'],
-      ['/api/ai/work', 'no-cache'],
+      ['/api/workshop/needs-feed?cards=1', 'no-cache'],
     ]);
 
     // A HIDDEN TAB reads nothing: the return listener catches up instead.
@@ -601,7 +610,7 @@ test('#5164: the open screen quietly re-reads what waits, and stops when it clos
     reads.length = 0;
     for (const fn of visibilityListeners) fn();
     await settle();
-    assert.deepEqual(reads.map(([url]) => url), ['/api/workshop/counts', '/api/workshop/needs-feed', '/api/ai/work']);
+    assert.deepEqual(reads.map(([url]) => url), ['/api/workshop/counts', '/api/workshop/needs-feed?cards=1']);
 
     // RE-ENTRY never stacks a second timer; leaving stops the watch.
     await workshopController.open();
@@ -922,7 +931,7 @@ test('#6276: the Needs you pane draws the review flow instead of the old feed', 
   mod.workshopStore.set({ open: false, tab: 'status', rows: null, feed: null, feedError: false });
 });
 
-test('#6344: a feed of only decisions and questions lists them instead of saying nothing waits', () => {
+test('#6344: a feed of only decisions and questions is a run of cards, never "nothing waits"', () => {
   const mod = loadTsx('frontend/src/features/workshop/index.tsx');
   const html = () => renderToHtml(createElement(mod.WorkshopScreen, {}));
   mod.workshopStore.set({
@@ -936,15 +945,25 @@ test('#6344: a feed of only decisions and questions lists them instead of saying
   });
   const out = html();
   const pane = out.slice(out.indexOf('data-workshop-pane="needs"'));
-  assert.match(pane, /data-needs-pages="2"/, 'both waiting items are drawn');
-  assert.match(pane, /data-needs-page-row="governance:9"/);
-  assert.match(pane, /data-needs-page-row="question:15"/);
-  assert.match(pane, /href="#app\/garden\/dev\/governance\/9"/, 'a group decision opens its own page');
-  assert.match(pane, /href="#app\/garden\/dev\/issues\/7"/, 'a question opens its request\'s page');
-  assert.match(pane, /Group decision in Garden/);
-  assert.match(pane, /Question from Homeroom bot in Garden/);
+  assert.match(pane, /data-rf-body="question:15"/, 'the question leads: a group decision comes after it');
+  assert.match(pane, /data-rf-pos="1"[^>]*><span aria-hidden="true">· <\/span>1 of 2</, 'and both are counted');
+  assert.match(pane, /href="#app\/garden\/dev\/issues\/7" data-rf-act=""><span>Reply</, 'a question opens its request\'s page');
   assert.doesNotMatch(pane, /data-needs-empty/, 'it no longer says nothing is waiting');
   mod.workshopStore.set({ open: false, tab: 'status', rows: null, feed: null, feedError: false });
+});
+
+test('#7956: Needs you draws only the review flow, never the act list above it', () => {
+  const src = read('frontend/src/features/workshop/index.tsx');
+  assert.doesNotMatch(src, /NeedsActList|needs-act/, 'the act list is gone from the page');
+  assert.doesNotMatch(src, /\/api\/ai\/work/, 'and the read that only fed it');
+  const mod = loadTsx('frontend/src/features/workshop/index.tsx');
+  const html = () => renderToHtml(createElement(mod.WorkshopScreen, {}));
+  mod.workshopStore.set({ open: true, feed: [], feedError: false, feedCapped: false });
+  const out = html();
+  const pane = out.slice(out.indexOf('data-workshop-pane="needs"'));
+  assert.match(pane, /data-needs-empty=""/, 'an empty feed shows the caught-up message');
+  assert.doesNotMatch(out, /data-needs-act/, 'no list above the vote card');
+  mod.workshopStore.set({ open: false, feed: null, feedError: false, feedCapped: false });
 });
 
 test('#3270: the page reads the feed, never your own items, and marks a capped read', async () => {
@@ -961,13 +980,13 @@ test('#3270: the page reads the feed, never your own items, and marks a capped r
   try {
     const answers = new Map([
       ['/api/workshop/counts', { ok: true, json: async () => ({ counts: { a: { working: 0, needs: 2 } } }) }],
-      ['/api/workshop/needs-feed', { ok: true, json: async () => ({ items: [item(1, 0), item(2, 0)], max: 2 }) }],
+      ['/api/workshop/needs-feed?cards=1', { ok: true, json: async () => ({ items: [item(1, 0), item(2, 0)], max: 2 }) }],
     ]);
     const asked = [];
     global.fetch = async (url) => { asked.push(url); return answers.get(url) || { ok: false, json: async () => ({}) }; };
     await workshopController.open();
     assert.ok(!asked.includes('/api/workshop/items'), 'your own items are Profile\'s now, not this page\'s');
-    assert.ok(asked.includes('/api/workshop/needs-feed'));
+    assert.ok(asked.includes('/api/workshop/needs-feed?cards=1'));
     assert.equal(workshopStore.get().feed.length, 2);
     assert.equal(workshopStore.get().feedCapped, true, 'the read stopped at its bound');
     workshopController.close();
@@ -1104,7 +1123,7 @@ test('#5463: a vote saved elsewhere takes the card down at once, open or not', a
     global.fetch = async (url) => answers.get(url) || { ok: false, json: async () => ({}) };
     // THE READS STILL ANSWER THE PRE-VOTE COPY: the whole point is that the
     // saved vote is applied without waiting for a read that knows it.
-    answers.set('/api/workshop/needs-feed', { ok: true, json: async () => ({ items: [item(7, 2), item(8, 2)], max: 0 }) });
+    answers.set('/api/workshop/needs-feed?cards=1', { ok: true, json: async () => ({ items: [item(7, 2), item(8, 2)], max: 0 }) });
     answers.set('/api/workshop/counts', { ok: true, json: async () => ({ counts: {} }) });
 
     await workshopController.open();
@@ -1122,7 +1141,7 @@ test('#5463: a vote saved elsewhere takes the card down at once, open or not', a
     assert.deepEqual(workshopStore.get().feed.map((it) => it.id), [8]);
 
     // A NEWER EPOCH PASSES: the card changed under the vote and asks again.
-    answers.set('/api/workshop/needs-feed', { ok: true, json: async () => ({ items: [item(7, 3), item(8, 2)], max: 0 }) });
+    answers.set('/api/workshop/needs-feed?cards=1', { ok: true, json: async () => ({ items: [item(7, 3), item(8, 2)], max: 0 }) });
     await workshopController.refreshNeeds();
     assert.deepEqual(workshopStore.get().feed.map((it) => it.id), [7, 8]);
 
@@ -1172,8 +1191,7 @@ test('#5462: re-entry asks no-cache, so a voted card stays gone after coming bac
     await workshopController.open();
     assert.deepEqual(reads, [
       ['/api/workshop/counts', undefined],
-      ['/api/workshop/needs-feed', undefined],
-      ['/api/ai/work', undefined],
+      ['/api/workshop/needs-feed?cards=1', undefined],
     ], 'the cold first paint keeps the worker\'s fast lane');
     assert.deepEqual(workshopStore.get().feed.map((it) => it.id), [7, 8]);
 
@@ -1185,8 +1203,7 @@ test('#5462: re-entry asks no-cache, so a voted card stays gone after coming bac
     await workshopController.open();
     assert.deepEqual(reads, [
       ['/api/workshop/counts', 'no-cache'],
-      ['/api/workshop/needs-feed', 'no-cache'],
-      ['/api/ai/work', 'no-cache'],
+      ['/api/workshop/needs-feed?cards=1', 'no-cache'],
     ], 'the re-entry reads carry no-cache');
     assert.deepEqual(workshopStore.get().feed.map((it) => it.id), [8],
       'the voted card stays gone after the trip back');

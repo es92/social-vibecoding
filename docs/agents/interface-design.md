@@ -416,27 +416,58 @@ same applies to any element the kit or `app.css` writes classes to at runtime
 — use the `useHiddenClass` / `useClassToggle` refs in
 `frontend/src/lib/legacy-dom.ts`, never a rendered `className`.
 
+### A loading placeholder stands still
+
+What stands for content that is still loading does not move, on any screen:
+no pulse and no shimmer. Draw it with `Skeleton` and `SkeletonGroup`
+(`frontend/@/components/ui/skeleton.tsx`, whose header says why), or give a
+hand-drawn one the class `loading-shape`. Motion is for something that is
+running: the bot's dots, a step being built, a status dot.
+`tests/screen-skeletons.test.js` holds the list.
+
 ### The loading placeholder of a page a link opens
 
 - **A link shows the shape of its page from the first paint, and nothing else
   until that page is in.** `window.PagePlaceholder` (`frontend/src/head.html`)
   reads the address and names the page on `<html data-page-placeholder>`;
   `app.css` ("THE LOADING PLACEHOLDER OF THE PAGE A LINK OPENS") draws it from
-  `features/page-placeholder/`: a thread, the Workshop, the Hub, a running
-  app, Settings and Messages. The page takes it off as it draws itself, and
-  App.js when the address turns out to lead somewhere else. A thread opened
+  `features/page-placeholder/`: a thread, a topic's channel, the Workshop,
+  the Hub, a running app, Settings and each of its pages, Messages,
+  Communities, You, Challenges and Standings, a project's charter, and Needs
+  you, every project's and one's own. The page takes it off as it draws
+  itself, its own loading parts included, and App.js when the address turns
+  out to lead somewhere else. A thread opened
   inside Homeroom gets the same shape from its host
   (`features/thread-host/thread-host.tsx`), with the title its row had.
 - **Change one of these pages' layout and change its shape with it.** Compare
   the first paint with the loaded page at 390, 767, 768, 900 and 1280px, light
   and dark.
+- **No shape where it would be a guess.** A project's Plan has none (its
+  address is the Hub's where there is no plan), nor has History, somebody
+  else's profile or a challenge's page. The address then draws what it drew.
+- **Pages that are cards on their own ground share three elements**
+  (`.page-ph-cards`): app.css says per page what each is. Add a page there
+  before adding elements.
 - **One element for a block, one picture for the lines in it.** Loading
   restyles every element about a hundred times, so a shape made of ordinary
   boxes makes the page arrive later. Measure before and after when you add
   to one.
+- **Communities' cards are in the document already**, twelve to a group and
+  hidden, one element each as plain markup, so that React does not walk
+  through them on every page. The head script says how many this session last
+  had (`lib/first-paint-reserve.ts` `saveCommunities`; two of each on a first
+  visit), and the page then draws its own placeholders in their place, box for
+  box (`features/communities/index.tsx`).
 - **It says only what is known before anything has loaded:** the project's
-  name, icon and colour as this device keeps them for the person signed in.
-  Somebody signed out never sees one.
+  name, icon and colour, its description, whether its first version is still
+  being made and the apps beside it, as this device keeps them for the person
+  signed in (`features/workshop/community-scope.ts` `keptInfo`); a topic's
+  handle, and the room its figures took here last (`lib/kept-room.ts`). The
+  same goes for the first part of You, Challenges and Standings, which
+  everything under it hangs from, and for whether Needs you had a vote
+  (`features/workshop/needs-shape.ts`). The
+  Hub's picture has the project's colour only where that list has the
+  project. Somebody signed out never sees one.
 
 ### The console is React — add a section the same way
 

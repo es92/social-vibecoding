@@ -48,8 +48,8 @@
  *
  * Nothing in `public/js/**` writes inside this root, so the region may hold
  * state. Its FIRST render is the shipped document: `hidden`, with both
- * groups hidden and empty, since the pins and the joined list are read
- * after mount (../home/home-pins-store.ts). Screen visibility is the
+ * groups hidden and holding placeholders alone, since the pins and the joined
+ * list are read after mount (../home/home-pins-store.ts). Screen visibility is the
  * shell's store (`#communities-screen` is in App.REACT_SCREEN_IDS) and the
  * root's `className` is a constant, so the class has exactly one owner.
  *
@@ -58,10 +58,18 @@
  * join arrived at once under it. Each now holds its place: Pinned and Joined
  * as many placeholders of their cards' own size as this device last saw
  * (home-pins-store.ts `holdHomePins`, counted after mount), All communities
- * its two cards, and Communities to join its own placeholders. A device with
- * no copy, or a person in no community, is held nothing: no placeholder
- * comes and goes for them. The placeholders are still (no shimmer), so there
- * is nothing to stop for a person who asks for less motion.
+ * its two cards, and Communities to join its own placeholders. A person in no
+ * community is held nothing: no placeholder comes and goes for them. A device
+ * that has not seen the page holds a few of each. The placeholders are still
+ * (no shimmer), so there is nothing to stop for a person who asks for less
+ * motion.
+ *
+ * A LINK TO THE PAGE SHOWS THEM FROM THE FIRST PAINT (27 Dec 2026), where it
+ * drew Home's placeholder and then an empty page. The shipped document has
+ * both groups at their full number of placeholders, hidden; the head script
+ * (window.PagePlaceholder, ../../head.html) says how many this device last
+ * saw, and app.css shows that many, with the headings and All communities'
+ * two cards. This component then holds the same ones until the answer.
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -71,6 +79,7 @@ import { SearchIcon } from '@/components/ui/icons';
 
 import { communityNameOf } from '../../lib/app-face';
 import { useMessages } from '../../lib/i18n/react';
+import { useIsomorphicLayoutEffect } from '../../lib/legacy-dom';
 import { useMinWidth } from '../../lib/use-min-width';
 import { useStoreState } from '../../lib/use-store-state';
 import { useVisibility, useVisibilityHiddenClass } from '../../lib/visibility-store';
@@ -84,7 +93,7 @@ import { SectionHeading } from '../home/panels/ui';
 import { ActionTile, HEAD_ACTION, NeedsTile, PinTile } from '../home/pinned-communities';
 import { matchesQuery, rankCommunities } from '../home/use-home-query';
 import { WipCard, WipCta, WipHeadMore } from '../home/wip-kit';
-import { CommunityCardSkeleton, CommunityPageCard, type CardCommunity } from './card';
+import { CommunityCardSkeleton, CommunityPageCard, heldCardsHtml, type CardCommunity } from './card';
 import { AllCommunitiesCards } from './all-cards';
 
 /** A group drawn as community cards (./card.tsx): app.css `.cm-grid` lays them out. */
@@ -96,6 +105,12 @@ const CARDS = 'cm-grid';
  * unfolds the rest and folds them back (the kit's WipHeadMore).
  */
 const FOLD_AT = 12;
+
+/** What the shipped document holds in each group. */
+const SHIPPED = { __html: heldCardsHtml(FOLD_AT) };
+function ShippedCards({ group }: { group: 'pinned' | 'joined' }) {
+  return <div className={CARDS} data-cm-grid={group} dangerouslySetInnerHTML={SHIPPED} />;
+}
 
 // The router's door (App.navigateToCommunities): each visit reads the pins,
 // the joined list and the votes waiting again, so a community joined or a
@@ -122,6 +137,12 @@ export function CommunitiesScreen() {
   const holding = !state.ready && held.known && held.pinned + held.joined > 0;
   const heldPinned = holding ? Math.min(held.pinned, FOLD_AT) : 0;
   const heldJoined = holding ? Math.min(held.joined, FOLD_AT) : 0;
+  // Before that, the shipped document: all the page ever holds (SHIPPED), in
+  // groups that are hidden, for app.css to show some of (see the header).
+  const shipped = !state.ready && !held.known;
+  useIsomorphicLayoutEffect(() => {
+    if (!shipped) (window as any).PagePlaceholder?.drop?.('communities');
+  }, [shipped]);
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState(false);
   // Standard (WIP): which groups are unfolded past their first rows.
@@ -263,6 +284,7 @@ export function CommunitiesScreen() {
       <span className="whitespace-nowrap">{th('home:edit.start')}</span>
     </span>
   );
+  // (The shipped document's: app.css.)
   const heldEditOn: 'pinned' | 'joined' | null = !holding ? null : heldPinned ? 'pinned' : 'joined';
   return (
     <main ref={screenRef} id="communities-screen" className="hidden flex-1 overflow-y-auto platform-safe-scroll" data-page-bounce="">
@@ -272,7 +294,7 @@ export function CommunitiesScreen() {
       <div id="communities-body" className="home-column communities-page" data-editing={editing ? '' : undefined}>
         {/* The search row: the field, and New community as the page's one
             filled action at the row's end, as New project is on Home. */}
-        <div className="communities-top">
+        <div className="communities-top" data-held-new={shipped || holding ? th('home:communities.new') : undefined}>
           <div className="relative communities-search">
             <SearchIcon
               className="w-4 h-4 absolute start-3 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none dark:text-zinc-400"
@@ -321,12 +343,13 @@ export function CommunitiesScreen() {
         <AllCommunitiesCards shown={shown} ready={state.ready || holding} />
         {holding ? <p className="sr-only" role="status" data-communities-holding="">{t('communities:page.loading')}</p> : null}
 
-        <section id="communities-pinned-section" className="px-3" hidden={!showPinned && !heldPinned}>
+        <section id="communities-pinned-section" className="px-3" hidden={shipped || (!showPinned && !heldPinned)}>
           <SectionHeading action={editOn === 'pinned' ? edit : heldEditOn === 'pinned' ? heldEdit : null}>
             {groupLabel('pinned', t('communities:page.pinned'), pinned.length)}
           </SectionHeading>
           <WipCard>
-            <div className={CARDS} data-cm-grid="pinned">
+            {shipped ? <ShippedCards group="pinned" /> : null}
+            {shipped ? null : <div className={CARDS} data-cm-grid="pinned">
               {pinnedShown.map((pin) => (
                 <CommunityPageCard
                   key={pin.slug}
@@ -338,17 +361,18 @@ export function CommunitiesScreen() {
                 />
               ))}
               {Array.from({ length: heldPinned }, (_, i) => <CommunityCardSkeleton key={i} />)}
-            </div>
+            </div>}
           </WipCard>
         </section>
 
-        <section id="communities-joined-section" className="px-3" hidden={!showJoined && !heldJoined}>
+        <section id="communities-joined-section" className="px-3" hidden={shipped || (!showJoined && !heldJoined)}>
           <SectionHeading action={editOn === 'joined' ? edit : heldEditOn === 'joined' ? heldEdit : null}>
             {groupLabel('joined', t('communities:page.joined'), joined.length)}
           </SectionHeading>
           {/* Compact cards stand on the page, as the pinned ones do: no group card round them. */}
           <WipCard on={false}>
-            <div className={CARDS} data-cm-grid="joined">
+            {shipped ? <ShippedCards group="joined" /> : null}
+            {shipped ? null : <div className={CARDS} data-cm-grid="joined">
               {joinedShown.map((c) => (
                 <CommunityPageCard
                   key={c.slug}
@@ -361,7 +385,7 @@ export function CommunitiesScreen() {
                 />
               ))}
               {Array.from({ length: heldJoined }, (_, i) => <CommunityCardSkeleton key={i} compact />)}
-            </div>
+            </div>}
           </WipCard>
         </section>
 

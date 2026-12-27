@@ -15,14 +15,22 @@
  * challenge's detail page is open, and only once the pane has mounted — the
  * prerender and the first render carry none of it. Its data arrives from the
  * effect below, never from a render.
+ *
+ * WHILE IT IS READ its room is held, so what is under it does not move when
+ * it arrives, and only for somebody it is expected for (./my-standing.js
+ * standingExpected): a person with no place in the standings gets no card
+ * and no room for one. A read that fails says so in the same place, with
+ * Try again.
  */
 
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { Skeleton, SkeletonGroup } from '@/components/ui/skeleton';
 import { RichMessage, useMessages } from '../../lib/i18n/react';
+import { useKeepRoom } from '../../lib/kept-room';
 import { useStoreState } from '../../lib/use-store-state';
-import { MyStanding, myStandingStore, standingView } from './my-standing.js';
+import { MyStanding, STANDING_ROOM, myStandingStore, standingExpected, standingView } from './my-standing.js';
 
 type TokenView =
   | { gated: true }
@@ -85,6 +93,48 @@ function Token({ token }: { token: TokenView }): ReactNode {
   );
 }
 
+/** What the card is expected to be, before it is read (standingExpected). */
+type Expected = { card: 'card' | 'none' | 'unknown'; height: number | null };
+
+/**
+ * The card's room and rough shape while it is read: its place, two notes and
+ * the token allocation. At the height this device last drew it, or the usual
+ * one.
+ */
+function StandingLoading({ expected }: { expected: Expected }): ReactNode {
+  const t = useMessages('leaderboard');
+  return (
+    <section
+      className="mb-4 min-h-[18.5rem] rounded-2xl bg-white p-4 md:min-h-[15rem] dark:bg-zinc-900"
+      style={expected.height ? { height: expected.height, minHeight: 0 } : undefined}
+      data-standing-loading={expected.card}
+    >
+      <SkeletonGroup label={t('leaderboard:standing.loading')}>
+        <Skeleton shape="block" className="mt-1 h-7 w-1/2 max-w-[15rem]" />
+        <Skeleton className="mt-4 w-2/5 max-w-[11rem]" />
+        <Skeleton shape="muted" className="mt-4 w-full max-w-md" />
+        <Skeleton shape="muted" className="mt-3 w-4/5 max-w-sm" />
+        <Skeleton className="mt-10 w-1/3 max-w-[8rem]" />
+        <Skeleton shape="muted" className="mt-4 w-full max-w-lg" />
+        <Skeleton shape="block" className="mt-4 h-8 w-[4.25rem] rounded-full" />
+      </SkeletonGroup>
+    </section>
+  );
+}
+
+/** The card when it could not be read. */
+function StandingFailed(): ReactNode {
+  const t = useMessages('leaderboard');
+  return (
+    <section id="lb-standing-failed" role="alert" className="mb-4 rounded-2xl bg-white p-4 text-sm text-zinc-500 dark:bg-zinc-900 dark:text-zinc-400">
+      <p>{t('leaderboard:standing.failed')}</p>
+      <Button variant="neutral" size="sm" ink="neutral" className="mt-2" onClick={() => { void MyStanding.load(); }}>
+        {t('core:common.tryAgain')}
+      </Button>
+    </section>
+  );
+}
+
 export function YourStanding(): ReactNode {
   const state = useStoreState(myStandingStore);
   // Subscribed before the view is built: its lines are read as it is.
@@ -92,10 +142,18 @@ export function YourStanding(): ReactNode {
   // Every open of the tab re-reads: one small me-scoped read, and a figure
   // that moves with every snapshot.
   useEffect(() => { void MyStanding.load(); }, []);
+  // Asked once: what this wait finds out must not change the wait.
+  const [expected] = useState(standingExpected as () => Expected);
+  const card = useRef<HTMLElement | null>(null);
   const view = standingView(state) as StandingView | null;
-  if (!view) return null;
+  useKeepRoom(card, view ? STANDING_ROOM : null, 'card');
+  if (!view) {
+    if (expected.card === 'none') return null;
+    if (state.status === 'failed') return <StandingFailed />;
+    return state.status === 'idle' || state.status === 'loading' ? <StandingLoading expected={expected} /> : null;
+  }
   return (
-    <section id="lb-your-standing" aria-label={t('leaderboard:standing.label')} className="mb-4 rounded-2xl bg-white p-4 dark:bg-zinc-900">
+    <section ref={card} id="lb-your-standing" aria-label={t('leaderboard:standing.label')} className="mb-4 rounded-2xl bg-white p-4 dark:bg-zinc-900">
       <p className={LINE}>
         {view.rank == null ? (
           <span className="text-[1.0625rem] font-bold text-zinc-900 dark:text-zinc-100">{t('leaderboard:standing.yourStanding')}</span>

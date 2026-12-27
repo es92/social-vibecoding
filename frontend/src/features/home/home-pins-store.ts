@@ -25,9 +25,15 @@
  * The counts read asks the network for the current numbers (no-cache): a
  * copy the service worker saved is what left the number stuck. A counts read
  * that fails keeps the numbers already on screen instead of zeroing them.
+ *
+ * THE LISTS DO NOT WAIT FOR THE NUMBERS. The counts only add a tag to a card
+ * that is drawn without it, at the same size, so the pins and the joined
+ * list are drawn as soon as those two have answered.
  */
 import { plainErrorText } from '../../lib/error-text';
 import { communityFace, onAppFace, patchFace, patchRow } from '../../lib/app-face';
+import { readApiCacheScope } from '../../lib/api-cache-identity';
+import { keptCommunities, saveCommunities } from '../../lib/first-paint-reserve';
 import { keepCopy, keptCopy, keptLoaded } from '../../lib/kept-copies';
 import { createStore } from '../../lib/plain-store.js';
 import { sharedJson } from '../../lib/shared-read';
@@ -137,17 +143,34 @@ export function loadHomePins(): Promise<void> {
 
 type KeptPins = Pick<HomePinsState, 'pins' | 'joined' | 'owed'>;
 
+/** How many cards each group of the Communities page has: a pinned community is not under Joined too. */
+function groupCounts(pins: unknown, joined: unknown): { pinned: number; joined: number } {
+  const on = new Set((Array.isArray(pins) ? pins : []).map((pin) => pin && pin.slug));
+  return { pinned: on.size, joined: (Array.isArray(joined) ? joined : []).filter((row) => row && !on.has(row.slug)).length };
+}
+
+/** Keep how many there are, for the next visit's placeholders. */
+function keepGroupCounts(): void {
+  const { pins, joined } = homePinsStore.get();
+  const counts = groupCounts(pins, joined);
+  saveCommunities(counts.pinned, counts.joined);
+}
+
 async function readAll(): Promise<void> {
   try {
     let joinedFailed = false;
-    const [pinsBody, appsBody, countsBody] = await Promise.all([
+    const lists = Promise.all([
       readJson('/api/me/home-pins'),
-      // These two are the community scope's reads too (loadCommunities), a
-      // moment apart on every page load: one request serves both (#6591).
+      // This and the counts are the community scope's reads too
+      // (loadCommunities), a moment apart on every page load: one request
+      // serves both (#6591).
       sharedJson<any>('/api/apps?scope=joined').catch(() => { joinedFailed = true; return null; }),
-      // The current numbers, never the worker's saved copy (request 6500).
-      sharedJson<any>('/api/workshop/counts', { fresh: true }).catch(() => null),
     ]);
+    // The current numbers, never the worker's saved copy (request 6500).
+    let countsBody: any;
+    const counts = sharedJson<any>('/api/workshop/counts', { fresh: true })
+      .then((body) => { countsBody = body; }, () => { countsBody = null; });
+    const [pinsBody, appsBody] = await lists;
     const current = homePinsStore.get();
     // A joined list that failed is not an empty one: keep the one on screen,
     // or the one this phone saved, rather than saying they joined nothing.
@@ -155,12 +178,20 @@ async function readAll(): Promise<void> {
       ? (current.joined.length ? current.joined : keptCopy<KeptPins>(KEPT_NAME)?.joined || [])
       : (Array.isArray(appsBody?.apps) ? appsBody.apps : [])
         .filter((a: any) => a && a.slug && a.is_member && !a.demo);
-    // A counts read that failed says nothing about the votes, so the tiles
-    // keep the numbers they already had rather than dropping to zero.
-    const owed = countsBody ? owedFrom(countsBody) : current.owed;
     const pins = Array.isArray(pinsBody?.pins) ? pinsBody.pins : [];
-    homePinsStore.set({ ready: true, failed: false, pins, joined, owed });
-    if (!joinedFailed) keepCopy(KEPT_NAME, { pins, joined, owed });
+    // One draw when the numbers are here already. Until they are, and when
+    // their read failed (which says nothing about the votes), the tiles keep
+    // the numbers they had rather than dropping to zero.
+    homePinsStore.set({ ready: true, failed: false, pins, joined, owed: countsBody ? owedFrom(countsBody) : current.owed });
+    if (!joinedFailed) keepGroupCounts();
+    if (countsBody === undefined) {
+      await counts;
+      // Signed out while they were on their way: nothing to add them to.
+      if (!homePinsStore.get().ready) return;
+      if (countsBody) homePinsStore.set({ owed: owedFrom(countsBody) });
+    }
+    const drawn = homePinsStore.get();
+    if (!joinedFailed) keepCopy(KEPT_NAME, { pins: drawn.pins, joined: drawn.joined, owed: drawn.owed });
   } catch {
     const current = homePinsStore.get();
     // What is on screen came from an answer: it stays.
@@ -188,26 +219,32 @@ async function readAll(): Promise<void> {
 /**
  * HOW MANY CARDS THE COMMUNITIES PAGE HOLDS A PLACE FOR while its first read
  * is on its way (../communities/index.tsx): as many pinned and joined
- * communities as this device last saw for this account (the kept copy, never
- * drawn in the answer's place here, only counted). With no copy, or one that
- * says they are in none, nothing is held: a person with no communities sees
- * no placeholder come and go. `known` stays false until a copy was counted.
+ * communities as this device last saw for this account. The number is kept
+ * beside the first paint's (lib/first-paint-reserve.ts), where the head script
+ * reads it for a link to the page; else it is counted off the kept copy, never
+ * drawn in the answer's place. One that says they are in none holds nothing.
+ * With neither, a first visit, a few of each: everybody signed in is in a
+ * community. `known` stays false until there is a number.
  */
 export const homePinsHeldStore = createStore<{ known: boolean; pinned: number; joined: number }>(
   { known: false, pinned: 0, joined: 0 },
 );
 
-/** Count the kept copy for the placeholders, once the copies are readable. Does nothing once an answer is in. */
+/** What a device that has not seen the page holds: a row of pins on a phone, and two joined. The head script has it too. */
+export const FIRST_VISIT_HELD = { pinned: 2, joined: 2 };
+
+/** Say how many cards to hold a place for. Does nothing once an answer is in, or with nobody signed in. */
 export async function holdHomePins(): Promise<void> {
-  if (homePinsStore.get().ready) return;
+  if (homePinsStore.get().ready || !readApiCacheScope()) return;
+  const saved = keptCommunities();
+  if (saved) {
+    homePinsHeldStore.set({ known: true, pinned: saved.pinned, joined: saved.joined });
+    return;
+  }
   await keptLoaded();
   if (homePinsStore.get().ready) return;
   const kept = keptCopy<KeptPins>(KEPT_NAME);
-  if (!kept) return;
-  const pins = Array.isArray(kept.pins) ? kept.pins : [];
-  const on = new Set(pins.map((pin) => pin && pin.slug));
-  const joined = (Array.isArray(kept.joined) ? kept.joined : []).filter((row) => row && !on.has(row.slug));
-  homePinsHeldStore.set({ known: true, pinned: pins.length, joined: joined.length });
+  homePinsHeldStore.set({ known: true, ...(kept ? groupCounts(kept.pins, kept.joined) : FIRST_VISIT_HELD) });
 }
 
 /**
@@ -331,6 +368,7 @@ export async function setHomePin(pin: Omit<HomePin, 'member'> & { member?: boole
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(body?.error || `HTTP ${res.status}`);
     if (Array.isArray(body?.pins)) homePinsStore.set({ pins: body.pins });
+    keepGroupCounts();
     toast(on ? say.pinned : say.unpinned);
     return true;
   } catch (err) {
@@ -382,6 +420,7 @@ export function wireHomePins(moveMessage?: (count: number) => string): () => voi
     // Signed out: nothing to read, and nothing of the last account to keep.
     if (event.type === 'sv:session' && !(event as CustomEvent).detail?.user) {
       homePinsStore.set({ ...INITIAL });
+      homePinsHeldStore.set({ known: false, pinned: 0, joined: 0 });
       return;
     }
     if (event.type === 'sv:session') {

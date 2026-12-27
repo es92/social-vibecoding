@@ -218,8 +218,12 @@ test('the prerendered document is a fraction of what it was', () => {
   // the document. A thread, the Workshop, the Hub, a running app and Settings
   // are 54 elements between them, one to a card, their lines one picture
   // each. Main stood at 1243; the rest of the headroom is for ordinary edits.
+  //
+  // 1325 → 1360 with two more of them (27 Dec 2026): Communities' cards, a
+  // group of twelve for each of its two, one element to a card, and a
+  // topic's channel (six). Main stood at 1311.
   const html = read('public/index.html');
   const elements = (html.match(/<[a-zA-Z]/g) || []).length;
-  assert.ok(elements < 1325,
+  assert.ok(elements < 1360,
     `public/index.html carries ${elements} elements; the two mount-on-reveal interiors alone were 681`);
 });

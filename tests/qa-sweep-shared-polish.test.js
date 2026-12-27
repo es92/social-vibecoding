@@ -98,7 +98,8 @@ test('Q30f: invites scroll with the sheet and fold past three behind "Show N mor
   assert.deepEqual(visibleInvites([], false), { shown: [], hidden: 0 });
 
   const src = read('frontend/src/features/notifications/notifications-list.tsx');
-  assert.match(src, /<div id="notifications-invites" className="shrink-0">/,
+  // The ref keeps the section's height for its loading placeholder.
+  assert.match(src, /<div ref=\{invitesRef\} id="notifications-invites" className="shrink-0">/,
     'no scroller of its own inside the sheet\'s scroller (it was overflow-y-auto max-h-48)');
   assert.match(src, /\{t\('notifications:invite\.showMore', \{ count: hiddenInvites \}\)\}/);
   assert.equal(message('notifications:invite.showMore', { count: 1 }), 'Show 1 more invite');

@@ -187,26 +187,6 @@
     "text": "Request #{{number}}",
     "description": "Title of an item of the Needs you feed that holds competing changes, when the request they are for has no title. {{number}} is the request's number."
   },
-  "reel.pages.note": {
-    "text": "These are waiting on you. Each one is decided on its own page.",
-    "description": "Line above the list on the Communities screen's Needs you when everything waiting is decided on its own page (a group decision, competing changes or a question from Homeroom bot) rather than in the review run."
-  },
-  "reel.pages.governance": {
-    "text": "Group decision in {{project}}",
-    "description": "Second line of a row on the Communities screen's Needs you that opens a group decision's own page. {{project}} is the project's name."
-  },
-  "reel.pages.ballot": {
-    "text": "Competing changes in {{project}}",
-    "description": "Second line of a row on the Communities screen's Needs you that opens a request's page, where competing changes for it are picked from. {{project}} is the project's name."
-  },
-  "reel.pages.question": {
-    "text": "Question from Homeroom bot in {{project}}",
-    "description": "Second line of a row on the Communities screen's Needs you that opens a request's page, where Homeroom bot asked a question. {{project}} is the project's name."
-  },
-  "reel.pages.label": {
-    "text": "Waiting on their own page",
-    "description": "Accessible name of the list on the Communities screen's Needs you whose rows each open the page where that item is decided."
-  },
   "reel.yes": {
     "text": "Yes",
     "description": "Vote button on a proposal in the Needs you feed of the Communities screen: votes for the change going in."
@@ -216,28 +196,20 @@
     "description": "Vote button on a proposal in the Needs you feed of the Communities screen: votes against the change going in."
   },
   "reel.error": {
-    "text": "Couldn't load what is waiting on you. Each project's own Needs you page still has it.",
-    "description": "Shown in place of the Needs you feed on the Communities screen when it could not be loaded. Needs you is also the name of a tab on every project's page, which lists the same votes for that project."
+    "text": "Couldn't load what is waiting on you.",
+    "description": "Shown in place of the votes on Needs you, both the page for every project and one project's own page, when they could not be loaded. A Try again button stands under it."
   },
   "reel.loading": {
     "text": "Loading what needs you",
     "description": "Accessible name of the empty placeholder shown while the Needs you feed on the Communities screen is loading."
   },
   "reel.empty": {
-    "text": "Nothing is waiting on your vote in any of your projects.",
+    "text": "Nothing is waiting on you in any of your projects.",
     "description": "Shown in place of the Needs you feed on the Communities screen only when nothing at all is waiting for this person: no proposal, competing change, question or group decision."
   },
   "reel.emptyProject": {
-    "text": "Nothing is waiting on your vote in {{project}}.",
+    "text": "Nothing is waiting on you in {{project}}.",
     "description": "Shown on one project's own Needs you page when nothing in that project is waiting for this person: no proposal, competing change, question or group decision. {{project}} is the project's name. Other projects may still have votes waiting, so it speaks for this project only."
-  },
-  "reel.act.title": {
-    "text": "Waiting on you to act",
-    "description": "Small-caps heading on the Needs you page, over a list of things waiting on the person that are not votes or questions, such as a request waiting on setup outside the app or a plan to OK."
-  },
-  "reel.act.label": {
-    "text": "Waiting on you to act",
-    "description": "Accessible name of the grouped list under the \"Waiting on you to act\" heading on the Needs you page, where each row opens its request, change or thread."
   },
   "reel.caughtUp.title": {
     "text": "You're all caught up",
@@ -404,11 +376,11 @@
     "description": "Title at the end of Needs you when the person skipped some changes without voting, so not everything is done. Shown over a small stack of the skipped changes."
   },
   "review.end.waiting_one": {
-    "text": "1 is still waiting for your vote.",
+    "text": "1 is still waiting for you.",
     "description": "Line under \"You've been through them all\" at the end of Needs you, when the person skipped one change without voting."
   },
   "review.end.waiting_other": {
-    "text": "{{count}} are still waiting for your vote.",
+    "text": "{{count}} are still waiting for you.",
     "description": "Line under \"You've been through them all\" at the end of Needs you, when the person skipped several changes without voting. {{count}} is how many."
   },
   "review.end.again_one": {
@@ -826,6 +798,226 @@
   "review.end.backToProject": {
     "text": "Back to the Workshop",
     "description": "Button at the end of a project's Needs you in the review flow, once every waiting change has been shown: opens the project's Workshop."
+  },
+  "review.task.label": {
+    "text": "What it needs from you",
+    "description": "Accessible name of the part of a Needs you card that holds its one main button (Review plan, Fix it, Reply), when the card is not a vote."
+  },
+  "review.task.show": {
+    "text": "More about this",
+    "description": "Accessible name of the round arrow and of the short text on a Needs you card that is not a vote: opens which request or change it is about and the ways to look closer."
+  },
+  "review.task.hide": {
+    "text": "Hide more about this",
+    "description": "Accessible name of the same round arrow on a Needs you card that is not a vote, once it is open: folds it again."
+  },
+  "review.task.openThread": {
+    "text": "Open the thread",
+    "description": "On Needs you, on a card for something that is not a vote. Link in its details to the thread it is about."
+  },
+  "review.task.openDecision": {
+    "text": "Open the decision",
+    "description": "On Needs you, on a card for something that is not a vote. Link in its details to the page of a group decision, such as renaming the project."
+  },
+  "review.task.aboutRequest": {
+    "text": "Request #{{number}}",
+    "description": "On Needs you, on a card for something that is not a vote. A quiet line in its details: which request it is about."
+  },
+  "review.task.aboutChange": {
+    "text": "Change #{{number}}",
+    "description": "On Needs you, on a card for something that is not a vote. A quiet line in its details: which change it is about."
+  },
+  "review.task.aboutPr": {
+    "text": "PR {{number}}",
+    "description": "On Needs you, on a card for something that is not a vote. A quiet line in its details: which change it is about, for a project whose changes are GitHub pull requests."
+  },
+  "review.task.onlyYou": {
+    "text": "Only you can see this thread.",
+    "description": "On Needs you, on a card for something that is not a vote. A quiet line in its details, for a plan Homeroom bot wrote in the person's private thread."
+  },
+  "review.task.plan": {
+    "text": "Homeroom bot wrote a plan for this request. It starts building when you say so.",
+    "description": "On Needs you, on a card for something that is not a vote. One sentence under the card's title: a plan waits for the person to agree to it. Homeroom bot is the platform's builder bot (a name)."
+  },
+  "review.task.privatePlan": {
+    "text": "Homeroom bot wrote a plan. Nothing is posted or built until you answer.",
+    "description": "On Needs you, on a card for something that is not a vote. One sentence under the card's title: a plan in a thread only this person sees waits for their answer."
+  },
+  "review.task.choices": {
+    "text": "Homeroom bot needs your answer before it builds this.",
+    "description": "On Needs you, on a card for something that is not a vote. One sentence under the card's title: the plan is agreed, and only its choices are left for the person to answer."
+  },
+  "review.task.question": {
+    "text": "Homeroom bot asked you something about this request.",
+    "description": "On Needs you, on a card for something that is not a vote. One sentence under the card's title: the bot's question waits for the person's answer."
+  },
+  "review.task.decide": {
+    "text": "Homeroom bot stopped here: this needs a decision from you.",
+    "description": "On Needs you, on a card for something that is not a vote. One sentence under the card's title: the bot handed the request back for a person to decide."
+  },
+  "review.task.detail": {
+    "text": "Homeroom bot stopped here: it needs more detail before it can build this.",
+    "description": "On Needs you, on a card for something that is not a vote. One sentence under the card's title: the request does not say enough to build it."
+  },
+  "review.task.setup": {
+    "text": "Homeroom bot stopped here: this needs setup outside the app first.",
+    "description": "On Needs you, on a card for something that is not a vote. One sentence under the card's title: work outside the app comes before the bot can build it, such as an account with another service."
+  },
+  "review.task.data": {
+    "text": "Homeroom bot stopped here: this changes data the app already stores, so a person has to do it.",
+    "description": "On Needs you, on a card for something that is not a vote. One sentence under the card's title: the bot does not build changes to stored data."
+  },
+  "review.task.works": {
+    "text": "Homeroom bot found that this already works. If it does, the request can be closed.",
+    "description": "On Needs you, on a card for something that is not a vote. One sentence under the card's title: the bot thinks what the request asks for is already in the app."
+  },
+  "review.task.aboutHomeroom": {
+    "text": "Homeroom bot found that this is about Homeroom itself, not this project.",
+    "description": "On Needs you, on a card for something that is not a vote. One sentence under the card's title: the request belongs on Homeroom's own project."
+  },
+  "review.task.otherProject": {
+    "text": "Homeroom bot found that this is about another project.",
+    "description": "On Needs you, on a card for something that is not a vote. One sentence under the card's title: the request can be moved there."
+  },
+  "review.task.wrongProject": {
+    "text": "Homeroom bot found that this was filed on the wrong project.",
+    "description": "On Needs you, on a card for something that is not a vote. One sentence under the card's title: the request can be closed here."
+  },
+  "review.task.nothingToBuild": {
+    "text": "Homeroom bot found nothing to build here. The request can be closed.",
+    "description": "On Needs you, on a card for something that is not a vote. One sentence under the card's title: nothing is left to do for the request."
+  },
+  "review.task.buildStopped": {
+    "text": "Homeroom bot's build stopped. Nothing happens until you ask it to try again.",
+    "description": "On Needs you, on a card for something that is not a vote. One sentence under the card's title: a build that did not finish."
+  },
+  "review.task.buildNotStarted": {
+    "text": "Homeroom bot's build did not start. Nothing happens until you ask it to try again.",
+    "description": "On Needs you, on a card for something that is not a vote. One sentence under the card's title: a build that never began."
+  },
+  "review.task.readStopped": {
+    "text": "Homeroom bot could not read this request. Nothing happens until you ask it to try again.",
+    "description": "On Needs you, on a card for something that is not a vote. One sentence under the card's title: the bot failed before it could plan anything."
+  },
+  "review.task.changeClosed": {
+    "text": "The change made for this request was closed, so nothing is being built.",
+    "description": "On Needs you, on a card for something that is not a vote. One sentence under the card's title: the request has no change any more."
+  },
+  "review.task.fixStopped": {
+    "text": "Homeroom bot stopped trying to fix this change. Its checks still fail.",
+    "description": "On Needs you, on a card for something that is not a vote. One sentence under the card's title: the bot reached its limit of tries."
+  },
+  "review.task.botFixFailed": {
+    "text": "Homeroom bot tried to fix this change and could not.",
+    "description": "On Needs you, on a card for something that is not a vote. One sentence under the card's title: the change waits for a person."
+  },
+  "review.task.notBuilt": {
+    "text": "The newest version of your change was never built.",
+    "description": "On Needs you, on a card for something that is not a vote. One sentence under the card's title: the person's own change has a version without a build."
+  },
+  "review.task.fixChecksCount_one": {
+    "text": "Your change can't go to a vote yet: {{count}} of its {{total}} checks is failing.",
+    "description": "On Needs you, on a card for something that is not a vote. One sentence under the card's title: the person's own change. {{count}} is how many automated checks fail, {{total}} how many there are."
+  },
+  "review.task.fixChecksCount_other": {
+    "text": "Your change can't go to a vote yet: {{count}} of its {{total}} checks are failing.",
+    "description": "On Needs you, on a card for something that is not a vote. One sentence under the card's title: the person's own change. {{count}} is how many automated checks fail, {{total}} how many there are."
+  },
+  "review.task.fixChecks": {
+    "text": "Your change can't go to a vote yet: its checks are failing.",
+    "description": "On Needs you, on a card for something that is not a vote. One sentence under the card's title: the person's own change, when how many checks fail is not known."
+  },
+  "review.task.fixPreview": {
+    "text": "Your change can't go to a vote yet: its preview did not build.",
+    "description": "On Needs you, on a card for something that is not a vote. One sentence under the card's title: the person's own change. The preview is the running copy people try it on."
+  },
+  "review.task.fixConflict": {
+    "text": "Your change can't go to a vote yet: it conflicts with main.",
+    "description": "On Needs you, on a card for something that is not a vote. One sentence under the card's title: the person's own change. Main is the project's current code."
+  },
+  "review.task.fixAny": {
+    "text": "Your change can't go to a vote yet: it needs a fix.",
+    "description": "On Needs you, on a card for something that is not a vote. One sentence under the card's title: the person's own change, when what is wrong is not known here."
+  },
+  "review.task.approvedChecks": {
+    "text": "Your change is approved, but it can't go live: its checks are failing.",
+    "description": "On Needs you, on a card for something that is not a vote. One sentence under the card's title: the person's own change, its votes in."
+  },
+  "review.task.approvedConflict": {
+    "text": "Your change is approved, but it can't go live: it conflicts with main.",
+    "description": "On Needs you, on a card for something that is not a vote. One sentence under the card's title: the person's own change, its votes in. Main is the project's current code."
+  },
+  "review.task.approvedBoth": {
+    "text": "Your change is approved, but it can't go live: its checks are failing, and it conflicts with main.",
+    "description": "On Needs you, on a card for something that is not a vote. One sentence under the card's title: the person's own change, its votes in. Main is the project's current code."
+  },
+  "review.task.mention": {
+    "text": "{{name}} mentioned you.",
+    "description": "On Needs you, on a card for something that is not a vote. One sentence under the card's title: a person named them with @ in a thread. {{name}} is their username."
+  },
+  "review.task.mentionBot": {
+    "text": "Homeroom bot mentioned you.",
+    "description": "On Needs you, on a card for something that is not a vote. One sentence under the card's title: the platform's builder bot (a name) named them with @ in a thread."
+  },
+  "review.task.mentionSomebody": {
+    "text": "Somebody mentioned you.",
+    "description": "On Needs you, on a card for something that is not a vote. One sentence under the card's title: somebody whose account is gone named them with @ in a thread."
+  },
+  "review.task.versions_one": {
+    "text": "{{count}} change was made for this request.",
+    "description": "On Needs you, on a card for something that is not a vote. One sentence under the card's title: only the plural form is shown: there are always at least two to pick from."
+  },
+  "review.task.versions_other": {
+    "text": "{{count}} changes were made for this request. Choose the one to go live.",
+    "description": "On Needs you, on a card for something that is not a vote. One sentence under the card's title: several changes compete, and the group picks one."
+  },
+  "review.task.versionOrClose": {
+    "text": "A change was made for this request, and somebody proposed closing it. Choose one.",
+    "description": "On Needs you, on a card for something that is not a vote. One sentence under the card's title: the group picks between the change and closing the request."
+  },
+  "review.task.decision": {
+    "text": "This is decided by a vote on its own page.",
+    "description": "On Needs you, on a card for something that is not a vote. One sentence under the card's title: a group decision with no description of its own."
+  },
+  "review.task.box.plan": {
+    "text": "Plan",
+    "description": "On Needs you, on a card for something that is not a vote. Small heading in its box, over the plan's numbered lines."
+  },
+  "review.task.box.choices": {
+    "text": "What it asks",
+    "description": "On Needs you, on a card for something that is not a vote. Small heading in its box, over the choices in a plan that the person has to answer."
+  },
+  "review.task.box.checks": {
+    "text": "Failing checks",
+    "description": "On Needs you, on a card for something that is not a vote. Small heading in its box, over the names of the automated checks that fail and why."
+  },
+  "review.task.box.said": {
+    "text": "What Homeroom bot said",
+    "description": "On Needs you, on a card for something that is not a vote. Small heading in its box, over the bot's own words. Homeroom bot is the platform's builder bot (a name)."
+  },
+  "review.task.box.wrong": {
+    "text": "What went wrong",
+    "description": "On Needs you, on a card for something that is not a vote. Small heading in its box, over the reason the preview of the person's own change did not build."
+  },
+  "review.task.box.messages": {
+    "text": "Discussion",
+    "description": "On Needs you, on a card for something that is not a vote. Small heading in its box, over the message that mentions the person and the one before it."
+  },
+  "review.task.box.versions": {
+    "text": "Versions",
+    "description": "On Needs you, on a card for something that is not a vote. Small heading in its box, over the changes to pick from."
+  },
+  "review.task.box.close": {
+    "text": "Close the request",
+    "description": "On Needs you, on a card for something that is not a vote. Last line of its box over the changes to pick from, when closing the request instead of making any of them is one of the choices."
+  },
+  "review.task.box.more_one": {
+    "text": "{{count}} more",
+    "description": "On Needs you, on a card for something that is not a vote. Last line of its box: how many more lines or checks its page lists."
+  },
+  "review.task.box.more_other": {
+    "text": "{{count}} more",
+    "description": "On Needs you, on a card for something that is not a vote. Last line of its box: how many more lines or checks its page lists."
   },
   "page.all.title": {
     "text": "All communities",

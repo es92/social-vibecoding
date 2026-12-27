@@ -59,7 +59,11 @@ are in `AGENTS.md` ("Communities own projects"), which every session loads.
   Needs you is what asks you (a vote you can still cast, a plan, a reply, a
   fix) and what is yours (filed or claimed) that nobody started or that
   stalled with the move yours ("Take a look"), new since your visit first,
-  then newest, held still under the pointer. Waiting on someone is what
+  then newest, held still under the pointer. While it is read it draws rows
+  as a loading placeholder, as many as this device last had for this account
+  and list (26 Dec 2026, `dev-board/list/needs-rows.ts`, `needs-wait.tsx`);
+  every other section, and any with nothing in it or folded, is its head
+  alone. Waiting on someone is what
   waits on another person ("N waiting on @jo", "N not started", "N not
   moving"). In progress is being made, waiting for approval (a vote you cast
   or that is not yours to cast, "Up for a vote · 2/3") and almost live
@@ -239,14 +243,12 @@ are in `AGENTS.md` ("Communities own projects"), which every session loads.
   `summary-card.tsx` `SummaryCard`, 10 Dec 2026; side by side from 768px,
   stacked on a phone): its number, its name over one grey line of what the
   number is made of, a bar of those parts, a chevron. **Needs you**, in the
-  accent, opens `#needs` and counts what that page lists (its feed,
-  `readNeedsFeed`, the decisions owed to you: votes, answers to Homeroom
-  bot's questions), and **All workshop threads**, in ink, opens
+  accent, opens `#needs` and counts the decisions on that page (its feed,
+  `readNeedsFeed`: votes, answers to Homeroom bot's questions) and, beside
+  them, work to act on, and **All workshop threads**, in ink, opens
   `#workshop` and counts what its cards hold, by the page's own reads
   and rules (`features/ai/tally.ts` `threadsTally`: need you, running,
-  waiting, done this week). The two Needs you numbers
-  can differ: the page's own Needs you also holds your work nobody started,
-  plans and replies. The two pins are separate acts
+  waiting, done this week). The two pins are separate acts
   and neither joins: you may pin what you have not joined. Joining pins the
   community (`communities.join`); leaving unpins it and keeps the app's
   pin. Signed out, the landing is the guest's Home, its pins kept on the
@@ -268,16 +270,27 @@ are in `AGENTS.md` ("Communities own projects"), which every session loads.
   and `tab-bar.tsx` hands screen readers and the Tab key that order.
   **Needs you** (`#needs`, `features/workshop/index.tsx`, the
   `#workshop-screen` root) is a page under Home, its header's arrow up to
-  it: every decision owed across your projects
-  (`GET /api/workshop/needs-feed`), drawn by the review flow. The vote
-  digest opens it.
+  it: everything that stops until you act, across your projects, as one run
+  of cards, newest first (`GET /api/workshop/needs-feed?cards=1`,
+  `services/needs-cards.js`), drawn by the review flow. A vote's card has Yes
+  and No; a plan, a request handed back, a change of yours that needs a fix, a
+  mention, and a plan in one of your private threads each have one button that
+  opens the page it waits on (`features/review-flow/task.ts`). A request
+  nobody started, a change you left and any other private thread are not in
+  it. A project's own Needs you is the same run with that project's cards.
+  Opening a card's page and coming back finds the run where it was
+  (`run-place.ts`). A card has the way back and the header's arrow steps
+  aside. While it is read it
+  draws the shape this device saw last (`needs-shape.ts`), and it says nothing
+  waits only after a read that found nothing. The vote digest opens it.
   Under 768px the header's name and ⌄ open **Your communities**
   (`features/workshop/community-switcher.tsx`, scope in
   `community-scope.ts`). From 768px the rail is a 212px sidebar of rows
   (`features/nav/sidebar-rows.ts`) under one **Recents** heading: the
   communities pinned to its top (`rail-pinned.tsx`), then your five most
-  recent, each kept where it first arrived (`rail-communities.tsx`); each
-  row's pin, before its count, keeps it at the top, and the header's name
+  recent, each kept where it first arrived (`rail-communities.tsx`; until
+  they are in, as many empty rows as this device keeps for the account);
+  each row's pin, before its count, keeps it at the top, and the header's name
   is only a name. **A sidebar pin is the account's**
   (`community_pins`, `services/community-pins.js`,
   `/api/me/community-pins`), apart from Home's: a member's only, ten at

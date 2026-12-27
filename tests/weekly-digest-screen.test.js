@@ -85,3 +85,39 @@ test('nothing in the week says so in words', () => {
   assert.match(out, new RegExp(message('weekly-digest:empty')));
   mod.weeklyDigestStore.set({ open: false, loading: false, data: null, error: false });
 });
+
+test('while it loads, the week is its own lines and rows with bars for words', () => {
+  const mod = loadTsx('frontend/src/features/weekly-digest/index.tsx');
+  const draw = (state) => {
+    mod.weeklyDigestStore.set({ open: true, loading: false, data: null, error: false, ...state });
+    return renderToHtml(createElement(mod.WeeklyDigestScreen, {}));
+  };
+  const data = {
+    since: '2026-10-30T00:00:00Z', until: '2026-11-06T00:00:00Z', mergedTotal: 1, projectCount: 1,
+    projects: [{ slug: 'tiers', name: 'Tier Lists', merged: [{ sessionId: 41, prNumber: 41, title: 'Custom tier colors', mergedAt: '2026-11-05T10:00:00Z' }], mergedTotal: 1, open: [], openTotal: 0 }],
+  };
+  // The classes that give each part its place and height, loading and loaded.
+  const first = (html, pattern) => (html.match(pattern) || [])[1];
+  const parts = (html) => ({
+    range: first(html, /<p class="([^"]*)">/),
+    label: first(html, /<h2 class="([^"]*)">/),
+    card: first(html, /<div class="(ui-glist[^"]*)">/),
+    title: first(html, /<div class="(ui-lrow-t[^"]*)">/),
+    under: first(html, /<div class="(ui-lrow-s[^"]*)">/),
+  });
+  const loading = draw({ loading: true });
+  const loaded = draw({ data });
+  assert.match(loading, new RegExp(`role="status">${message('weekly-digest:loading')}<`));
+  assert.deepEqual(parts(loading), parts(loaded), 'one set of boxes, so the rows are as tall and stand as high');
+  assert.ok(Object.values(parts(loading)).every(Boolean), 'and every part is there');
+  assert.doesNotMatch(loading, /<button|<a /, 'nothing to press');
+  assert.doesNotMatch(loading, /animate-pulse/, 'the bars stand still');
+
+  // A week already on the page stays there: under a refresh, and when that fails.
+  assert.match(draw({ data, loading: true }), /Custom tier colors/);
+  const failed = draw({ data, error: true });
+  assert.match(failed, /Custom tier colors/);
+  assert.doesNotMatch(failed, new RegExp(message('weekly-digest:error').slice(0, 20)));
+  assert.match(draw({ error: true }), new RegExp(message('weekly-digest:error').slice(0, 20)), 'with nothing read it says so');
+  mod.weeklyDigestStore.set({ open: false, loading: false, data: null, error: false });
+});
