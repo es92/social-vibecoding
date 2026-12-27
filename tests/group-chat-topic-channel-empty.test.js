@@ -325,9 +325,12 @@ test('V05: the board and the panel keep "4 / 3"; the chat\'s row no longer draws
     const props = { slug: 'demo', handle: 'onboarding', ids: ['a', 'b', 'c'] };
     const folded = strip(props, { height: 74, as: 'folded:3' });
     assert.deepEqual([...new Set(folded.asked)], ['topic-figures:demo/onboarding']);
-    assert.match(folded.html, /style="height:74px"[^>]*data-topic-figures-loading="folded"/);
+    assert.match(folded.html, /style="--figs-kept:74px"[^>]*data-topic-figures-loading="folded"/);
+    const css = read('public/css/app.css');
+    assert.match(css, /\n\.dev-ws-figs-loading \{ height: var\(--figs-kept, auto\); \}/, 'which app.css gives a wide page');
     assert.equal(cells(folded.html), 0, 'the one line they were folded into');
     assert.equal(cells(strip(props, { height: 381, as: 'tiles:3' }).html), 3);
+    assert.match(strip({ ...props, ids: ['bot.answered'] }, { height: 0, as: 'none:0' }).html, /data-topic-figures-loading="grid"/, 'one that had none and has some now');
   });
 
   test('before the record is read only a device that drew the strip holds its room; a topic with none has none', () => {
@@ -339,5 +342,33 @@ test('V05: the board and the panel keep "4 / 3"; the chat\'s row no longer draws
     assert.equal(renderToHtml(createElement(TopicFigures, { slug: 'demo', topic })), '');
     assert.match(renderToHtml(createElement(TopicFigures, { slug: 'demo', topic: { ...topic, figures: ['infra.apps-up'] } })),
       /data-topic-figures-loading="tiles"/);
+  });
+
+  test('on a phone the room held is the line the figures fold into, on a first visit to Homeroom\'s own topics too', () => {
+    const LINE = /<div class="dev-ws-figs-line"><div class="[^"]*animate-pulse[^"]*"><\/div><\/div>/;
+    for (const topic of TOPICS) assert.match(strip({ slug: 'demo', handle: topic.key, ids: topic.figures }).html, LINE, topic.key);
+    const unread = { slug: 'demo', handle: 'infra', ids: null };
+    const had = global.window;
+    const on = (appData, kept) => {
+      global.window = { AppView: { appData } };
+      try { return strip(unread, kept).html; } finally { if (had === undefined) delete global.window; else global.window = had; }
+    };
+    // Every figure is the platform's, so its own topics are taken to have
+    // some; no other project's are, nor one this device knows has none.
+    const homeroom = on({ slug: 'demo', self_hosted: true }, null);
+    assert.match(homeroom, LINE);
+    assert.match(homeroom, /class="dev-ws-figs dev-ws-figs-loading dev-ws-figs-line-only"/, 'which a wider page does not draw');
+    assert.equal(cells(homeroom), 0);
+    assert.equal(on({ slug: 'demo', self_hosted: false }, null), '');
+    assert.equal(on({ slug: 'other', self_hosted: true }, null), '');
+    assert.equal(on({ slug: 'demo', self_hosted: true }, { height: 0, as: 'none:0' }), '');
+  });
+
+  test('figures that could not be read leave a phone their line, which reads them again', () => {
+    const src = read(STRIP);
+    assert.match(src, /if \(failed === url\) return <FiguresFailed onRetry=\{\(\) => \{ setFailed\(null\); again\(\); \}\} \/>;/);
+    assert.match(src, /\}, \[url, figureList, tries\]\);/, 'trying again reads again');
+    assert.match(src, /className="dev-ws-figs dev-ws-figs-line-only"[^>]*data-topic-figures-failed=""/);
+    assert.equal(message('project:places.topicFigures.failed'), 'Couldn’t load the figures. <0>Try again</0>');
   });
 }
