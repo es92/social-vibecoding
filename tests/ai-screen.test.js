@@ -1951,7 +1951,7 @@ test('the chat stands beside the list where a project\'s Workshop has room for i
   assert.match(src, /const chatPlace = chatBeside \|\| chatOver;/);
   // A thread asked for: the panel gives the column back, a new chat goes, and
   // where there is no room beside the list the chat stands over it.
-  assert.match(src, /const showAt = \(next: BotAt\) => \{\s+if \(!next\.threadRootId\) return;\s+sidePanel\(\)\?\.close\?\.\(\);\s+closeNewThread\(\);\s+setAt\(\{ threadRootId: next\.threadRootId, focusMessageId: next\.focusMessageId \?\? null \}\);\s+if \(!sideWide\) setChatOver\(true\);\s+\};/);
+  assert.match(src, /const showAt = \(next: BotAt\) => \{\s+if \(!next\.threadRootId\) return;\s+sidePanel\(\)\?\.close\?\.\(\);\s+closeNewThread\(AI_CHAT_HOST\);\s+setAt\(\{ threadRootId: next\.threadRootId, focusMessageId: next\.focusMessageId \?\? null \}\);\s+if \(!sideWide\) setChatOver\(true\);\s+\};/);
   // Mobile 04: openPage says whether the column took the page, so Reply can
   // hand its message to the column's own document. 11 Dec 2026: at every
   // width, beside the list or over it: the item has no page of its own.
@@ -1963,7 +1963,7 @@ test('the chat stands beside the list where a project\'s Workshop has room for i
   assert.match(src, /const pageOver = !!panelRoute && !sideWide && visible && signedIn;\s+useEffect\(\(\) => \{\s+if \(!pageOver\) return undefined;\s+return showWsChatOver\(\(\) => \{ sidePanel\(\)\?\.close\?\.\(\); \}\);\s+\}, \[pageOver\]\);/);
   assert.doesNotMatch(src, /if \(!sideWide && panel\.open && visible\) sidePanel\(\)\?\.close\?\.\(\)/, 'a narrower window keeps the page, over the list');
   // Closing the page brings back the thread that was open under it.
-  assert.match(src, /const underPanel = \(\) => \{\s+underRoot\.current = openRoot;\s+closeNewThread\(\);\s+\};/);
+  assert.match(src, /const underPanel = \(\) => \{\s+underRoot\.current = openRoot;\s+closeNewThread\(AI_CHAT_HOST\);\s+\};/);
   assert.match(src, /if \(root && visible && chatBeside\) setAt\(\{ threadRootId: root, focusMessageId: null \}\);/);
   // The panel stands where the Workshop's column does, the white rest of the card.
   const css = read('public/css/app.css');
@@ -2039,7 +2039,7 @@ test('on a phone the list is the screen, and a thread or a new chat stands over 
   // The chat over the list is the Workshop's: its head's list button, or Back, brings the list back.
   // 11 Dec 2026: before the chat is known too: New chat draws it at once.
   assert.match(src, /const overUp = chatOver && !chatBeside && visible && signedIn;\s+useEffect\(\(\) => \{\s+if \(!overUp\) return undefined;\s+return showWsChatOver\(leaveOver\);\s+\}, \[overUp, leaveOver\]\);/);
-  assert.match(src, /const leaveOver = useCallback\(\(\) => \{\s+setChatOver\(false\);\s+setAt\(null\);\s+closeNewThread\(\);\s+\}, \[\]\);/);
+  assert.match(src, /const leaveOver = useCallback\(\(\) => \{\s+setChatOver\(false\);\s+setAt\(null\);\s+closeNewThread\(AI_CHAT_HOST\);\s+\}, \[\]\);/);
   // A thread over the list has its own address, which Back undoes; a new chat has none, so it owns the next Back.
   assert.match(src, /const newOver = overUp && column\?\.at === 'new';\s+useEffect\(\(\) => \{\s+if \(!newOver\) return undefined;\s+let backed = false;\s+const release = pushDismissible\(\(\) => \{ backed = true; leaveOver\(\); return true; \}\);\s+return \(\) => \{ if \(!backed\) release\(\{ navigating: true \}\); \};\s+\}, \[newOver, leaveOver\]\);/);
   const addressAt = src.indexOf('const addressed = useRef<string | null | undefined>(undefined);');
@@ -2097,7 +2097,7 @@ test('beside this page the panel is the page\'s own column: its × and the proje
   assert.doesNotMatch(index, /mainOpen|setMainOpen|at: 'main'/, 'no Main Chat to stand open beside the lists');
   // 10 Dec 2026: closing puts everything beside the list away, and the chat
   // over the list with it; beside the list the column comes back to its new chat.
-  assert.match(index, /const closeColumn = \(\) => \{\s+sidePanel\(\)\?\.close\?\.\(\);\s+closeNewThread\(\);\s+if \(openRoot\) closeThread\(\);\s+setAt\(null\);\s+setChatOver\(false\);\s+\};/,
+  assert.match(index, /const closeColumn = \(\) => \{\s+sidePanel\(\)\?\.close\?\.\(\);\s+closeNewThread\(AI_CHAT_HOST\);\s+if \(openRoot\) closeThread\(\);\s+setAt\(null\);\s+setChatOver\(false\);\s+\};/,
     'the tab pressed brings the list back at every width');
   assert.doesNotMatch(index, /backTo/, 'no chip to name what the page goes back to');
   assert.doesNotMatch(index, /data-ai-main-close/);
@@ -2863,8 +2863,8 @@ test('10 Nov 2026: `#workshop/new` is New chat pressed for you, and may name the
   assert.match(src, /const named = ask\.fresh;\n\s+const own = named\.project \? null : newChatPreset\(\);\n\s+startChat\(own \? \{ \.\.\.own, builder: named\.builder \} : named\);/,
     'the same two halves New chat runs, with what the address named; one that names no project takes the page\'s');
   const thread = read('frontend/src/features/messages/new-thread.tsx');
-  assert.match(thread, /export function startNewThread\(conversationId: number, fresh\?: NewThreadPreset \| null\): void \{\n\s+if \(!conversationId\) return;\n\s+closeThread\(\);\n\s+openBlank\(conversationId, fresh\);\n\}/);
-  assert.match(thread, /function openBlank\(target: number, fresh\?: NewThreadPreset \| null\): void \{\n\s+const held = takeCarried\(\);/, 'what a door carried for it is taken here');
+  assert.match(thread, /export function startNewThread\(conversationId: number, fresh\?: NewThreadPreset \| null\): void \{\n\s+if \(!conversationId\) return;\n\s+closeThread\(\);\n\s+opened = nextNewThread\(fresh, opened\);\n\s+blankIn = conversationId;\n\s+notify\(\);\n\}/);
+  assert.match(thread, /function nextNewThread\(fresh: NewThreadPreset \| null \| undefined, last: OpenNewThread\): OpenNewThread \{\n\s+const held = takeCarried\(\);/, 'what a door carried for it is taken here');
   assert.match(thread, /const \[project, setProject\] = useState\(\(\) => preset\?\.project \|\| ''\);/);
   assert.match(thread, /const \[builder, setBuilder\] = useState<Builder>\(\(\) => preset\?\.builder \|\| 'homeroom'\);/);
 });

@@ -326,10 +326,13 @@ test('a tab press into an app\'s Workshop reveals it when its record lands, not 
   assert.ok(App._TAB_REVEAL_WAIT_MS > 0 && App._TAB_REVEAL_WAIT_MS <= 300, 'a press never seems ignored for long');
 });
 
-test('coming back to an app\'s Workshop from another screen retires the last visit\'s board first', () => {
+test('opening an app or its Workshop from another screen retires the last visit\'s board first', () => {
   const src = read('public/js/app.js');
   const nav = src.slice(src.indexOf('  async navigateToApp('), src.indexOf('\n  navigateHome(opts) {'));
-  assert.match(nav, /const staleDev = initialRoute\.tab === 'dev' && !App\._isScreenVisible\('app-view'\);/);
+  // 27 Dec 2026: before an app is shown too, where that page is a project's:
+  // it stood under the app's name until the app's record was read (the whole
+  // way there: tests/thread-links-browser.test.js).
+  assert.match(nav, /const staleDev = !App\._isScreenVisible\('app-view'\)\s*&& \(initialRoute\.tab === 'dev' \|\| !!document\.getElementById\('dev-workshop'\)\);/);
   // Outside the transition's callback: a View Transition runs that callback
   // frames later, after switchTab may have mounted this visit's board.
   assert.match(nav, /const reveal = \(\) => \{\s*if \(staleDev\) AppView\._teardownDevRoots\(\);\s*enter\(\);\s*\};/);

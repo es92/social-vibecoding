@@ -30,7 +30,7 @@ import { EmbeddedConversation } from '../../messages';
 import { EditorInMenu } from '../../messages/editor-button';
 import { keptConversations, openBotConversation } from '../../messages/api';
 import {
-  ChatOpening, NewThreadDocked, NewThreadLook, closeNewThread, newThreadIn, startNewThread, startPendingNewThread, useNewThread, useNewThreadCloses, useNewThreadPending,
+  ChatOpening, NewThreadDocked, NewThreadLook, closeNewThread, newThreadIn, newThreadOutdated, startNewThread, startPendingNewThread, useNewThread, useNewThreadCloses, useNewThreadPending,
   type NewThreadPreset,
 } from '../../messages/new-thread';
 import { closeThread, useMessagesSnapshot } from '../../messages/store';
@@ -531,13 +531,18 @@ export function BesideChat({
   // never painted), set as it will be. Typing, the starts, About and Agent
   // work at once; what needs the chat waits in place. A thread asked for
   // meanwhile (a row, an address) waits under a loading line instead.
-  const waiting = useNewThreadPending();
+  // It is this page's own (`host`): another page's column, up for a moment
+  // while one screen gives way to the other, neither takes it nor closes it.
+  const waiting = useNewThreadPending(host);
   const threadAsked = threadWaiting || at?.threadRootId != null || arrived != null;
+  const arriving = useRef(true);
   useLayoutEffect(() => {
+    const back = arriving.current;
+    arriving.current = false;
     if (botId != null) return;
-    if (threadAsked) { if (waiting) closeNewThread(); return; }
-    if (!waiting) startPendingNewThread(newChatPreset());
-  }, [botId, waiting, closes, threadAsked]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (threadAsked) { if (waiting) closeNewThread(host); return; }
+    if (!waiting || (back && newThreadOutdated(host))) startPendingNewThread(host, newChatPreset());
+  }, [botId, host, waiting, closes, threadAsked]); // eslint-disable-line react-hooks/exhaustive-deps
   // THE ADDRESS FOLLOWS THE THREAD (7 Dec 2026), as the side panel's follows
   // its item (#6110, public/js/app-view.js). A row, a door or a new chat's
   // first message makes the column's thread the address

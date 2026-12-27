@@ -396,3 +396,109 @@ for (const viewport of [{ width: 1600, height: 900 }, { width: 390, height: 844 
     });
   });
 }
+
+// ── From All workshop threads to an app ──────────────────────────────────
+//
+// 27 Dec 2026. A project's Workshop left for another screen stays mounted,
+// hidden, and was taken down before the next page showed only where that was
+// a Workshop too. Opening an app showed it again, under the app's name, until
+// the app's record was read. On a computer it also brought its chat column up
+// beside All workshop threads', which did not know its chat yet: each opened
+// its own new chat over the other's until React stopped them, and All workshop
+// threads was an empty page from then on. Both answers are held here, so the
+// page stands where a slow connection leaves it.
+for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+  const phone = viewport.width < 768;
+  test(`${viewport.width}px: an app opened from All workshop threads shows nothing of the last project, and All workshop threads is there afterwards`, { timeout: 120_000 }, async (t) => {
+    await withShell(t, async (browser, base) => {
+      const { ctx, page, errors } = await open(browser, viewport);
+      const said = [];
+      page.on('console', (m) => { if (m.type() === 'error' && /#185|Maximum update depth/.test(m.text())) said.push(m.text().slice(0, 200)); });
+      // Which chat is the viewer's with Homeroom bot, and the app's own reads: answered, or held.
+      const gates = { chat: null, app: null };
+      const hold = (what) => { let release; gates[what] = new Promise((resolve) => { release = resolve; }); return () => { gates[what] = null; release(); }; };
+      await page.route(/\/api\/conversations\/homeroom-bot(\?|$)/, async (route) => {
+        if (route.request().method() !== 'POST') { await route.continue(); return; }
+        if (gates.chat) await gates.chat;
+        await route.fulfill({ json: { conversationId: CONVERSATION.id } }).catch(() => {});
+      });
+      await page.route(/\/api\/apps\/beta[/?]/, async (route) => { if (gates.app) await gates.app; await route.continue().catch(() => {}); });
+      const go = (hash) => page.evaluate((h) => { location.hash = h; }, hash);
+      const screen = (id) => page.waitForFunction((want) => {
+        const el = document.getElementById(want);
+        return !!el && !el.classList.contains('hidden') && el.getBoundingClientRect().height > 0;
+      }, id, { timeout: 15_000 });
+      const crashed = () => page.evaluate(() => (window.UsernodeReact?.islandErrors || []).map((e) => `${e.island}: ${e.message}`));
+      const workshop = async (slug) => {
+        await page.waitForFunction((want) => {
+          const el = document.querySelector(`#dev-workshop .dev-ws[data-ws-slug="${want}"]`);
+          return !!el && el.getBoundingClientRect().height > 0;
+        }, slug, { timeout: 30_000 });
+        if (phone) return;
+        await page.waitForSelector(`#dev-ws-chat [data-bot-new-thread-project="${slug}"]`, { timeout: 15_000 });
+      };
+      // All workshop threads as it stands: the page itself, New chat in it, and on a computer the one column.
+      const allThreads = async (at) => {
+        await screen('ai-screen');
+        assert.equal(await page.locator('#ai-screen [data-ai-new-chat]').first().isVisible(), true, `${at}: New chat is on the page`);
+        if (!phone) {
+          await page.waitForSelector('#dev-ws-chat [data-bot-new-thread-pane]', { timeout: 10_000 });
+          assert.equal(await page.locator('#dev-ws-chat').count(), 1, `${at}: one chat column`);
+        }
+        assert.deepEqual(await crashed(), [], `${at}: no part of the page has failed`);
+      };
+
+      // Alpha's Workshop, whose chat is known; All workshop threads, whose is not yet; then an app.
+      await page.goto(`${base}/?demo=1#app/alpha/board`);
+      await workshop('alpha');
+      let answerChat = hold('chat');
+      let readApp = hold('app');
+      await go('#workshop');
+      await allThreads('All workshop threads, its chat not known yet');
+      await go('#app/beta');
+      const first = await standing(page, '/app/beta');
+      const bare = { rows: 0, heading: false, beside: 0, boxes: 0 };
+      const facts = ({ rows, heading, beside, boxes }) => ({ rows, heading, beside, boxes });
+      await screen('app-view');
+      assert.equal(first.rows, 0, 'no row of the last project in the first frame at the app\'s address');
+      for (const ms of [100, 400, 800]) {
+        await page.waitForTimeout(ms);
+        assert.deepEqual(facts(await standing(page, '/app/beta')), bare, `${ms} ms on, the app still being read: nothing of the last project`);
+      }
+      assert.deepEqual(await crashed(), [], 'opening the app fails no part of the page');
+      readApp();
+      await page.waitForTimeout(600);
+      await go('#workshop');
+      await allThreads('All workshop threads after the app');
+      answerChat();
+      if (!phone) await page.waitForFunction(() => !document.querySelector('#dev-ws-chat [data-bot-new-thread-waiting]'), null, { timeout: 10_000 });
+      await allThreads('once its chat is known');
+
+      // The other way round, cold: All workshop threads first, its chat not
+      // known, then a project's Workshop, whose new chat is that project's own.
+      const other = await open(browser, viewport);
+      await other.page.route(/\/api\/conversations\/homeroom-bot(\?|$)/, async (route) => {
+        if (route.request().method() !== 'POST') { await route.continue(); return; }
+        if (gates.chat) await gates.chat;
+        await route.fulfill({ json: { conversationId: CONVERSATION.id } }).catch(() => {});
+      });
+      answerChat = hold('chat');
+      await other.page.goto(`${base}/?demo=1#workshop`);
+      if (!phone) await other.page.waitForSelector('#dev-ws-chat [data-bot-new-thread-waiting]', { timeout: 30_000 });
+      await other.page.evaluate(() => { location.hash = '#app/beta/board'; });
+      if (!phone) {
+        const own = other.page.locator('#dev-ws-chat [data-bot-new-thread-project="beta"]');
+        await own.waitFor({ timeout: 30_000 });
+        answerChat();
+        await other.page.waitForFunction(() => !document.querySelector('#dev-ws-chat [data-bot-new-thread-waiting]'), null, { timeout: 10_000 });
+        assert.equal(await own.count(), 1, 'the new chat is still about the Workshop\'s project once the chat is known');
+      } else answerChat();
+      assert.deepEqual(await other.page.evaluate(() => (window.UsernodeReact?.islandErrors || []).length), 0, 'nor this way round');
+
+      assert.deepEqual(said, [], 'React stops no loop');
+      assert.deepEqual([...errors, ...other.errors], [], 'nothing throws');
+      await ctx.close();
+      await other.ctx.close();
+    });
+  });
+}

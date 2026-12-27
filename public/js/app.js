@@ -9413,15 +9413,22 @@ const App = {
     // Workshop's loading skeleton once the stale data was noticed, then the
     // board again: the page blinking out and back in. Retiring those roots as
     // the view is revealed makes the skeleton the first frame, and
-    // renderDevView mounts the frame afresh. Only onto a Dev route and only
-    // from another screen: the App tab owns its own surface, and a view that
-    // is on screen is not stale.
+    // renderDevView mounts the frame afresh. Only from another screen: a view
+    // that is on screen is not stale.
+    //
+    // ONTO THE APP TAB TOO, WHERE THAT PAGE IS A PROJECT'S (27 Dec 2026). An
+    // app that beginLaunch cannot start at once (starting, failed, not in the
+    // launcher's list) had the last project's Workshop under its own name
+    // until its record was read. And that page's chat column came up beside
+    // the column of the screen being left. Anything else in there is the App
+    // tab's own, which stays until that tab draws again.
     //
     // BEFORE the transition, not inside its callback: a View Transition (the
     // phone's push) runs the callback frames later, by when switchTab may
     // already have mounted this visit's board — which the callback would then
     // tear down. The view is still hidden here, so nothing painted changes.
-    const staleDev = initialRoute.tab === 'dev' && !App._isScreenVisible('app-view');
+    const staleDev = !App._isScreenVisible('app-view')
+      && (initialRoute.tab === 'dev' || !!document.getElementById('dev-workshop'));
     // The page's shape from the frame the view is shown in, not a blank page
     // until its reads are in (window.PagePlaceholder, frontend/src/head.html).
     // Not on a tab press, which keeps the screen it leaves until then (below).

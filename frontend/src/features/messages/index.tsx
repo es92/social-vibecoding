@@ -2811,7 +2811,7 @@ export function EmbeddedConversation({ conversationId, active, at = null, thread
     // A new chat the column drew before it knew this chat is this chat's
     // now, as it stands, in the same commit as the room: it is never drawn
     // again, so nothing typed in it moves (./new-thread.tsx adoptNewThread).
-    if (threadsOnly) adoptNewThread(conversationId);
+    if (threadsOnly) adoptNewThread(conversationId, host);
     return () => release(conversationId, host);
   }, [active, messagesOpen, conversationId, threadsOnly, host]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -2822,7 +2822,7 @@ export function EmbeddedConversation({ conversationId, active, at = null, thread
   // #6071 follow-up: a new chat with Homeroom bot, in the thread's place.
   // 11 Dec 2026: and the column's new chat opened before its chat was known,
   // in the same place, from the page's first frame until the chat takes it.
-  const waiting = useNewThreadPending();
+  const waiting = useNewThreadPending(host);
   const blank = (useNewThread(conversationId) && here && !snap.route.threadRootId)
     || (threadsOnly && waiting && !(here && snap.route.threadRootId));
   if (threadsOnly) {
@@ -2830,7 +2830,7 @@ export function EmbeddedConversation({ conversationId, active, at = null, thread
       <div className={`messages-layout messages-layout-embedded messages-has-reply-thread${blank ? ' messages-has-blank-thread' : ''}`} data-bot-threads="">
         {here && conversationId != null ? <BotThreadsSync conversationId={conversationId} /> : null}
         {here && snap.route.threadRootId ? <ReplyThreadPanel alone onBack={onBack} /> : conversationId == null && !blank ? <ChatOpeningLine /> : null}
-        {blank ? <NewThreadPanel conversationId={conversationId} /> : null}
+        {blank ? <NewThreadPanel conversationId={conversationId} host={host} /> : null}
       </div>
     );
   }

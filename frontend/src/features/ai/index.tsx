@@ -807,7 +807,7 @@ export function AiScreen(): ReactNode {
   const leaveOver = useCallback(() => {
     setChatOver(false);
     setAt(null);
-    closeNewThread();
+    closeNewThread(AI_CHAT_HOST);
   }, []);
   useEffect(() => { if (chatBeside || !visible) setChatOver(false); }, [chatBeside, visible]);
   const overUp = chatOver && !chatBeside && visible && signedIn;
@@ -836,7 +836,7 @@ export function AiScreen(): ReactNode {
   const showAt = (next: BotAt) => {
     if (!next.threadRootId) return;
     sidePanel()?.close?.();
-    closeNewThread();
+    closeNewThread(AI_CHAT_HOST);
     setAt({ threadRootId: next.threadRootId, focusMessageId: next.focusMessageId ?? null });
     if (!sideWide) setChatOver(true);
   };
@@ -846,7 +846,7 @@ export function AiScreen(): ReactNode {
   // comes back to its new chat.
   const closeColumn = () => {
     sidePanel()?.close?.();
-    closeNewThread();
+    closeNewThread(AI_CHAT_HOST);
     if (openRoot) closeThread();
     setAt(null);
     setChatOver(false);
@@ -923,7 +923,7 @@ export function AiScreen(): ReactNode {
     sidePanel()?.close?.();
     setAt(null);
     if (botId) startNewThread(botId, preset);
-    else startPendingNewThread(preset);
+    else startPendingNewThread(AI_CHAT_HOST, preset);
     if (!sideWide) setChatOver(true);
   };
   const openNewChat = () => startChat(newChatPreset());
@@ -948,7 +948,7 @@ export function AiScreen(): ReactNode {
   const underRoot = useRef<number | null>(null);
   const underPanel = () => {
     underRoot.current = openRoot;
-    closeNewThread();
+    closeNewThread(AI_CHAT_HOST);
   };
   const pageWas = useRef(false);
   useEffect(() => {

@@ -1952,7 +1952,7 @@ export function DevWorkshop(): ReactNode {
     const route = messagesSnapshot().route;
     if (route.embedded && route.host === WORKSHOP_CHAT_HOST && route.threadRootId) closeThread();
     const fresh = newThreadIn();
-    if ((fresh != null && fresh === botIdRef.current) || newThreadPending()) closeNewThread();
+    if ((fresh != null && fresh === botIdRef.current) || newThreadPending(WORKSHOP_CHAT_HOST)) closeNewThread(WORKSHOP_CHAT_HOST);
   }, [v.slug, tab]);
   // CLOSING AN ITEM BRINGS THE COLUMN'S THREAD BACK (7 Dec 2026): an item took
   // the column's place, unmounting the chat, so a thread started by New chat
@@ -1977,7 +1977,7 @@ export function DevWorkshop(): ReactNode {
       noteWorkshopChatRoot(v.slug || '', null);
       setArrivedRoot(null);
       if (v.slug) restoreThreadAddress(v.slug);
-      closeNewThread();
+      closeNewThread(WORKSHOP_CHAT_HOST);
     };
     const hide = showWsChatOver(leave);
     let backed = false;
@@ -1991,7 +1991,7 @@ export function DevWorkshop(): ReactNode {
   const openThreadBeside = (rootId: number): boolean => {
     if (!signedIn) return false;
     setSideItem(null);
-    closeNewThread();
+    closeNewThread(WORKSHOP_CHAT_HOST);
     setChatAt({ threadRootId: rootId, focusMessageId: null });
     if (!chatBeside) setChatOver(true);
     return true;

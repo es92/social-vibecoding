@@ -195,7 +195,8 @@ export function liveAskNext({ asked, project, typed, own, named, ready, holding 
   return named && ready && !holding ? 'send' : 'wait';
 }
 
-// Which conversation a blank thread is open beside, or none.
+// Which conversation a blank thread is open beside, or none. One open before
+// its page knows its chat is in no conversation yet: `waiting`, below.
 let blankIn: number | null = null;
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((fn) => fn());
@@ -206,13 +207,31 @@ const notify = () => listeners.forEach((fn) => fn());
  * it opens, while it still asks the server which chat is the person's with
  * the bot (POST /api/conversations/homeroom-bot). That answer can take
  * seconds, and the column used to stand white until it came. Until then the
- * new chat is open in no chat yet (`PENDING`): it is drawn and typed in as
+ * new chat is open in no chat yet (`waiting`): it is drawn and typed in as
  * ever, and only what needs the chat waits for it, in place (a send, a file,
  * Live preview). The answer hands it to the chat as it stands
  * (`adoptNewThread`): nothing is drawn again, so what was typed, and where
  * the caret is, stay.
+ *
+ * IT IS THE PAGE'S THAT OPENED IT (27 Dec 2026), by the `host` the messages
+ * store tells two pages' columns apart with. While one screen gives way to
+ * another both are up, and so are both columns: a project's Workshop, which
+ * knew its chat, and All workshop threads, which did not yet. The waiting new
+ * chat and the known chat's were one value then. Each column found its own
+ * gone and opened it again over the other's, until React stopped them (error
+ * #185) and All workshop threads stayed an empty page until a reload.
  */
-const PENDING = -1;
+interface OpenNewThread {
+  /** What its door set it to. */
+  preset: NewThreadPreset | null;
+  /** Which door's settings those are, counted over every new chat: a thread already open takes a later door's too. */
+  presetTurn: number;
+  /**
+   * #7069: which press of New chat opened it. The caret goes in the box on
+   * every open, including one pressed again over a chat already open.
+   */
+  openTurn: number;
+}
 
 /** What a new chat opens already set to, when its door named them (../ai/door.ts botNewAddress). */
 export interface NewThreadPreset {
@@ -238,13 +257,19 @@ export interface NewThreadPreset {
   send?: boolean;
 }
 
-// The last door's settings, and how many doors have named any: a thread
-// already open takes a later door's too.
-let preset: NewThreadPreset | null = null;
-let presetTurn = 0;
-// #7069: how many times New chat has been pressed. The caret goes in the box
-// on every open, including one pressed again over a chat already open.
-let openTurn = 0;
+const NOTHING_OPEN: OpenNewThread = { preset: null, presetTurn: 0, openTurn: 0 };
+// The new chat of `blankIn`, and each page's that waits for its chat.
+let opened: OpenNewThread = NOTHING_OPEN;
+const waiting = new Map<string, OpenNewThread>();
+let turns = 0;
+
+/**
+ * The new chat a panel draws: its page's own while that waits for its chat
+ * (up to the moment the chat takes it, adoptNewThread), else its chat's.
+ */
+function drawnBy(conversationId: number | null, host: string | null): OpenNewThread {
+  return waiting.get(host || '') || (conversationId ? opened : NOTHING_OPEN);
+}
 
 /**
  * Open a new chat in the bot chat `conversationId` (closing a thread open
@@ -255,52 +280,71 @@ let openTurn = 0;
 export function startNewThread(conversationId: number, fresh?: NewThreadPreset | null): void {
   if (!conversationId) return;
   closeThread();
-  openBlank(conversationId, fresh);
+  opened = nextNewThread(fresh, opened);
+  blankIn = conversationId;
+  notify();
 }
 
 /**
- * Open the column's new chat before the page knows which chat is the bot's
- * (BEFORE THE CHAT IS KNOWN, above), set as startNewThread sets it. Nothing
- * is open in a chat not known yet, so nothing is closed.
+ * Open the new chat of the page `host` before it knows which chat is the
+ * bot's (BEFORE THE CHAT IS KNOWN, above), set as startNewThread sets it.
+ * Nothing is open in a chat not known yet, so nothing is closed.
  */
-export function startPendingNewThread(fresh?: NewThreadPreset | null): void {
-  openBlank(PENDING, fresh);
+export function startPendingNewThread(host: string, fresh?: NewThreadPreset | null): void {
+  waiting.set(host, nextNewThread(fresh, waiting.get(host) || NOTHING_OPEN));
+  notify();
 }
 
 /**
- * The page knows its chat now: a new chat drawn before it is that chat's,
- * as it stands. Nothing about it changes (no door's settings taken again, no
- * caret moved). False when no new chat was waiting for its chat.
+ * The page `host` knows its chat now: the new chat it drew before is that
+ * chat's, as it stands. Nothing about it changes (no door's settings taken
+ * again, no caret moved). Where the chat has a new chat opened since, by the
+ * page taking this one's place, that one stays. False when this page had no
+ * new chat waiting for its chat.
  */
-export function adoptNewThread(conversationId: number): boolean {
-  if (blankIn !== PENDING || !conversationId) return false;
+export function adoptNewThread(conversationId: number, host: string | null | undefined): boolean {
+  const own = waiting.get(host || '');
+  if (!own || !conversationId) return false;
+  waiting.delete(host || '');
+  if (blankIn !== conversationId || own.openTurn > opened.openTurn) opened = own;
   blankIn = conversationId;
   notify();
   return true;
 }
 
-/** Whether a new chat is open before its chat is known. */
-export function useNewThreadPending(): boolean {
+/** Whether the page `host` has a new chat open before its chat is known. */
+export function useNewThreadPending(host: string | null | undefined): boolean {
   return useSyncExternalStore(
     (fn) => { listeners.add(fn); return () => { listeners.delete(fn); }; },
-    () => blankIn === PENDING,
+    () => waiting.has(host || ''),
     () => false,
   );
 }
 
 /** The same, read at once. */
-export function newThreadPending(): boolean {
-  return blankIn === PENDING;
+export function newThreadPending(host: string): boolean {
+  return waiting.has(host);
 }
 
-function openBlank(target: number, fresh?: NewThreadPreset | null): void {
+/**
+ * Whether another page has opened a new chat since the page `host` opened the
+ * one it has waiting. The page come back to sets its own afresh then, as it
+ * does where the chat is known: about the project just left.
+ */
+export function newThreadOutdated(host: string): boolean {
+  const own = waiting.get(host);
+  return !!own && own.openTurn < turns;
+}
+
+/** The new chat a door opens now: `fresh`, with what a door just carried, over the one it takes the place of. */
+function nextNewThread(fresh: NewThreadPreset | null | undefined, last: OpenNewThread): OpenNewThread {
   const held = takeCarried();
   // What a door just carried is what this chat is about, over anything the
   // page would have attached on its own. Words and a start (a project's
   // Workshop box) carry no item, so the page's own item, if any, stays.
   // A live start names the project its door was pressed on, and the column
   // that opened the chat may be a stale page's: the carry wins over `fresh`.
-  preset = held
+  const preset = held
     ? {
         project: held.project || fresh?.project || null,
         builder: fresh?.builder || 'homeroom',
@@ -311,10 +355,8 @@ function openBlank(target: number, fresh?: NewThreadPreset | null): void {
         send: held.send,
       }
     : fresh || null;
-  if (preset) presetTurn += 1;
-  blankIn = target;
-  openTurn += 1;
-  notify();
+  turns += 1;
+  return { preset, presetTurn: preset ? turns : last.presetTurn, openTurn: turns };
 }
 
 /**
@@ -322,26 +364,33 @@ function openBlank(target: number, fresh?: NewThreadPreset | null): void {
  * the request goes with the asking, so a new chat drawn again later (the
  * window resized, the tab left and come back to) sends nothing.
  */
-function takeLiveAsk(): string {
-  if (!preset?.send) return '';
-  const asked = preset.project || '';
-  preset = { ...preset, send: false };
+function takeLiveAsk(from: OpenNewThread): string {
+  if (!from.preset?.send) return '';
+  const asked = from.preset.project || '';
+  from.preset = { ...from.preset, send: false };
   return asked;
 }
 
 /** The chat a new chat is open in right now, else null: the live answer, for a caller that cannot wait for a render. */
 export function newThreadIn(): number | null {
   // One opened before its chat is known is in no chat yet (newThreadPending).
-  return blankIn === PENDING ? null : blankIn;
+  return blankIn;
 }
 
 // How many times a new chat has been closed.
 let closeTurn = 0;
 
-/** Close the new chat. */
-export function closeNewThread(): void {
-  if (blankIn === null) return;
-  blankIn = null;
+/**
+ * Close the new chat: the page `host`'s own while it waits for its chat, else
+ * the one open in the chat. One left open in the chat from before (the last
+ * page's) goes with the page's own, which took its place there: the page
+ * would find that one open once it knew its chat, set to another project.
+ */
+export function closeNewThread(host?: string): void {
+  const own = waiting.get(host || '');
+  if (!own && blankIn === null) return;
+  waiting.delete(host || '');
+  if (!own || own.openTurn > opened.openTurn) blankIn = null;
   closeTurn += 1;
   notify();
 }
@@ -457,10 +506,10 @@ const WORKSHOP_STARTS = [
 
 /**
  * The new chat itself, in a thread pane's place. `conversationId` is null
- * while its page still asks which chat is the bot's (BEFORE THE CHAT IS
- * KNOWN, above).
+ * while its page, `host`, still asks which chat is the bot's (BEFORE THE CHAT
+ * IS KNOWN, above).
  */
-export function NewThreadPanel({ conversationId }: { conversationId: number | null }): ReactNode {
+export function NewThreadPanel({ conversationId, host = null }: { conversationId: number | null; host?: string | null }): ReactNode {
   const t = useMessages('messages');
   const docked = useContext(NewThreadDocked);
   const workshop = useContext(NewThreadLook) === 'workshop' && docked;
@@ -484,6 +533,7 @@ export function NewThreadPanel({ conversationId }: { conversationId: number | nu
   // #6963: the bot tab's list is hidden, and a new chat under its own head
   // offers the same way back to it.
   const { show: showList, restore: restoreList } = useListButton();
+  const { preset } = drawnBy(conversationId, host);
   const [project, setProject] = useState(() => preset?.project || '');
   // The project a door asked a live preview of at once (Start editor), until
   // it is sent or dropped: see START EDITOR, below.
@@ -569,7 +619,7 @@ export function NewThreadPanel({ conversationId }: { conversationId: number | nu
   // already open: it takes them too. The first render read them above.
   const turn = useSyncExternalStore(
     (fn) => { listeners.add(fn); return () => { listeners.delete(fn); }; },
-    () => presetTurn,
+    () => drawnBy(conversationId, host).presetTurn,
     () => 0,
   );
   const turnTaken = useRef(turn);
@@ -582,10 +632,10 @@ export function NewThreadPanel({ conversationId }: { conversationId: number | nu
     setPrompt(preset.placeholder || null);
     setMissed(false);
     if (takeWords(preset) || preset.object) toField();
-    setAutoLive(takeLiveAsk());
+    setAutoLive(takeLiveAsk(drawnBy(conversationId, host)));
   }, [turn]); // eslint-disable-line react-hooks/exhaustive-deps
   // The first render's door may have asked for the live preview too.
-  useEffect(() => { const asked = takeLiveAsk(); if (asked) setAutoLive(asked); }, []);
+  useEffect(() => { const asked = takeLiveAsk(drawnBy(conversationId, host)); if (asked) setAutoLive(asked); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // The words a door carried go in once the starts are read, with the caret after them.
   useEffect(() => { if (takeWords(preset)) toField(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // A door's item arrives with the caret in the box, ready for the question.
@@ -593,12 +643,12 @@ export function NewThreadPanel({ conversationId }: { conversationId: number | nu
   // #7069: New chat puts the caret in the box, so the person can type at
   // once. On a touch-only phone it does not, so the keyboard stays down over
   // the starts they may want to tap (../message-actions/focus).
-  const opened = useSyncExternalStore(
+  const pressed = useSyncExternalStore(
     (fn) => { listeners.add(fn); return () => { listeners.delete(fn); }; },
-    () => openTurn,
+    () => drawnBy(conversationId, host).openTurn,
     () => 0,
   );
-  useEffect(() => { if (wantsKeyboardFocus()) toField(); }, [opened]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (wantsKeyboardFocus()) toField(); }, [pressed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A door named the project: the chip says its name once the communities
   // you are in are known, which the picker would otherwise read on opening.
