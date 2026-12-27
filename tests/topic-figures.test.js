@@ -327,7 +327,7 @@ test('an unknown figure is an error for the topics PR and costs the topic nothin
 test('the channel mounts the strip between the topic\'s line and its room, and the room\'s check still finds it', () => {
   const src = read('frontend/src/features/dev-board/workshop/project-discussion.tsx');
   const head = src.indexOf('<TopicHead');
-  const strip = src.indexOf('<TopicFigures slug={slug} topic={topic} />');
+  const strip = src.indexOf('<TopicFigures slug={slug} topic={topic} ');
   const host = src.indexOf('className="dev-ws-discussion-host dev-ws-topic-host"');
   assert.ok(head > 0 && head < strip && strip < host);
   // The channel's declared check reads the strip too (folded into it rather
@@ -337,7 +337,8 @@ test('the channel mounts the strip between the topic\'s line and its room, and t
   // The strip draws only on a live topic, so it stands for the topic's state.
   // It asks for the phone's line too, closed as the page opens; a computer
   // does not show it, and the check runs at a computer's size.
-  assert.match(channel.expectSelector, /\[data-ws-topic="onboarding"\]:has\(> \.dev-ws-topic-head \+ \[data-topic-figures\] > \[aria-expanded="false"\] ~ \* \.dev-ws-fig-info\) > \.dev-ws-discussion-host \.gc-msg-more-action$/);
+  // And for no open problems, drawn or waited for, on a topic that has none.
+  assert.match(channel.expectSelector, /\[data-ws-topic="onboarding"\]:has\(> \.dev-ws-topic-head \+ \.dev-ws-topic-strip\[data-topic-figures\] > \[aria-expanded="false"\] ~ \* \.dev-ws-fig-info\):not\(:has\(> \[data-topic-signals\], > \[data-topic-signals-loading\]\)\) > \.dev-ws-discussion-host \.gc-msg-more-action$/);
   assert.ok(channel.expectSelector.length <= appManifest.MAX_TEST_SELECTOR_LEN,
     `the selector fits the runner's cap (${appManifest.MAX_TEST_SELECTOR_LEN} characters)`);
 });
@@ -354,7 +355,7 @@ function strip(topic, { demo = true } = {}) {
 
 test('the strip: its window, a cell per figure with what it means, off target in the attention ink', () => {
   const html = strip('infra');
-  assert.match(html, /^<section class="dev-ws-figs" data-topic-figures="infra" aria-label="This topic&#x27;s figures" data-figs-as="tiles">/);
+  assert.match(html, /^<section class="dev-ws-topic-strip dev-ws-figs" aria-label="This topic&#x27;s figures" data-topic-figures="infra" data-strip-gives="">/);
   assert.match(html, />Last 7 days</);
   assert.doesNotMatch(html, /<select|data-topic-figures-scope/, 'no choice of projects: the split figures show both');
   assert.deepEqual([...html.matchAll(/data-topic-figure="([^"]+)"/g)].map((m) => m[1]), TOPIC_IDS.infra);
@@ -401,7 +402,7 @@ test('the tiles wrap into rows of readable tiles, and a value never breaks mid-w
   assert.match(css, /@container \(max-width: 560px\) \{\s*\.dev-ws-figs-tiles \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}\s*\.dev-ws-figs-tiles > \.dev-ws-fig:last-child:nth-child\(odd\) \{ grid-column: 1 \/ -1; \}/);
   // The strip's markup the declared check and the tests above select on is unchanged.
   const html = strip('infra');
-  assert.match(html, /<div class="dev-ws-figs-card dev-ws-figs-tiles" data-topic-figures-layout="tiles" data-fig-count="11">/);
+  assert.match(html, /<div class="dev-ws-topic-strip-card dev-ws-figs-card dev-ws-figs-tiles" data-topic-figures-layout="tiles" data-fig-count="11">/);
 });
 
 test('a split cell: Homeroom over Other projects, the side off target marked, the target line plain', () => {
@@ -1016,7 +1017,7 @@ test('while most figures wait for people, the tiles fold into one quiet line nam
 // room each part gets is measured in tests/workshop-chat-foot-browser.test.js.
 
 const lineOf = (html) => {
-  const m = html.match(/<button type="button"([^>]*class="[^"]*\bdev-ws-figs-line")>([\s\S]*?)<\/button>/);
+  const m = html.match(/<button type="button"([^>]*class="[^"]*\bdev-ws-topic-strip-line")>([\s\S]*?)<\/button>/);
   assert.ok(m, 'the line is a button');
   return { attrs: m[1], text: m[2].replace(/<[^>]+>/g, '').replace(/\u00a0/g, ' '), html: m[2] };
 };
@@ -1031,10 +1032,10 @@ test('the line opens what is under it, and is closed when the page opens', () =>
     const { attrs } = lineOf(html);
     assert.match(attrs, /aria-expanded="false"/, topic);
     const panel = attrs.match(/aria-controls="([^"]+)"/)[1];
-    const at = html.indexOf(`<div id="${panel}" class="dev-ws-figs-panel">`);
+    const at = html.indexOf(`<div id="${panel}" class="dev-ws-topic-strip-panel">`);
     assert.ok(at > 0, `${topic}: it names the part it opens`);
     assert.ok(html.indexOf('data-topic-figure=') > at, `${topic}: the figures are in that part`);
-    assert.doesNotMatch(html, /data-figs-open/, topic);
+    assert.doesNotMatch(html, /data-strip-open/, topic);
   }
 });
 
@@ -1056,21 +1057,37 @@ test('while people are too few to count, the same line says so and opens on the 
   const people = { days: 30, peopleMin: 10, note: figures.NOTE_PEOPLE };
   const html = drawLine([figure('a', { state: 'ok' }), ...few(4)], people);
   assert.equal(lineOf(html).text, '5 figures · 4 need more people · last 30 days');
-  assert.match(html, /class="dev-ws-figs-panel"><p class="dev-ws-figs-folded"/);
+  assert.match(html, /class="dev-ws-topic-strip-panel"><p class="dev-ws-figs-folded"/);
   assert.match(html, /The other 4 measures appear once 10 people are counted\./);
   assert.equal(lineOf(drawLine([figure('a'), figure('b'), ...few(1)], people)).text, '3 figures · 1 needs more people · last 30 days');
   assert.equal(lineOf(drawLine([figure('a', { state: 'warn' }), ...few(4)], people)).text, '5 figures · 1 misses its target · last 30 days',
     'one off its target is said first');
 });
 
-test('app.css: the line on a phone and on one held sideways, the tiles elsewhere', () => {
+test('the height kept for the next visit is the whole strip\'s, with what scrolls in its card', () => {
+  // Cut short by a list of open problems, it would be cut short twice.
+  const kept = [];
+  const { TopicFiguresView } = loadTsx(STRIP, { stubs: { '../../../lib/kept-room': { useKeepRoom: (...args) => kept.push(args), keptRoom: () => null, keepRoom() {} } } });
+  const data = { topic: 'infra', ...figures.demoFiguresFor(TOPIC_IDS.infra) };
+  renderToHtml(createElement(TopicFiguresView, { handle: 'infra', data, room: 'topic-figures:demo/infra' }));
+  const [[, name, as, cut]] = kept;
+  assert.deepEqual([name, as], ['topic-figures:demo/infra', 'tiles:11']);
+  assert.equal(cut({ querySelector: () => ({ scrollHeight: 400, clientHeight: 243 }) }), 157);
+  assert.equal(cut({ querySelector: () => null }), 0, 'the one line they fold into has no card');
+  assert.match(read('frontend/src/lib/kept-room.ts'), /box\.blockSize \+ \(cut \? cut\(el\) : 0\)/);
+});
+
+test('app.css: a strip is a line on a phone and on one held sideways, its card elsewhere', () => {
   const css = read('public/css/app.css');
-  assert.match(css, /\n\.dev-ws-figs-line,\n\.dev-ws-topic-channel > \.dev-ws-figs-line-only \{ display: none; \}/, 'a wider page draws no line');
-  const start = css.indexOf('@media (max-width: 767.98px), (max-height: 500px) {\n  .dev-ws-figs {');
+  assert.match(css, /\n\.dev-ws-topic-strip-line,\n\.dev-ws-topic-channel > \.dev-ws-topic-strip-line-only \{ display: none; \}/, 'a wider page draws no line');
+  const start = css.indexOf('@media (max-width: 767.98px), (max-height: 500px) {\n  .dev-ws-topic-strip {');
   assert.ok(start > 0);
   const phone = css.slice(start, css.indexOf('\n}\n', start));
-  assert.match(phone, /\.dev-ws-figs-line \{[^}]*display: flex;[^}]*min-height: max\(44px, 2\.75rem\);/, '44px to tap, more at a larger text size');
-  assert.match(phone, /\.dev-ws-figs:not\(\[data-figs-open\]\) > \.dev-ws-figs-panel \{ display: none; \}/);
-  assert.match(phone, /html:is\(\.un-kb, \.platform-kb-open\) \.dev-ws-figs > \.dev-ws-figs-panel,/, 'open figures step aside for the keyboard');
+  assert.match(phone, /\.dev-ws-topic-strip-line \{[^}]*display: flex;[^}]*min-height: max\(44px, 2\.75rem\);/, '44px to tap, more at a larger text size');
+  assert.match(phone, /\.dev-ws-topic-strip:not\(\[data-strip-open\]\) > \.dev-ws-topic-strip-panel \{ display: none; \}/);
+  assert.match(phone, /html:is\(\.un-kb, \.platform-kb-open\) \.dev-ws-topic-strip > \.dev-ws-topic-strip-panel,/, 'an open strip steps aside for the keyboard');
   assert.doesNotMatch(phone, /state-ok/);
+  // The attention colour is for a figure off its target alone.
+  assert.equal(phone.match(/state-attention/g).length, 1);
+  assert.match(phone, /\.dev-ws-figs-line-miss \{[^}]*color: var\(--state-attention\);/);
 });

@@ -2241,9 +2241,9 @@
       "expectText": "Workshop"
     },
     {
-      "name": "#4417: a topic's channel has an address of its own, which opens its project's page on that place: what the topic is for and its requests above the room, then the figures its dapp.json entry names, each with an info button saying what it means; the room is #general's pane: each message's ⋯ offers Reply in thread",
+      "name": "#4417: a topic's channel has an address of its own, which opens its project's page on that place: what the topic is for and its requests above the room, then the figures its dapp.json entry names, each with an info button saying what it means, and no line for open problems when it has none; the room is #general's pane: each message's ⋯ offers Reply in thread",
       "path": "/?demo=1#app/usernode-2d5619/dev/c/onboarding",
-      "expectSelector": "#app-view:not(.hidden) .dev-ws[data-ws-tab=\"c:onboarding\"]:has(> [data-place-bar=\"c:onboarding\"]):has(#gc-form .messages-composer-row > [data-composer-emoji][aria-haspopup=\"dialog\"]) [data-ws-topic=\"onboarding\"]:has(> .dev-ws-topic-head + [data-topic-figures] > [aria-expanded=\"false\"] ~ * .dev-ws-fig-info) > .dev-ws-discussion-host .gc-msg-more-action",
+      "expectSelector": "#app-view:not(.hidden) .dev-ws[data-ws-tab=\"c:onboarding\"]:has(> [data-place-bar=\"c:onboarding\"]):has(#gc-form .messages-composer-row > [data-composer-emoji][aria-haspopup=\"dialog\"]) [data-ws-topic=\"onboarding\"]:has(> .dev-ws-topic-head + .dev-ws-topic-strip[data-topic-figures] > [aria-expanded=\"false\"] ~ * .dev-ws-fig-info):not(:has(> [data-topic-signals], > [data-topic-signals-loading])) > .dev-ws-discussion-host .gc-msg-more-action",
       "expectText": "requests"
     },
     {

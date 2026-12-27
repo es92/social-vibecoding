@@ -1,6 +1,8 @@
 'use strict';
 
-// test:changed: when frontend/src/features/dev-board/workshop/topic-figures.tsx (the strip above a topic's channel)
+// test:changed: when frontend/src/features/dev-board/workshop/topic-strip.tsx (the strips above a topic's channel)
+// test:changed: when frontend/src/features/dev-board/workshop/topic-figures.tsx (the first of them)
+// test:changed: when frontend/src/features/dev-board/workshop/topic-signals.tsx (the second)
 // test:changed: when public/css/app.css (who gives way to whom)
 
 // THE CHAT OVER THE WORKSHOP RESTS ON ITS CARD'S FOOT (iPhone Duo held
@@ -28,6 +30,8 @@
 // figures come before the channel in a page of fixed height, and eleven of
 // them left the messages 20px, with the message box behind a phone's tab bar.
 // The strip is drawn by its own component, from the server's demo answers.
+// The third test adds the topic's open problems, which come between the two:
+// six of them did the same.
 //
 // Skipped (with the reason) where Chromium cannot launch.
 //
@@ -173,18 +177,21 @@ test('from 768px to 1179px the Workshop chat\'s reply box rests on its card\'s f
 // ── A topic's channel under its figures ──────────────────────────────────
 
 const { TopicFiguresView, TopicFiguresLoading } = loadTsx('frontend/src/features/dev-board/workshop/topic-figures.tsx');
+const { TopicSignalsView } = loadTsx('frontend/src/features/dev-board/workshop/topic-signals.tsx');
 const TOPICS = JSON.parse(fs.readFileSync(path.join(ROOT, 'dapp.json'), 'utf8')).topics.filter((t) => (t.figures || []).length);
 
-/** The page of a topic's channel: its line, `strip`, and the room with a list and a message box, under notices of these heights. */
-function channelHtml(strip, { textSize, notices = [], dir = 'ltr' } = {}) {
+/** The page of a topic's channel: its line, its strips, and the room with a list and a message box, under notices of these heights. */
+function channelHtml(strip, { textSize, notices = [], dir = 'ltr', thread = false } = {}) {
   return `<!doctype html>
 <html lang="en" dir="${dir}" data-browser-scroller="dev-forum-scroll"${textSize ? ` data-text-size="${textSize}"` : ''}>
 <head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/app.css">
-<style>*, ::before, ::after { box-sizing: border-box; } body, p { margin: 0; }</style></head>
+<style>*, ::before, ::after { box-sizing: border-box; } body, p { margin: 0; }
+h2 { margin: 0; font-size: 11px; line-height: 16px; } .ui-lrow { height: 68px; } /* Tailwind's part of a label, a row, and a strip beside a thread. */
+.dev-ws-discussion-threaded > [class*="]:hidden"] { display: none; }</style></head>
 <body>
   <div id="app-view"><div id="dev-forum-scroll">${notices.map((h) => `<div style="flex: none; height: ${h}px"></div>`).join('')}<div id="dev-body"><div id="dev-workshop">
     <div class="dev-ws" data-ws-tab="c:x">
-      <section class="dev-ws-discussion dev-ws-topic-channel">
+      <section class="dev-ws-discussion dev-ws-topic-channel${thread ? ' dev-ws-discussion-threaded' : ''}">
         <p class="dev-ws-topic-head">Sample words on what the topic is for</p>
         ${strip}
         <div class="dev-ws-discussion-host dev-ws-topic-host"><div style="display: flex; flex-direction: column; min-height: 0">
@@ -192,6 +199,7 @@ function channelHtml(strip, { textSize, notices = [], dir = 'ltr' } = {}) {
           <div id="box" style="flex: none; height: 65px"></div>
         </div></div>
         <div class="dev-ws-topic-sheet"></div>
+        ${thread ? '<aside class="messages-reply-pane"></aside>' : ''}
       </section>
     </div>
   </div></div></div></div>
@@ -199,42 +207,59 @@ function channelHtml(strip, { textSize, notices = [], dir = 'ltr' } = {}) {
 </html>`;
 }
 
-test('a topic\'s messages and message box keep their room under its figures, folded and open, at every size', async (t) => {
-  assert.ok(TOPICS.length >= 4);
+const phones = [[390, 844], [390, 667], [320, 568]];
+const sideways = [[844, 390], [667, 375]];
+const computers = [[1280, 800], [1280, 600], [1024, 640]];
+/** A strip drawn closed, as if its line had been tapped. */
+const opened = (html) => html.replace(/^<section /, '<section data-strip-open="" ');
+
+/** A page to measure topics' channels in, or null (with the test skipped) where there is no browser. */
+async function channelPage(t) {
   const { browser, skip } = await launch();
-  if (skip) { t.skip(skip); return; }
-  const context = await browser.newContext();
-  const page = await context.newPage();
-  let body = '';
+  if (skip) { t.skip(skip); return null; }
+  const page = await (await browser.newContext()).newPage();
   await page.route('**/*', (route) => (route.request().url().endsWith('/app.css')
     ? route.fulfill({ contentType: 'text/css', body: APP_CSS })
-    : route.fulfill({ contentType: 'text/html', body })));
-  const measure = async (size, strip, over) => {
-    body = channelHtml(strip, over);
-    await page.setViewportSize(size);
-    await page.goto('http://topic.test/');
-    return page.evaluate(() => {
+    : route.fulfill({ contentType: 'text/html', body: channelHtml('') })));
+  await page.goto('http://topic.test/');
+  // The stylesheet is read once; each measure puts its own page under it.
+  const measure = async ([width, height], strip, over) => {
+    await page.setViewportSize({ width, height });
+    return page.evaluate((html) => {
+      const next = new DOMParser().parseFromString(html, 'text/html');
+      const root = document.documentElement;
+      for (const name of ['dir', 'data-text-size']) {
+        if (next.documentElement.hasAttribute(name)) root.setAttribute(name, next.documentElement.getAttribute(name)); else root.removeAttribute(name);
+      }
+      document.body.replaceWith(next.body);
       const r = (sel) => { const el = document.querySelector(sel); return el && el.getClientRects().length ? el.getBoundingClientRect() : null; };
-      const line = r('.dev-ws-figs-line');
+      const line = r('.dev-ws-topic-strip-line');
+      const at = (sel) => { const box = r(sel); return box && { top: box.top, bottom: box.bottom, height: box.height }; };
       return {
-        list: r('#list').height, box: r('#box').bottom, page: r('.dev-ws').bottom, screen: r('#dev-forum-scroll').height,
-        line: line && line.height, strip: r('.dev-ws-figs').height, figure: !!r('.dev-ws-fig, .dev-ws-figs-folded'),
+        list: r('#list')?.height, box: r('#box')?.bottom, page: r('.dev-ws').bottom, screen: r('#dev-forum-scroll').height,
+        line: line && line.height, strip: r('.dev-ws-figs')?.height, figure: !!r('.dev-ws-fig, .dev-ws-figs-folded'),
+        figures: at('.dev-ws-figs'), problems: at('[data-topic-signals], [data-topic-signals-loading]'), row: at('.ui-lrow'), room: at('.dev-ws-topic-host'),
       };
-    });
+    }, channelHtml(strip, over));
   };
-  const phones = [[390, 844], [390, 667], [320, 568]];
-  const sideways = [[844, 390], [667, 375]];
-  const computers = [[1280, 800], [1280, 600], [1024, 640]];
+  return { browser, page, measure };
+}
+
+test('a topic\'s messages and message box keep their room under its figures, folded and open, at every size', async (t) => {
+  assert.ok(TOPICS.length >= 4);
+  const bench = await channelPage(t);
+  if (!bench) return;
+  const { browser, page, measure } = bench;
   try {
     for (const topic of TOPICS) {
       const data = { topic: topic.id, ...topicFigures.demoFiguresFor(topic.figures) };
       const closed = renderToHtml(createElement(TopicFiguresView, { handle: topic.id, data }));
-      const open = closed.replace('data-figs-as=', 'data-figs-open="" data-figs-as=');
+      const open = opened(closed);
       const waiting = renderToHtml(createElement(TopicFiguresLoading, { slug: 'demo', handle: topic.id, ids: topic.figures }));
       for (const [width, height] of [...phones, ...sideways, ...computers]) {
         const at = `#${topic.id} at ${width}x${height}`;
         const phone = width < 768 || height <= 500;
-        const shut = await measure({ width, height }, closed);
+        const shut = await measure([width, height], closed);
         assert.ok(shut.box <= shut.page + 1, `${at}: the message box ends in the page (${shut.box} of ${shut.page})`);
         assert.equal(!!shut.line, phone, `${at}: ${phone ? 'one line' : 'the figures themselves'}`);
         assert.equal(shut.figure, !phone, at);
@@ -242,14 +267,14 @@ test('a topic\'s messages and message box keep their room under its figures, fol
         assert.ok(shut.list >= least, `${at}: ${shut.list}px of messages`);
         if (!phone) continue;
         assert.ok(shut.line >= 44, `${at}: ${shut.line}px to tap`);
-        assert.equal((await measure({ width, height }, waiting)).strip, shut.strip, `${at}: the room held is the line's`);
-        const wide = await measure({ width, height }, open);
+        assert.equal((await measure([width, height], waiting)).strip, shut.strip, `${at}: the room held is the line's`);
+        const wide = await measure([width, height], open);
         assert.ok(wide.figure && wide.strip >= shut.strip + 60, `${at}: open, the figures show (${wide.strip}px)`);
         assert.ok(wide.box <= wide.page + 1, `${at}: open, the message box ends in the page`);
         assert.ok(wide.list >= (height < 500 ? 15 : 135), `${at}: open, ${wide.list}px of messages`);
       }
       // The line is as tall whatever it says, at a large text size too.
-      const size = { width: 390, height: 667 };
+      const size = [390, 667];
       const large = await measure(size, closed, { textSize: 'xxlarge' });
       assert.equal((await measure(size, waiting, { textSize: 'xxlarge' })).strip, large.strip, `#${topic.id}: the room held is the line's at 150%`);
       assert.ok(large.list >= 135 && large.box <= large.page + 1, `#${topic.id} at 150%: ${large.list}px of messages`);
@@ -261,26 +286,26 @@ test('a topic\'s messages and message box keep their room under its figures, fol
     const data = { topic: 'x', ...topicFigures.demoFiguresFor(TOPICS[0].figures) };
     const strip = renderToHtml(createElement(TopicFiguresView, { handle: 'x', data }));
     for (const [width, height] of [...phones, [820, 1180], [1180, 820]]) {
-      const none = await measure({ width, height }, strip);
+      const none = await measure([width, height], strip);
       for (const notices of [[90], [90, 100]]) {
         const at = `${width}x${height} under ${notices.length} of them`;
-        const m = await measure({ width, height }, strip, { notices });
+        const m = await measure([width, height], strip, { notices });
         assert.ok(m.box <= m.page + 1, `${at}: the message box ends in the page`);
         assert.ok(m.list >= 50, `${at}: ${m.list}px of messages`);
         if (height > 600) assert.equal(m.screen, none.screen, `${at}: the page is no taller`);
       }
-      const tall = await measure({ width, height }, strip, { notices: [height] });
+      const tall = await measure([width, height], strip, { notices: [height] });
       assert.ok(tall.screen > none.screen && tall.box <= tall.page + 1, `${width}x${height}: with no room left the page grows, and its foot is still the message box's`);
     }
 
     // RIGHT TO LEFT the line reads from its other side, the arrow at its end,
     // and the first figure is at the start of its row.
     for (const dir of ['ltr', 'rtl']) {
-      await measure({ width: 390, height: 844 }, strip.replace('data-figs-as=', 'data-figs-open="" data-figs-as='), { dir });
+      await measure([390, 844], opened(strip), { dir });
       const at = await page.evaluate(() => {
         const box = (sel) => document.querySelector(sel).getBoundingClientRect();
         return {
-          words: box('.dev-ws-figs-line-text').left, arrow: box('.dev-ws-figs-line > svg').left,
+          words: box('.dev-ws-topic-strip-text').left, arrow: box('.dev-ws-topic-strip-line > svg').left,
           first: box('.dev-ws-fig').left, second: box('.dev-ws-fig + .dev-ws-fig').left,
           line: getComputedStyle(document.querySelector('.dev-ws-fig')).boxShadow.match(/(-?1)px -1px/)[1],
         };
@@ -291,17 +316,96 @@ test('a topic\'s messages and message box keep their room under its figures, fol
     // A LONG TRANSLATION is cut at its end, or takes the second line where
     // there is one: the line keeps its height and the arrow stays in it.
     const words = 'Kennzahlen, die ihr Ziel in diesem Zeitraum nicht erreicht haben, und noch ein paar Worte mehr';
-    const long = strip.replace(/(<span class="dev-ws-figs-line-text">)[\s\S]*?(<\/span><svg)/, `$1${words}$2`);
+    const long = strip.replace(/(<span class="dev-ws-topic-strip-text">)[\s\S]*?(<\/span><svg)/, `$1${words}$2`);
     assert.notEqual(long, strip);
-    for (const size of [{ width: 390, height: 844 }, { width: 320, height: 568 }]) {
+    for (const size of [[390, 844], [320, 568]]) {
       const usual = await measure(size, strip);
       const m = await measure(size, long);
-      assert.equal(m.strip, usual.strip, `${size.width}px: the line is as tall`);
-      const [line, arrow] = await page.evaluate(() => ['.dev-ws-figs-line', '.dev-ws-figs-line > svg'].map((sel) => {
+      assert.equal(m.strip, usual.strip, `${size[0]}px: the line is as tall`);
+      const [line, arrow] = await page.evaluate(() => ['.dev-ws-topic-strip-line', '.dev-ws-topic-strip-line > svg'].map((sel) => {
         const { left, right, width } = document.querySelector(sel).getBoundingClientRect();
         return { left, right, width };
       }));
-      assert.ok(arrow.width >= 16 && arrow.right <= line.right && line.right <= size.width, `${size.width}px: the arrow stays in the line`);
+      assert.ok(arrow.width >= 16 && arrow.right <= line.right && line.right <= size[0], `${size[0]}px: the arrow stays in the line`);
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
+test('nor do its open problems take the messages\' room: a line on a phone, a list that scrolls on a computer', async (t) => {
+  const bench = await channelPage(t);
+  if (!bench) return;
+  const { browser, measure } = bench;
+  const problems = (n) => renderToHtml(createElement(TopicSignalsView, {
+    slug: 'demo',
+    handle: 'x',
+    signals: Array.from({ length: n }, (_, i) => ({
+      id: i + 1, kind: 'release_stalled', title: `Sample problem ${i + 1}`, who: i % 3 ? 'bot' : 'person', whoText: 'Waiting for a person',
+      state: 'open', since: '2026-12-26T10:00:00.000Z', lastSeen: '2026-12-26T12:00:00.000Z', occurrences: 2, issueNumber: null, adminSection: null,
+    })),
+  }));
+  const waiting = (n) => {
+    const { TopicSignalsLoading } = loadTsx('frontend/src/features/dev-board/workshop/topic-signals.tsx', {
+      stubs: { '../../../lib/kept-room': { keptRoom: () => ({ height: 0, as: String(n) }), keepRoom() {}, useKeepRoom() {} } },
+    });
+    return renderToHtml(createElement(TopicSignalsLoading, { slug: 'demo', handle: 'x' }));
+  };
+  const figures = renderToHtml(createElement(TopicFiguresView, { handle: 'x', data: { topic: 'x', ...topicFigures.demoFiguresFor(TOPICS[0].figures) } }));
+  try {
+    for (const size of [...phones, ...sideways]) {
+      const [width, height] = size;
+      const alone = await measure(size, figures);
+      for (const n of [1, 2, 6, 20]) {
+        const at = `${n} at ${width}x${height}`;
+        const shut = await measure(size, figures + problems(n));
+        assert.ok(shut.box <= shut.page + 1, `${at}: the message box ends in the page`);
+        assert.deepEqual([shut.problems.height, shut.row, shut.figure], [shut.strip, null, false], `${at}: one line, as tall as the figures'`);
+        if (height > 500) assert.ok(shut.list >= 90, `${at}: ${shut.list}px of messages`);
+        // Held sideways the two share a row: the messages lose nothing but
+        // the line's second line, where half the width is short for one.
+        else assert.deepEqual([shut.problems.top, shut.list], [shut.figures.top, alone.list - (shut.strip - alone.strip)], `${at}: beside the figures' line`);
+        const held = await measure(size, figures + waiting(n));
+        assert.deepEqual([held.problems, held.list], [shut.problems, shut.list], `${at}: the place held is the line's`);
+        // Open: a row at least, and messages with their box under it.
+        for (const [what, html] of [['the list', figures + opened(problems(n))], ['the figures', opened(figures) + problems(n)]]) {
+          const wide = await measure(size, html);
+          const strip = what === 'the list' ? wide.problems : wide.figures;
+          assert.ok(wide.box <= wide.page + 1, `${at}, ${what} open: the message box ends in the page`);
+          assert.ok(strip.height >= shut.strip + 60, `${at}, ${what} open: ${strip.height}px of it`);
+          assert.ok(wide.room.top >= Math.max(wide.problems.bottom, wide.figures.bottom), `${at}, ${what} open: over the channel, not on it`);
+          assert.ok(wide.list >= (height > 500 ? 85 : 20), `${at}, ${what} open: ${wide.list}px of messages`);
+        }
+      }
+      // Notices over the page: nothing goes under its foot (a phone's browser).
+      for (const html of [figures + problems(6), figures + opened(problems(6)), opened(figures) + problems(6)]) {
+        for (const notices of [[90], [90, 100], [height]]) {
+          const m = await measure(size, html, { notices });
+          const at = `${width}x${height} under ${notices.join(' and ')}px of notices`;
+          assert.ok(m.box <= m.page + 1, `${at}: the message box ends in the page`);
+          assert.ok(m.list >= (html.includes('data-strip-open') ? 15 : 50), `${at}: ${m.list}px of messages`);
+        }
+      }
+      // Beside a reply thread the list steps aside, and the figures stay as they were.
+      if (width >= 768) {
+        const m = await measure(size, figures + problems(6), { thread: true });
+        assert.deepEqual([m.problems, m.list], [null, (await measure(size, figures, { thread: true })).list], `${width}x${height} beside a thread`);
+        const wide = await measure(size, opened(figures) + problems(6), { thread: true });
+        assert.ok(wide.list >= 40 && wide.box <= wide.page + 1, `${width}x${height} beside a thread, the figures open: ${wide.list}px of messages`);
+      }
+    }
+    for (const size of computers) {
+      const [width, height] = size;
+      for (const html of ['', figures]) {
+        for (const n of [1, 3, 6, 20]) {
+          const at = `${n} at ${width}x${height}${html ? ' under the figures' : ''}`;
+          const m = await measure(size, html + problems(n));
+          assert.ok(m.row.height > 0 && m.box <= m.page + 1, `${at}: the rows, and the message box in the page`);
+          assert.ok(m.list >= 135, `${at}: ${m.list}px of messages`);
+          assert.ok(m.problems.bottom >= m.row.bottom, `${at}: a whole row at least`);
+          assert.deepEqual((await measure(size, html + waiting(n))).problems, m.problems, `${at}: the place held is the list's`);
+        }
+      }
     }
   } finally {
     await browser.close();

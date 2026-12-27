@@ -24364,16 +24364,18 @@ html[data-browser-scroller] .dev-ws[data-ws-tab^="c:"] {
    as tall as the screen (the 8px is #dev-body's padding over the tab), and
    the flex chain hands the tab what the notices leave, as in the native
    layout. The tab gets no less than the topic's line, its figures' line, a
-   message or two and the box need: with less room than that the page
-   scrolls. */
+   message or two and the box need, and more with a second line (its open
+   problems) or an open one: with less room than that the page scrolls. */
 html[data-browser-scroller="dev-forum-scroll"] #dev-forum-scroll:has(> #dev-body > #dev-workshop > .dev-ws[data-ws-tab^="c:"]) {
   min-height: calc(100dvh - var(--browser-banner-h, 0px) - var(--platform-header-h, 56px) - var(--platform-safe-top, 0px) + 8px);
 }
-html[data-browser-scroller="dev-forum-scroll"] #dev-body:has(> #dev-workshop > .dev-ws[data-ws-tab^="c:"]) { flex: 1 0 17rem; }
+html[data-browser-scroller="dev-forum-scroll"] #dev-body:has(> #dev-workshop > .dev-ws[data-ws-tab^="c:"]) { flex: 1 0 calc(17rem + var(--strip-second, 0rem) + var(--strip-opened, 0rem)); }
+#dev-body:has(> #dev-workshop .dev-ws-topic-strip + .dev-ws-topic-strip) { --strip-second: 4.25rem; }
+#dev-body:has(> #dev-workshop .dev-ws-topic-strip[data-strip-open]) { --strip-opened: 2rem; }
 html[data-browser-scroller="dev-forum-scroll"] .dev-ws[data-ws-tab^="c:"] { height: auto; min-height: 0; }
 html[data-browser-scroller="dev-forum-scroll"] .dev-ws-topic-channel { min-height: 0; }
 @media (max-height: 500px) {
-  html[data-browser-scroller="dev-forum-scroll"] #dev-body:has(> #dev-workshop > .dev-ws[data-ws-tab^="c:"]) { flex-basis: 15rem; }
+  html[data-browser-scroller="dev-forum-scroll"] #dev-body:has(> #dev-workshop > .dev-ws[data-ws-tab^="c:"]) { flex-basis: calc(15rem + var(--strip-opened, 0rem)); }
 }
 .dev-ws-discussion { flex: 1 1 auto; min-height: 320px; display: flex; flex-direction: column; }
 .dev-ws-discussion-host { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
@@ -24672,24 +24674,26 @@ html[data-browser-scroller="dev-forum-scroll"] .dev-ws-topic-channel { min-heigh
    never "7 tim / es". With under 560px of room the figures sit two by two,
    and the bot's grid puts each row's name across its row. Beside a thread
    it goes where the topic's line goes. */
-.dev-ws-figs { flex: none; display: flex; flex-direction: column; margin: 0 0 10px; container-type: inline-size; }
-.dev-ws-figs > * { flex: none; }
-.dev-ws-figs-head {
+/* THE FRAME of a topic's figures and of its open problems (topic-strip.tsx):
+   a label over a card. */
+.dev-ws-topic-strip { flex: none; display: flex; flex-direction: column; margin: 0 0 10px; container-type: inline-size; }
+.dev-ws-topic-strip > * { flex: none; }
+.dev-ws-topic-strip-head {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   min-height: 32px; padding: 0 4px 2px;
 }
-/* THE CHANNEL KEEPS ITS ROOM. The page's height is fixed and the figures come
-   before the channel, so a tall strip left it 20px for its messages, on a
-   phone and in #homeroom-bot at 1280x800 too. So the channel asks for 13rem,
-   its message box and two or three messages, and the figures give way first:
-   what does not fit scrolls inside their card, which never gets shorter than
-   one row. The two shrink factors say who goes first; only then does the
-   channel give way, when there is still more above it (a long list of open
-   problems). The one line figures fold into has nothing to give. */
-.dev-ws-figs > .dev-ws-figs-panel { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
-.dev-ws-figs-panel > * { flex: none; }
-.dev-ws-figs-panel > .dev-ws-figs-card { flex: 0 1 auto; min-height: 0; overflow: hidden auto; }
-.dev-ws-topic-channel > .dev-ws-figs:not([data-figs-as="folded"], .dev-ws-figs-line-only) { flex: 0 9999 auto; min-height: 120px; }
+/* THE CHANNEL KEEPS ITS ROOM. The page's height is fixed and the figures and
+   the open problems come before the channel, so tall ones left it 20px for
+   its messages, on a phone and in #homeroom-bot at 1280x800 too. So the
+   channel asks for 13rem, its message box and two or three messages, and the
+   strips above it give way first: what does not fit scrolls inside their
+   cards, which never get shorter than one row. The two shrink factors say
+   who goes first. A strip that is one line or one row (no `data-strip-gives`)
+   has nothing to give. */
+.dev-ws-topic-strip > .dev-ws-topic-strip-panel { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.dev-ws-topic-strip-panel > * { flex: none; }
+.dev-ws-topic-strip-panel > .dev-ws-topic-strip-card { flex: 0 1 auto; min-height: 0; overflow: hidden auto; }
+.dev-ws-topic-channel > .dev-ws-topic-strip[data-strip-gives] { flex: 0 9999 auto; min-height: 120px; }
 .dev-ws-topic-channel > :is(.dev-ws-topic-host, .dev-ws-topic-sheet) { flex: 1 1 13rem; }
 .dev-ws-figs-card {
   display: grid; gap: 1px; overflow: hidden;
@@ -24764,22 +24768,22 @@ html[dir="rtl"] .dev-ws-figs-tiles > .dev-ws-fig { box-shadow: 1px -1px 0 0 var(
 }
 /* WHILE THE FIGURES ARE READ (topic-figures.tsx TopicFiguresLoading): the
    strip with as many tiles as the topic has figures, two grey bars in each.
-   At the height this device last drew it (`--figs-kept`), which the tiles
+   At the height this device last drew it (`--strip-kept`), which the tiles
    share out, or at a usual tile's height when it never has; the bot's rows
    are taller. On a phone it is the line's height, below. */
-.dev-ws-figs-loading { height: var(--figs-kept, auto); }
-.dev-ws-figs-loading > .dev-ws-figs-panel { flex-grow: 1; }
-.dev-ws-figs-loading .dev-ws-figs-card { flex: 1 1 auto; overflow: hidden; background: var(--dc-sheet-solid); }
-.dev-ws-figs-loading .dev-ws-figs-tiles { display: grid; min-height: 0; grid-auto-rows: 1fr; }
-.dev-ws-figs-loading:not([style]) .dev-ws-fig { min-height: 116px; }
-.dev-ws-figs-loading[data-topic-figures-loading="grid"]:not([style]) .dev-ws-fig { min-height: 220px; }
-.dev-ws-figs-loading .dev-ws-fig { padding-block: 0; overflow: hidden; }
-.dev-ws-figs-loading .dev-ws-fig::before,
-.dev-ws-figs-loading .dev-ws-fig::after {
+.dev-ws-topic-strip-loading { height: var(--strip-kept, auto); }
+.dev-ws-topic-strip-loading > .dev-ws-topic-strip-panel { flex-grow: 1; }
+.dev-ws-topic-strip-loading .dev-ws-figs-card { flex: 1 1 auto; overflow: hidden; background: var(--dc-sheet-solid); }
+.dev-ws-topic-strip-loading .dev-ws-figs-tiles { display: grid; min-height: 0; grid-auto-rows: 1fr; }
+.dev-ws-topic-strip-loading:not([style]) .dev-ws-fig { min-height: 116px; }
+.dev-ws-topic-strip-loading[data-topic-figures-loading="grid"]:not([style]) .dev-ws-fig { min-height: 220px; }
+.dev-ws-topic-strip-loading .dev-ws-fig { padding-block: 0; overflow: hidden; }
+.dev-ws-topic-strip-loading .dev-ws-fig::before,
+.dev-ws-topic-strip-loading .dev-ws-fig::after {
   content: ''; flex: none; height: 10px; width: 70%; margin-top: 16px;
   border-radius: 4px; background: var(--app-sheet-line);
 }
-.dev-ws-figs-loading .dev-ws-fig::after { height: 18px; width: 40%; margin-top: 8px; }
+.dev-ws-topic-strip-loading .dev-ws-fig::after { height: 18px; width: 40%; margin-top: 8px; }
 /* A channel's stream gives its place to the rows still to come while its
    first page is read (features/group-chat/general-chat.tsx). */
 .gc-channel-waiting ~ #gc-messages { display: none; }
@@ -24796,62 +24800,83 @@ html[dir="rtl"] .dev-ws-figs-tiles > .dev-ws-fig { box-shadow: 1px -1px 0 0 var(
   /* #5683: the topic's line and the figures' lines keep the page's 16px
      gutter on a phone, as the room under them does. */
   .dev-ws-topic-head,
-  .dev-ws-figs-head,
+  .dev-ws-topic-strip-head,
   .dev-ws-figs-note,
   .dev-ws-figs-folded { padding-inline-start: 12px; padding-inline-end: 12px; }
 }
-/* ON A PHONE THE FIGURES ARE ONE LINE (topic-figures.tsx FiguresLine), closed
-   when the channel opens; a tap opens them in the same card, under it, where
-   they scroll in the room the channel leaves (above). A phone held sideways
-   too, which is wider than 768px and about 390px tall.
+/* ON A PHONE THE FIGURES ARE ONE LINE, AND SO ARE THE OPEN PROBLEMS
+   (topic-strip.tsx), closed when the channel opens; a tap opens a strip in
+   the same card, under its line, where it scrolls in the room the channel
+   leaves (above). A phone held sideways too, which is wider than 768px and
+   about 390px tall.
    THE LINE HAS ONE HEIGHT, whatever it says: one line of text, cut at its
    end, or, where the width is short for the size of the text, always the
    room of two. So the placeholder is the line's own box, and nothing moves
-   when the figures arrive. With the keyboard up the figures step aside until
-   it goes; where the keys leave little, the line and the topic's own line do
-   too, as a conversation's header does. */
-.dev-ws-figs-line,
-.dev-ws-topic-channel > .dev-ws-figs-line-only { display: none; }
+   when the figures arrive. With the keyboard up an open strip steps aside
+   until it goes; where the keys leave little, the lines and the topic's own
+   line do too, as a conversation's header does. */
+.dev-ws-topic-strip-line,
+.dev-ws-topic-channel > .dev-ws-topic-strip-line-only { display: none; }
 @media (max-width: 767.98px), (max-height: 500px) {
-  .dev-ws-figs {
+  .dev-ws-topic-strip {
     overflow: hidden;
     border: 1px solid var(--app-sheet-line); border-radius: 20px;
     background: var(--dc-sheet-solid);
   }
-  .dev-ws-topic-channel > .dev-ws-figs-line-only { display: flex; }
-  .dev-ws-figs-line {
+  .dev-ws-topic-channel > .dev-ws-topic-strip-line-only { display: flex; }
+  .dev-ws-topic-strip-line {
     display: flex; align-items: center; gap: 8px;
     width: 100%; min-height: max(44px, 2.75rem); padding: 4px 16px;
     border: 0; background: none; cursor: pointer; text-align: start;
     font-size: 0.9375rem; line-height: 1.25rem; color: var(--text-secondary);
   }
-  .dev-ws-figs-line:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; border-radius: 19px; }
-  .dev-ws-figs-line-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dev-ws-topic-strip-line:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; border-radius: 19px; }
+  .dev-ws-topic-strip-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dev-ws-topic-strip-strong { font-weight: 600; color: var(--text-primary); }
   .dev-ws-figs-line-miss { font-weight: 600; color: var(--state-attention); }
   .dev-ws-figs-line-act { font-weight: 600; color: var(--accent); }
-  .dev-ws-figs-line > svg { flex: none; width: 1.25rem; height: 1.25rem; color: var(--text-muted); }
-  .dev-ws-figs[data-figs-open] > .dev-ws-figs-line > svg { transform: rotate(180deg); }
-  .dev-ws-figs-head,
-  .dev-ws-figs:not([data-figs-open]) > .dev-ws-figs-panel { display: none; }
-  .dev-ws-topic-channel > .dev-ws-figs:not([data-figs-open]) { flex: none; min-height: 0; height: auto; }
-  .dev-ws-topic-channel > .dev-ws-figs[data-figs-open]:not([data-figs-as="folded"]) { min-height: calc(max(44px, 2.75rem) + 90px); }
-  .dev-ws-figs[data-figs-open] > .dev-ws-figs-panel { display: block; overflow-y: auto; border-top: 1px solid var(--app-sheet-line); }
-  .dev-ws-figs-panel > .dev-ws-figs-card { overflow: visible; border: 0; border-radius: 0; }
-  .dev-ws-figs-panel > :is(.dev-ws-figs-note, .dev-ws-figs-folded) { margin: 0; padding: 10px 16px 12px; }
-  .dev-ws-figs-panel > .dev-ws-figs-card + .dev-ws-figs-note { border-top: 1px solid var(--app-sheet-line); }
+  .dev-ws-topic-strip-line > svg { flex: none; width: 1.25rem; height: 1.25rem; color: var(--text-muted); }
+  .dev-ws-topic-strip[data-strip-open] > .dev-ws-topic-strip-line > svg { transform: rotate(180deg); }
+  .dev-ws-topic-strip-head,
+  .dev-ws-topic-strip:not([data-strip-open]) > .dev-ws-topic-strip-panel { display: none; }
+  .dev-ws-topic-channel > .dev-ws-topic-strip:not([data-strip-open]) { flex: none; min-height: 0; height: auto; }
+  .dev-ws-topic-channel > .dev-ws-topic-strip[data-strip-open][data-strip-gives] { min-height: calc(max(44px, 2.75rem) + 90px); }
+  .dev-ws-topic-strip[data-strip-open] > .dev-ws-topic-strip-panel { display: block; overflow-y: auto; border-top: 1px solid var(--app-sheet-line); }
+  .dev-ws-topic-strip-panel > .dev-ws-topic-strip-card { overflow: visible; border: 0; border-radius: 0; box-shadow: none; }
+  .dev-ws-topic-strip-panel > :is(.dev-ws-figs-note, .dev-ws-figs-folded) { margin: 0; padding: 10px 16px 12px; }
+  .dev-ws-topic-strip-panel > .dev-ws-figs-card + .dev-ws-figs-note { border-top: 1px solid var(--app-sheet-line); }
   .dev-ws-figs-note + .dev-ws-figs-note { padding-top: 0; }
-  html:is(.un-kb, .platform-kb-open) .dev-ws-topic-channel > .dev-ws-figs[data-figs-open] { flex: none; min-height: 0; }
-  html:is(.un-kb, .platform-kb-open) .dev-ws-figs > .dev-ws-figs-panel,
-  html.platform-kb-short .dev-ws-topic-channel > :is(.dev-ws-topic-head, .dev-ws-figs, [data-topic-signals]) { display: none; }
+  html:is(.un-kb, .platform-kb-open) .dev-ws-topic-channel > .dev-ws-topic-strip[data-strip-open] { flex: none; min-height: 0; }
+  html:is(.un-kb, .platform-kb-open) .dev-ws-topic-strip > .dev-ws-topic-strip-panel,
+  html.platform-kb-short .dev-ws-topic-channel > :is(.dev-ws-topic-head, .dev-ws-topic-strip) { display: none; }
 }
 @container (max-width: 22em) {
-  .dev-ws-figs-line { min-height: max(56px, 3.5rem); }
-  .dev-ws-figs-line-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
+  .dev-ws-topic-strip-line { min-height: max(56px, 3.5rem); }
+  .dev-ws-topic-strip-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
 }
 /* A short window has no 320px to give the channel; asking for them put the
-   message box behind the tab bar. */
+   message box behind the tab bar. `--strip-open-row` is the two rows of an
+   open strip and the room under it, where they are rows of a grid: the strip
+   gets its line and a row of its card, the room 10rem or what there is. */
 @media (max-height: 500px) {
-  .dev-ws-topic-channel { min-height: 0; }
+  .dev-ws-topic-channel {
+    min-height: 0;
+    --strip-open-row: minmax(calc(max(44px, 2.75rem) + 100px), auto) minmax(min(10rem, 100% - max(44px, 2.75rem) - 130px), 1fr);
+  }
+}
+/* Held sideways the two lines share a row: one under the other they left
+   27px of messages with one of them open. The row is as tall as the open
+   strip, or what the channel leaves it. */
+@media (min-width: 600px) and (max-height: 500px) {
+  .dev-ws-topic-channel:not(.dev-ws-discussion-threaded):has(> .dev-ws-topic-strip + .dev-ws-topic-strip) {
+    display: grid; column-gap: 10px;
+    grid-template: auto auto minmax(0, 1fr) / repeat(2, minmax(0, 1fr));
+  }
+  .dev-ws-topic-channel:not(.dev-ws-discussion-threaded):has(> .dev-ws-topic-strip + .dev-ws-topic-strip):has(> [data-strip-open]) {
+    grid-template-rows: auto var(--strip-open-row);
+  }
+  .dev-ws-topic-channel:not(.dev-ws-discussion-threaded):has(> .dev-ws-topic-strip + .dev-ws-topic-strip) > :not(.dev-ws-topic-strip) { grid-column: 1 / -1; }
+  .dev-ws-topic-channel:not(.dev-ws-discussion-threaded):has(> .dev-ws-topic-strip + .dev-ws-topic-strip) > .dev-ws-topic-strip { align-self: start; min-height: 0; max-height: calc(100% - 10px); }
 }
 /* #5683: an empty topic channel invites the first post, centred, as the
    Messages app's empty states are; a viewer who cannot post reads the same
@@ -24883,8 +24908,8 @@ html[dir="rtl"] .dev-ws-figs-tiles > .dev-ws-fig { box-shadow: 1px -1px 0 0 var(
   .dev-ws-figs-grid .dev-ws-fig-sub { font-size: 11px; line-height: 15px; }
   .dev-ws-fig-side-name { font-size: 12px; line-height: 18px; }
   .dev-ws-fig-side-value { font-size: 15px; line-height: 20px; }
-  .dev-ws-figs-loading:not([style]) .dev-ws-fig { min-height: 104px; }
-  .dev-ws-figs-loading[data-topic-figures-loading="grid"]:not([style]) .dev-ws-fig { min-height: 142px; }
+  .dev-ws-topic-strip-loading:not([style]) .dev-ws-fig { min-height: 104px; }
+  .dev-ws-topic-strip-loading[data-topic-figures-loading="grid"]:not([style]) .dev-ws-fig { min-height: 142px; }
 }
 /* What a figure means: drawn on the body, under its glyph, so the card's
    rounded edge does not cut it off. */
@@ -24901,14 +24926,15 @@ html[dir="rtl"] .dev-ws-figs-tiles > .dev-ws-fig { box-shadow: 1px -1px 0 0 var(
   .dev-ws-topic-channel.dev-ws-discussion-threaded > .dev-ws-figs { display: none; }
 }
 @media (min-width: 768px) {
-  .dev-ws-topic-channel.dev-ws-discussion-threaded:has(> .dev-ws-figs:not(.dev-ws-figs-line-only)) { grid-template-rows: auto auto minmax(0, 1fr); }
+  .dev-ws-topic-channel.dev-ws-discussion-threaded:has(> .dev-ws-figs:not(.dev-ws-topic-strip-line-only)) { grid-template-rows: auto auto minmax(0, 1fr); }
   /* Beside a thread too the figures give way to the room (THE CHANNEL KEEPS
      ITS ROOM, above): their row is as tall as they are, or what is left. */
-  .dev-ws-topic-channel.dev-ws-discussion-threaded:has(> .dev-ws-figs:not([data-figs-as="folded"], .dev-ws-figs-line-only)) { grid-template-rows: auto minmax(120px, auto) minmax(13rem, 1fr); }
+  .dev-ws-topic-channel.dev-ws-discussion-threaded:has(> .dev-ws-figs[data-strip-gives]) { grid-template-rows: auto minmax(120px, auto) minmax(13rem, 1fr); }
   .dev-ws-topic-channel.dev-ws-discussion-threaded > .dev-ws-figs { grid-column: 1 / -1; }
 }
 @media (min-width: 768px) and (max-height: 500px) {
-  .dev-ws-topic-channel.dev-ws-discussion-threaded:has(> .dev-ws-figs:not([data-figs-open])) { grid-template-rows: auto auto minmax(0, 1fr); }
+  .dev-ws-topic-channel.dev-ws-discussion-threaded:has(> .dev-ws-figs:not([data-strip-open])) { grid-template-rows: auto auto minmax(0, 1fr); }
+  .dev-ws-topic-channel.dev-ws-discussion-threaded:has(> .dev-ws-figs[data-strip-open]) { grid-template-rows: auto var(--strip-open-row); }
 }
 /* "Discuss in #name ›" at the foot of a topic's card in By category. */
 .dev-ws-topic-link { display: inline-block; margin-top: 6px; font-size: 13px; font-weight: 600; }

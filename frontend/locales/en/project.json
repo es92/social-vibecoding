@@ -6239,6 +6239,26 @@
     "text": "Open problems",
     "description": "Small heading over the list, at the top of a topic's chat channel, of problems Homeroom found in itself and filed as requests, such as a release that stalled. Also the list's accessible name. Shown in capitals."
   },
+  "places.topicSignals.line": {
+    "text": "{{problems}} · <0>{{waiting}}</0>",
+    "description": "The one line a phone shows at the top of a topic's chat channel in place of its list of open problems, and the button that opens the list, when some of them wait for a person. {{problems}} is how many are open, for example \"6 open problems\", and {{waiting}} how many of those wait for a person, for example \"2 waiting for a person\". The space before the dot does not break, so a dot never starts a line."
+  },
+  "places.topicSignals.count_one": {
+    "text": "{{count}} open problem",
+    "description": "The line that opens a topic's list of open problems on a phone, or its first part: how many problems are open, when there is one."
+  },
+  "places.topicSignals.count_other": {
+    "text": "{{count}} open problems",
+    "description": "The line that opens a topic's list of open problems on a phone, or its first part: how many problems are open, for example \"6 open problems\"."
+  },
+  "places.topicSignals.waiting_one": {
+    "text": "{{count}} waiting for a person",
+    "description": "Second part of the line that opens a topic's list of open problems on a phone, when one of them needs a person to act: \"6 open problems · 1 waiting for a person\"."
+  },
+  "places.topicSignals.waiting_other": {
+    "text": "{{count}} waiting for a person",
+    "description": "Second part of the line that opens a topic's list of open problems on a phone, when several of them need a person to act: \"6 open problems · 2 waiting for a person\". {{count}} is how many; each waits for one person to take it."
+  },
   "places.topicSignals.since": {
     "text": "first seen {{when}}",
     "description": "Part of the grey line under one problem in the Open problems list of a topic's chat channel: when Homeroom first noticed the problem. {{when}} is already worded, for example \"3h ago\", \"just now\" or \"Jun 16\". Starts lower case because it follows who is handling the problem and a middle dot."

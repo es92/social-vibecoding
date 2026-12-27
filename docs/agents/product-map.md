@@ -308,8 +308,9 @@ are in `AGENTS.md` ("Communities own projects"), which every session loads.
   Copies, Technical and Danger zone, with a ✕ or Back to the hub),
   **Needs you** and **Workshop**, a line, then **Channels** (**#general**)
   under its heading; a topic's channel is reached from the Hub's Topics card
-  and its own address, its figures above it (`topic-figures.tsx`; one line that
-  a tap opens on a phone). Place keys are
+  and its own address, its figures and then its open problems above it
+  (`topic-figures.tsx`, `topic-signals.tsx`; on a phone each is one line that
+  a tap opens, one at a time, `topic-strip.tsx`). Place keys are
   `status`, `needs`, `workshop`, `discussion` (#general) and `c:<handle>`
   (`places.ts`); a channel has its own address, `#app/<slug>/dev/c/<handle>`.
   Above Hub, the list's first row is **App**, the project's own app
