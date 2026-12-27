@@ -435,8 +435,10 @@ same applies to any element the kit or `app.css` writes classes to at runtime
   boxes makes the page arrive later. Measure before and after when you add
   to one.
 - **It says only what is known before anything has loaded:** the project's
-  name, icon and colour as this device keeps them for the person signed in.
-  Somebody signed out never sees one.
+  name, icon and colour, its description, whether its first version is still
+  being made and the apps beside it, as this device keeps them for the person
+  signed in (`features/workshop/community-scope.ts` `keptInfo`). Somebody
+  signed out never sees one.
 
 ### The console is React — add a section the same way
 

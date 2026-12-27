@@ -68,6 +68,7 @@ import {
 } from './profile-store.js';
 import { claimSurface } from '../../lib/open-surfaces';
 import { tabAddress, tabFromHash } from './you-tabs';
+import { keepShape } from './you-shape';
 import { t } from '../../lib/i18n/runtime';
 import { sourceRect } from './avatar-crop';
 import {
@@ -221,6 +222,10 @@ const Profile = {
     Profile._open = true;
     Profile._targetUsername = targetUsername || null;
     Profile._data = Profile._targetUsername ? null : Profile._cachedOwnData();
+    // The reads go out before the page is drawn: the draw is synchronous, and
+    // it is time they can be on their way in.
+    const token = ++Profile._loadToken;
+    const load = Profile._load(token);
     Profile._render();
     // A cached profile is on screen already, so the list can open over it now
     // rather than after four requests; otherwise it waits for the load.
@@ -228,8 +233,7 @@ const Profile = {
     Profile._maybeOpenFriends();
     Profile._maybeOpenEdit();
     Profile._maybeOpenAppSlots();
-    const token = ++Profile._loadToken;
-    await Profile._load(token);
+    await load;
     if (Profile._open && token === Profile._loadToken && !Profile._targetUsername) {
       Profile._maybeOpenShot();
       Profile._maybeOpenFeedback();
@@ -350,6 +354,9 @@ const Profile = {
       if (window.App && !App.user) {
         Profile._ownCache = null;
         Profile._data = { signedOut: true };
+        // Drawn here: the draw at the end of a load is for what it read, and
+        // retry() has just drawn the page as loading.
+        if (Profile._open && token === Profile._loadToken) Profile._render();
         return;
       }
       // The username this load is FOR, captured before any await: the cache
@@ -431,6 +438,7 @@ const Profile = {
         votes,
       };
       if (username) Profile._ownCache = { username, data };
+      if (username) keepShape(Profile._user().id, summary);
       Profile._fillRequests(requestsRead, username, token);
       if (token !== Profile._loadToken || Profile._targetUsername) return;
       Profile._data = data;
@@ -514,6 +522,7 @@ const Profile = {
       open: Profile._open,
       data: Profile._data,
       user: Profile._shotUser(),
+      target: Profile._targetUsername,
       pendingAvatarUrl: Profile._pendingAvatarUrl,
       pendingRemove: Profile._pendingAvatar === 'remove',
     });

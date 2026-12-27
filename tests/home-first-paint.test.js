@@ -20,7 +20,12 @@
 //   4. the challenge art: precached, decoded before the cards draw, sized;
 //   5. the welcome hero's late parts (26 Dec 2026): the greeting, the buttons
 //      and what stands with the words are held by name (`data-home-hold`), each
-//      by a placeholder in its own classes, so Pinned apps does not move.
+//      by a placeholder in its own classes, so Pinned apps does not move;
+//   6. the desktop sidebar's Recents (27 Dec 2026): its heading stood over
+//      nothing until the bundle ran, about two seconds. It is held by its
+//      number of rows (`data-rail-wait`), counted in the lists the rows are
+//      drawn from. Their places are measured in Chromium by
+//      tests/desktop-sidebar-short-height-browser.test.js.
 //
 // The layout-shift numbers themselves need a browser; the proposal's history
 // records them (CLS 0.038 → 0 on a desktop, 0.084 → 0 on a phone, in Chrome).
@@ -80,18 +85,23 @@ function runHead({ storage, width = 1440, height = 900, textSize = null, lang = 
   const props = {};
   const classes = new Set();
   let hold = null;
+  let rail = null;
   const links = [];
   const root = {
     lang,
     getAttribute: (n) => (n === 'data-text-size' ? textSize : null),
-    setAttribute: (n, v) => { assert.equal(n, 'data-home-hold'); hold = v; },
+    setAttribute: (n, v) => {
+      if (n === 'data-rail-wait') { rail = v; return; }
+      assert.equal(n, 'data-home-hold');
+      hold = v;
+    },
     style: { setProperty: (k, v) => { props[k] = v; } },
     classList: { add: (c) => classes.add(c) },
   };
   class At extends Date { getHours() { return hour; } }
   const sandbox = { window: { innerWidth: width, innerHeight: height }, document: { documentElement: root, cookie, createElement: () => ({}), head: { appendChild: (el) => links.push(el) } }, location: { protocol, pathname, hash }, localStorage: storage, JSON, Number, isFinite, Date: At };
   vm.runInNewContext(headScript, sandbox);
-  return { props, classes, hold, links };
+  return { props, classes, hold, rail, links };
 }
 
 // The placeholder is the tile's own size (27 Nov 2026): on a phone its three rows lie on the grid's rows and fill the
@@ -160,7 +170,7 @@ test('the head and the module keep the same record: key, size and property names
 });
 
 test('the head puts a kept size on <html>, and nothing without one', () => {
-  const sizes = { '1440x900|normal': { homeApps: 354, homeDiscover: 120.5, homeChallenges: 377, railCommunities: 222, at: 1 } };
+  const sizes = { '1440x900|normal': { homeApps: 354, homeDiscover: 120.5, homeChallenges: 377, at: 1 } };
   const kept = JSON.stringify({ sizes });
   const signedIn = { 'usernode.session.v1': '{"user":{"id":1}}', 'usernode.first-paint.v1': kept };
 
@@ -169,7 +179,6 @@ test('the head puts a kept size on <html>, and nothing without one', () => {
     '--reserve-home-apps': '354px',
     '--reserve-home-discover': '120.5px',
     '--reserve-home-challenges': '377px',
-    '--reserve-rail-communities': '222px',
   });
   assert.ok(hit.classes.has('first-paint-reserved'));
 
@@ -192,7 +201,6 @@ test('app.css holds each box at its kept height only while it is a skeleton', ()
     ['html.first-paint-reserved #home-apps-section:has(#app-list:not([data-view]))', /height: var\(--reserve-home-apps\);\s*overflow: hidden;/],
     ['html.first-paint-reserved #home-discover-section.home-section-pending', /height: var\(--reserve-home-discover\);\s*overflow: hidden;/],
     ['html.first-paint-reserved #home-challenges-section.home-section-pending', /height: var\(--reserve-home-challenges\);\s*overflow: hidden;/],
-    ['html.first-paint-reserved .platform-rail-communities:has(> .platform-rail-head:last-child)', /min-height: var\(--reserve-rail-communities\);/],
   ];
   for (const [selector, body] of rules) {
     const at = CSS.indexOf(`${selector} {`);
@@ -202,6 +210,83 @@ test('app.css holds each box at its kept height only while it is a skeleton', ()
   // `data-view` is the grid's first READY render (app-grid.tsx), the same
   // marker the two-row reserve above it keys on.
   assert.match(read('frontend', 'src', 'features', 'home', 'app-grid.tsx'), /data-view=\{state\.ready \? state\.view : undefined\}/);
+});
+
+// ── 1a. The sidebar's Recents, held by its number of rows ──────────────
+
+const RAIL = 'frontend/src/features/nav/rail-communities.tsx';
+const PINS = 'frontend/src/features/nav/pinned-apps-store.js';
+
+/** The head on a device that keeps `list` and `pins` for `who`, with member 1 signed in. */
+const headWithRail = ({ list, pins = [], who = 'usernode-one', pinner = who, scope = 'c'.repeat(64), raw = {}, ...over }) => runHead({
+  cookie: `__Host-usernode_api_scope=${'c'.repeat(64)}`,
+  storage: fakeStorage({
+    'usernode.session.v1': JSON.stringify({ user: { id: 1, username: 'usernode-one' }, cacheScope: scope }),
+    ...(list ? { 'communityScopeList:v1': JSON.stringify({ viewer: who, list, info: {} }) } : null),
+    usernode_community_pins_v1: JSON.stringify({ owner: pinner, apps: pins.map((slug) => ({ slug, name: slug })) }),
+    ...raw,
+  }),
+  ...over,
+});
+const slugs = (n, from = 0) => Array.from({ length: n }, (_, i) => `app-${from + i}`);
+
+test('the head counts the rows the sidebar will draw, from the same two lists', () => {
+  const at = (r) => [r.rail, r.props['--rail-wait-pins'], r.props['--rail-wait-recents']];
+  assert.deepEqual(at(headWithRail({ list: slugs(9), pins: ['app-0', 'app-8'] })), ['pins recents', 2, 5], 'the pinned, then five at most of the others');
+  assert.deepEqual(at(headWithRail({ list: slugs(4), pins: ['app-0', 'app-3'] })), ['pins recents', 2, 2], 'a pinned one is not counted twice');
+  assert.deepEqual(at(headWithRail({ list: slugs(3) })), ['recents', undefined, 3]);
+  assert.deepEqual(at(headWithRail({ list: slugs(2), pins: slugs(2) })), ['pins', 2, undefined], 'all of them pinned');
+  assert.deepEqual(at(headWithRail({ list: [] })), [null, undefined, undefined], 'in no community: no rows are coming');
+
+  // The bundle's own answer, for as many lists as the two rules can tell apart.
+  const { railCommunities, RAIL_COMMUNITIES } = loadTsx(RAIL);
+  const { readPinnedApps, PINNED_APPS_MAX } = loadTsx(PINS);
+  for (const n of [0, 1, 4, 5, 6, 30]) {
+    for (const p of [0, 1, PINNED_APPS_MAX, PINNED_APPS_MAX + 2]) {
+      const list = slugs(n);
+      const pins = slugs(p, 2);
+      globalThis.window = { localStorage: fakeStorage({ usernode_community_pins_v1: JSON.stringify({ owner: 'usernode-one', apps: pins.map((slug) => ({ slug })) }) }) };
+      const pinned = readPinnedApps('usernode-one').map((a) => a.slug);
+      const recents = railCommunities([], list.filter((s) => !pinned.includes(s)), RAIL_COMMUNITIES);
+      const { props } = headWithRail({ list, pins });
+      assert.deepEqual([props['--rail-wait-pins'] || 0, props['--rail-wait-recents'] || 0], [pinned.length, recents.length], `${n} communities, ${p} pinned`);
+    }
+  }
+});
+
+test('the rows are held for the person they were kept for, on a computer, and a damaged list costs nothing else', () => {
+  const none = (r, why) => assert.deepEqual([r.rail, r.props], [null, {}], why);
+  none(headWithRail({ list: slugs(9), who: 'someone-else' }), 'kept for somebody else');
+  none(headWithRail({ list: slugs(9), scope: 'd'.repeat(64) }), 'the browser is signed in as another session');
+  none(headWithRail({ list: slugs(9), cookie: '' }), 'signed out');
+  none(headWithRail({ pins: ['app-0'] }), 'no list kept: how many rows are coming is not known');
+  none(headWithRail({ list: slugs(9), width: 390, height: 844 }), 'a phone has no sidebar');
+  const theirs = headWithRail({ list: slugs(9), pins: ['app-0', 'app-1'], pinner: 'someone-else' });
+  assert.equal(theirs.rail, 'recents', 'somebody else\'s pins are not counted');
+  const damaged = headWithRail({ raw: { 'communityScopeList:v1': '{', 'usernode.first-paint.v1': JSON.stringify({ sizes: { '1440x900|normal': { homeApps: 354 } } }) } });
+  assert.equal(damaged.rail, null);
+  assert.deepEqual(damaged.props, { '--reserve-home-apps': '354px' }, 'Home keeps its heights');
+});
+
+test('the empty rows are in the prerender, and go with the first render that has the list', () => {
+  const scope = loadTsx(SCOPE);
+  const { RailCommunities } = loadTsx(RAIL, { stubs: { '../workshop/community-scope': scope } });
+  const draw = (shown) => renderToHtml(createElement(RailCommunities, { shown }));
+  const wait = '<span class="platform-rail-wait" data-rail-wait-for="pins" aria-hidden="true"></span>'
+    + '<span class="platform-rail-wait" data-rail-wait-for="recents" aria-hidden="true"></span>';
+  assert.ok(draw([]).endsWith(`${wait}</div>`), 'under the heading, empty');
+  scope.communityScopeStore.set({ list: ['app-0'], info: { 'app-0': { slug: 'app-0', name: 'App', iconUrl: null, iconEmoji: null, iconColor: null } } });
+  assert.doesNotMatch(draw(['app-0']), /platform-rail-wait/, 'the rows are drawn in their place');
+  assert.match(draw(['app-0']), /data-rail-community="app-0"/);
+  scope.communityScopeStore.set({ list: [], info: {} });
+  assert.doesNotMatch(draw([]), /platform-rail-wait/, 'nor is a member of nothing left waiting');
+});
+
+test('the empty rows are drawn only where the head counted some, and stand still', () => {
+  assert.match(CSS, /\n {2}\.platform-rail-wait \{ display: none; \}\n {2}html\[data-rail-wait~="pins"\] \.platform-rail-wait\[data-rail-wait-for="pins"\],/);
+  const rules = CSS.match(/[^{}]*platform-rail-wait[^{}]*\{[^}]*\}/g);
+  assert.ok(rules.length > 5);
+  for (const rule of rules) assert.doesNotMatch(rule.replace(/\/\*[\s\S]*?\*\//g, ''), /animation|transition|url\(/, rule);
 });
 
 // ── 1b. The welcome hero's parts, held by name ─────────────────────────
@@ -414,41 +499,37 @@ test('signed in on this page, only what is sure to be on Home is held', () => {
   assert.equal(attrs['data-home-hold'], 'actions greeting', 'what the head said stands');
 });
 
-/** A document with Home's three areas and the sidebar's rows at given heights. */
-function fakePage({ homeShown = true, heights = {}, railRows = 6 } = {}) {
+/** A document with Home's three areas at given heights. */
+function fakePage({ homeShown = true, heights = {} } = {}) {
   const el = (id, h, extra = {}) => ({
     id,
     classList: { contains: (c) => c === 'hidden' && extra.hidden === true },
     getClientRects: () => (extra.hidden ? [] : [{}]),
     getBoundingClientRect: () => ({ height: h }),
-    childElementCount: extra.children ?? 1,
   });
   const nodes = {
     'home-screen': el('home-screen', 800, { hidden: !homeShown }),
     'home-apps-section': el('home-apps-section', heights.apps ?? 354.004),
     'home-discover-section': el('home-discover-section', heights.discover ?? 121),
     'home-challenges-section': el('home-challenges-section', heights.challenges ?? 377),
-    'platform-rail-communities': el('platform-rail-communities', heights.rail ?? 222, { children: railRows }),
   };
   return { getElementById: (id) => nodes[id] || null, documentElement: { getAttribute: () => null } };
 }
 
-test('what is kept: Home at rest with both sections painted, and the sidebar with its rows', () => {
+test('what is kept: Home at rest with both sections painted', () => {
   const grid = loadTsx('frontend/src/features/home/grid-store.ts');
   const panels = loadTsx('frontend/src/features/home/panels-store.ts');
   const reserve = loadTsx(RESERVE, { stubs: { '../features/home/grid-store': grid, '../features/home/panels-store': panels } });
   globalThis.window = { Home: { _appsExpanded: false, _query: '' }, localStorage: fakeStorage() };
 
-  assert.deepEqual({ ...reserve.measure(fakePage({ railRows: 1 })) }, {},
-    'skeletons: nothing is kept, and a sidebar with only its heading is not kept either');
+  assert.deepEqual({ ...reserve.measure(fakePage()) }, {}, 'skeletons: nothing is kept');
 
   grid.gridStore.set({ ready: true, view: 'grid', notice: null, editing: false });
-  assert.deepEqual({ ...reserve.measure(fakePage()) }, { railCommunities: 222 },
-    'the grid is in but the sections are not painted yet: only the sidebar');
+  assert.deepEqual({ ...reserve.measure(fakePage()) }, {}, 'the grid is in but the sections are not painted yet');
 
   panels.panelsStore.set({ painted: true });
   assert.deepEqual({ ...reserve.measure(fakePage()) },
-    { homeApps: 354, homeDiscover: 121, homeChallenges: 377, railCommunities: 222 },
+    { homeApps: 354, homeDiscover: 121, homeChallenges: 377 },
     'the resting shape, exact to the hundredth');
 
   window.Home._appsExpanded = true;
@@ -470,9 +551,9 @@ test('kept per size, merged, the newest four sizes only', () => {
   const storage = fakeStorage();
   globalThis.window = { localStorage: storage };
   const kept = () => JSON.parse(storage.getItem('usernode.first-paint.v1')).sizes;
-  reserve.saveReserve('390x844|normal', { railCommunities: 0, homeApps: 330 }, 1);
+  reserve.saveReserve('390x844|normal', { homeChallenges: 0, homeApps: 330 }, 1);
   reserve.saveReserve('390x844|normal', { homeDiscover: 121 }, 2);
-  assert.deepEqual(kept()['390x844|normal'], { railCommunities: 0, homeApps: 330, homeDiscover: 121, at: 2 }, 'a patch merges');
+  assert.deepEqual(kept()['390x844|normal'], { homeChallenges: 0, homeApps: 330, homeDiscover: 121, at: 2 }, 'a patch merges');
   for (let i = 0; i < 5; i += 1) reserve.saveReserve(`${1000 + i}x900|normal`, { homeApps: i }, 10 + i);
   assert.deepEqual(Object.keys(kept()).sort(), ['1001x900|normal', '1002x900|normal', '1003x900|normal', '1004x900|normal']);
   const before = storage.getItem('usernode.first-paint.v1');
@@ -673,6 +754,22 @@ test('the browser entry applies it in the same task as hydration, committed by f
   assert.ok(hydrate !== -1 && nav > hydrate, 'after hydration matched the prerender, never before it');
 });
 
+test('signing out takes the projects this device kept with it, a private one\'s description included', () => {
+  const app = read('public', 'js', 'app.js');
+  const from = app.indexOf('\n  _dropCachedSession(');
+  const method = app.slice(from, app.indexOf('\n  },', from) + 5);
+  const list = JSON.stringify({ viewer: 'ada', list: ['secret'], info: { secret: { slug: 'secret', name: 'Private plans', audience: 'invited', about: 'Nobody else\'s business' } } });
+  const after = (options) => {
+    const localStorage = fakeStorage({ 'communityScopeList:v1': list, 'communityScopeInfo:v1': '{"slug":"secret","name":"Private plans"}' });
+    const sandbox = { localStorage, window: {}, navigator: {} };
+    vm.runInNewContext(`App = { clearSessionSnapshot() {}, _forgetWorkshopView() {}, _rawDoLink() { return null; }, ${method} };`, sandbox);
+    sandbox.App._dropCachedSession(options);
+    return [localStorage.getItem('communityScopeList:v1'), localStorage.getItem('communityScopeInfo:v1')];
+  };
+  assert.deepEqual(after(), [null, null], 'a sign-out, and an answer that says another account is signed in');
+  assert.equal(after({ keepUnsent: true })[0], list, 'a new token for the same session keeps the list, which says whose it is');
+});
+
 test('the sidebar\'s communities come back from this device, for the same viewer only, without counts', async () => {
   const nav = loadTsx(NAV_STORE);
   const load = () => loadTsx(SCOPE, { stubs: { '../nav/nav-store.js': nav } });
@@ -680,7 +777,7 @@ test('the sidebar\'s communities come back from this device, for the same viewer
   globalThis.window = { localStorage: storage, location: { search: '' }, setTimeout, clearTimeout };
   const apps = [
     { slug: 'recipes', name: 'Recipe Box', icon_url: '/app-icons/aa', is_member: true, last_active_at: '2026-10-19T10:00:00Z' },
-    { slug: 'chores', name: 'Chores', icon_emoji: '🧹', is_member: true, last_active_at: '2026-10-18T10:00:00Z' },
+    { slug: 'chores', name: 'Chores', icon_emoji: '🧹', is_member: true, last_active_at: '2026-10-18T10:00:00Z', first_version_line: 'building', audience: 'invited', manifest_snapshot: { description: ' Who does\n\twhat,\r\n and "when" \\ 🧹 ' } },
   ];
   globalThis.fetch = async (url) => ({
     ok: true,
@@ -695,6 +792,25 @@ test('the sidebar\'s communities come back from this device, for the same viewer
   assert.equal(kept.info.recipes.name, 'Recipe Box');
   assert.equal('owedCount' in kept.info.recipes || 'needs' in kept.info.recipes || 'owed' in kept.info.recipes, false,
     'the votes owed are not kept: a number is never shown before it is read');
+  // What the Hub's loading placeholder draws its banner from (head.html).
+  assert.deepEqual([kept.info.chores.firstVersion, kept.info.chores.about], ['building', 'Who does what, and "when" \\ 🧹'],
+    'the words on one line, whatever breaks they were written with');
+  assert.equal('firstVersion' in kept.info.recipes || 'about' in kept.info.recipes, false, 'nothing said of a project without them');
+  // No more of a long one than the banner's two lines hold, and no half of a character.
+  apps[1].manifest_snapshot.description = '🧹'.repeat(4000);
+  await first.loadCommunities(true);
+  assert.equal(JSON.parse(storage.getItem('communityScopeList:v1')).info.chores.about, '🧹'.repeat(300));
+  // The chosen community's own copy does not say whose it is: no description in it.
+  first.communityScopeStore.set({ slug: 'chores' });
+  await first.loadCommunities(true);
+  const chosen = JSON.parse(storage.getItem('communityScopeInfo:v1'));
+  assert.deepEqual([chosen.slug, 'about' in chosen], ['chores', false]);
+  first.communityScopeStore.set({ slug: null });
+  delete apps[1].first_version_line;
+  delete apps[1].manifest_snapshot;
+  await first.loadCommunities(true);
+  const later = JSON.parse(storage.getItem('communityScopeList:v1')).info.chores;
+  assert.equal('firstVersion' in later || 'about' in later, false, 'gone with the read that no longer says them');
 
   // A cold document: the tab bar's effect hydrates first, naming nobody;
   // the snapshot's viewer follows in the same task.

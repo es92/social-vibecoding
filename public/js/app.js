@@ -288,6 +288,16 @@ const App = {
     // …and the Workshop view the tab returns to (#2776), which names the
     // previous account's app and card in the same way.
     App._forgetWorkshopView();
+    // …and the projects this account is in (frontend/src/features/workshop/
+    // community-scope.ts): their names, icons and descriptions, private ones
+    // included. The list says whose it is and is drawn for nobody else, so it
+    // stays while only the session token has changed.
+    if (!keepUnsent) {
+      try {
+        localStorage.removeItem('communityScopeList:v1');
+        localStorage.removeItem('communityScopeInfo:v1');
+      } catch (err) { /* nothing kept, or no storage at all */ }
+    }
     // …and a one-shot Suggest link this account was holding (#7881,
     // _bindDoLink): it must not open for the next account on this tab. One
     // held signed out, for the sign-in it is waiting through, stays, and so

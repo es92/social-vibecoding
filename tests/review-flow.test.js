@@ -427,8 +427,9 @@ test('the card\'s top row: back out of Needs you, the project and where it stand
   const src = read('frontend/src/features/review-flow/review-flow.tsx');
   const top = src.slice(src.indexOf('<div className="rf-top" data-rf-top="">'), src.indexOf('{beside ? ('));
   // The page's way back, the chevron the shell's back disc draws (never the step-back glyph), leaving the run.
-  assert.match(top, /className="rf-round rf-back"\s+data-rf-back=""\s+aria-label=\{backName\}\s+onClick=\{onDone\}/);
-  assert.match(top, /<ChevronLeftIcon /);
+  // One arrow for the card and its placeholder (loading-card.tsx).
+  assert.match(top, /<CardBack label=\{backName\} onBack=\{onDone\} \/>/);
+  assert.match(read('frontend/src/features/review-flow/loading-card.tsx'), /<button type="button" className="rf-round rf-back" data-rf-back="" aria-label=\{label\} onClick=\{onBack\}>\s*<ChevronLeftIcon /);
   assert.doesNotMatch(top, /StepBackIcon|data-rf-prev/, 'the previous change is in the vote row');
   assert.match(src, /const backName = t\('communities:review\.back\.label', \{\s*place: header === 'project' && item && item\.app \? item\.app\.name : t\('core:tabs\.home'\),\s*\}\);/, 'its name says where it goes');
   assert.equal(message('communities:review.back.label', { place: 'Home' }), 'Back to Home');
@@ -436,7 +437,7 @@ test('the card\'s top row: back out of Needs you, the project and where it stand
   assert.match(top, /<span className="rf-top-name">\{item\.app\.name\}<\/span>/, 'and its name');
   assert.match(top, /t\('communities:review\.top\.position', \{ n: position, total: changes\.length \}\)/, 'where this change is in the run');
   assert.match(top, /className="rf-round rf-bar-toggle"\s+aria-expanded=\{desc\}\s+aria-controls="rf-about"/);
-  assert.ok(top.indexOf('data-rf-back') < top.indexOf('rf-top-name') && top.indexOf('rf-top-name') < top.indexOf('rf-bar-toggle'), 'in that order');
+  assert.ok(top.indexOf('<CardBack') < top.indexOf('rf-top-name') && top.indexOf('rf-top-name') < top.indexOf('rf-bar-toggle'), 'in that order');
   assert.equal(message('communities:review.top.position', { n: 3, total: 22 }), '3 of 22');
   assert.match(read('frontend/src/features/workshop/index.tsx'), /onDone=\{leaveNeeds\}/, 'from Needs you, back to Home (One Home, #6361)');
   assert.match(read('frontend/src/features/dev-board/workshop/workshop.tsx'), /<ProjectReviewFlow slug=\{slug\} onDone=\{\(\) => upTab\('status'\)\} project=\{projectName\} beside=\{besideApps\} \/>/, 'from a project, back to its hub');
@@ -460,7 +461,6 @@ test('the card\'s top row: back out of Needs you, the project and where it stand
   // you's list of what waits on you to act, where the card is below it, out of view: there the card's steps aside.
   assert.match(css, /body:has\(#workshop-screen:not\(\.hidden\) \[data-workshop-pane="needs"\] \.rf-page-wrap:not\(\[data-rf-under-list\]\) \[data-rf-back\]\) #platform-header #back-btn,/);
   assert.match(css, /\n\[data-rf-under-list\] \.rf-top > \.rf-back \{ display: none; \}/);
-  assert.match(read('frontend/src/features/workshop/index.tsx'), /underList=\{hasActs \|\| !!standIn\.current\?\.list\}/);
   // Where the shell's back has a place of its own the card's steps aside instead: the iPhone Duo's strip, and a
   // community's drawer disc on a phone (both go where the card's would).
   assert.match(css, /html\[data-side-strip\] body:not\(:has\(#platform-header\.hidden\)\):has\(#platform-side-strip-back:not\(\.hidden\):not\(\[data-back="close"\]\)\) \.rf-top > \.rf-back \{ display: none; \}/);
@@ -1000,7 +1000,7 @@ test('on a wide window the run is one column as wide as the page', () => {
   assert.match(col[1], new RegExp(`max-width: ${cap}px;`));
   assert.match(col[1], /margin-inline-start: auto; margin-inline-end: auto;/);
   assert.match(css, new RegExp(`\\.rf-page \\{[^}]*width: min\\(100%, ${cap}px\\); margin-inline: auto;`));
-  assert.match(src, /<p className="rf-feed-note [^"]*" data-needs-error="">/);
+  assert.match(src, /<div role="alert" className="rf-feed-note [^"]*" data-needs-error="">/);
   assert.match(src, /data-needs-empty="" data-review-flow="">/);
   // #6344: when something waits that the run cannot draw, the same branch
   // lists it rather than saying nothing does.

@@ -805,7 +805,8 @@ const STAGING_SEEDS = Object.freeze([
   // stored state still said it waited for its asker, so Needs you listed it.
   stagingSeed('seedStagingClosedRequestWaiting', async (pool, config) => { await seedStagingClosedRequestWaiting(pool); }),
   // #7928's shots: a waiting_for_you hand-back (setup outside the app) for
-  // the member fixture, so Needs you counts and lists it everywhere.
+  // the member fixture, so the Communities Needs you card and All workshop
+  // threads count it. Needs you no longer lists it (#7956).
   stagingSeed('seedStagingSetupHandBack', async (pool, config) => { await seedStagingSetupHandBack(pool); }),
   // #7464's shots: a link on the member fixture's own page whose follower is
   // already in the community, so its row says "1 joined" rather than "1
@@ -23651,9 +23652,9 @@ async function seedStagingClosedRequestWaiting(pool) {
 // #7928's shots: a request the shots' member fixture (usernode-capture)
 // filed on the self-hosted project that Homeroom bot handed back waiting on
 // setup outside the app. It belongs in Needs you (to act on), so the
-// Communities card, the Needs you page and All workshop threads show it in
-// their shared count. Obviously fake, idempotent by request number, and a
-// no-op outside staging.
+// Communities card and All workshop threads show it in their shared count.
+// Needs you itself does not list it (#7956). Obviously fake, idempotent by
+// request number, and a no-op outside staging.
 async function seedStagingSetupHandBack(pool) {
   if (process.env.USERNODE_ENV !== 'staging') return;
   const NUMBER = 9186;
@@ -23871,7 +23872,8 @@ module.exports = {
   seedStagingVisuals, seedStagingGalleryProposals,
   // #7396's shots: the closed request Needs you used to list.
   seedStagingClosedRequestWaiting,
-  // #7928's shots: the setup hand-back Needs you counts and lists.
+  // #7928's shots: the setup hand-back the Community Needs you card and All
+  // workshop threads count (Needs you no longer lists it, #7956).
   seedStagingSetupHandBack,
   seedStagingCopyingOffApp,
   // A test seam: preview-projects-source-repo.test.js counts what a preview's

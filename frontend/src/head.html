@@ -663,13 +663,12 @@
   </script>
   <script>
     // The first paint's boxes at the height this device last drew them (#10,
-    // 19 Oct 2026). The prerendered Home is skeletons and the desktop sidebar
-    // has no community rows yet, and the real page used to land at other
-    // heights and push everything under it down (a layout shift of 0.0585 on
-    // every cold desktop load). Once they have drawn, their heights are kept
-    // per window size and text size (frontend/src/lib/first-paint-reserve.ts,
-    // which computes the same key); here they go onto <html> before the first
-    // paint, and app.css holds each box at its height for as long as it is
+    // 19 Oct 2026). The prerendered Home is skeletons, and the real page used
+    // to land at other heights and push everything under it down (a layout
+    // shift of 0.0585 on every cold desktop load). Once they have drawn, their
+    // heights are kept per window size and text size (frontend/src/lib/
+    // first-paint-reserve.ts, which computes the same key); here they go onto
+    // <html> before the first paint, and app.css holds each box at its height for as long as it is
     // still a skeleton. Display-only, and only on a device that was signed in
     // (the session snapshot), where Home is what comes. Outside React's body
     // tree, like `.dark`.
@@ -680,6 +679,10 @@
     // but a private member's, so it needs no memory. The rest is used only
     // by the session it was kept for (its scope, in the snapshot and in the
     // browser's cookie), because the greeting has the member's name in it.
+    //
+    // The desktop sidebar's Recents is held by its number of rows: as many
+    // empty ones as the bundle will draw, which reads the same two lists on
+    // this device (THE ROWS ON THEIR WAY, app.css).
     (function () {
       try {
         var snap = JSON.parse(localStorage.getItem('usernode.session.v1') || 'null');
@@ -691,7 +694,8 @@
         // The cookie is read as App._sessionCacheScope reads it: this name, once.
         var name = (location.protocol === 'http:' ? '' : '__Host-') + 'usernode_api_scope=';
         var mine = document.cookie.split(/;\s*/).filter(function (c) { return c.indexOf(name) === 0; });
-        if (hero && hero.scope && hero.scope === snap.cacheScope && mine.length === 1 && mine[0] === name + hero.scope) {
+        var own = !!snap.cacheScope && mine.length === 1 && mine[0] === name + snap.cacheScope;
+        if (hero && own && hero.scope === snap.cacheScope) {
           if (hero.beside === 'started' || (hero.beside === 'latest' && hero.until > Date.now())) hold.push('beside', hero.beside);
           // The words last drawn, as CSS strings, in the language still shown.
           var say = function (part, words) {
@@ -718,6 +722,29 @@
           }
         }
         root.setAttribute('data-home-hold', hold.join(' '));
+        // The pinned ones (features/nav/pinned-apps-store.js), then five at
+        // most of the others (features/nav/rail-communities.tsx). A phone has
+        // no sidebar.
+        if (own && window.innerWidth >= 768) {
+          var who = snap.user && snap.user.username;
+          // A list that will not parse costs these rows alone.
+          var read = function (key) {
+            try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) { return null; }
+          };
+          var list = read('communityScopeList:v1');
+          if (who && list && list.viewer === who && Array.isArray(list.list)) {
+            var pins = read('usernode_community_pins_v1');
+            var pinned = pins && pins.owner === who && Array.isArray(pins.apps)
+              ? pins.apps.slice(0, 10).map(function (a) { return a && a.slug; }) : [];
+            var others = list.list.filter(function (slug) { return pinned.indexOf(slug) === -1; }).length;
+            var rows = { pins: pinned.length, recents: Math.min(others, 5) };
+            var wait = ['pins', 'recents'].filter(function (part) {
+              if (rows[part]) root.style.setProperty('--rail-wait-' + part, rows[part]);
+              return rows[part];
+            });
+            if (wait.length) root.setAttribute('data-rail-wait', wait.join(' '));
+          }
+        }
         var key = window.innerWidth + 'x' + window.innerHeight + '|'
           + (root.getAttribute('data-text-size') || 'normal');
         var r = kept && kept.sizes && kept.sizes[key];
@@ -725,8 +752,7 @@
         var boxes = {
           homeApps: '--reserve-home-apps',
           homeDiscover: '--reserve-home-discover',
-          homeChallenges: '--reserve-home-challenges',
-          railCommunities: '--reserve-rail-communities'
+          homeChallenges: '--reserve-home-challenges'
         };
         var any = false;
         for (var box in boxes) {
@@ -760,6 +786,9 @@
       var COLD = 'data-page-placeholder-cold';
       var OWN = 'data-page-placeholder-own';
       var ALONE = 'data-page-placeholder-alone';
+      var BARE = 'data-page-placeholder-bare';
+      var APPS = 'data-page-placeholder-apps';
+      var ABOUT = 'data-page-placeholder-about';
       // A page's own reads are given up after 15 s (lib/read-timeout.ts),
       // and the page then says so. This is the floor under that.
       var LIMIT_MS = 20000;
@@ -816,16 +845,29 @@
         if (value) root.style.setProperty(name, value); else root.style.removeProperty(name);
       }
 
+      // A CSS string. JSON writes a line break as \n and CSS reads that as
+      // the letter n, so whitespace is one space first.
+      function quoted(text) { return JSON.stringify(String(text).replace(/[\s\x00-\x1f\x7f]+/g, ' ')); }
+
       function dress(slug) {
         var k = slug ? known(slug) : { info: null, bar: null };
         var info = k.info || {};
         var name = info.communityName || info.name;
-        prop('--page-ph-name', name ? JSON.stringify(String(name)) : '');
-        prop('--page-ph-emoji', info.iconEmoji && !info.iconUrl ? JSON.stringify(String(info.iconEmoji)) : '');
+        prop('--page-ph-name', name ? quoted(name) : '');
+        prop('--page-ph-emoji', info.iconEmoji && !info.iconUrl ? quoted(info.iconEmoji) : '');
         prop('--page-ph-icon', /^\/[\w./?=&%-]+$/.test(info.iconUrl || '') ? 'url("' + info.iconUrl + '")' : '');
         prop('--page-ph-tint', k.bar && HEX.test(k.bar.c) ? k.bar.c : '');
         root.toggleAttribute(OWN, !!info.selfHosted);
         root.toggleAttribute(ALONE, info.memberCount === 1);
+        // The Hub's banner has a picture only where there is one app to open
+        // (dev-board/workshop/community-card.tsx): none on Homeroom's own, none
+        // while the first version is being made, and a community's apps are a
+        // row under the words instead.
+        var apps = info.apps && info.apps.length ? Math.min(info.apps.length + 1, 8) : 0;
+        root.toggleAttribute(BARE, !!(info.selfHosted || apps || (info.firstVersion && info.firstVersion !== 'live')));
+        if (apps) root.setAttribute(APPS, apps); else root.removeAttribute(APPS);
+        prop('--page-ph-about', info.about ? quoted(info.about) : '');
+        root.toggleAttribute(ABOUT, !!info.about);
       }
 
       // The project's colour on the desktop's bar, for a page opened from
@@ -898,7 +940,7 @@
       }
 
       function strip() {
-        [ATTR, ROOM, COLD, OWN, ALONE, 'data-page-placeholder-steps'].forEach(function (a) { root.removeAttribute(a); });
+        [ATTR, ROOM, COLD, OWN, ALONE, BARE, APPS, ABOUT, 'data-page-placeholder-steps'].forEach(function (a) { root.removeAttribute(a); });
       }
 
       // Every element of the document is here now, so the sidebar's own width counts.

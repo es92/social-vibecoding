@@ -109,6 +109,10 @@ export function PagePlaceholder(): ReactNode {
             <i className="page-ph-hub-people" />
             <i className="page-ph-hub-actions" />
           </div>
+          {/* A community's apps (../shelf/hub-shelf.tsx): up to eight, then Add an app. */}
+          <div className="shelf-row">
+            <i /><i /><i /><i /><i /><i /><i /><i /><i />
+          </div>
         </div>
         <div className="page-ph-hub-below"><i /><i /></div>
       </div>

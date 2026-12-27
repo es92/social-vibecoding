@@ -12752,6 +12752,11 @@ const AppView = {
         want('categories') ? AppView._loadAppCategories(pager) : KEEP,
       ]);
       if (!AppView._mergedPagerActive(pager)) return null;
+      // What decides the Hub's notification card goes out now, while the page
+      // is drawn from these, so the Hub is drawn with the card or without it
+      // (features/notify-ask/ask-state.ts). Not beside them: over HTTP/1.1
+      // they have every connection the browser opens.
+      if (phased) window.UsernodeReact?.notifyAsk?.prime?.();
       const failed = results.find((result) => result.status === 'rejected');
       if (failed) throw failed.reason;
       const [ghRes, issuesRes, promotedRes, orderRes] = results.map((result) => result.value);

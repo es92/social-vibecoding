@@ -162,6 +162,112 @@ test('the page renders its six parts in order', () => {
     'nothing that moved elsewhere is drawn twice');
 });
 
+/** The page over a given store state, with what this device kept from the last visit, in one column or two. */
+function pageHtml(state, { kept = null, wide = false } = {}) {
+  const real = loadTsx(STORE);
+  const mod = loadTsx('frontend/src/features/profile/profile-view.tsx', {
+    stubs: { './profile-store.js': { ...real, profileStore: { get: () => state, subscribe: () => () => {} } } },
+  });
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const hadWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => (kept ? JSON.stringify(kept) : null) } });
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: { matchMedia: (query) => ({ matches: wide && query === '(min-width: 1024px)' }) } });
+  try {
+    return renderToHtml(createElement(mod.ProfileRoot, {}));
+  } finally {
+    if (hadWindow) Object.defineProperty(globalThis, 'window', hadWindow); else delete globalThis.window;
+    if (had) Object.defineProperty(globalThis, 'localStorage', had); else delete globalThis.localStorage;
+  }
+}
+
+const LOADING = {
+  open: true,
+  data: null,
+  target: null,
+  user: { id: 5, username: 'evan', displayName: 'Evan S', bio: 'Runs on Sundays.', avatarUrl: `/avatars/${'a'.repeat(32)}`, createdAt: '2026-03-04T10:00:00Z', links: {} },
+  sheetOpen: false, publicStatus: '', publishing: false, previewOpen: false,
+};
+const shownStats = (html) => (html.match(/data-profile-stat="[a-z]+" class="[^"]*"/g) || []).filter((tag) => !/ hidden"/.test(tag)).length;
+
+test('while its reads are out, your page is your own head and bars for what the reads bring', () => {
+  const html = pageHtml(LOADING);
+  assert.match(html, /class="profile-id-name[^"]*">Evan S</, 'the name is the account\'s, known before the page opens');
+  assert.match(html, /@evan/);
+  assert.match(html, /Runs on Sundays\./);
+  assert.match(html, new RegExp(`<img src="/avatars/${'a'.repeat(32)}"`), 'and so is the picture, at its own size');
+  assert.match(html, /<p class="profile-id-about">Building since \S+ 2026 <span[^>]*class="[^"]*bg-zinc-200\/70/, 'how many apps is still to come');
+  assert.match(html, new RegExp(`role="status">${message('profile:screen.loading')}<`), 'one line for a screen reader');
+  // The parts of the first window stand in the loaded page's boxes, in its
+  // order; what is under the window is not drawn to be styled again.
+  const PARTS = ['profile-identity-card', 'profile-stats', 'profile-completion', 'profile-activity', 'profile-main', 'profile-impact', 'profile-preferences', 'profile-account'];
+  const inOrder = (out) => PARTS.map((id) => [id, out.indexOf(`id="${id}"`)]).filter(([, at]) => at >= 0)
+    .sort((a, b) => a[1] - b[1]).map(([id]) => id);
+  assert.deepEqual(inOrder(html), ['profile-identity-card', 'profile-stats', 'profile-completion', 'profile-activity', 'profile-main'], 'one column');
+  const wide = pageHtml(LOADING, { wide: true });
+  assert.deepEqual(inOrder(wide), ['profile-identity-card', 'profile-stats', 'profile-completion', 'profile-main', 'profile-impact', 'profile-preferences'], 'two');
+  assert.match(wide, /class="profile-section-links"/, 'the tabs are the page\'s own');
+  assert.doesNotMatch(wide, /profile-row-|profile-live-projects|href="#settings\/theme"/);
+  assert.equal(shownStats(html), 2, 'two figures');
+  assert.doesNotMatch(html + wide, /animate-pulse/, 'the bars stand still');
+  assert.doesNotMatch(html, /–|>0</, 'no figure is claimed');
+  assert.doesNotMatch(html, /profile-row-|profile-live-projects|profile-recent/, 'nothing says a list is empty before it is read');
+  for (const id of ['profile-name-edit', 'profile-bio-edit']) {
+    assert.match(html, new RegExp(`id="${id}"[^>]* disabled=""`), `${id} waits: a failed read would take what was typed with it`);
+  }
+  // Loaded, the same parts, and nothing of the placeholder.
+  const loaded = pageHtml({ ...LOADING, data: { summary: SUMMARY, ranking: null } });
+  assert.deepEqual(inOrder(loaded), PARTS.filter((id) => id !== 'profile-activity' && id !== 'profile-impact'), 'this summary has no week and no weeks');
+  assert.doesNotMatch(loaded, /bg-zinc-200\/70|role="status"/);
+  assert.doesNotMatch(loaded, /id="profile-(name|bio)-edit"[^>]* disabled/);
+});
+
+test('the bars take the shape this page had last time, for the account it was drawn for', () => {
+  const kept = { user: 5, figures: 0, apps: false, week: 'empty' };
+  const html = pageHtml(LOADING, { kept });
+  assert.equal(shownStats(html), 0, 'nothing live and no challenge last time: no strip, so nothing under it moves up');
+  assert.match(html, /<p class="profile-id-about">Building since \S+ 2026<\/p>/);
+  assert.ok(html.includes(message('profile:activity.empty')), 'This week keeps the room of its one sentence');
+  assert.match(html, /<span class="[^"]*bg-zinc-200\/70 text-transparent[^"]*" aria-hidden="true">/, 'covered: it is not said yet');
+  assert.equal(shownStats(pageHtml(LOADING, { kept: { ...kept, user: 6 } })), 2, 'another account\'s are not used');
+  assert.equal(shownStats(pageHtml(LOADING, { kept: { user: 5, figures: 'x' } })), 2, 'nor anything unreadable');
+
+  const { shapeOf } = loadTsx('frontend/src/features/profile/you-shape.ts');
+  assert.deepEqual(shapeOf(SUMMARY).figures, 2);
+  assert.deepEqual(shapeOf({ merged: 0, apps: 0, challenges: { done: 0 } }), { figures: 0, apps: false, week: 'none' });
+  const days = Array.from({ length: 7 }, (_, i) => ({ date: `2026-09-${10 + i}`, seconds: 0 }));
+  assert.equal(shapeOf({ merged: 1, apps: 1, activity: { days } }).week, 'empty');
+  assert.equal(shapeOf({ activity: { days, totalSeconds: 60, appsOpened: 1 } }).week, 'days');
+  assert.match(read('frontend/src/features/profile/profile.js'), /if \(username\) keepShape\(Profile\._user\(\)\.id, summary\);/, 'kept as each read lands');
+});
+
+test('another person\'s page loads as the one card it is', () => {
+  const html = pageHtml({ ...LOADING, target: 'lin' });
+  assert.equal((html.match(/<div id="public-profile-card"/g) || []).length, 1);
+  assert.doesNotMatch(html, /profile-identity-card|Evan S/, 'nothing of yours');
+  assert.doesNotMatch(html, /animate-pulse/, 'its bars stand still too');
+  const pills = (out) => (out.match(/rounded-full/g) || []).length;
+  assert.equal(pills(html), 3, 'the picture, Message and the friend button');
+  assert.equal(pills(pageHtml({ ...LOADING, target: 'Evan' })), 1, 'neither button on your own public page');
+  assert.equal(pills(pageHtml({ ...LOADING, target: 'lin', user: {} })), 1, 'nor for somebody signed out');
+});
+
+test('the page\'s plain ground reaches the foot of a phone\'s screen, however short the page', () => {
+  // In a phone's browser the document scrolls and a screen is as tall as what
+  // is in it. This one has a ground of its own, which ended under a person's
+  // one card, loading and loaded, with the wallpaper in a hard line below.
+  const css = read('public/css/app.css');
+  const asTall = css.indexOf('html[data-browser-scroller="profile-screen"] #profile-screen,');
+  const fills = css.indexOf('html[data-browser-scroller="profile-screen"] #profile-screen { flex: 1 0 auto; }');
+  assert.ok(asTall > 0 && fills > asTall, 'after the rule that sizes it to its content');
+  assert.match(css, /html\[data-browser-scroller\] body \{[^}]*min-height: 100dvh;/, 'the window it fills');
+});
+
+test('from lg the left column is placed while the page loads too', () => {
+  // Account comes with the reads; Preferences is always there. Placed by
+  // Account, the column on the right stood 401px too low until they landed.
+  assert.match(read('public/css/app.css'), /#profile-root > div > div:has\(> #profile-preferences\) \{ grid-column: 1; grid-row: 3 \/ span 2; \}/);
+});
+
 test('Preferences is drawn like Rewards and Account: a heading over the card, the shared rows', () => {
   const english = (id, params) => message(id, params);
   const { ProfilePreferences } = loadTsx('frontend/src/features/profile/profile-preferences.tsx', {

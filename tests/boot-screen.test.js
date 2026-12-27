@@ -285,6 +285,41 @@ test('nobody signed out sees a placeholder, and no other person\'s projects are 
   assert.equal(placeholderAt(link, { kept: odd }).props.has('--page-ph-icon'), false, 'an icon is this site\'s own');
 });
 
+test('the Hub\'s placeholder has a picture, its words and its apps as the project list on this device says', () => {
+  const at = (info) => {
+    const got = placeholderAt('/app/alpha/dev/hub', { kept: { 'communityScopeList:v1': JSON.stringify({ viewer: 'ada', info: { alpha: { name: 'Alpha', ...info } } }) } });
+    return { bare: got.attrs.has('data-page-placeholder-bare'), apps: got.attrs.get('data-page-placeholder-apps') ?? null, about: got.props.get('--page-ph-about') ?? null, got };
+  };
+  const said = (info) => { const { got, ...rest } = at(info); return rest; };
+  assert.deepEqual(said({}), { bare: false, apps: null, about: null }, 'a list kept before it said more: a picture, as ever');
+  assert.deepEqual(said({ about: 'Swap "cuttings"' }), { bare: false, apps: null, about: '"Swap \\"cuttings\\""' }, 'its words, one quoted string');
+  assert.equal(said({ firstVersion: 'building' }).bare, true, 'no app to picture while the first version is made');
+  assert.equal(said({ firstVersion: 'live' }).bare, false, 'one once it is live');
+  assert.equal(said({ selfHosted: true }).bare, true, 'Homeroom\'s own has none');
+  assert.deepEqual(said({ apps: ['b', 'c'] }), { bare: true, apps: '3', about: null }, 'the apps beside it and itself, in place of a picture');
+  assert.equal(said({ apps: Array(12).fill('b') }).apps, '8', 'as many as are drawn');
+  assert.equal(said({ apps: [] }).bare, false);
+  const { got } = at({ apps: ['b'], about: 'Words' });
+  got.api.drop('hub');
+  assert.deepEqual([...got.attrs.keys()].filter((k) => k.startsWith('data-page-placeholder')), [], 'nothing of it is left');
+  assert.equal(placeholderAt('/app/alpha/dev/hub').attrs.has('data-page-placeholder-bare'), false, 'a project this device does not know');
+});
+
+test('a description is drawn as it was written, and only for the person whose list it is in', () => {
+  const kept = (about) => ({ 'communityScopeList:v1': JSON.stringify({ viewer: 'ada', info: { alpha: { name: 'Private\nplans', audience: 'invited', about } } }) });
+  const drawn = (about, options = {}) => placeholderAt('/app/alpha/dev/hub', { kept: kept(about), ...options }).props;
+  // CSS reads \n as the letter n: a break must be a space before it gets there.
+  assert.equal(drawn('One\nline,\r\n\tthen "two" \\ 🧹').get('--page-ph-about'), '"One line, then \\"two\\" \\\\ 🧹"');
+  assert.equal(drawn('Words').get('--page-ph-name'), '"Private plans"');
+  const other = placeholderAt('/app/alpha/dev/hub', { kept: { 'communityScopeList:v1': kept('Secret')['communityScopeList:v1'].replace('"ada"', '"grace"') } });
+  assert.equal(other.props.has('--page-ph-about'), false, 'kept for somebody else');
+  assert.equal(other.attrs.has('data-page-placeholder-about'), false);
+  assert.equal(drawn('Secret', { session: null }).has('--page-ph-about'), false, 'signed out');
+  // Said once, by the page: a screen reader passes over the whole placeholder.
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'frontend/src/features/page-placeholder/page-placeholder.tsx'), 'utf8'),
+    /<div id="page-placeholder" aria-hidden="true">/);
+});
+
 test('a page takes off its own placeholder only, and none outlives the limit', () => {
   const got = placeholderAt('/app/alpha/dev/changes/12', { width: 1280 });
   assert.equal(got.attrs.get('data-page-placeholder-room'), 'wide', 'the list beside it, as the page will be laid out');

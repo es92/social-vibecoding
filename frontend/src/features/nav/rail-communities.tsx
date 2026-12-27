@@ -125,6 +125,12 @@
  * community list arrives from GET /api/apps after sign-in (warmCommunities)
  * and this device's order from localStorage in an effect, so the prerendered
  * document and the first client render agree on a heading and no rows.
+ *
+ * Until the list is read, two empty elements stand where the rows go. On a
+ * device that keeps the list they are drawn as that many empty rows, from the
+ * first paint (app.css THE ROWS ON THEIR WAY; frontend/src/head.html counts
+ * them, by railCommunities' rule below and ./pinned-apps-store.js's). A
+ * device that keeps none shows the heading alone.
  */
 
 import { Fragment, useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
@@ -816,6 +822,12 @@ export function RailCommunities({ shown }: { shown: string[] }) {
           <SearchIcon className="platform-rail-search-glyph" aria-hidden="true" />
         </a>
       </div>
+      {yours ? null : (
+        <>
+          <span className="platform-rail-wait" data-rail-wait-for="pins" aria-hidden="true" />
+          <span className="platform-rail-wait" data-rail-wait-for="recents" aria-hidden="true" />
+        </>
+      )}
       {rows.map((slug) => <RailCommunityRow key={slug} slug={slug} here={here} />)}
     </div>
   );

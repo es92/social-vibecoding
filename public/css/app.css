@@ -3925,6 +3925,11 @@ html[data-browser-scroller="auth-more-screen"] #auth-more-screen {
   overflow-x: clip;
   overflow-y: visible;
 }
+/* The Profile screen has a plain ground of its own over the wallpaper, so it
+   is at least as tall as the window: a short page (another person's card, or
+   either page while it loads) ended that ground in the middle of a phone's
+   screen, with the wallpaper under it. */
+html[data-browser-scroller="profile-screen"] #profile-screen { flex: 1 0 auto; }
 html[data-browser-scroller^="auth-"] body :is(
   #auth-landing-screen, #auth-waiting-screen, #auth-waitlist-screen, #auth-more-screen
 ):not(.hidden) {
@@ -11005,7 +11010,7 @@ html:root #profile-screen #profile-root:has(#profile-identity-card) { max-width:
   html:root #profile-root #profile-stats { grid-column: 1 / -1; grid-row: 2; }
   html:root #profile-root #profile-activity { grid-column: 2; grid-row: 4; }
   html:root #profile-root > div > #profile-main { grid-column: 2; grid-row: 3; }
-  html:root #profile-root > div > div:has(> #profile-account) { grid-column: 1; grid-row: 3 / span 2; }
+  html:root #profile-root > div > div:has(> #profile-preferences) { grid-column: 1; grid-row: 3 / span 2; }
 }
 /* The reference's identity sits ON the landscape, rather than below an
    empty cover. The square portrait and words share the same baseline. */
@@ -11112,6 +11117,9 @@ html:root #profile-root #profile-account { margin-top: 0; }
     column-gap: 2.625rem;
     align-items: start;
   }
+  /* At a larger Text size the most it takes is capped too: 22.5rem is 540px
+     at 150%, and in a window of 1024px it left the open page one word wide. */
+  html:root[data-text-size] #settings-root > div:has(> #settings-sidebar-col) { grid-template-columns: min(22.5rem, 40%) minmax(0, 1fr); }
   html:root #settings-root #settings-sidebar-col.settings-side-sheet { min-height: 38rem; }
 }
 html:root #profile-live-projects { margin-bottom: 2rem; }
@@ -11414,6 +11422,39 @@ html:root #settings-section-content .ui-link { box-shadow: none; text-decoration
   html:root :is(#profile-root, #settings-root) .profile-details-card .profile-details-input { min-height: 2.75rem; }
   html:root #settings-profile-details .profile-details-actions { margin-top: 1rem; }
 }
+/* THE PROFILE FORM AND THE SIGN-IN ROWS GO BY THEIR OWN CARD'S WIDTH. Beside
+   the sidebar and the list of pages the open page has about 270px in a window
+   of 1024px, less than on a phone, and the rules above, which go by the
+   window, left its fields 24px wide and running past the card. In rem, which
+   a container query reads at the chosen Text size, so larger text counts too.
+   The rest of it is further down, after the rules it answers. */
+html:root #settings-section-content > :is([data-settings-section="profile"], [data-settings-section="username"], [data-settings-section="email"], [data-settings-section="password"]) { container: settings-card / inline-size; }
+/* In every part: a word or an address longer than its line breaks, a row's
+   name goes on under itself (the "This browser" tag after one as a whole),
+   and an AI tool's status goes under its lines once they have less than 5rem
+   beside it. */
+html:root #settings-section-content { overflow-wrap: break-word; }
+html:root #settings-section-content .ui-lrow-t { white-space: normal; }
+html:root #settings-section-content .ui-lrow-t:has(> .ui-pill) { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.5rem; }
+html:root #settings-section-content .ui-lrow-t > .ui-pill { margin-inline-start: 0; }
+html:root #settings-section-content summary > .ui-lrow { flex-wrap: wrap; row-gap: 0.25rem; }
+html:root #settings-section-content summary > .ui-lrow > .ui-lrow-tx { flex-basis: 5rem; }
+html:root #settings-section-content summary > .ui-lrow > svg:last-child { margin-inline-start: auto; }
+/* Save gives way to its longest word before Cancel goes under it. */
+html:root #settings-profile-details .profile-details-actions { flex-wrap: wrap; }
+html:root #settings-profile-details .profile-details-actions button[type="submit"] { flex: 1 1 min-content; max-width: max-content; }
+@container settings-card (max-width: 30.98rem) {
+  /* Each field under its name. */
+  html:root #settings-profile-details form { grid-template-columns: minmax(0, 1fr); gap: 0.25rem; }
+  html:root #settings-profile-details :is(.profile-details-handle-note, .profile-details-count, [role="alert"], .profile-details-actions) { grid-column: 1; }
+  html:root #settings-profile-details .profile-details-actions { margin-top: 1rem; }
+}
+@container settings-card (max-width: 24.98rem) {
+  /* The picture over the form, small, with Edit beside it. */
+  html:root #settings-profile-section .settings-profile-layout { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  html:root #settings-profile-section #settings-profile-card { flex-direction: row; justify-content: flex-start; }
+  html:root #settings-profile-card > :is(img, span[aria-hidden="true"]:first-child) { width: 4rem; height: 4rem; }
+}
 html:root #profile-root #profile-work .ui-lrow-tx { display: flex; align-items: center; gap: 1rem; }
 html:root #profile-root #profile-work .ui-lrow-t { flex: 0 0 8rem; font-size: 0.875rem; font-weight: 500; }
 html:root #profile-root #profile-work .ui-lrow-s { flex: 1; min-width: 0; margin-top: 0; font-size: 0.8125rem; }
@@ -11552,6 +11593,17 @@ html:root #settings-profile-card .settings-profile-camera svg { width: 1.125rem;
   html:root #settings-profile-section #settings-profile-card { justify-self: start; }
   html:root #settings-profile-card .settings-profile-camera { inset-inline-start: 2.75rem; inset-block-end: -0.25rem; width: 1.625rem; height: 1.625rem; }
   html:root #settings-profile-card .settings-profile-camera svg { width: 0.875rem; height: 0.875rem; }
+}
+/* The same two in a narrow card (THE PROFILE FORM AND THE SIGN-IN ROWS GO BY
+   THEIR OWN CARD'S WIDTH, above), after the wide window's rules they answer:
+   the small picture at the start, and a row's value under its name. */
+@container settings-card (max-width: 24.98rem) {
+  html:root #settings-profile-section #settings-profile-card { justify-self: start; }
+  html:root #settings-profile-card .settings-profile-camera { inset-inline-start: 2.75rem; inset-block-end: -0.25rem; width: 1.625rem; height: 1.625rem; }
+  html:root #settings-profile-card .settings-profile-camera svg { width: 0.875rem; height: 0.875rem; }
+  html:root #settings-section-content > :is([data-settings-section="username"], [data-settings-section="email"], [data-settings-section="password"]) .ui-lrow-tx { display: block; }
+  /* A long address goes on under itself rather than being cut. */
+  html:root #settings-section-content > [data-settings-section="email"] .ui-lrow-s { white-space: normal; }
 }
 /* A PROFILE'S BANNER (#7367). A person picks one of Homeroom's own bands
    in Edit profile (features/profile/banners.ts); `data-profile-banner`
@@ -28677,13 +28729,51 @@ html.un-android #back-btn > #back-icon-arrow:not(.hidden) + .back-icon-android {
     flex-direction: column;
     gap: 1px;
   }
-  /* Until its rows are drawn (the heading is all it holds: the prerender,
-     and a cold load until the list is read), it keeps the height this device
-     last drew it at, so "All 31 communities" under it does not drop 185px as
-     they arrive (#10; `first-paint-reserved`, as Home's areas). */
-  html.first-paint-reserved .platform-rail-communities:has(> .platform-rail-head:last-child) {
-    min-height: var(--reserve-rail-communities);
+  /* THE ROWS ON THEIR WAY. The rows come with the bundle, and until it ran
+     the heading stood over nothing for about two seconds of a cold load. The
+     head script (frontend/src/head.html) counts the rows that are coming in
+     the lists this device keeps, `data-rail-wait` names the groups that have
+     any, and each group is one element here: its tiles and its names are one
+     box each, repeated by its shadow, still, at a row's own 39px (38px and
+     the 1px between two). It goes with the rows' first render. */
+  .platform-rail-wait { display: none; }
+  html[data-rail-wait~="pins"] .platform-rail-wait[data-rail-wait-for="pins"],
+  html[data-rail-wait~="recents"] .platform-rail-wait[data-rail-wait-for="recents"] {
+    --rail-wait-rows: var(--rail-wait-recents);
+    display: block;
+    position: relative;
+    flex: none;
+    height: calc(var(--rail-wait-rows) * 39px - 1px);
+    overflow: hidden;
+    color: color-mix(in srgb, var(--wip-nav-ink) 11%, transparent);
   }
+  html[data-rail-wait] .platform-rail-wait[data-rail-wait-for="pins"] { --rail-wait-rows: var(--rail-wait-pins); }
+  /* The two sections are 2px apart where two rows are 1px. */
+  html[data-rail-wait~="pins"] .platform-rail-wait[data-rail-wait-for="recents"] { margin-top: 1px; }
+  .platform-rail-wait::before,
+  .platform-rail-wait::after {
+    content: '';
+    position: absolute;
+    top: 8px;
+    inset-inline-start: 10px;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    background: currentColor;
+    box-shadow: 0 39px, 0 78px, 0 117px, 0 156px, 0 195px, 0 234px, 0 273px, 0 312px, 0 351px;
+  }
+  .platform-rail-wait::after {
+    top: 14px;
+    inset-inline-start: 44px;
+    width: 112px;
+    height: 10px;
+    border-radius: 4px;
+  }
+  /* Folded to its strip: the tiles alone, each group under the room of the
+     hairline that stands over it there. */
+  .platform-tabs-folded:not(.platform-tabs-peek) .platform-rail-wait::before { inset-inline-start: 11px; }
+  .platform-tabs-folded:not(.platform-tabs-peek) .platform-rail-wait::after { content: none; }
+  html[data-rail-wait~="pins"] .platform-tabs-folded:not(.platform-tabs-peek) .platform-rail-wait[data-rail-wait-for="recents"] { margin-top: 19px; }
   .platform-rail-community {
     position: relative;
     z-index: 1;
@@ -30436,13 +30526,6 @@ span.rf-load-bar:not(.rf-top-tile) { display: inline-block; max-width: 100%; hei
    for every project takes two lines on a phone. */
 [data-needs-loading-empty] .wip-caught-mark { background: var(--rf-load); box-shadow: none; }
 @media (max-width: 440px) { [data-needs-loading-empty="all"] .wip-caught-text { min-height: 3em; } }
-/* Needs you's own page opens with a list when something waits on you to act.
-   Its rows while it is read (features/workshop/needs-act.tsx): one element,
-   three rows of bars repeated down it, each as tall as a row of the list
-   (components/ui/grouped-list.tsx ListRow: its padding and its two lines). */
-.needs-load-rows { --needs-row: 4.375rem; height: calc(var(--needs-rows) * var(--needs-row)); max-height: 100dvh; transform: scaleX(var(--rtl-sign, 1)); -webkit-mask: var(--needs-bars) 0 0 / 100% calc(3 * var(--needs-row)) repeat-y; mask: var(--needs-bars) 0 0 / 100% calc(3 * var(--needs-row)) repeat-y; }
-.needs-load-rows { --needs-bars: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Csvg y='0.0%25' width='100%25' height='33.334%25'%3E%3Crect x='16' y='50%25' width='26' height='26' rx='8' transform='translate(0 -13)'/%3E%3Crect x='58' y='35%25' width='58%25' height='12' rx='4' transform='translate(0 -6)'/%3E%3Crect x='58' y='66%25' width='42%25' height='10' rx='4' opacity='.7' transform='translate(0 -5)'/%3E%3Crect x='76' y='100%25' width='100%25' height='1' opacity='.6' transform='translate(0 -1)'/%3E%3C/svg%3E%3Csvg y='33.333%25' width='100%25' height='33.334%25'%3E%3Crect x='16' y='50%25' width='26' height='26' rx='8' transform='translate(0 -13)'/%3E%3Crect x='58' y='35%25' width='46%25' height='12' rx='4' transform='translate(0 -6)'/%3E%3Crect x='58' y='66%25' width='50%25' height='10' rx='4' opacity='.7' transform='translate(0 -5)'/%3E%3Crect x='76' y='100%25' width='100%25' height='1' opacity='.6' transform='translate(0 -1)'/%3E%3C/svg%3E%3Csvg y='66.667%25' width='100%25' height='33.334%25'%3E%3Crect x='16' y='50%25' width='26' height='26' rx='8' transform='translate(0 -13)'/%3E%3Crect x='58' y='35%25' width='52%25' height='12' rx='4' transform='translate(0 -6)'/%3E%3Crect x='58' y='66%25' width='34%25' height='10' rx='4' opacity='.7' transform='translate(0 -5)'/%3E%3Crect x='76' y='100%25' width='100%25' height='1' opacity='.6' transform='translate(0 -1)'/%3E%3C/svg%3E%3C/svg%3E"); }
-@media (min-width: 768px) { .needs-load-rows { --needs-row: 4.25rem; } }
 .rf-end { display: flex; flex-direction: column; align-items: center; padding: 28px 8px 8px; text-align: center; }
 .rf-end-mark { width: 48px; height: 48px; border-radius: 999px; background: var(--lit-tint); color: var(--lit-ink); display: grid; place-items: center; }
 .rf-end-line { margin: 14px 0 20px; font-size: 15px; line-height: 21px; color: var(--rf-muted); }
@@ -40929,6 +41012,7 @@ html[dir="rtl"] #page-placeholder, html[dir="rtl"] .thread-host-loading .page-ph
 html[dir="rtl"][data-page-placeholder="messages"] #messages-screen .messages-list-scroll::before { direction: ltr; transform: scaleX(-1); }
 html[dir="rtl"] #page-placeholder .page-ph-name, html[dir="rtl"] #page-placeholder .page-ph-icon, html[dir="rtl"] #page-placeholder .page-ph-cta,
 html[dir="rtl"] #page-placeholder .page-ph-app, html[dir="rtl"] #page-placeholder [data-ph-for], html[dir="rtl"] .page-ph-thread-title:not(:empty) { transform: scaleX(-1); text-align: end; }
+html[dir="rtl"] #page-placeholder .page-ph-hub-about { transform: scaleX(-1); direction: rtl; }
 html[dir="rtl"] #page-placeholder .page-ph-cta, html[dir="rtl"] #page-placeholder .page-ph-app { direction: rtl; text-align: center; }
 html[dir="rtl"] #page-placeholder .page-ph-app .page-ph-name, html[dir="rtl"] #page-placeholder .page-ph-app .page-ph-icon { transform: none; }
 html[dir="rtl"] .page-ph-bar > .page-ph-name::before { margin-inline-start: auto; }
@@ -41052,10 +41136,29 @@ html[data-page-placeholder="thread"]:not([data-page-placeholder-steps]) .page-ph
 html.dark #page-placeholder .page-ph-hub .page-ph-hub-chip, html.dark #page-placeholder .page-ph-hub .page-ph-hub-line,
 html.dark #page-placeholder .page-ph-hub .page-ph-hub-people, html.dark #page-placeholder .page-ph-hub .page-ph-hub-actions { background: rgb(255 255 255 / .14); }
 html[data-page-placeholder-alone] .page-ph-hub .page-ph-hub-chip, html[data-page-placeholder-alone] .page-ph-hub .page-ph-hub-people { display: none !important; }
-/* Homeroom's own Hub has no app to picture. */
-html[data-page-placeholder-own] .page-ph-hub .apb-pic { display: none; }
+/* No picture where the banner has none: Homeroom's own Hub, a first version
+   still being made, and a community of several apps, which are a row. */
+html[data-page-placeholder-bare] .page-ph-hub .apb-pic { display: none; }
+html[data-page-placeholder-bare] .page-ph-hub .apb > .apb-words { padding: 6px 8px 8px; }
+/* The description, in its own words where this device keeps them. */
 #page-placeholder .page-ph-hub .page-ph-hub-about { display: none; width: 63%; height: 14px; margin: 5px 0; }
 html[data-page-placeholder-own] #page-placeholder .page-ph-hub .page-ph-hub-about { display: block; }
+html[data-page-placeholder-about] #page-placeholder .page-ph-hub .page-ph-hub-about { display: block; width: auto; height: auto; margin: 0; background: none; border-radius: 0; font-family: var(--wip-font); font-size: 16px; line-height: 1.45; color: var(--apb-ink); }
+html[data-page-placeholder-about] .page-ph-hub .page-ph-hub-about::before { content: var(--page-ph-about); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+/* The apps, as the banner's row lays them out (THE SHELF, above): with their
+   pictures up to three, as icons past that. */
+#page-placeholder .page-ph-hub .shelf-row { display: none; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+html[data-page-placeholder-apps] #page-placeholder .page-ph-hub .shelf-row { display: grid; }
+#page-placeholder .page-ph-hub .shelf-row > i { height: 84px; border-radius: 14px; background: rgb(255 255 255 / .5); }
+html.dark #page-placeholder .page-ph-hub .shelf-row > i { background: rgb(255 255 255 / .14); }
+html[data-page-placeholder-apps="2"] .page-ph-hub .shelf-row > i:nth-child(n+3):nth-child(-n+8), html[data-page-placeholder-apps="3"] .page-ph-hub .shelf-row > i:nth-child(n+4):nth-child(-n+8),
+html[data-page-placeholder-apps="4"] .page-ph-hub .shelf-row > i:nth-child(n+5):nth-child(-n+8), html[data-page-placeholder-apps="5"] .page-ph-hub .shelf-row > i:nth-child(n+6):nth-child(-n+8),
+html[data-page-placeholder-apps="6"] .page-ph-hub .shelf-row > i:nth-child(n+7):nth-child(-n+8), html[data-page-placeholder-apps="7"] .page-ph-hub .shelf-row > i:nth-child(8),
+html[data-page-placeholder-apps="8"] .page-ph-hub .shelf-row > i:nth-child(9) { display: none !important; }
+html:is([data-page-placeholder-apps="2"], [data-page-placeholder-apps="3"]) #page-placeholder .page-ph-hub .shelf-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+html:is([data-page-placeholder-apps="2"], [data-page-placeholder-apps="3"]) #page-placeholder .page-ph-hub .shelf-row > i { height: auto; min-height: 96px; border-radius: 16px; }
+html:is([data-page-placeholder-apps="2"], [data-page-placeholder-apps="3"]) .page-ph-hub .shelf-row > i:not(:last-child)::before { content: ''; display: block; aspect-ratio: 16 / 10; margin-bottom: 57px; }
+html[data-page-placeholder-apps="2"] .page-ph-hub .shelf-row > i:last-child { grid-column: 1 / -1; }
 html[data-page-placeholder-own] .page-ph-hub-below > i:first-child { margin-top: -86px; clip-path: inset(86px 0 0); }
 .page-ph-hub .page-ph-hub-back { display: none; }
 .page-ph-hub-below { display: flow-root; position: relative; margin-top: 10px; }
@@ -41152,7 +41255,11 @@ html:root[data-page-placeholder="settings"] #settings-root#settings-root > .sett
 }
 @media (min-width: 768px) {
   html[data-page-placeholder-cold] #page-placeholder { --ph-start: 64px; }
-  html[data-page-placeholder-own] .page-ph-hub .apb > .apb-words { padding: 12px 16px; }
+  html[data-page-placeholder-bare] .page-ph-hub .apb > .apb-words { padding: 12px 16px; }
+  html[data-page-placeholder-about] #page-placeholder .page-ph-hub .page-ph-hub-about { font-size: 16.5px; }
+  #page-placeholder .page-ph-hub .shelf-row { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+  html:is([data-page-placeholder-apps="2"], [data-page-placeholder-apps="3"]) #page-placeholder .page-ph-hub .shelf-row { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+  html[data-page-placeholder-apps="2"] .page-ph-hub .shelf-row > i:last-child { grid-column: auto; }
   html[data-page-placeholder-room="compact"] #page-placeholder { --ph-list-w: clamp(260px, var(--page-ph-list-w, min(300px, calc((var(--platform-usable-w) - 20px) * .36))), calc(var(--platform-usable-w) - 420px)); }
   /* The bar is drawn by the sidebar being there (its rules ask `body:has(> #platform-tabs)`), so the first paint waits for it. */
   html[data-page-placeholder-cold] body:not(:has(> #platform-tabs)) { visibility: hidden; }
@@ -41231,6 +41338,10 @@ html:root[data-page-placeholder="settings"] #settings-root#settings-root > .sett
   html[data-page-placeholder-cold] #platform-tabs { width: 64px !important; overflow: hidden; }
   html[data-page-placeholder-cold] #platform-tabs .platform-tab-label, html[data-page-placeholder-cold] #platform-tabs .platform-rail-head,
   html[data-page-placeholder-cold] #platform-tabs #platform-rail-settings { visibility: hidden; }
+  /* Recents' rows on their way stand where the strip will have them: the heading's room is the hairline's. */
+  html[data-page-placeholder-cold] #platform-tabs .platform-rail-head { height: 17px; margin-top: 0; }
+  html[data-page-placeholder-cold] #platform-tabs .platform-rail-wait::after { content: none; }
+  html[data-page-placeholder-cold][data-rail-wait~="pins"] #platform-tabs .platform-rail-wait[data-rail-wait-for="recents"] { margin-top: 19px; }
 }
 @media (min-width: 768px) and (max-width: 1239.98px) {
   .page-ph-ask { top: calc(50% + 14px - 148px); height: 296px; }

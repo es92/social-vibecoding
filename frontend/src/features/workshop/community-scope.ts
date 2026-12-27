@@ -125,6 +125,10 @@ export interface CommunityInfo {
   createdBy?: number | null;
   /** When it was created (`apps.created_at`), so a new one leads for a day. */
   createdAt?: string | null;
+  /** Where its first version stands while Homeroom bot makes it (GET /api/apps `first_version_line`); none after. */
+  firstVersion?: string;
+  /** What it is, in its dapp.json's words, as its Hub's banner shows them (`bannerWords`). */
+  about?: string;
   /** On an app added to a community: that community, by its first app's slug. */
   home?: string;
   /** On a community's first app: the apps added beside it, in order. */
@@ -275,9 +279,11 @@ function readViewSlug(): string | null {
   }
 }
 
+// Its description is left out: nothing reads it from here, and this copy does
+// not say whose it is, as the list below does.
 function saveInfo(info: CommunityInfo | null): void {
   try {
-    if (info) window.localStorage.setItem(INFO_KEY, JSON.stringify(info));
+    if (info) window.localStorage.setItem(INFO_KEY, JSON.stringify({ ...info, about: undefined }));
     else window.localStorage.removeItem(INFO_KEY);
   } catch { /* a cold paint without the tile is the old behaviour */ }
 }
@@ -290,9 +296,19 @@ function saveInfo(info: CommunityInfo | null): void {
  * votes owed are not kept, so a number is never shown before it is read. The
  * one thing said of them is whether any waited (`votes`), which no screen
  * shows: it says whether the tab's unread count has votes to wait for.
- * Written for one viewer, and read back for that viewer alone.
+ * Written for one viewer, read back for that viewer alone, and removed when
+ * they sign out (App._dropCachedSession).
  */
 const LIST_KEY = 'communityScopeList:v1';
+
+/** The most a banner can show of a description: its two lines at their widest hold about 290 characters. */
+const ABOUT_MAX = 300;
+
+/** A description as the banner's two lines show it: on one line, and no longer than they hold. */
+function bannerWords(text: unknown): string | undefined {
+  if (typeof text !== 'string') return undefined;
+  return Array.from(text.replace(/[\s\u0000-\u001f\u007f]+/g, ' ').trim()).slice(0, ABOUT_MAX).join('') || undefined;
+}
 
 /** What a kept entry carries: what the row draws, nothing counted. */
 function keptInfo(info: CommunityInfo): CommunityInfo {
@@ -312,6 +328,10 @@ function keptInfo(info: CommunityInfo): CommunityInfo {
     status: info.status,
     createdBy: info.createdBy ?? null,
     createdAt: info.createdAt ?? null,
+    // The Hub's loading placeholder reads these two and `apps`: whether its
+    // banner has a picture, and its words (window.PagePlaceholder, head.html).
+    ...(info.firstVersion ? { firstVersion: info.firstVersion } : null),
+    ...(info.about ? { about: info.about } : null),
     ...(info.home ? { home: info.home } : null),
     ...(info.apps?.length ? { apps: info.apps } : null),
   };
@@ -569,6 +589,8 @@ type AppRow = {
   status?: string;
   created_by?: number | null;
   created_at?: string | null;
+  first_version_line?: string | null;
+  manifest_snapshot?: { description?: string } | null;
   /** On a community with several apps: the ones added beside this first one. */
   added_apps?: Array<Pick<AppRow, 'slug' | 'name' | 'status' | 'icon_url' | 'icon_emoji' | 'icon_color'>>;
 };
@@ -642,6 +664,8 @@ export function loadCommunities(force = false): Promise<void> {
           status: r.status,
           createdBy: r.created_by ?? null,
           createdAt: r.created_at ?? null,
+          firstVersion: r.first_version_line || undefined,
+          about: bannerWords(r.manifest_snapshot?.description),
         }, info);
       }
       const list = ordered.map((r) => r.slug);
