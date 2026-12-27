@@ -31,10 +31,10 @@ import { cn } from '@/lib/utils';
  * A placeholder for content that is still loading does not move, on any
  * screen: no pulse, no shimmer. It pulsed until 27 Dec 2026. An animation is
  * drawn again with every frame while the page is working to draw what it is
- * waiting for: on a phone's Home that was about a tenth of a processor core
- * for as long as it loaded. What says that something is RUNNING may move:
- * the bot's three dots, a step being built, a status dot.
- * tests/screen-skeletons.test.js holds both lists.
+ * waiting for: on Home that took 5 to 14% of a processor core for as long as
+ * it loaded, and its first app came later for it on a slow device. What says
+ * that something is RUNNING may move: the bot's three dots, a step being
+ * built, a status dot. tests/screen-skeletons.test.js holds that list.
  *
  * What a placeholder carries instead is the class `loading-shape`. It has no
  * styles. It is how the page is asked whether it is still loading: the
