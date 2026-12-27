@@ -2314,9 +2314,13 @@ export function DevWorkshop(): ReactNode {
     : null;
   const unreadElsewhere = Math.max(0, unreadTotal(community?.places)
     - (here && here.state === 'live' ? Math.max(0, Number(here.unread) || 0) : 0));
-  useEffect(() => {
-    if (v.slug && !v.loading) publishPlace(v.slug, tab, owed, unreadElsewhere, trayOpen);
-  }, [v.slug, v.loading, tab, owed, unreadElsewhere, trayOpen]);
+  // A channel is drawn while the project still loads, and the header names it
+  // from that frame on: from 768px the place bar is there only while the
+  // header does not (app.css), and as it went the channel moved up by 56px.
+  const drawnHere = !v.loading || isChannelPlace(tab);
+  useLayoutEffect(() => {
+    if (v.slug && drawnHere) publishPlace(v.slug, tab, owed, unreadElsewhere, trayOpen);
+  }, [v.slug, drawnHere, tab, owed, unreadElsewhere, trayOpen]);
   // #4703: the merged header's places button (place-bar.tsx HeaderPlace)
   // opens this page's tray, published here so the header need not own it.
   // It is the only places button: the place bar draws none (#6671).
