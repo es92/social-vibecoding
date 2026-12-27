@@ -80,8 +80,10 @@ export function keepRoom(name: string, height: number, as: string): void {
 /**
  * Keep the height of `ref`'s element under `name` for as long as it is drawn,
  * following every change of size. Nothing is kept while `name` is null.
+ * `cut` says how much of it scrolls out of sight for want of room: the whole
+ * height is kept, so a placeholder is cut short by what is beside it now.
  */
-export function useKeepRoom(ref: RefObject<HTMLElement | null>, name: string | null, as: string): void {
+export function useKeepRoom(ref: RefObject<HTMLElement | null>, name: string | null, as: string, cut?: (el: HTMLElement) => number): void {
   useEffect(() => {
     const el = ref.current;
     if (!el || !name || typeof ResizeObserver !== 'function') return undefined;
@@ -90,9 +92,9 @@ export function useKeepRoom(ref: RefObject<HTMLElement | null>, name: string | n
       const box = entries[entries.length - 1]?.borderBoxSize?.[0];
       // A part on a hidden screen has no boxes, and is not zero tall.
       if (!box || !el.getClientRects().length) return;
-      keepRoom(name, Math.round(box.blockSize * 10) / 10, as);
+      keepRoom(name, Math.round((box.blockSize + (cut ? cut(el) : 0)) * 10) / 10, as);
     });
     seen.observe(el);
     return () => seen.disconnect();
-  }, [ref, name, as]);
+  }, [ref, name, as, cut]);
 }

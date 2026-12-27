@@ -28,20 +28,32 @@
  * problem already in hand is not made the loudest thing on the page
  * (AGENTS.md, "Type and colour").
  *
- * Nothing renders until the list arrives, and an empty list, an error or a
- * retired topic draws nothing at all: zero says nothing. While a reply
- * thread is open beside the room the section steps aside, so the room and
- * the thread keep the space under the topic's line and figures.
+ * ON A PHONE THE LIST IS ONE LINE, which a tap opens, with one problem or
+ * twenty, and at every size the channel under it keeps its room
+ * (topic-strip.tsx). The line says how many problems are open and, when any
+ * do, how many wait for a person: "6 open problems · 2 waiting for a
+ * person". That part is in the page's ink and not in the attention colour,
+ * for the reason above.
+ *
+ * An empty list, an error or a retired topic draws nothing at all: zero says
+ * nothing. So nothing is drawn before the list arrives either, except where
+ * this device has seen a list for the topic: then its place is held
+ * (TopicSignalsLoading), and the channel does not move when it arrives.
+ * While a reply thread is open beside the room the section steps aside, so
+ * the room and the thread keep the space under the topic's line and figures.
  */
 
 import { useEffect, useState, type ReactNode } from 'react';
 
-import { GroupedList, ListRow, SectionHeader } from '@/components/ui/grouped-list';
+import { GroupedList, ListRow } from '@/components/ui/grouped-list';
+import { SkeletonText } from '@/components/ui/skeleton';
 
-import { useMessages } from '../../../lib/i18n/react';
+import { RichMessage, useMessages } from '../../../lib/i18n/react';
+import { keepRoom, keptRoom } from '../../../lib/kept-room';
 import { agoStamp } from '../../../lib/timestamp';
 import { issueRefHref } from '../../messages/channels';
 import type { PlaceChannel } from './community-card';
+import { TopicStrip, TopicStripLoading, type StripOpen } from './topic-strip';
 
 /** One open problem, as the route sends it. Every word is the server's. */
 export interface TopicSignal {
@@ -123,11 +135,29 @@ function SignalRow({ slug, signal }: { slug: string; signal: TopicSignal }): Rea
   );
 }
 
+/** What the phone's line says: how many are open, and how many wait for a person. */
+function SignalsLine({ signals }: { signals: TopicSignal[] }): ReactNode {
+  const t = useMessages('project');
+  const problems = t('project:places.topicSignals.count', { count: signals.length });
+  const people = signals.filter((s) => s.who === 'person').length;
+  if (!people) return problems;
+  return (
+    <RichMessage
+      id="project:places.topicSignals.line"
+      values={{ problems, waiting: t('project:places.topicSignals.waiting', { count: people }) }}
+      components={[<span className="dev-ws-topic-strip-strong" />]}
+    />
+  );
+}
+
+/** Beside a reply thread the section steps aside. */
+const SECTION = '[.dev-ws-discussion-threaded>&]:hidden';
+
 /**
  * The section itself, from a payload's list: the label over the card and a
  * row per problem. Nothing for an empty list. Pure.
  */
-export function TopicSignalsView({ slug, handle, signals }: {
+export function TopicSignalsView({ slug, handle, signals, open, onToggle }: StripOpen & {
   slug: string;
   handle: string;
   signals: TopicSignal[];
@@ -135,50 +165,95 @@ export function TopicSignalsView({ slug, handle, signals }: {
   const t = useMessages('project');
   if (!signals.length) return null;
   return (
-    <section
-      className="mb-2.5 flex-none [.dev-ws-discussion-threaded>&]:hidden"
-      data-topic-signals={handle}
-      aria-label={t('project:places.topicSignals.label')}
+    <TopicStrip
+      className={SECTION}
+      label={t('project:places.topicSignals.label')}
+      heading={t('project:places.topicSignals.label')}
+      line={<SignalsLine signals={signals} />}
+      toggle={{ 'data-topic-signals-toggle': '' }}
+      open={open}
+      onToggle={onToggle}
+      gives={signals.length > 1}
+      marks={{ 'data-topic-signals': handle }}
     >
-      <SectionHeader className="flex min-h-8 items-center px-1 pb-0.5 pt-0">{t('project:places.topicSignals.label')}</SectionHeader>
-      <GroupedList tone="plane" className="mx-0">
+      <GroupedList tone="plane" className="dev-ws-topic-strip-card mx-0">
         {signals.map((signal) => <SignalRow key={signal.id} slug={slug} signal={signal} />)}
       </GroupedList>
-    </section>
+    </TopicStrip>
   );
 }
 
-export function TopicSignals({ slug, topic }: {
+/** What a topic's list is kept under in lib/kept-room.ts: how many it had. Pure. */
+export function signalsRoom(slug: string, handle: string): string {
+  return `topic-signals:${slug}/${handle}`;
+}
+
+/**
+ * The list's place while it is read, for a topic this device has seen a list
+ * for; nothing for any other. Few people are sent one (today only full
+ * admins), and a place held for everybody would close again on the rest. A
+ * row is as tall whatever it says, so the number of rows is all it needs.
+ */
+export function TopicSignalsLoading({ slug, handle }: { slug: string; handle: string }): ReactNode {
+  const rows = Number(keptRoom(signalsRoom(slug, handle))?.as) || 0;
+  if (!rows) return null;
+  return (
+    <TopicStripLoading className={SECTION} gives={rows > 1} data-topic-signals-loading={rows}>
+      <GroupedList tone="plane" className="dev-ws-topic-strip-card mx-0">
+        {Array.from({ length: rows }, (_, i) => (
+          <ListRow
+            key={i}
+            className="loading-shape"
+            chevron={false}
+            title={<SkeletonText className="w-3/5" />}
+            subtitle={<SkeletonText shape="muted" className="w-2/5" />}
+          />
+        ))}
+      </GroupedList>
+    </TopicStripLoading>
+  );
+}
+
+export function TopicSignals({ slug, topic, open, onToggle }: StripOpen & {
   slug: string;
   topic: PlaceChannel & { figures?: string[] | null };
 }): ReactNode {
+  // Null while the list is read; empty after a read that failed.
   const [signals, setSignals] = useState<TopicSignal[] | null>(null);
   const key = topic.key || '';
   const live = topic.state === 'live';
 
-  // Another topic starts over: nothing until its own list arrives.
+  // Another topic starts over: its own list, or none.
   useEffect(() => {
     setSignals(null);
   }, [slug, key]);
 
   useEffect(() => {
-    if (!slug || !key || !live) return undefined;
+    if (!slug || !key) return undefined;
+    const room = signalsRoom(slug, topic.handle);
+    // For the next visit. Nothing is written for a topic that never had one.
+    const seen = (count: number) => { if (count || keptRoom(room)) keepRoom(room, 0, String(count)); };
+    if (!live) { seen(0); return undefined; }
     let current = true;
     const ctl = typeof AbortController === 'function' ? new AbortController() : null;
     fetch(signalsUrl(slug, key), ctl ? { signal: ctl.signal } : undefined)
       .then((res) => (res.ok ? res.json() : null))
       .then((body) => {
         // A late answer for a topic no longer on show is dropped.
-        if (!current || !body || body.topic !== key || !Array.isArray(body.signals)) return;
-        setSignals(body.signals as TopicSignal[]);
+        if (!current) return;
+        if (!body || body.topic !== key || !Array.isArray(body.signals)) throw new Error('no list');
+        const list = body.signals as TopicSignal[];
+        seen(list.length);
+        setSignals(list);
       })
-      .catch(() => { /* nothing drawn: the channel reads the same without it */ });
+      .catch(() => { if (current) setSignals([]); });
     return () => {
       current = false;
       ctl?.abort();
     };
-  }, [slug, key, live]);
+  }, [slug, key, live, topic.handle]);
 
-  if (!live || !signals || !signals.length) return null;
-  return <TopicSignalsView slug={slug} handle={topic.handle} signals={signals} />;
+  if (!live) return null;
+  if (!signals) return <TopicSignalsLoading slug={slug} handle={topic.handle} />;
+  return <TopicSignalsView slug={slug} handle={topic.handle} signals={signals} open={open} onToggle={onToggle} />;
 }

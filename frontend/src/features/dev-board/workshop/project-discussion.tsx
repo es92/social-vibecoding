@@ -104,7 +104,7 @@ import type { TranscriptMarker } from '../../group-chat/transcript-store';
 import { channelPlace, channelsOf, findChannel, mergedInto, type PlaceKey } from './places';
 import { TopicHead } from './topic-head';
 import { TopicFigures, TopicFiguresLoading } from './topic-figures';
-import { TopicSignals } from './topic-signals';
+import { TopicSignals, TopicSignalsLoading } from './topic-signals';
 import { PHONE_QUERY } from '../../../lib/layout';
 
 type Channel = NonNullable<CommunityPayload['channel']>;
@@ -205,9 +205,9 @@ function TopicChannelPlace({ slug, name, data, handle, onPlace }: {
 
 /**
  * The channel before the project's record is read: the topic is known by its
- * handle alone, so its line is a bar, and its figures have room only if this
- * device has drawn them before. When the record cannot be read, the sheet
- * says so, with a way to try again.
+ * handle alone, so its line is a bar, and its figures and open problems have
+ * room only if this device has drawn them before. When the record cannot be
+ * read, the sheet says so, with a way to try again.
  */
 function TopicChannelLoading({ slug, handle }: { slug: string; handle: string }): ReactNode {
   const t = useMessages('project');
@@ -219,6 +219,7 @@ function TopicChannelLoading({ slug, handle }: { slug: string; handle: string })
         <>
           <div className="dev-ws-topic-head"><Skeleton shape="muted" className="my-1 w-44" /></div>
           <TopicFiguresLoading slug={slug} handle={handle} ids={null} />
+          <TopicSignalsLoading slug={slug} handle={handle} />
         </>
       )}
       <div className="dev-ws-topic-sheet dc-lift dc-lift-session">
@@ -277,6 +278,10 @@ function TopicChannel({ slug, name, data, topic, readOnly, onPlace }: {
   // makes the same thread asked for again (a second notification) a fresh
   // mount.
   const [thread, setThread] = useState<{ rootId: number; key: number } | null>(null);
+  // On a phone the figures and the open problems are a line each, closed when
+  // the channel opens, and one is open at a time (topic-strip.tsx).
+  const [strip, setStrip] = useState<'figures' | 'problems' | null>(null);
+  const toggle = (which: 'figures' | 'problems') => setStrip((cur) => (cur === which ? null : which));
 
   // THE ROOM: #general's pane, scoped to the topic's stream. Mounted out of
   // React's commit, as #general's is (#2783), into a host whose subtree is
@@ -417,10 +422,10 @@ function TopicChannel({ slug, name, data, topic, readOnly, onPlace }: {
       />
       {/* The numbers this topic names in dapp.json, between its line and
           its room (topic-figures.tsx); nothing for a topic with none. */}
-      <TopicFigures slug={slug} topic={topic} />
+      <TopicFigures slug={slug} topic={topic} open={strip === 'figures'} onToggle={() => toggle('figures')} />
       {/* What the platform found wrong in this topic and filed as requests,
           under its figures (topic-signals.tsx); nothing when there is none. */}
-      <TopicSignals slug={slug} topic={topic} />
+      <TopicSignals slug={slug} topic={topic} open={strip === 'problems'} onToggle={() => toggle('problems')} />
       {/* The host's class string is constant and its subtree is the group
           chat's: the one-owner rule, satisfied at this boundary. */}
       <div ref={host} className="dev-ws-discussion-host dev-ws-topic-host" data-topic-channel={topic.id} />

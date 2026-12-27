@@ -14,6 +14,12 @@
 //     list arrives, otherwise the label over a card of rows, each saying who
 //     has it and since when, opening its request, and a full admin's
 //     Details link to the console;
+//   * on a phone it is one line, by the figures' own component: how many
+//     are open and how many wait for a person; one of the two is open at a
+//     time. How much room each part gets is measured in
+//     tests/workshop-chat-foot-browser.test.js;
+//   * its place is held while the list is read only where this device has
+//     seen one for the topic;
 //   * where it is mounted: after the figures, before the room, so the
 //     channel's declared check still finds the figures beside the line;
 //   * its words are catalog entries.
@@ -214,10 +220,10 @@ test('the service is required where it is used, so the figures answer without it
 const SECTION = 'frontend/src/features/dev-board/workshop/topic-signals.tsx';
 const HOURS = 60 * 60 * 1000;
 
-function section(signals, slug = APP.slug) {
+function section(signals, slug = APP.slug, over = {}) {
   const { loadTsx, renderToHtml, createElement } = require('./lib/render-tsx');
   const { TopicSignalsView } = loadTsx(SECTION);
-  return renderToHtml(createElement(TopicSignalsView, { slug, handle: 'infra', signals }));
+  return renderToHtml(createElement(TopicSignalsView, { slug, handle: 'infra', signals, ...over }));
 }
 
 function fresh() {
@@ -234,14 +240,16 @@ test('an empty list draws nothing, and nothing is drawn before the list arrives'
   const { TopicSignals } = loadTsx(SECTION);
   const topic = { id: 1, kind: 'topic', key: 'infra', handle: 'infra', aliases: [], name: 'Infra', about: '', icon: '', state: 'live', merged_into: null, merged_at: null, requests: 0, unread: 0 };
   assert.equal(renderToHtml(createElement(TopicSignals, { slug: APP.slug, topic })), '', 'the first render is empty: the list is read in an effect');
+  assert.equal(renderToHtml(createElement(TopicSignals, { slug: APP.slug, topic: { ...topic, state: 'archived' } })), '');
   const src = read(SECTION);
-  assert.match(src, /if \(!live \|\| !signals \|\| !signals\.length\) return null;/);
+  assert.match(src, /if \(!live\) return null;/);
   assert.match(src, /if \(!signals\.length\) return null;/);
+  assert.match(src, /\.catch\(\(\) => \{ if \(current\) setSignals\(\[\]\); \}\);/, 'a read that failed gives back a place held for the list');
 });
 
 test('the section: its label over a card, a row per problem saying who has it, since when and how often', () => {
   const html = section(fresh());
-  assert.match(html, /^<section class="[^"]*" data-topic-signals="infra" aria-label="Open problems"><h2 class="[^"]*">Open problems<\/h2>/);
+  assert.match(html, /^<section class="[^"]*" aria-label="Open problems" data-topic-signals="infra" data-strip-gives=""><button[\s\S]*?<\/button><div class="dev-ws-topic-strip-head"><h2 class="[^"]*">Open problems<\/h2>/);
   assert.deepEqual([...html.matchAll(/data-topic-signal="(\d+)" data-topic-signal-kind="([^"]+)" data-topic-signal-state="([^"]+)"/g)].map((m) => [m[1], m[2], m[3]]),
     [['4', 'release_stalled', 'open'], ['9', 'limits_filled', 'clearing']]);
   const [first, second] = html.split('data-topic-signal="').slice(1);
@@ -266,7 +274,7 @@ test('a full admin\'s rows link to the admin console\'s section; nobody else\'s 
   const plain = section(fresh().map((s) => ({ ...s, adminSection: null })));
   assert.doesNotMatch(plain, /data-topic-signal-admin|#admin\/|>Details</);
   // Without Details, a row that opens its request shows the chevron.
-  assert.equal([...plain.matchAll(/<svg[^>]*aria-hidden="true"/g)].length, 1);
+  assert.equal([...plain.slice(plain.indexOf('<h2')).matchAll(/<svg[^>]*aria-hidden="true"/g)].length, 1);
 });
 
 test('where the list is read from', () => {
@@ -279,10 +287,10 @@ test('where the list is read from', () => {
 
 test('the channel mounts the section after the figures and before the room', () => {
   const src = read('frontend/src/features/dev-board/workshop/project-discussion.tsx');
-  assert.match(src, /import \{ TopicSignals \} from '\.\/topic-signals';/);
+  assert.match(src, /import \{ TopicSignals, TopicSignalsLoading \} from '\.\/topic-signals';/);
   const head = src.indexOf('<TopicHead');
-  const figures = src.indexOf('<TopicFigures slug={slug} topic={topic} />');
-  const signals = src.indexOf('<TopicSignals slug={slug} topic={topic} />');
+  const figures = src.indexOf('<TopicFigures slug={slug} topic={topic} ');
+  const signals = src.indexOf('<TopicSignals slug={slug} topic={topic} ');
   const host = src.indexOf('className="dev-ws-discussion-host dev-ws-topic-host"');
   assert.ok(head > 0 && head < figures && figures < signals && signals < host);
   // The channel's declared check finds the figures right after the line.
@@ -290,16 +298,83 @@ test('the channel mounts the section after the figures and before the room', () 
   assert.doesNotMatch(between, /<[A-Z]/, 'nothing is drawn between the line and the figures');
 });
 
-test('the section steps aside while a reply thread is open, and takes no more room than its rows', () => {
+test('the section steps aside while a reply thread is open, and gives way to the messages when it has more than a row', () => {
   const html = section(fresh());
   const cls = html.match(/^<section class="([^"]*)"/)[1].replace(/&gt;/g, '>').replace(/&amp;/g, '&').split(' ');
-  assert.ok(cls.includes('flex-none'));
-  assert.ok(cls.includes('[.dev-ws-discussion-threaded>&]:hidden'));
+  assert.deepEqual(cls, ['dev-ws-topic-strip', '[.dev-ws-discussion-threaded>&]:hidden']);
+  assert.match(html, /^<section [^>]*data-strip-gives=""/);
+  assert.doesNotMatch(section(fresh().slice(0, 1)), /data-strip-gives/);
+});
+
+// ── On a phone the list is one line that a tap opens ─────────────────────
+
+const lineOf = (html) => {
+  const m = html.match(/<button type="button"([^>]*)>([\s\S]*?)<\/button>/);
+  assert.ok(m, 'the line is a button');
+  return { attrs: m[1], text: m[2].replace(/<[^>]+>/g, '').replace(/\u00a0/g, ' '), html: m[2] };
+};
+const problems = (...who) => who.map((w, i) => ({ ...SIGNALS[0], id: i + 1, who: w }));
+
+test('the line says how many are open, and how many wait for a person when any do', () => {
+  assert.equal(lineOf(section(problems('bot', 'person', 'bot', 'infra', 'person', 'bot'))).text, '6 open problems · 2 waiting for a person');
+  assert.equal(lineOf(section(problems('bot', 'person'))).text, '2 open problems · 1 waiting for a person');
+  assert.equal(lineOf(section(problems('bot', 'infra', 'bot'))).text, '3 open problems', 'nothing is said of people when none is needed');
+  assert.equal(lineOf(section(problems('bot'))).text, '1 open problem');
+  // In the page's ink: the attention colour is for a figure off its target.
+  assert.match(lineOf(section(problems('person'))).html, /<span class="dev-ws-topic-strip-strong">1 waiting for a person<\/span>/);
+  assert.match(read('public/css/app.css'), /\.dev-ws-topic-strip-strong \{ font-weight: 600; color: var\(--text-primary\); \}/);
+});
+
+test('the line opens the list, and is closed when the page opens, with one problem too', () => {
+  for (const list of [fresh(), fresh().slice(0, 1)]) {
+    const html = section(list);
+    const { attrs } = lineOf(html);
+    assert.match(attrs, /class="[^"]*\bdev-ws-topic-strip-line"/, 'the figures\' line');
+    assert.match(attrs, /aria-expanded="false"/);
+    const at = html.indexOf(`<div id="${attrs.match(/aria-controls="([^"]+)"/)[1]}"`);
+    assert.ok(at > 0 && html.indexOf('data-topic-signal="') > at, 'the rows are in the part it names');
+    assert.doesNotMatch(html, /data-strip-open/);
+    const open = section(list, APP.slug, { open: true });
+    assert.match(lineOf(open).attrs, /aria-expanded="true"/);
+    assert.match(open, /^<section [^>]*data-strip-open=""/);
+  }
+});
+
+test('one of the two is open at a time: opening one closes the other', () => {
+  const src = read('frontend/src/features/dev-board/workshop/project-discussion.tsx');
+  assert.match(src, /const \[strip, setStrip\] = useState<'figures' \| 'problems' \| null>\(null\);/, 'both closed when the channel opens');
+  assert.match(src, /setStrip\(\(cur\) => \(cur === which \? null : which\)\)/);
+  assert.match(src, /<TopicFigures [^>]*open=\{strip === 'figures'\} onToggle=\{\(\) => toggle\('figures'\)\} \/>/);
+  assert.match(src, /<TopicSignals [^>]*open=\{strip === 'problems'\} onToggle=\{\(\) => toggle\('problems'\)\} \/>/);
+});
+
+test('the list\'s place is held while it is read only where this device has seen one for the topic', () => {
+  const { loadTsx, renderToHtml, createElement } = require('./lib/render-tsx');
+  const waiting = (kept) => {
+    const asked = [];
+    const { TopicSignalsLoading } = loadTsx(SECTION, { stubs: { '../../../lib/kept-room': { keptRoom: (name) => { asked.push(name); return kept; } } } });
+    return { asked, html: renderToHtml(createElement(TopicSignalsLoading, { slug: 'demo', handle: 'infra' })) };
+  };
+  assert.equal(waiting(null).html, '', 'no empty line for everybody');
+  assert.equal(waiting({ height: 0, as: '0' }).html, '', 'nor where the last list was empty');
+  const { asked, html } = waiting({ height: 0, as: '3' });
+  assert.deepEqual([...new Set(asked)], ['topic-signals:demo/infra']);
+  assert.match(html, /^<section class="dev-ws-topic-strip dev-ws-topic-strip-loading \[[^"]*\]:hidden" aria-hidden="true" data-topic-signals-loading="3" data-strip-gives="">/);
+  assert.match(html, /<div class="dev-ws-topic-strip-line"><div class="[^"]*\bloading-shape\b/, 'the line on a phone');
+  assert.equal((html.match(/ui-lrow-t /g) || []).length, 3, 'a row each on a wider page');
+  assert.doesNotMatch(html, /animate-pulse/, 'it stands still');
+  // Only a topic that has had one is written down, and an empty list, or a
+  // topic that is retired, takes the place away again.
+  const src = read(SECTION);
+  assert.match(src, /if \(count \|\| keptRoom\(room\)\) keepRoom\(room, 0, String\(count\)\);/);
+  assert.match(src, /if \(!live\) \{ seen\(0\); return undefined; \}/);
+  const channel = read('frontend/src/features/dev-board/workshop/project-discussion.tsx');
+  assert.match(channel, /<TopicFiguresLoading [^>]*\/>\s*<TopicSignalsLoading slug=\{slug\} handle=\{handle\} \/>/, 'before the project\'s record is read too');
 });
 
 test('the section\'s own words are catalog entries', () => {
   const catalog = JSON.parse(read('frontend/locales/en/project.json'));
-  for (const key of ['label', 'since', 'clearing', 'times_one', 'times_other', 'details', 'detailsLabel']) {
+  for (const key of ['label', 'line', 'count_one', 'count_other', 'waiting_one', 'waiting_other', 'since', 'clearing', 'times_one', 'times_other', 'details', 'detailsLabel']) {
     const entry = catalog[`places.topicSignals.${key}`];
     assert.ok(entry && entry.text && entry.description, key);
   }
