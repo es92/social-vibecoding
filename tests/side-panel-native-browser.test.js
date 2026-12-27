@@ -668,14 +668,25 @@ test('a row opened beside the list shows the thread\'s placeholder at once, with
       const { ctx, page } = await open(width, height);
       await page.goto(`${base}/?demo=1#workshop`);
       await page.waitForFunction(() => window.UsernodeReact?.sidePanel?.canTake?.('app/alpha/dev/issues/1'), null, { timeout: 30_000 });
-      const title = await page.evaluate(async () => {
+      // Caught as it is put up, not a few frames later: on a busy machine the
+      // thread can be there by then.
+      const seen = await page.evaluate(() => new Promise((resolve) => {
+        const look = () => {
+          const el = document.querySelector('#platform-side-panel .thread-host-loading .page-ph-thread-title');
+          if (!el || !el.checkVisibility({ visibilityProperty: true })) return;
+          watch.disconnect();
+          resolve({
+            title: el.textContent,
+            thread: !!document.querySelector('#platform-side-panel #dev-topic-thread .messages-thread-name'),
+            spinner: document.getElementById('side-panel-loading').checkVisibility(),
+          });
+        };
+        const watch = new MutationObserver(look);
+        watch.observe(document.documentElement, { subtree: true, childList: true, attributes: true });
+        setTimeout(() => resolve(null), 20_000);
         window.UsernodeReact.sidePanel.take('app/alpha/dev/changes/900143', { label: 'Imported-preview test' });
-        for (let i = 0; i < 3; i += 1) await new Promise((resolve) => requestAnimationFrame(resolve));
-        const el = document.querySelector('#platform-side-panel .thread-host-loading .page-ph-thread-title');
-        return el && el.checkVisibility({ visibilityProperty: true }) ? el.textContent : null;
-      });
-      assert.equal(title, 'Imported-preview test', `at ${width}px: before anything was read`);
-      assert.equal(await page.evaluate(() => document.getElementById('side-panel-loading').checkVisibility()), false, `at ${width}px: and no spinner over it`);
+      }));
+      assert.deepEqual(seen, { title: 'Imported-preview test', thread: false, spinner: false }, `at ${width}px: before the thread, and no spinner over it`);
       await page.waitForFunction(() => !!document.querySelector('#platform-side-panel #dev-topic-thread .messages-thread-name')?.textContent, null, { timeout: 30_000 });
       await page.waitForFunction(() => !document.querySelector('.thread-host-loading'), null, { timeout: 5_000 });
       await ctx.close();

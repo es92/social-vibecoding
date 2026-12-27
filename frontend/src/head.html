@@ -797,6 +797,7 @@
       var LIMIT_MS = 20000;
       var HEX = /^#[0-9a-f]{6}$/i;
       var timer = 0;
+      var shown = null;
       var root = document.documentElement;
 
       function query(at) {
@@ -890,9 +891,10 @@
       // the letter n, so whitespace is one space first.
       function quoted(text) { return JSON.stringify(String(text).replace(/[\s\x00-\x1f\x7f]+/g, ' ')); }
 
-      function dress(slug) {
+      // `record` is the project's own, where it has come in (tell, below).
+      function dress(slug, record) {
         var k = slug ? known(slug) : { info: null, bar: null };
-        var info = k.info || {};
+        var info = record || k.info || {};
         var name = info.communityName || info.name;
         prop('--page-ph-name', name ? quoted(name) : '');
         prop('--page-ph-emoji', info.iconEmoji && !info.iconUrl ? quoted(info.iconEmoji) : '');
@@ -946,11 +948,25 @@
 
       function up() { return root.getAttribute(ATTR); }
 
+      // The project has been read and its page is still coming: what a device
+      // that did not know it had to leave out is said now. One it knows is
+      // drawn already, and keeps its shape until the page is in.
+      function tell(app) {
+        if (!up() || !app || !app.slug || app.slug !== shown || known(shown).info) return;
+        dress(shown, {
+          name: app.name, communityName: app.community_name, iconUrl: app.icon_url, iconEmoji: app.icon_emoji,
+          selfHosted: app.self_hosted,
+          firstVersion: app.first_version && app.first_version.line,
+          about: app.manifest_snapshot && app.manifest_snapshot.description, apps: app.added_apps,
+        });
+      }
+
       // Up, for the page `found` names. `cold`: the document is opening on
       // it, so the sidebar may not be parsed yet; it is 64px wide under
       // 1024px and 244px from there, as every document starts with.
       function show(found, cold) {
         if (!found) return false;
+        shown = found.slug || null;
         dress(found.slug);
         // Homeroom's own address runs no app: it opens the place last left
         // (AppView._workshopTab).
@@ -1024,7 +1040,7 @@
         }
       } catch (e) { /* storage blocked: the page draws itself, as before */ }
 
-      return { pageOf: pageOf, up: up, show: show, drop: drop, parsed: parsed };
+      return { pageOf: pageOf, up: up, show: show, drop: drop, parsed: parsed, tell: tell };
     }());
   </script>
   <script>

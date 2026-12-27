@@ -363,6 +363,41 @@ test('a description is drawn as it was written, and only for the person whose li
     /<div id="page-placeholder" aria-hidden="true">/);
 });
 
+test('what this device did not know of a project is said as its record comes in', () => {
+  const record = { slug: 'alpha', name: 'Alpha', icon_url: '/icons/a.png', first_version: { line: 'building' }, manifest_snapshot: { description: 'One\nline' }, added_apps: null, self_hosted: false };
+  const got = placeholderAt('/app/alpha/dev/hub');
+  assert.equal(got.props.has('--page-ph-name'), false, 'nothing here knows its name');
+  got.api.tell({ ...record, slug: 'beta', name: 'Beta' });
+  got.api.tell(null);
+  assert.equal(got.props.has('--page-ph-name'), false, 'another project\'s record, or none, says nothing of this one');
+  got.api.tell(record);
+  assert.equal(got.props.get('--page-ph-name'), '"Alpha"');
+  assert.equal(got.props.get('--page-ph-icon'), 'url("/icons/a.png")');
+  assert.equal(got.props.get('--page-ph-about'), '"One line"');
+  assert.deepEqual(['alone', 'bare', 'own'].map((k) => got.attrs.has(`data-page-placeholder-${k}`)), [false, true, false], 'the record does not say how many are in it');
+  assert.equal(got.api.up(), 'hub', 'and it stays until the page is in');
+  got.api.drop('hub');
+  got.props.clear();
+  got.api.tell(record);
+  assert.equal(got.props.size, 0, 'once it is off, nothing');
+
+  // One this device knows is drawn already: its record says less (no count of
+  // members), and nothing may move while the page is still coming.
+  const knew = placeholderAt('/app/alpha/dev/hub', { kept: { 'communityScopeList:v1': JSON.stringify({ viewer: 'ada', info: { alpha: { name: 'Alpha', memberCount: 1, about: 'Words' } } }) } });
+  const before = [[...knew.attrs], [...knew.props]];
+  knew.api.tell(record);
+  assert.deepEqual([[...knew.attrs], [...knew.props]], before);
+});
+
+test('an app\'s link has its name in the bar from 768px, where the bar is Homeroom\'s', () => {
+  const css = read('public/css/app.css');
+  const wide = css.slice(css.indexOf('/* An app\'s name is in the bar from here;'));
+  assert.ok(css.lastIndexOf('@media (min-width: 768px) {', css.indexOf('/* An app\'s name is in the bar from here;')) > css.indexOf('.page-ph-hub { padding: 11px 16px 0; }'), 'in the block for a wide window');
+  assert.match(wide, /^[^\n]*\n\s*html\[data-page-placeholder="app"\] \.page-ph-bar \{ display: block;/);
+  assert.match(wide, /html\[data-page-placeholder="app"\] body #platform-header#platform-header #header-title,[^{]*\{ opacity: 0; \}/, 'over the header\'s own words, which said Homeroom');
+  assert.match(read('frontend/src/features/page-placeholder/page-placeholder.tsx'), /<small data-ph-for="app">\{t\('project:places\.bar\.app'\)\}<\/small>/);
+});
+
 test('a page takes off its own placeholder only, and none outlives the limit', () => {
   const got = placeholderAt('/app/alpha/dev/changes/12', { width: 1280 });
   assert.equal(got.attrs.get('data-page-placeholder-room'), 'wide', 'the list beside it, as the page will be laid out');

@@ -81,6 +81,7 @@ export function PagePlaceholder(): ReactNode {
         <small data-ph-for="topic" />
         <small data-ph-for="workshop">{t('project:places.bar.workshop')}</small>
         <small data-ph-for="hub">{t('project:places.bar.hub')}</small>
+        <small data-ph-for="app">{t('project:places.bar.app')}</small>
         <b data-ph-for="messages">{tShell('shell:title.messages')}</b>
         <b data-ph-for="settings">{tShell('shell:title.settings')}</b>
         <b data-ph-for="communities">{tShell('shell:title.communities')}</b>

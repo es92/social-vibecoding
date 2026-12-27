@@ -9573,6 +9573,7 @@ const App = {
         reveal();
       }
       await load.promise;
+      window.PagePlaceholder?.tell?.(AppView.appData);
     } catch (err) {
       // The connection failed. Under a link's placeholder the page goes on to
       // say so, with Try again (AppView._renderAppUnavailable), where it was

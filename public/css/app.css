@@ -41385,6 +41385,11 @@ html:root[data-page-placeholder="settings"] #settings-root#settings-root > .sett
   html[data-page-placeholder-cold] body:not(:has(> #platform-tabs)) { visibility: hidden; }
   /* Its own group over the header's, which a push captures without a title (THE HEADER HOLDS STILL, above). */
   .page-ph-bar { view-transition-name: page-placeholder-bar; }
+  /* An app's name is in the bar from here; on a phone its bar is the app's own. */
+  html[data-page-placeholder="app"] .page-ph-bar { display: block; position: absolute; bottom: 100%; inset-inline-start: 0; width: 280px; height: 48px; color: #ffffff; }
+  html[data-page-placeholder="app"] .page-ph-bar > small[data-ph-for="app"] { display: block; }
+  html[data-page-placeholder="app"] body #platform-header#platform-header #header-title,
+  html[data-page-placeholder="app"] body #platform-header#platform-header .admin-header-home { opacity: 0; }
   .page-ph-bar > .page-ph-back { display: none !important; }
   .page-ph-bar > .page-ph-icon { position: absolute; inset: 9px auto auto 56px; width: 30px; height: 30px; border-radius: 8px; font-size: 17px; box-shadow: inset 0 0 0 1px rgb(18 26 14 / .1); }
   .page-ph-bar > .page-ph-name { top: 7px; inset-inline-start: 96px; line-height: 20px; }

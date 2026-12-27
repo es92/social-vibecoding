@@ -154,3 +154,31 @@ test('Home is shown again after a failure: the read runs again on its own', () =
   // readDirectory is called again without a press.
   assert.match(src, /useEffect\(\(\) => \{\s+if \(!shown\) return undefined;[\s\S]*?readDirectory\(attempt > 0\)[\s\S]*?\}, \[attempt, shown\]\);/);
 });
+
+// The signed-out page is shown once the sign-in check has answered, and asked
+// for the list Home had asked for already: a project's link stood empty while
+// it was read a second time (row 24 of the loading survey).
+test('a try is there for the signed-out page while it is new, with its whole answer, from the network', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const realFetch = globalThis.fetch;
+  const asked = [];
+  let body = { apps: APPS, month: { changes: 3, contributors: 2 } };
+  globalThis.fetch = async (url, init) => { asked.push([url, init]); return body ? { ok: true, json: async () => body } : failedResponse(); };
+  t.after(() => { globalThis.fetch = realFetch; });
+  const mod = loadTsx(FILE, { cache: false });
+  assert.equal(mod.directoryJustAsked(), null, 'nothing asked yet');
+  void mod.readDirectory();
+  const joined = mod.directoryJustAsked();
+  assert.ok(joined, 'on its way');
+  assert.deepEqual(await joined, body);
+  assert.equal(asked.length, 1, 'no request of its own');
+  assert.equal(asked[0][1].cache, 'no-store', 'past the service worker\'s kept copy');
+  t.mock.timers.tick(19_000);
+  assert.equal(mod.directoryJustAsked(), joined);
+  t.mock.timers.tick(2_000);
+  assert.equal(mod.directoryJustAsked(), null, 'a list read a while ago is read again');
+
+  body = null;
+  void mod.readDirectory(true);
+  assert.equal(await mod.directoryJustAsked(), null, 'one that failed says so');
+});

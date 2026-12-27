@@ -91,6 +91,7 @@ import { GuestChangelog } from '../guest/changelog';
 import { GROUPS_HOW_ID, GuestCommunities } from '../guest/guest-communities';
 import { GuestDiscover } from '../guest/guest-discover';
 import { GUEST_HOW_ID, GUEST_SHARED_ID, GuestBarSearch, GuestHero, scrollToPart } from '../guest/guest-home';
+import { directoryJustAsked } from '../home/communities-to-join';
 import { guestSearchFrom, withGuestSearch } from '../guest/search-history';
 import { type GuestIntent } from '../guest/guest-project';
 import { GuestProjectPage } from '../guest/guest-project-page';
@@ -719,20 +720,26 @@ export function monthActivityOf(data: unknown): MonthActivity | null {
  * landing (loadLandingApps below). `show` is told when an attempt starts
  * (`failed(false)` brings the placeholders back), when the list is in, and
  * when the last attempt failed. A read already running IS the read: Try
- * again pressed mid-flight joins it rather than starting a second one.
+ * again pressed mid-flight joins it rather than starting a second one. The
+ * first read takes the answer Home has just asked for (`begun`), if it was one:
+ * waiting for the same list twice left a project's link on an empty page.
  * Exported so tests/session-guard-screens.test.js can run it through the
  * real session guard.
  */
 export function createAppsReader(
   show: { failed(failed: boolean): void; apps(list: PublicApp[]): void; month?(month: MonthActivity | null): void },
   wait: (ms: number) => Promise<unknown> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  begun: () => Promise<any> | null = () => null,
 ): () => Promise<void> {
   let inFlight: Promise<void> | null = null;
+  let first = true;
   return () => {
     if (inFlight) return inFlight;
     const read = async () => {
       // A retry, automatic or from Try again, shows the placeholders again.
       show.failed(false);
+      const asked = first ? await begun() : null;
+      first = false;
       // ONE HICCUP IS NOT A FAILURE. This read runs as the landing first
       // shows, which after a sign-out is while the sign-out round trip is
       // still settling; a single failed request used to leave Discover saying
@@ -741,9 +748,12 @@ export function createAppsReader(
       // apart, and only the last one failing is reported.
       for (let attempt = 1; attempt <= APPS_ATTEMPTS; attempt += 1) {
         try {
-          const res = await fetch('/api/public/apps?include_wallets=0');
-          if (!res.ok) throw new Error('http ' + res.status);
-          const data = await res.json();
+          let data = attempt === 1 && Array.isArray(asked?.apps) ? asked : null;
+          if (!data) {
+            const res = await fetch('/api/public/apps?include_wallets=0');
+            if (!res.ok) throw new Error('http ' + res.status);
+            data = await res.json();
+          }
           const list: PublicApp[] = (data && data.apps) || [];
           // NOTHING RENDERS THIS LIST any more — the directory grid is gone. It
           // is still fetched, and this is the whole of why:
@@ -1527,7 +1537,7 @@ export function LandingScreen() {
       setApps(list as GuestApp[]);
     },
     month: setMonth,
-  }), [st]);
+  }, undefined, directoryJustAsked), [st]);
   const loadLandingApps = useCallback(() => readApps(), [readApps]);
 
   /**
