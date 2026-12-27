@@ -8297,6 +8297,9 @@ const App = {
     if (App._inSettings) App._exitSettings();
     if (App._inMessages) App._exitMessages();
     const screen = document.getElementById('workshop-screen');
+    // A link's placeholder is this page already (window.PagePlaceholder), and
+    // open() below draws the page over it and takes it off: asked before.
+    const cut = fromIframe || !!window.PagePlaceholder?.up?.();
     App._inWorkshop = true;
     // Loads into the still-hidden root: the island renders nothing remote
     // until these fetches land, so the screen is revealed empty and fills,
@@ -8309,7 +8312,7 @@ const App = {
       App.setHeaderTitle(PlatformI18n.t('shell:title.needs'));
       // An arrow up to Home in the left slot: Needs you is a page under it
       // (One Home, #6361). _showOnlyScreen publishes that from App._BACK_SLOT.
-    }, { type: App._entryTransition(fromIframe ? 'none' : 'push', screen) });
+    }, { type: App._entryTransition(cut ? 'none' : 'push', screen) });
   },
 
   // This week (#6371): the page the Friday "Your weekly digest is ready"
@@ -9283,6 +9286,7 @@ const App = {
       const place = AppView._workshopTab(slug);
       if (place === 'status' || place === 'settings') return { page: 'hub', slug, part: place === 'settings' ? place : '' };
       if (place === 'charter') return { page: place, slug };
+      if (place === 'needs') return { page: 'project-needs', slug };
       if (String(place).startsWith('c:')) return { page: 'topic', slug, topic: place.slice(2) };
       return place === 'all' || place === 'workshop' ? { page: 'workshop', slug } : null;
     } catch (_) { return null; }
@@ -10532,7 +10536,7 @@ App._applyBootScreen = function _applyBootScreen() {
  * step and the router reveal.
  */
 App._PLACEHOLDER_SCREEN = { messages: 'messages-screen', settings: 'settings-screen', communities: 'communities-screen',
-  profile: 'profile-screen', leaderboard: 'leaderboard-screen' };
+  profile: 'profile-screen', leaderboard: 'leaderboard-screen', needs: 'workshop-screen' };
 App._placeholderOver = function _placeholderOver(screen) {
   try {
     const placeholder = typeof window !== 'undefined' ? window.PagePlaceholder : null;

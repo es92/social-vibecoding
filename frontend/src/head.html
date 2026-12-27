@@ -818,7 +818,7 @@
         var frag = String(hash || '').replace(/^#/, '');
         var at = frag || String(pathname || '').replace(/^\//, '') + String(search || '');
         var path = at.split('?')[0].replace(/\/+$/, '');
-        if (path === 'messages' || path === 'settings' || path === 'communities' || path === 'profile') return { page: path };
+        if (path === 'messages' || path === 'settings' || path === 'communities' || path === 'profile' || path === 'needs') return { page: path };
         // One of Settings' pages. From 1024px that is Settings itself, whose
         // list opens on Account.
         var section = path.match(/^settings\/([a-z-]+)/);
@@ -850,6 +850,7 @@
         if (place === 'settings') return { page: 'hub', slug: slug, part: 'settings' };
         if (place.slice(0, 2) === 'c:') return channelOf(slug, place.slice(2));
         if (place === 'charter') return { page: place, slug: slug };
+        if (place === 'needs') return { page: 'project-needs', slug: slug };
         return place === 'workshop' || place === 'all' ? { page: 'workshop', slug: slug } : null;
       }
 
@@ -904,6 +905,12 @@
           room = kept(part === 'standings' ? 'standings-lead' : 'standing');
           if (part === 'challenges' && !(room && room[1] === 'none')) part += ' card';
           if (part === 'standings' && room) part += ' lead';
+        } else if (found.page === 'needs' || found.page === 'project-needs') {
+          // A vote's card, or that nothing waits: what this device last saw
+          // of Needs you (workshop/needs-shape.ts), and for a project's own,
+          // whether any project's votes waited (workshop/community-scope.ts).
+          var last = read(found.slug ? 'communityScopeList:v1' : 'usernode.needs-shape.v1');
+          if (last && last.votes === false && last.viewer === viewer()) part = 'empty';
         }
         prop('--page-ph-first', room && Number(room[0]) > 0 ? Number(room[0]) + 'px' : '');
         if (part) root.setAttribute(PART, part); else root.removeAttribute(PART);
@@ -918,15 +925,20 @@
         if (room) root.setAttribute(FIGS, String(room[1]).split(':')[0]); else root.removeAttribute(FIGS);
       }
 
+      // The person signed in.
+      function viewer() {
+        var session = read('usernode.session.v1');
+        return (session && session.user && session.user.username) || null;
+      }
+
       // What this device already keeps of a project for the person signed
       // in: its name and icon (the sidebar's, features/workshop/
       // community-scope.ts, written for one viewer) and its bar's colour
       // (features/header/community-tint.ts). Nothing is stored for this.
       function known(slug) {
-        var session = read('usernode.session.v1');
         var list = read('communityScopeList:v1');
-        var viewer = session && session.user && session.user.username;
-        var info = viewer && list && list.viewer === viewer && list.info ? list.info[slug] : null;
+        var who = viewer();
+        var info = who && list && list.viewer === who && list.info ? list.info[slug] : null;
         return { info: info || null, bar: read('homeroom:project-bar:' + slug) };
       }
 

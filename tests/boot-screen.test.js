@@ -248,6 +248,9 @@ const LINKS = [
   ['/#profile', 'profile', 'profile-screen'],
   ['/#leaderboard', 'leaderboard', 'leaderboard-screen'],
   ['/#leaderboard/topochain', 'leaderboard', 'leaderboard-screen'],
+  // Needs you, every project's and one's own.
+  ['/#needs', 'needs', 'workshop-screen'],
+  ['/app/alpha/workshop?ws=needs', 'project-needs', 'app-view'],
 ];
 
 test('an address names the placeholder of the page it opens, and the boot step keeps that one', () => {
@@ -334,6 +337,18 @@ test('You, Challenges and Standings hold the room their first part took here las
   // Your own banner stands where the sky does.
   assert.equal(placeholderAt('/#profile', { session: saved({ banner: 'dawn' }) }).attrs.get('data-page-placeholder-part'), 'figs card week banner');
   assert.equal(placeholderAt('/#profile', { session: saved({ banner: 'sky' }) }).attrs.get('data-page-placeholder-part'), 'figs card week');
+});
+
+test('Needs you holds a vote\'s card, or the page that says nothing waits where this person last saw that', () => {
+  const part = (address, key, value) => placeholderAt(address, { kept: { [key]: JSON.stringify(value) } }).attrs.get('data-page-placeholder-part') ?? null;
+  const all = (value) => part('/#needs', 'usernode.needs-shape.v1', value);
+  assert.equal(all({ viewer: 'ada', votes: true }), null);
+  assert.equal(all({ viewer: 'ada', votes: false }), 'empty');
+  assert.equal(all({ viewer: 'grace', votes: false }), null, 'kept for somebody else');
+  assert.ok(read('frontend/src/features/workshop/needs-shape.ts').includes("const KEY = 'usernode.needs-shape.v1';"), 'the name the page keeps it under');
+  // A project's own: no votes in any project is none in this one.
+  const one = (value) => part('/app/alpha/workshop?ws=needs', 'communityScopeList:v1', { viewer: 'ada', list: ['alpha'], info: {}, ...value });
+  assert.deepEqual([one({}), one({ votes: true }), one({ votes: false })], [null, null, 'empty']);
 });
 
 test('a topic\'s placeholder says its name, and holds the room its figures took here last', () => {

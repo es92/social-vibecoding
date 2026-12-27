@@ -979,6 +979,11 @@ export function ReviewFlow({ items, error, onRetry, capped, onDone, doneLabel, o
   // The run comes up in the pane: the page fades in. Not over its own
   // placeholder, whose place it takes: the card would blink out first.
   const stoodIn = useRef(false);
+  // The placeholder a link was opened on (window.PagePlaceholder,
+  // ../../head.html) is this card's shape, so it goes as this is drawn.
+  useLayoutEffect(() => {
+    if ((window as any).PagePlaceholder?.drop?.('needs project-needs')) stoodIn.current = true;
+  }, []);
   useLayoutEffect(() => {
     if (loading) { stoodIn.current = true; return; }
     if (!open || !pageRef.current) return;

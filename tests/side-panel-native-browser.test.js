@@ -550,6 +550,9 @@ test('every link\'s first paint is the page it opens, before any script of the s
         ['/app/alpha/workshop?ws=charter', blocks(2)],
         // Its settings are under the Hub's banner, and that is all of them that is known.
         ['/app/alpha/workshop?ws=settings', ['#page-placeholder .page-ph-hub .apb'], ['#page-placeholder .page-ph-hub-below']],
+        // What a change does has a card of its own beside it from 1280px.
+        ['/?demo=1#needs', ['#workshop-screen', ...blocks(width < 1280 ? 1 : 2)], width < 1280 ? ['#page-placeholder .page-ph-cards > i:nth-child(2)'] : []],
+        ['/app/alpha/workshop?ws=needs', blocks(1)],
       ]) {
         await page.goto('about:blank');
         await page.goto(base + address, { waitUntil: 'commit' });
@@ -566,7 +569,7 @@ test('every link\'s first paint is the page it opens, before any script of the s
   if (skip) t.skip(skip);
 });
 
-test('You, Challenges and one Settings page take their placeholder off as they draw themselves, with nothing faded', { timeout: 120_000 }, async (t) => {
+test('You, Challenges, one Settings page and Needs you take their placeholder off as they draw themselves, with nothing faded', { timeout: 120_000 }, async (t) => {
   if (!shellBuilt()) { t.skip('the shell is not built (npm run ensure:shell)'); return; }
   const skip = await linkShell(async ({ base, open }) => {
     const { ctx, page } = await open(1280, 800);
@@ -577,10 +580,10 @@ test('You, Challenges and one Settings page take their placeholder off as they d
       if (start) document.startViewTransition = function (...a) { window.__faded += 1; return start.apply(document, a); };
       new MutationObserver(() => {
         if (window.__at || document.documentElement.hasAttribute('data-page-placeholder')) return;
-        window.__at = [...document.querySelectorAll('#profile-identity-card, #profile-root [role="status"], [data-profile-load-error], #standings-tabs > *, #settings-section-content > *')].some((el) => el.checkVisibility());
+        window.__at = [...document.querySelectorAll('#profile-identity-card, #profile-root [role="status"], [data-profile-load-error], #standings-tabs > *, #settings-section-content > *, #workshop-screen [data-review-flow], #workshop-screen [data-workshop-pane] > *')].some((el) => el.checkVisibility());
       }).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-page-placeholder'] });
     });
-    for (const [address, name] of [['#profile', 'profile'], ['#leaderboard', 'leaderboard'], ['#leaderboard/topochain', 'leaderboard'], ['#settings/contact-privacy', 'settings']]) {
+    for (const [address, name] of [['#profile', 'profile'], ['#leaderboard', 'leaderboard'], ['#leaderboard/topochain', 'leaderboard'], ['#settings/contact-privacy', 'settings'], ['#needs', 'needs']]) {
       await page.goto('about:blank');
       await page.goto(`${base}/?demo=1${address}`, { waitUntil: 'commit' });
       await page.waitForFunction((want) => document.documentElement.getAttribute('data-page-placeholder') === want, name, { timeout: 10_000 });
