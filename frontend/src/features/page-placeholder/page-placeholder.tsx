@@ -81,11 +81,13 @@ export function PagePlaceholder(): ReactNode {
         <small data-ph-for="topic" />
         <small data-ph-for="workshop">{t('project:places.bar.workshop')}</small>
         <small data-ph-for="hub">{t('project:places.bar.hub')}</small>
+        <small data-ph-for="needs">{t('project:places.bar.needsYou')}</small>
         <small data-ph-for="app">{t('project:places.bar.app')}</small>
         <b data-ph-for="messages">{tShell('shell:title.messages')}</b>
         <b data-ph-for="settings">{tShell('shell:title.settings')}</b>
         <b data-ph-for="communities">{tShell('shell:title.communities')}</b>
         <b data-ph-for="profile">{tShell('shell:title.profile')}</b>
+        <b data-ph-for="needs">{tShell('shell:title.needs')}</b>
         <b data-ph-for="challenges">{tShell('shell:title.leaderboard.challenges')}</b>
         <b data-ph-for="standings">{tShell('shell:title.leaderboard.standings')}</b>
       </div>
@@ -109,8 +111,9 @@ export function PagePlaceholder(): ReactNode {
         <i className="page-ph-topic-sheet dc-lift dc-lift-session" />
       </div>
       {/* The pages that are cards and words on their own ground: You, Challenges
-          and Standings, and a project's charter. app.css says what each of
-          the three blocks is on each, and where it stands at each width. */}
+          and Standings, Needs you, and a project's charter. app.css says what
+          each of the three blocks is on each, and where it stands at each
+          width. */}
       <div className="page-ph-cards"><i /><i /><i /></div>
       {/* The Hub, its banner in the banner's own classes (../guest/project-card.tsx). */}
       <div className="page-ph-hub">

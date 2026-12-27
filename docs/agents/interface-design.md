@@ -433,9 +433,10 @@ running: the bot's dots, a step being built, a status dot.
   `app.css` ("THE LOADING PLACEHOLDER OF THE PAGE A LINK OPENS") draws it from
   `features/page-placeholder/`: a thread, a topic's channel, the Workshop,
   the Hub, a running app, Settings and each of its pages, Messages,
-  Communities, You, Challenges and Standings, and a project's charter. The
-  page takes it off as it draws itself, its own loading parts included, and
-  App.js when the address turns out to lead somewhere else. A thread opened
+  Communities, You, Challenges and Standings, a project's charter, and Needs
+  you, every project's and one's own. The page takes it off as it draws
+  itself, its own loading parts included, and App.js when the address turns
+  out to lead somewhere else. A thread opened
   inside Homeroom gets the same shape from its host
   (`features/thread-host/thread-host.tsx`), with the title its row had.
 - **Change one of these pages' layout and change its shape with it.** Compare
@@ -463,7 +464,8 @@ running: the bot's dots, a step being built, a status dot.
   signed in (`features/workshop/community-scope.ts` `keptInfo`); a topic's
   handle, and the room its figures took here last (`lib/kept-room.ts`). The
   same goes for the first part of You, Challenges and Standings, which
-  everything under it hangs from. The
+  everything under it hangs from, and for whether Needs you had a vote
+  (`features/workshop/needs-shape.ts`). The
   Hub's picture has the project's colour only where that list has the
   project. Somebody signed out never sees one.
 
